@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff sign-in · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body >
+<div class="auth"><aside class="auth-side pattern"><div class="logo"><span data-logo></span><span>Barakah <span>Suite</span></span></div><div><blockquote>Run the platform with care. <b>Every action</b> is recorded.</blockquote></div><small>© 2026 MTECH Noble Hub International Ltd.</small></aside><main class="auth-main"><div class="auth-card">
+<div><span class="env-tag">Mtech staff only</span><h1 style="margin-block-start:12px">Admin sign-in</h1><p class="sub">This is separate from the business app. Two-factor is required. Sessions end after 15 minutes of inactivity.</p></div>
+<form onsubmit="event.preventDefault();location.href='admin-2fa.html'"><div class="field"><label for="e">Staff email</label><input id="e" class="input" type="email" autocomplete="username" required></div><div class="field"><label for="p">Password</label><input id="p" class="input" type="password" autocomplete="current-password" required></div><button class="btn btn-primary" type="submit">Continue</button></form>
+<p class="auth-foot">A business account cannot sign in here, and staff accounts cannot sign in to the business app.</p></div></main></div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit log · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="admin" data-active="audit">
+<main id="content">
+<div class="page-head"><div><h1>Audit log</h1><p class="sub">Append-only. Nobody can edit or delete entries.</p></div><div class="actions"><button class="btn btn-secondary">Export CSV</button></div></div><div class="toolbar"><div class="field"><label for="u">User</label><input id="u" class="input" placeholder="Any"></div><div class="field"><label for="m">Module</label><select id="m" class="select"><option>All</option></select></div><div class="field"><label for="f">From</label><input id="f" class="input" type="date"></div></div><div class="table-wrap"><table class="table"><caption class="visually-hidden">Audit log</caption><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Record</th><th>Detail</th></tr></thead><tbody><tr><td>7 Nov 12:41</td><td>Hauwa Bello</td><td>Trial extended</td><td>Al-Amin Stores</td><td>+7 days · reason: onboarding delay</td></tr><tr><td>7 Nov 12:30</td><td>Hauwa Bello</td><td>Viewed company</td><td>Al-Amin Stores</td><td>Summary only</td></tr><tr><td>7 Nov 11:58</td><td>Amina Yusuf</td><td>Payment received</td><td>BSB-000412</td><td>₦268,750.00</td></tr></tbody></table></div>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>

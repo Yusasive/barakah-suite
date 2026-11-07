@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="accounting">
+<main id="content">
+<nav class="tabs" aria-label="Accounting sections"><a class="tab" href="accounting-invoices.html">Invoices</a><a class="tab" href="accounting-bills.html">Bills</a><a class="tab" href="accounting-payments.html">Payments</a><a class="tab" href="accounting-quick-sale.html">Quick sale</a><a class="tab" href="accounting-requisitions.html">Requisitions</a><a class="tab" href="accounting-waybills.html">Waybills</a><a class="tab" href="accounting-bank-rec.html">Banking</a><a class="tab" href="accounting-journals.html">Journals</a><a class="tab" href="accounting-coa.html">Chart of accounts</a><a class="tab" href="accounting-periods.html">Periods</a><a class="tab" href="accounting-reports.html" aria-current="page">Reports</a></nav><div class="page-head"><div><h1>Reports</h1><p class="sub">Every figure drills down to its transactions.</p></div><div class="actions"><button class="btn btn-secondary">Export Excel</button><button class="btn btn-secondary">Export PDF</button></div></div>
+<div class="cols-3-1" style="align-items:start"><div class="card"><h3>Report catalogue</h3><ul class="list" style="margin-block-start:8px"><li><b>Profit and loss</b></li><li><a class="link" href="#">Balance sheet</a></li><li><a class="link" href="#">Cash flow</a></li><li><a class="link" href="#">Trial balance</a></li><li><a class="link" href="#">General ledger</a></li><li><a class="link" href="#">Receivables ageing</a></li><li><a class="link" href="#">Payables ageing</a></li><li><a class="link" href="#">VAT summary</a></li></ul></div>
+<div style="display:grid;gap:16px"><div class="toolbar"><div class="field"><label for="f">From</label><input id="f" class="input" type="date" value="2026-11-01"></div><div class="field"><label for="t">To</label><input id="t" class="input" type="date" value="2026-11-07"></div><div class="field"><label for="b">Branch</label><select id="b" class="select"><option>All branches</option></select></div><div class="field"><label for="c">Compare with</label><select id="c" class="select"><option>Previous period</option><option>None</option></select></div></div>
+<div class="table-wrap"><table class="table"><caption>Profit and loss · 1 to 7 Nov 2026</caption><thead><tr><th>Account</th><th class="num-col">This period</th><th class="num-col">Previous</th></tr></thead><tbody>
+<tr><td><b>Income</b></td><td></td><td></td></tr><tr><td>&nbsp;&nbsp;4000 Sales</td><td class="num-col money"><a class="link" href="#">₦2,150,000.00</a></td><td class="num-col money">₦1,980,000.00</td></tr>
+<tr><td><b>Cost of goods sold</b></td><td class="num-col money">₦860,000.00</td><td class="num-col money">₦790,000.00</td></tr><tr><td><b>Expenses</b></td><td class="num-col money">₦348,500.00</td><td class="num-col money">₦340,100.00</td></tr></tbody>
+<tfoot><tr><td>Net profit</td><td class="num-col money">₦941,500.00</td><td class="num-col money">₦849,900.00</td></tr></tfoot></table></div></div></div>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>

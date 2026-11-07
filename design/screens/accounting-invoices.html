@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoices · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="accounting">
+<main id="content">
+<nav class="tabs" aria-label="Accounting sections"><a class="tab" href="accounting-invoices.html" aria-current="page">Invoices</a><a class="tab" href="accounting-bills.html">Bills</a><a class="tab" href="accounting-payments.html">Payments</a><a class="tab" href="accounting-quick-sale.html">Quick sale</a><a class="tab" href="accounting-requisitions.html">Requisitions</a><a class="tab" href="accounting-waybills.html">Waybills</a><a class="tab" href="accounting-bank-rec.html">Banking</a><a class="tab" href="accounting-journals.html">Journals</a><a class="tab" href="accounting-coa.html">Chart of accounts</a><a class="tab" href="accounting-periods.html">Periods</a><a class="tab" href="accounting-reports.html">Reports</a></nav><div class="page-head"><div><h1>Sales invoices</h1><p class="sub">Invoices you have issued.</p></div><div class="actions"><a class="btn btn-primary" href="accounting-invoice-new.html">New invoice</a></div></div><div class="toolbar"><div class="field grow"><label for="q">Search</label><input id="q" class="input" placeholder="Invoice number or customer"></div><div class="field"><label for="s">Status</label><select id="s" class="select"><option>All</option><option>Draft</option><option>Submitted</option><option>Partially paid</option><option>Paid</option><option>Overdue</option></select></div><div class="field"><label for="f">From</label><input id="f" class="input" type="date"></div><div class="field"><label for="to">To</label><input id="to" class="input" type="date"></div></div><div class="table-wrap"><table class="table"><caption class="visually-hidden">Sales invoices</caption><thead><tr><th>Number</th><th>Customer</th><th>Due</th><th>Status</th><th class="num-col">Amount</th></tr></thead><tbody><tr><td><a class="link" href="accounting-invoice-view.html">INV-00131</a></td><td>Kano Grain Co.</td><td>—</td><td><span class="badge badge-neutral">Draft</span></td><td class="num-col money">₦2,310,000.00</td></tr><tr><td><a class="link" href="accounting-invoice-view.html">INV-00130</a></td><td>Noor Pharmacy</td><td>30 Oct 2026</td><td><span class="badge badge-danger">Overdue</span></td><td class="num-col money">₦96,250.00</td></tr><tr><td><a class="link" href="accounting-invoice-view.html">INV-00129</a></td><td>Zainab Textiles</td><td>14 Nov 2026</td><td><span class="badge badge-warning">Partially paid</span></td><td class="num-col money">₦480,500.00</td></tr><tr><td><a class="link" href="accounting-invoice-view.html">INV-00128</a></td><td>Al-Amin Stores</td><td>21 Nov 2026</td><td><span class="badge badge-success">Paid</span></td><td class="num-col money">₦1,250,000.00</td></tr></tbody></table></div><div class="muted small" style="display:flex;justify-content:space-between"><span>Showing 4 of 131</span><span><button class="btn btn-sm btn-ghost" disabled>Previous</button> <button class="btn btn-sm btn-ghost">Next</button></span></div>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>

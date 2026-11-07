@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="dashboard">
+<main id="content">
+
+<div class="page-head"><div><h1>Support</h1><p class="sub">We reply within 1 working day.</p></div><div class="actions"><button class="btn btn-primary" id="nt">New ticket</button></div></div>
+<div class="table-wrap"><table class="table"><caption class="visually-hidden">Support tickets</caption><thead><tr><th>Ticket</th><th>Subject</th><th>Status</th><th>Updated</th></tr></thead><tbody>
+<tr><td>TCK-0231</td><td>Bank statement import fails on one row</td><td><span class="badge badge-info">In progress</span></td><td>Today</td></tr>
+<tr><td>TCK-0214</td><td>How do I add a second branch?</td><td><span class="badge badge-success">Resolved</span></td><td>3 Nov 2026</td></tr></tbody></table></div>
+<dialog class="modal" id="m" aria-labelledby="mt"><form method="dialog"><div class="modal-head"><h3 id="mt">New support ticket</h3></div><div class="modal-body" style="display:grid;gap:16px"><div class="field"><label for="s">Subject</label><input id="s" class="input"></div><div class="field"><label for="d">What happened?</label><textarea id="d" class="textarea"></textarea></div><div class="field"><label for="f">Screenshot (optional)</label><input id="f" class="input" type="file" accept="image/*,.pdf"></div></div><div class="modal-foot"><button class="btn btn-ghost" value="x">Cancel</button><button class="btn btn-primary" value="ok">Send</button></div></form></dialog>
+
+</main>
+<script src="../assets/shell.js"></script>
+<script>
+document.getElementById('nt').onclick=()=>document.getElementById('m').showModal()
+</script>
+</body>
+</html>

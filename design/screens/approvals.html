@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approvals · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="approvals">
+<main id="content">
+
+<div class="page-head"><div><h1>Approvals</h1><p class="sub">Items waiting for you, with who asked and how long ago.</p></div></div>
+<div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">Waiting for me (3)</button><button class="tab" role="tab" aria-selected="false">Approved</button><button class="tab" role="tab" aria-selected="false">Rejected</button></div>
+<div class="table-wrap"><table class="table"><caption class="visually-hidden">Pending approvals</caption>
+<thead><tr><th>Type</th><th>Description</th><th>Requested by</th><th>Age</th><th class="num-col">Amount</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+<tr><td>Payroll run</td><td>October 2026, all staff (14)</td><td>Bashir Musa</td><td>2 days</td><td class="num-col money">₦4,812,300.00</td><td><button class="btn btn-sm btn-primary" data-open="m1">Review</button></td></tr>
+<tr><td>Requisition</td><td>Generator fuel</td><td>Sani Garba</td><td>5 hours</td><td class="num-col money">₦85,000.00</td><td><button class="btn btn-sm btn-primary" data-open="m1">Review</button></td></tr>
+<tr><td>Journal</td><td>Reclass of freight cost</td><td>Bashir Musa</td><td>1 day</td><td class="num-col money">₦210,000.00</td><td><button class="btn btn-sm btn-secondary" disabled aria-describedby="sod">You created this</button></td></tr>
+</tbody></table></div>
+<p class="muted small" id="sod">Separation of duties: the person who prepares an item cannot approve it.</p>
+<dialog class="modal" id="m1" aria-labelledby="t1"><div class="modal-head"><h3 id="t1">Requisition · Generator fuel</h3></div>
+<div class="modal-body"><dl class="kv"><dt>Requested by</dt><dd>Sani Garba</dd><dt>Amount</dt><dd class="money">₦85,000.00</dd><dt>Purpose</dt><dd>Diesel for the shop generator, 2 weeks</dd></dl>
+<div class="field" style="margin-block-start:16px"><label for="c">Comment (required to reject)</label><textarea id="c" class="textarea"></textarea></div></div>
+<div class="modal-foot"><button class="btn btn-ghost" data-close>Close</button><button class="btn btn-danger" data-close>Reject</button><button class="btn btn-primary" data-close>Approve</button></div></dialog>
+
+</main>
+<script src="../assets/shell.js"></script>
+<script>
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.open).showModal());document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+</script>
+</body>
+</html>

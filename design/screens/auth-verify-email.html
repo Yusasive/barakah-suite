@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verify your email · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body >
+<div class="auth"><aside class="auth-side pattern"><div class="logo"><span data-logo></span><span>Barakah <span>Suite</span></span></div><div><blockquote>Run your business. Build <b>financial credibility.</b> Access ethical finance.</blockquote><ul class="auth-points"><li><i data-icon="receipt"></i>Books that balance, automatically</li><li><i data-icon="moon"></i>Zakah and ethical finance built in</li><li><i data-icon="shield-check"></i>Your data, kept separate and safe</li></ul></div><small>© 2026 MTECH Noble Hub International Ltd.</small></aside><main class="auth-main"><div class="auth-card">
+<div><h1>Check your email</h1><p class="sub">We sent a verification link to <b>amina@alamin.ng</b>. Open it to continue. The link works once.</p></div>
+<div class="alert alert-info" role="status">You cannot use Barakah Suite until your email is verified.</div>
+<a class="btn btn-primary" href="onboarding.html">I have verified my email</a>
+<button class="btn btn-ghost" type="button" id="resend">Resend email</button>
+<p class="auth-foot" id="msg" role="status"></p>
+<p class="auth-foot">Wrong address? <a href="auth-signup.html">Start again</a></p>
+</div></main></div>
+<script>
+document.getElementById('resend').onclick=()=>{document.getElementById('msg').textContent='Sent again. It may take a minute to arrive.'}
+</script>
+</body>
+</html>

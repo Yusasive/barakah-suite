@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up your business · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body >
+<div class="wizard-top"><div><span data-logo></span><span>Barakah <span style="font-weight:400;opacity:.7">Suite</span></span></div><a class="link small" href="auth-login.html">Log out</a></div><main class="wizard">
+<div class="page-head"><div><h1>Set up Al-Amin Stores</h1><p class="sub">Three short steps. You can change everything later in Settings.</p></div></div>
+<ol class="stepper" aria-label="Setup progress" id="stepper"><li class="current">1. Business details</li><li>2. Your accounts</li><li>3. First customer and item</li></ol>
+<form class="card" id="s1" style="display:grid;gap:16px">
+  <h2>Tell us about the business</h2>
+  <div class="form-grid">
+    <div class="field"><label for="cat">Category</label><select id="cat" class="select"><option>Retail and wholesale</option><option>Services</option><option>Manufacturing</option><option>Foundation or charity</option></select></div>
+    <div class="field"><label for="cur">Currency</label><select id="cur" class="select"><option>Nigerian Naira (NGN)</option></select><span class="hint">Other currencies arrive on higher plans later.</span></div>
+    <div class="field full"><label for="addr">Address</label><input id="addr" class="input" value="12 Zaria Road, Kano"></div>
+    <div class="field"><label for="st">State</label><select id="st" class="select"><option>Kano</option><option>Lagos</option><option>Abuja (FCT)</option></select></div>
+    <div class="field"><label for="fy">Financial year starts</label><select id="fy" class="select"><option>1 January</option><option>1 April</option><option>1 July</option></select></div>
+  </div>
+  <div class="actions"><button class="btn btn-primary" type="button" data-go="2">Continue</button></div>
+</form>
+<div class="card" id="s2" hidden style="display:none;gap:16px">
+  <h2>We have prepared your books</h2>
+  <p class="muted">Everything below was created automatically. You can rename or add to it.</p>
+  <ul class="list">
+    <li><span><b>Chart of accounts</b><br><span class="muted small">Assets, liabilities, equity, income and expenses, with a consistent code pattern</span></span><span class="badge badge-success">Ready</span></li>
+    <li><span><b>Islamic accounts</b><br><span class="muted small">Zakah Payable, Waqf Fund, Sadaqah Fund, Qard Hasan Fund, Purification and more</span></span><span class="badge badge-success">Ready</span></li>
+    <li><span><b>Fiscal year and periods</b><br><span class="muted small">Jan to Dec 2026, monthly periods open</span></span><span class="badge badge-success">Ready</span></li>
+    <li><span><b>Roles</b><br><span class="muted small">Owner, Admin, Accountant, HR, Payroll, Store, Sales, Read-only</span></span><span class="badge badge-success">Ready</span></li>
+    <li><span><b>Document numbering</b><br><span class="muted small">INV-00001 and similar, with no gaps</span></span><span class="badge badge-success">Ready</span></li>
+    <li><span><b>Stock policy</b><br><span class="muted small">Block sales that would take stock below zero</span></span><span class="badge badge-success">Ready</span></li>
+  </ul>
+  <div class="actions"><button class="btn btn-ghost" type="button" data-go="1">Back</button><button class="btn btn-primary" type="button" data-go="3">Continue</button></div>
+</div>
+<form class="card" id="s3" hidden style="display:none;gap:16px" onsubmit="event.preventDefault();location.href='accounting-invoice-new.html'">
+  <h2>Add one customer and one item</h2>
+  <p class="muted">That is all you need to issue your first invoice.</p>
+  <div class="form-grid">
+    <div class="field"><label for="cn">Customer name</label><input id="cn" class="input" value="Zainab Textiles"></div>
+    <div class="field"><label for="ce">Customer email</label><input id="ce" class="input" type="email" value="zainab@textiles.ng"></div>
+    <div class="field"><label for="in">Item or service</label><input id="in" class="input" value="Ankara fabric (6 yards)"></div>
+    <div class="field"><label for="ip">Price</label><div class="input-group"><span class="affix">₦</span><input id="ip" class="input num" value="18,500.00" style="text-align:end"></div></div>
+  </div>
+  <div class="actions"><button class="btn btn-ghost" type="button" data-go="2">Back</button><button class="btn btn-primary" type="submit">Create my first invoice</button><a class="btn btn-ghost" href="dashboard.html">Skip for now</a></div>
+</form>
+</main>
+<script>
+
+const steps = [...document.querySelectorAll('#stepper li')];
+const panels = {1: document.getElementById('s1'), 2: document.getElementById('s2'), 3: document.getElementById('s3')};
+function go(n){ for (const [k,p] of Object.entries(panels)) { const on = +k===n; p.hidden=!on; p.style.display = on ? 'grid' : 'none'; }
+  steps.forEach((s,i)=>{ s.className = i+1<n ? 'done' : i+1===n ? 'current' : ''; }); window.scrollTo(0,0); }
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+go(1);
+
+</script>
+</body>
+</html>

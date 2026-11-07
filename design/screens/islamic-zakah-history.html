@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zakah history · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="zakah">
+<main id="content">
+<nav class="tabs" aria-label="Sections"><a class="tab" href="islamic-zakah.html">Assessment</a><a class="tab" href="islamic-zakah-history.html" aria-current="page">History</a></nav><div class="page-head"><div><h1>Zakah history</h1><p class="sub">Finalised assessments keep a full snapshot of their inputs.</p></div><div class="actions"></div></div>
+<div class="alert alert-success" id="ok" role="status" hidden>Assessment finalised. Record a payment when you pay.</div><div class="table-wrap"><table class="table"><caption class="visually-hidden">Assessments</caption><thead><tr><th>Year</th><th>Method</th><th class="num-col">Net wealth</th><th class="num-col">Zakah due</th><th class="num-col">Paid</th><th>Status</th><th></th></tr></thead><tbody><tr><td>1448 AH (Hijri)</td><td>Silver · 2.5%</td><td class="num-col money">₦10,736,050.00</td><td class="num-col money">₦268,401.25</td><td class="num-col money">₦0.00</td><td><span class="badge badge-warning">Finalised</span></td><td><button class="btn btn-sm btn-primary" id="pay">Record payment</button></td></tr><tr><td>1447 AH</td><td>Silver · 2.5%</td><td class="num-col money">₦8,950,000.00</td><td class="num-col money">₦223,750.00</td><td class="num-col money">₦223,750.00</td><td><span class="badge badge-success">Paid</span></td><td></td></tr></tbody></table></div><dialog class="modal" id="m" aria-labelledby="mt"><form method="dialog"><div class="modal-head"><h3 id="mt">Record zakah payment</h3></div><div class="modal-body" style="display:grid;gap:16px"><div class="field"><label for="a">Amount</label><div class="input-group"><span class="affix">₦</span><input id="a" class="input num" style="text-align:end" value="268,401.25"></div></div><div class="field"><label for="b">Paid to</label><select id="b" class="select"><option>Kano Zakah and Sadaqah Foundation</option><option>Beneficiary list…</option></select></div><div class="field"><label for="d">Date</label><input id="d" class="input" type="date" value="2026-11-07"></div><p class="muted small">Posts: debit Zakah payable, credit Bank.</p></div><div class="modal-foot"><button class="btn btn-ghost" value="x">Cancel</button><button class="btn btn-primary" value="ok">Save payment</button></div></form></dialog>
+</main>
+<script src="../assets/shell.js"></script>
+<script>
+if(location.search.includes('finalised'))document.getElementById('ok').hidden=false;document.getElementById('pay').onclick=()=>document.getElementById('m').showModal()
+</script>
+</body>
+</html>

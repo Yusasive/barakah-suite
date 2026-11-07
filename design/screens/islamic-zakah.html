@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zakah assessment · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="zakah">
+<main id="content">
+<nav class="tabs" aria-label="Sections"><a class="tab" href="islamic-zakah.html" aria-current="page">Assessment</a><a class="tab" href="islamic-zakah-history.html">History</a></nav><section class="hero-card pattern" aria-labelledby="hi"><div class="hero-split"><div><span class="eyebrow">Zakah · Draft assessment</span><h1 id="hi">Zakah assessment</h1><p>Calculated from your books at 7 Nov 2026 (27 Jumada al-Awwal 1448 AH). Choose your method below and the figures update straight away.</p></div><div class="hero-aside"><span class="lbl">Zakah due</span><span class="amt money" id="due">₦0.00</span></div></div><div class="actions"><button class="btn btn-light" id="fin"><i data-icon="check-check" class="ico-sm"></i>Finalise assessment</button><button class="btn btn-ghost" style="color:#fff">Save draft</button></div></section><div class="stats"><div class="card stat lift"><div class="top"><span class="label">Net zakatable wealth</span><span class="chip "><i data-icon="wallet"></i></span></div><div class="value money" id="nw">₦10,736,050.00</div><span class="delta flat">From your ledger</span></div><div class="card stat lift"><div class="top"><span class="label">Nisab threshold</span><span class="chip gold"><i data-icon="scale"></i></span></div><div class="value money" id="nis">₦892,500.00</div><span class="delta flat" id="nisd">595 g silver</span></div><div class="card stat lift"><div class="top"><span class="label">Rate</span><span class="chip blue"><i data-icon="calculator"></i></span></div><div class="value num" id="rate">2.5%</div><span class="delta flat" id="rated">Hijri year</span></div><div class="card stat lift"><div class="top"><span class="label">Hawl completes</span><span class="chip "><i data-icon="hourglass"></i></span></div><div class="value num">30 days</div><span class="delta flat">7 Dec 2026</span></div></div>
+<div class="alert alert-info" role="note">This is a calculation aid based on the method you choose. Consult a qualified scholar for personal rulings.</div>
+<div class="cols-3-1" style="align-items:start">
+<div style="display:grid;gap:20px">
+<div class="card" style="display:grid;gap:16px"><h2>Method</h2><div class="form-grid">
+<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="small" style="font-weight:500">Nisab basis</legend><label class="check"><input type="radio" name="nb" value="silver" checked> Silver (595 g) <span class="muted small">lower, favours the recipient</span></label><label class="check"><input type="radio" name="nb" value="gold"> Gold (85 g)</label></fieldset>
+<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="small" style="font-weight:500">Year basis</legend><label class="check"><input type="radio" name="yb" value="hijri" checked> Hijri year (354 days) · 2.5%</label><label class="check"><input type="radio" name="yb" value="greg"> Gregorian year (365 days) · 2.5775%</label></fieldset></div>
+<div class="field" style="max-inline-size:320px"><label for="px">Price per gram, <span id="metal">silver</span></label><div class="input-group"><span class="affix">₦</span><input id="px" class="input num" style="text-align:end" value="1500"></div><span class="hint" id="pxh">Platform value (updated 1 Nov 2026). Changing it is recorded on this assessment.</span></div></div>
+<div class="card"><h2>Zakatable wealth, from your ledger</h2>
+<table class="table" style="margin-block-start:12px"><tbody>
+<tr><td>Cash and bank</td><td class="num-col money">₦6,960,300.00</td></tr>
+<tr><td>Receivables expected to be collected<br><span class="muted small">₦3,261,750.00 total, none excluded as bad debt</span></td><td class="num-col money">₦3,261,750.00</td></tr>
+<tr><td>Trade inventory, at cost</td><td class="num-col money">₦2,418,000.00</td></tr>
+<tr><td>Less: payables due within the year</td><td class="num-col money neg">−₦1,904,000.00</td></tr>
+<tr><td class="muted">Fixed assets (not zakatable, excluded)</td><td class="num-col muted money">₦8,085,000.00</td></tr></tbody>
+<tfoot><tr><td>Net zakatable wealth</td><td class="num-col money" id="nw">₦10,736,050.00</td></tr></tfoot></table></div></div>
+<aside style="display:grid;gap:20px;align-content:start"><div id="msg" class="alert alert-info" role="status" aria-live="polite"></div>
+<div class="card"><h3>Hawl</h3><ul class="timeline" style="margin-block-start:12px"><li>Wealth first reached nisab<br><span class="muted small">7 Dec 2025 · <span class="hijri">16 Jumada al-Thani 1447 AH</span></span></li><li class="pending">Hawl completes<br><span class="muted small">7 Dec 2026 · <span class="hijri">27 Jumada al-Thani 1448 AH</span></span></li></ul><p class="muted small" style="margin-block-start:8px">If your wealth fell below nisab during the year, we will ask you whether the hawl restarted. We never decide that silently. You can shift the Hijri date by one day to match local moon sighting.</p></div></aside></div>
+<dialog class="modal" id="m" aria-labelledby="mt"><div class="modal-head"><h3 id="mt">Finalise this assessment?</h3></div><div class="modal-body"><p>The figures and every input are locked as a snapshot. You can then record payments against it.</p></div><div class="modal-foot"><button class="btn btn-ghost" id="no">Keep editing</button><a class="btn btn-primary" href="islamic-zakah-history.html?finalised">Finalise</a></div></dialog>
+</main>
+<script src="../assets/shell.js"></script>
+<script>
+const fmt=n=>'₦'+n.toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});const NW=10736050;const $=i=>document.getElementById(i);const val=n=>document.querySelector('input[name='+n+']:checked').value;
+const defaults={silver:1500,gold:140000};let touched=false;
+function calc(){const nb=val('nb'),yb=val('yb');const g=nb==='silver'?595:85;const px=parseFloat($('px').value)||0;const nisab=g*px;const rate=yb==='hijri'?0.025:0.025775;
+$('metal').textContent=nb;$('nis').textContent=fmt(nisab);$('nisd').lastChild.textContent=g+' g of '+nb;$('rate').textContent=(rate*100).toFixed(rate===0.025?1:4)+'%';$('rated').lastChild.textContent=(yb==='hijri'?'Hijri':'Gregorian')+' year';
+const due=NW>=nisab?Math.round(NW*rate*100)/100:0;$('due').textContent=fmt(due);
+$('msg').className='alert '+(due?'alert-success':'alert-warning');$('msg').textContent=due?'Net wealth is above nisab, so zakah is due.':'Net wealth is below the nisab for '+nb+', so no zakah is due this year.';
+$('pxh').textContent=(touched&&px!==defaults[nb])?'You changed the platform value. This override is recorded on the assessment.':'Platform value (updated 1 Nov 2026). Changing it is recorded on this assessment.'}
+document.querySelectorAll('input[name=nb]').forEach(r=>r.onchange=()=>{$('px').value=defaults[r.value];touched=false;calc()});
+document.querySelectorAll('input[name=yb]').forEach(r=>r.onchange=calc);$('px').oninput=()=>{touched=true;calc()};
+$('fin').onclick=()=>$('m').showModal();$('no').onclick=()=>$('m').close();calc();
+</script>
+</body>
+</html>

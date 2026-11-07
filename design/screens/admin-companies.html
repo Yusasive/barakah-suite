@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companies · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="admin" data-active="companies">
+<main id="content">
+<div class="page-head"><div><h1>Companies</h1><p class="sub">Search by name, email or plan. Results are paged.</p></div><div class="actions"></div></div><div class="toolbar"><div class="field grow"><label for="q">Search companies</label><input id="q" class="input" type="search" placeholder="Type at least 2 letters"></div><div class="field"><label for="s">Status</label><select id="s" class="select"><option>All</option><option>Trialing</option><option>Active</option><option>Expired</option><option>Suspended</option></select></div><div class="field"><label for="p">Plan</label><select id="p" class="select"><option>All plans</option></select></div></div><div class="table-wrap"><table class="table"><caption class="visually-hidden">Companies</caption><thead><tr><th>Company</th><th>Plan</th><th>Status</th><th>KYC</th><th>Joined</th></tr></thead><tbody><tr><td><a class="link" href="admin-company-detail.html">Al-Amin Stores</a></td><td>Growth Standard</td><td><span class="badge badge-warning">Trialing</span></td><td><span class="badge badge-neutral">Not submitted</span></td><td>1 Nov 2026</td></tr><tr><td>Noor Pharmacy</td><td>Starter Premium</td><td><span class="badge badge-success">Active</span></td><td><span class="badge badge-success">Verified</span></td><td>12 Sep 2026</td></tr><tr><td>Dala Traders</td><td>Starter Basic</td><td><span class="badge badge-danger">Expired</span></td><td><span class="badge badge-neutral">Not submitted</span></td><td>3 Aug 2026</td></tr><tr><td>Bichi Foods</td><td>Growth Basic</td><td><span class="badge badge-danger">Suspended</span></td><td><span class="badge badge-success">Verified</span></td><td>20 Jun 2026</td></tr></tbody></table></div><div class="muted small" style="display:flex;justify-content:space-between"><span>Showing 4 of 368</span><span><button class="btn btn-sm btn-ghost" disabled>Previous</button> <button class="btn btn-sm btn-ghost">Next</button></span></div>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identity verification · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="funding">
+<main id="content">
+<nav class="tabs" aria-label="Sections"><a class="tab" href="funding-readiness.html">Readiness</a><a class="tab" href="funding-applications.html">Applications</a><a class="tab" href="funding-investments.html">Investments</a><a class="tab" href="kyc-submit.html" aria-current="page">Identity (KYC)</a></nav><div class="page-head"><div><h1>Identity verification (KYC)</h1><p class="sub">Status: <span class="badge badge-neutral">Not submitted</span></p></div><div class="actions"></div></div><form class="card" style="display:grid;gap:16px" onsubmit="event.preventDefault()"><div class="form-grid"><div class="field"><label for="rc">RC / registration number</label><input id="rc" class="input" type="text" value="RC-1234567" ></div><div class="field"><label for="tin">Tax ID (TIN)</label><input id="tin" class="input" type="text" value="12345678-0001" ></div><div class="field"><label for="bvn">Director BVN</label><input id="bvn" class="input" type="text" value=""  inputmode="numeric" maxlength="11" autocomplete="off"></div><div class="field"><label for="d1">Certificate of incorporation</label><input id="d1" class="input" type="file" accept=".pdf,image/*"></div><div class="field"><label for="d2">Utility bill (not older than 3 months)</label><input id="d2" class="input" type="file" accept=".pdf,image/*"></div><div class="field"><label for="d3">Director ID</label><input id="d3" class="input" type="file" accept=".pdf,image/*"></div></div><div class="actions"><button class="btn btn-primary">Submit for review</button></div></form><p class="muted small">Sensitive numbers are encrypted. If a submission is rejected you will see the reason and can resubmit.</p>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>

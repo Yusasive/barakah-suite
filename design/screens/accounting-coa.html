@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chart of accounts · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="accounting">
+<main id="content">
+<nav class="tabs" aria-label="Accounting sections"><a class="tab" href="accounting-invoices.html">Invoices</a><a class="tab" href="accounting-bills.html">Bills</a><a class="tab" href="accounting-payments.html">Payments</a><a class="tab" href="accounting-quick-sale.html">Quick sale</a><a class="tab" href="accounting-requisitions.html">Requisitions</a><a class="tab" href="accounting-waybills.html">Waybills</a><a class="tab" href="accounting-bank-rec.html">Banking</a><a class="tab" href="accounting-journals.html">Journals</a><a class="tab" href="accounting-coa.html" aria-current="page">Chart of accounts</a><a class="tab" href="accounting-periods.html">Periods</a><a class="tab" href="accounting-reports.html">Reports</a></nav><div class="page-head"><div><h1>Chart of accounts</h1><p class="sub">Codes follow one pattern: 1xxx assets, 2xxx liabilities, 3xxx equity, 4xxx income, 5xxx expenses.</p></div><div class="actions"><button class="btn btn-secondary">Import CSV</button><button class="btn btn-secondary">Export</button><button class="btn btn-primary">Add account</button></div></div><div class="toolbar"><div class="field grow"><label for="q">Search accounts</label><input id="q" class="input" placeholder="Code or name"></div><div class="field"><label for="t">Type</label><select id="t" class="select"><option>All types</option><option>Asset</option><option>Liability</option><option>Equity</option><option>Income</option><option>Expense</option></select></div></div><div class="table-wrap"><table class="table"><caption class="visually-hidden">Accounts</caption><thead><tr><th>Code</th><th>Name</th><th>Type</th><th class="num-col">Balance</th><th></th></tr></thead><tbody><tr><td>1000</td><td><b>Assets</b></td><td>Header</td><td class="num-col money"></td><td></td></tr><tr><td>1100</td><td>Cash on hand</td><td>Cash</td><td class="num-col money">₦120,000.00</td><td></td></tr><tr><td>1110</td><td>GTBank current</td><td>Bank</td><td class="num-col money">₦6,840,300.00</td><td></td></tr><tr><td>1200</td><td>Accounts receivable</td><td>Receivable</td><td class="num-col money">₦3,261,750.00</td><td></td></tr><tr><td>1400</td><td>Inventory</td><td>Current asset</td><td class="num-col money">₦2,418,000.00</td><td></td></tr><tr><td>2000</td><td><b>Liabilities</b></td><td>Header</td><td class="num-col money"></td><td></td></tr><tr><td>2100</td><td>Accounts payable</td><td>Payable</td><td class="num-col money">₦1,904,000.00</td><td></td></tr><tr><td>2500</td><td>Zakah payable</td><td>Liability · system</td><td class="num-col money">₦0.00</td><td><span class="badge badge-info">System</span></td></tr><tr><td>3300</td><td>Restricted fund balances</td><td>Equity · system</td><td class="num-col money">₦540,000.00</td><td><span class="badge badge-info">System</span></td></tr><tr><td>4000</td><td>Sales</td><td>Income</td><td class="num-col money">₦8,900,000.00</td><td></td></tr><tr><td>5000</td><td>Cost of goods sold</td><td>Expense</td><td class="num-col money">₦3,610,000.00</td><td></td></tr></tbody></table></div><p class="muted small">System accounts (zakah, waqf, sadaqah, qard hasan, purification) cannot be deleted. An account with postings can be deactivated, never deleted.</p>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank reconciliation · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="accounting">
+<main id="content">
+<nav class="tabs" aria-label="Accounting sections"><a class="tab" href="accounting-invoices.html">Invoices</a><a class="tab" href="accounting-bills.html">Bills</a><a class="tab" href="accounting-payments.html">Payments</a><a class="tab" href="accounting-quick-sale.html">Quick sale</a><a class="tab" href="accounting-requisitions.html">Requisitions</a><a class="tab" href="accounting-waybills.html">Waybills</a><a class="tab" href="accounting-bank-rec.html" aria-current="page">Banking</a><a class="tab" href="accounting-journals.html">Journals</a><a class="tab" href="accounting-coa.html">Chart of accounts</a><a class="tab" href="accounting-periods.html">Periods</a><a class="tab" href="accounting-reports.html">Reports</a></nav><div class="page-head"><div><h1>Bank reconciliation</h1><p class="sub">GTBank current ••••4821 · November 2026</p></div><div class="actions"><button class="btn btn-secondary">Import statement (CSV)</button><button class="btn btn-primary" disabled>Finish reconciliation</button></div></div>
+<div class="stats"><div class="card stat"><div class="label">Statement balance</div><div class="value money">₦6,912,800.00</div></div><div class="card stat"><div class="label">Ledger balance</div><div class="value money">₦6,840,300.00</div></div><div class="card stat"><div class="label">Difference</div><div class="value money" style="color:var(--danger-text)">₦72,500.00</div><div class="delta down">2 items unmatched</div></div></div>
+<div class="cols-2"><div class="card"><h2>Bank statement lines</h2><ul class="list" style="margin-block-start:12px"><li><span>Transfer from Zainab Textiles<br><span class="muted small">5 Nov · ₦300,000.00</span></span><span class="badge badge-success">Matched</span></li><li><span>POS settlement<br><span class="muted small">6 Nov · ₦72,500.00</span></span><button class="btn btn-sm btn-secondary">Match…</button></li><li><span>Bank charges<br><span class="muted small">6 Nov · −₦1,200.00</span></span><button class="btn btn-sm btn-secondary">Create entry</button></li></ul></div>
+<div class="card"><h2>Suggested match</h2><p class="muted small" style="margin-block:8px">Same amount, 1 day apart. You confirm every match.</p><div class="invite-box"><b>POS settlement ₦72,500.00</b><span>Matches receipt RCT-00211 · Noor Pharmacy · 5 Nov</span></div><div class="actions" style="margin-block-start:12px"><button class="btn btn-primary btn-sm">Confirm match</button><button class="btn btn-ghost btn-sm">Not a match</button></div></div></div>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>

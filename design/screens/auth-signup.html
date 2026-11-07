@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create your account · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body >
+<div class="auth"><aside class="auth-side pattern"><div class="logo"><span data-logo></span><span>Barakah <span>Suite</span></span></div><div><blockquote>Run your business. Build <b>financial credibility.</b> Access ethical finance.</blockquote><ul class="auth-points"><li><i data-icon="receipt"></i>Books that balance, automatically</li><li><i data-icon="moon"></i>Zakah and ethical finance built in</li><li><i data-icon="shield-check"></i>Your data, kept separate and safe</li></ul></div><small>© 2026 MTECH Noble Hub International Ltd.</small></aside><main class="auth-main"><div class="auth-card">
+<div><h1>Start your 14-day free trial</h1><p class="sub">No card needed. Set up your business in about 15 minutes.</p></div>
+<div class="plan-banner"><span>Selected plan: <b>Growth Standard</b></span><a class="link" href="#">Change</a></div>
+<form onsubmit="event.preventDefault();location.href='auth-verify-email.html'">
+  <div class="field"><label for="biz">Business name</label><input id="biz" class="input" autocomplete="organization" required></div>
+  <div class="form-grid">
+    <div class="field"><label for="name">Your name</label><input id="name" class="input" autocomplete="name" required></div>
+    <div class="field"><label for="phone">Phone</label><input id="phone" class="input" type="tel" inputmode="tel" placeholder="+234 …" required></div>
+  </div>
+  <div class="field"><label for="email">Work email</label><input id="email" class="input" type="email" autocomplete="email" required></div>
+  <div class="field"><label for="password">Password</label><input id="password" class="input" type="password" autocomplete="new-password" aria-describedby="rules" required><ul class="rules-list" aria-live="polite">
+<li data-rule="len">At least 10 characters</li><li data-rule="common">Not a common password</li><li data-rule="mix">Letters and numbers</li></ul></div>
+  <div class="field"><label for="ref">Referral code <span class="muted">(optional)</span></label><input id="ref" class="input" placeholder="e.g. AGT-2041"></div>
+  <label class="check"><input type="checkbox" required> I agree to the Terms and the Privacy Notice</label>
+  <button class="btn btn-primary" type="submit">Create account</button>
+</form>
+<p class="auth-foot">Already have an account? <a href="auth-login.html">Log in</a></p>
+</div></main></div>
+<script>
+
+const pw = document.getElementById('password');
+if (pw) {
+  const rules = {
+    len: v => v.length >= 10,
+    common: v => v.length > 0 && !['password123','1234567890','qwertyuiop'].includes(v.toLowerCase()),
+    mix: v => /[a-zA-Z]/.test(v) && /\d/.test(v),
+  };
+  const update = () => { for (const [k, fn] of Object.entries(rules)) document.querySelector('[data-rule="'+k+'"]').classList.toggle('ok', fn(pw.value)); };
+  pw.addEventListener('input', update); update();
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock entry · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="inventory">
+<main id="content">
+<nav class="tabs" aria-label="Sections"><a class="tab" href="inventory-items.html">Items</a><a class="tab" href="inventory-stock-entry.html" aria-current="page">Stock entries</a><a class="tab" href="inventory-valuation.html">Valuation</a></nav><div class="page-head"><div><h1>Stock entry</h1><p class="sub">Receipt, issue, transfer or adjustment.</p></div><div class="actions"></div></div>
+<div class="alert alert-danger" role="alert"><b>Not enough stock.</b> Ankara fabric (6 yards) has 3 units in Main Warehouse but 5 were requested. Reduce the quantity, receive more stock first, or ask the owner to change the stock policy.</div><form class="card" style="display:grid;gap:16px" onsubmit="event.preventDefault()"><div class="form-grid"><div class="field"><label for="t">Type</label><select id="t" class="select"><option>Issue</option><option>Receipt</option><option>Transfer</option><option>Adjustment</option></select></div><div class="field"><label for="w">Warehouse</label><select id="w" class="select"><option>Main Warehouse</option></select></div><div class="field"><label for="i">Item</label><select id="i" class="select"><option>Ankara fabric (6 yards)</option></select></div><div class="field"><label for="q">Quantity</label><input id="q" class="input" type="number" value="5"  aria-invalid="true" aria-describedby="qe"></div><div class="field full"><span id="qe" class="error-msg">Only 3 available</span></div></div><div class="actions"><button class="btn btn-primary">Post entry</button><a class="btn btn-ghost" href="inventory-items.html">Cancel</a></div></form>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Al-Amin Stores · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="admin" data-active="companies">
+<main id="content">
+
+<div class="crumbs"><a href="admin-companies.html">Companies</a> / Al-Amin Stores</div>
+<div class="page-head"><div><h1>Al-Amin Stores <span class="badge badge-warning">Trialing</span></h1><p class="sub">Growth Standard · 4 users · joined 1 Nov 2026 · agent AGT-2041</p></div>
+<div class="actions"><button class="btn btn-secondary" data-open="m-ext">Extend trial</button><button class="btn btn-secondary" data-open="m-plan">Change plan</button><button class="btn btn-danger" data-open="m-sus">Suspend</button></div></div>
+<div class="alert alert-success" id="ok" role="status" hidden></div>
+<div class="cols-3-1" style="align-items:start"><div style="display:grid;gap:20px"><div class="card"><h2>Summary</h2><dl class="kv" style="margin-block-start:12px"><dt>Owner</dt><dd>Amina Yusuf · amina@alamin.ng</dd><dt>Trial ends</dt><dd id="trial">16 Nov 2026</dd><dt>KYC</dt><dd><span class="badge badge-neutral">Not submitted</span></dd><dt>Payments</dt><dd class="money">₦268,750.00 · 1 payment</dd></dl></div>
+<div class="card"><h2>Admin activity on this company</h2><ol class="timeline" id="log" style="margin-block-start:12px"><li>Viewed by Hauwa Bello (Platform Admin)<br><span class="muted small">Today, 12:30</span></li></ol></div></div>
+<aside class="card"><h3>Support access</h3><p class="muted small" style="margin-block:8px">Viewing company data beyond this summary needs a time-limited grant. Each view is logged.</p><button class="btn btn-secondary btn-sm">Request access grant</button></aside></div>
+<dialog class="modal" id="m-ext" aria-labelledby="t1"><form method="dialog" data-act="Trial extended by 7 days"><div class="modal-head"><h3 id="t1">Extend trial</h3></div><div class="modal-body" style="display:grid;gap:16px"><div class="field"><label for="d">Extra days</label><input id="d" class="input" type="number" value="7"></div><div class="field"><label for="r1">Reason (required)</label><textarea id="r1" class="textarea" required></textarea><span class="hint">Saved to the audit log with your name.</span></div></div><div class="modal-foot"><button class="btn btn-ghost" value="x" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Extend trial</button></div></form></dialog>
+<dialog class="modal" id="m-plan" aria-labelledby="t2"><form method="dialog" data-act="Plan changed to Growth Premium"><div class="modal-head"><h3 id="t2">Change plan</h3></div><div class="modal-body" style="display:grid;gap:16px"><div class="field"><label for="pl">New plan</label><select id="pl" class="select"><option>Growth Premium</option><option>Starter Premium</option></select></div><div class="field"><label for="r2">Reason (required)</label><textarea id="r2" class="textarea" required></textarea></div></div><div class="modal-foot"><button class="btn btn-ghost" value="x" formnovalidate>Cancel</button><button class="btn btn-primary" value="ok">Change plan</button></div></form></dialog>
+<dialog class="modal" id="m-sus" aria-labelledby="t3"><form method="dialog" data-act="Company suspended"><div class="modal-head"><h3 id="t3">Suspend Al-Amin Stores?</h3></div><div class="modal-body" style="display:grid;gap:16px"><p>Users will not be able to sign in. Data is kept.</p><div class="field"><label for="r3">Reason (required)</label><textarea id="r3" class="textarea" required></textarea></div></div><div class="modal-foot"><button class="btn btn-ghost" value="x" formnovalidate>Cancel</button><button class="btn btn-danger" value="ok">Suspend</button></div></form></dialog>
+</main>
+<script src="../assets/shell.js"></script>
+<script>
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.open).showModal());
+document.querySelectorAll('dialog form').forEach(f=>f.addEventListener('submit',e=>{if(e.submitter&&e.submitter.value==='ok'){const t=f.dataset.act;const ok=document.getElementById('ok');ok.hidden=false;ok.textContent=t+'. Recorded in the audit log.';
+const li=document.createElement('li');li.innerHTML='<span></span><br><span class="muted small">Just now · reason recorded</span>';li.firstChild.textContent=t+' by Hauwa Bello';document.getElementById('log').prepend(li);if(t.startsWith('Trial'))document.getElementById('trial').textContent='23 Nov 2026'}}));
+</script>
+</body>
+</html>

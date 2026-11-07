@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Company settings · Barakah Suite</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<link rel="stylesheet" href="../assets/components.css">
+<link rel="stylesheet" href="../assets/app.css">
+<script src="../assets/icons.js"></script>
+</head>
+<body data-app="business" data-active="users">
+<main id="content">
+
+<div class="page-head"><div><h1>Company and branches</h1><p class="sub">Appears on invoices, payslips and reports.</p></div></div>
+<div class="tabs" role="tablist"><a class="tab" role="tab" aria-selected="false" href="settings-users.html">Users</a><a class="tab" role="tab" aria-selected="false" href="settings-roles.html">Roles</a><a class="tab" role="tab" aria-selected="true" href="settings-company.html">Company and branches</a></div>
+<form class="card" style="display:grid;gap:16px" onsubmit="event.preventDefault()"><h2>Business profile</h2><div class="form-grid">
+<div class="field"><label for="n">Business name</label><input id="n" class="input" value="Al-Amin Stores"></div><div class="field"><label for="t">Tax ID (TIN)</label><input id="t" class="input" value="12345678-0001"></div>
+<div class="field full"><label for="a">Address</label><input id="a" class="input" value="12 Zaria Road, Kano"></div>
+<div class="field full"><label for="note">Invoice note</label><textarea id="note" class="textarea">Payment within 14 days. Jazakallahu khayran.</textarea></div></div><div class="actions"><button class="btn btn-primary">Save changes</button></div></form>
+<div class="cols-2"><div class="card"><div class="card-head"><h2>Branches</h2><button class="btn btn-sm btn-secondary">Add branch</button></div><ul class="list"><li>Kano Main<span class="badge badge-neutral">Default</span></li><li>Kaduna<span class="muted small">3 users</span></li></ul></div>
+<div class="card"><div class="card-head"><h2>Bank accounts</h2><button class="btn btn-sm btn-secondary">Add account</button></div><ul class="list"><li><span>GTBank · ••••4821</span><span class="muted small">Current</span></li><li><span>Zenith · ••••7730</span><span class="muted small">Savings</span></li></ul></div></div>
+<div class="card" style="display:grid;gap:16px"><h2>Inventory policy</h2><fieldset style="border:0;padding:0;margin:0;display:grid;gap:4px"><legend class="small muted">When a sale would take stock below zero</legend>
+<label class="check"><input type="radio" name="neg" checked> Block the sale (recommended)</label><label class="check"><input type="radio" name="neg"> Warn, but allow</label><label class="check"><input type="radio" name="neg"> Allow negative stock</label></fieldset>
+<div class="alert alert-info">Changing this setting is recorded in the audit log.</div></div>
+</main>
+<script src="../assets/shell.js"></script>
+</body>
+</html>
