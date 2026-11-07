@@ -557,6 +557,7 @@ describe('several companies', () => {
         tenantId: second,
         ownerUserId: s.userId,
         businessName: 'Second Co',
+        planKey: 'growth-standard',
         email: s.email,
         today: clock.now(),
       }),

@@ -6,6 +6,7 @@ import { currentContext } from '../common/request-context.js';
 import { AccessService } from './access.service.js';
 import { EntitlementsService } from './entitlements.service.js';
 import {
+  ALLOW_READ_ONLY,
   AUTHENTICATED_ONLY,
   MODULE_KEY,
   PERMISSIONS_KEY,
@@ -16,6 +17,8 @@ import {
  * Evaluation order (TRD 7.5): the AuthGuard has already proved who you are. Then, in order:
  * a company is selected, it is active, your membership is active, the module is in the plan, you hold the permission.
  */
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 @Injectable()
 export class PermissionGuard implements CanActivate {
   constructor(
@@ -47,9 +50,25 @@ export class PermissionGuard implements CanActivate {
       throw new DomainError('TENANT_SUSPENDED', 403, 'This company is not active. Contact support');
 
     const module = this.reflector.getAllAndOverride<string | undefined>(MODULE_KEY, targets);
+    const plan = await this.entitlements.snapshot(rc.tenantId);
+    // A lapsed trial or subscription can view and export, but not create or change anything, until it pays (PRD BILL-009).
+    const method = ctx.switchToHttp().getRequest<{ method: string }>().method;
+    if (
+      plan.readOnly &&
+      !SAFE_METHODS.has(method) &&
+      !this.reflector.getAllAndOverride<boolean>(ALLOW_READ_ONLY, targets)
+    ) {
+      throw new DomainError(
+        'SUBSCRIPTION_READ_ONLY',
+        402,
+        plan.state?.status === 'trialing'
+          ? 'Your trial has ended'
+          : 'Your subscription has lapsed. You can view and export your data. Renew to add or change records',
+      );
+    }
     if (module) {
-      const modules = await this.entitlements.modulesFor(rc.tenantId);
-      if (modules !== 'all' && !modules.has(module)) {
+      const modules = plan.modules;
+      if (!modules.has(module)) {
         throw new DomainError(
           'MODULE_NOT_IN_PLAN',
           402,

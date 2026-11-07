@@ -7,6 +7,7 @@ import { type Env, ENV } from '../config/env.js';
 import { AuditService } from '../audit/audit.service.js';
 import { checkPasswordPolicy, hashPassword, verifyPassword } from '../auth/password.js';
 import { randomToken, sha256Hex } from '../auth/crypto.js';
+import { EntitlementsService } from '../access/entitlements.service.js';
 import { MailService } from '../notifications/email.service.js';
 import { EventsService } from '../workflow/events.service.js';
 import { DbService, type Tx } from '../db/db.service.js';
@@ -33,6 +34,7 @@ export class OrgService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(MailService) private readonly mail: MailService,
     @Inject(EventsService) private readonly events: EventsService,
+    @Inject(EntitlementsService) private readonly entitlements: EntitlementsService,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(Logger) private readonly log: Logger,
     @Inject(ENV) private readonly env: Env,
@@ -390,6 +392,7 @@ export class OrgService {
       await this.lockOwners(tx); // same lock order as updateMember
       const m = await this.loadMember(tx, membershipId);
       if (m.status === status) return;
+      if (status === 'active') await this.entitlements.assertCanAddUser(tx);
       if (status === 'deactivated') {
         if (m.id === a.membershipId)
           throw fail('CANNOT_DEACTIVATE_SELF', 409, 'You cannot deactivate yourself');
@@ -455,6 +458,7 @@ export class OrgService {
           409,
           'This person is a deactivated member. Reactivate them instead',
         );
+      await this.entitlements.assertCanAddUser(tx);
       const branches = await this.validBranches(tx, input.branchIds);
       await tx.query(
         `UPDATE invitations SET revoked_at=$2 WHERE lower(email)=lower($1) AND accepted_at IS NULL AND revoked_at IS NULL`,
@@ -586,6 +590,7 @@ export class OrgService {
           [inv.id, now],
         );
         if (!won.rowCount) throw bad();
+        await this.entitlements.assertCanAddUser(tx, { excludeInvitationId: inv.id });
         if (passwordHash) {
           await tx.query(
             `INSERT INTO users (id, email, password_hash, name, email_verified_at) VALUES ($1,$2,$3,$4,$5)`,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type DefaultRoleKey, defaultRolePermissions } from '@barakah/contracts';
+import { DomainError } from '../../common/domain-error.js';
 import type { Tx } from '../../db/db.service.js';
 import {
   DEFAULT_CHART,
@@ -15,10 +16,11 @@ export interface ProvisionInput {
   businessName: string;
   email: string;
   phone?: string;
-  planKey?: string;
+  planKey: string;
   referralCode?: string;
   fiscalYearStartMonth?: number;
   trialDays?: number;
+  graceDays?: number;
   today: Date;
 }
 
@@ -81,7 +83,7 @@ export class ProvisioningService {
       [
         t,
         i.businessName,
-        i.planKey ?? null,
+        i.planKey,
         trialEnds.toISOString(),
         i.fiscalYearStartMonth ?? 1,
         i.phone ?? null,
@@ -154,6 +156,17 @@ export class ProvisioningService {
       );
     }
     await tx.query(`INSERT INTO tenant_settings (tenant_id) VALUES ($1)`, [t]);
+
+    // The trial: a subscription on the chosen plan, free until the trial ends (PRD BILL-004).
+    const version = await tx.query(
+      `SELECT pv.id FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id WHERE p.key = $1 AND p.is_active AND pv.is_current`,
+      [i.planKey],
+    );
+    if (!version.rows[0]) throw new DomainError('UNKNOWN_PLAN', 422, 'That plan does not exist');
+    await tx.query(
+      `INSERT INTO subscriptions (id, tenant_id, plan_version_id, status, trial_ends_at, grace_days) VALUES ($1,$2,$3,'trialing',$4,$5)`,
+      [randomUUID(), t, version.rows[0].id, trialEnds.toISOString(), i.graceDays ?? 7],
+    );
     await tx.query(
       `INSERT INTO branches (id, tenant_id, code, name, is_default) VALUES ($1,$2,'MAIN','Main branch',true)`,
       [randomUUID(), t],

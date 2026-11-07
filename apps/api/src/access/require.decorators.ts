@@ -5,6 +5,7 @@ export const PERMISSIONS_KEY = 'requiredPermissions';
 export const MODULE_KEY = 'requiredModule';
 export const AUTHENTICATED_ONLY = 'authenticatedOnly';
 export const TENANT_MEMBER = 'tenantMember';
+export const ALLOW_READ_ONLY = 'allowReadOnly';
 
 /** Declares the permission(s) a route needs, all of them. Written module:resource:action. */
 export const RequirePermission = (...permissions: string[]) =>
@@ -24,3 +25,9 @@ export type { Action };
  * permissions, and the service applies the per-record rules.
  */
 export const TenantMember = () => SetMetadata(TENANT_MEMBER, true);
+
+/**
+ * Routes that must keep working when the subscription has lapsed and the company is read-only: paying, reading billing,
+ * marking notifications read. Everything else that changes data is refused until the company pays (PRD BILL-009).
+ */
+export const AllowWhenReadOnly = () => SetMetadata(ALLOW_READ_ONLY, true);

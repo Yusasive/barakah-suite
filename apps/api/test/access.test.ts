@@ -69,7 +69,17 @@ beforeAll(async () => {
     .overrideProvider(EmailSender)
     .useValue(mail)
     .overrideProvider(EntitlementsService)
-    .useValue({ modulesFor: async () => entitlements.modules })
+    .useValue({
+      modulesFor: async () => entitlements.modules,
+      snapshot: async () => ({
+        planKey: 'test',
+        modules: entitlements.modules === 'all' ? { has: () => true } : entitlements.modules,
+        features: {},
+        userLimit: null,
+        state: 'active',
+        readOnly: false,
+      }),
+    })
     .compile();
   app = mod.createNestApplication();
   await app.init();

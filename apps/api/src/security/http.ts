@@ -67,7 +67,15 @@ export function configureApp(app: INestApplication, env: Env): void {
   });
   // The body is read here, before Nest's own parser, so a too-large or malformed body is answered with a proper problem
   // response (Nest would otherwise turn the parser's error into a generic one and lose which it was).
-  express.use(json({ limit: '1mb' }));
+  // The exact bytes are kept: a webhook's signature is computed over them, and re-encoding the parsed body would not match.
+  express.use(
+    json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    }),
+  );
   express.use(
     (err: { status?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {
       if (err?.type !== 'entity.too.large' && err?.type !== 'entity.parse.failed') return next(err);

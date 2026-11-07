@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const schema = z.object({
+const base = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -11,6 +11,13 @@ const schema = z.object({
   JOBS_ENABLED: z.enum(['true', 'false']).default('false'),
   /** Where request counters live. Without it the limiter is off (development only). */
   REDIS_URL: z.string().url().optional(),
+  /** The payment provider. 'fake' is for development and tests only and is refused in production. */
+  PAYMENT_PROVIDER: z.enum(['paystack', 'fake']).default('fake'),
+  PAYSTACK_SECRET_KEY: z.string().min(8).optional(),
+  PAYSTACK_BASE_URL: z.string().url().default('https://api.paystack.co'),
+  DEFAULT_TRIAL_PLAN: z.string().default('growth-standard'),
+  TRIAL_DAYS: z.coerce.number().int().min(0).max(90).default(14),
+  DEFAULT_GRACE_DAYS: z.coerce.number().int().min(0).max(60).default(7),
   RATE_LIMIT_ENABLED: z.enum(['true', 'false']).default('true'),
   /** Multiplies every limit. Below 1 is stricter (tests), above 1 more relaxed. */
   RATE_LIMIT_SCALE: z.coerce.number().positive().default(1),
@@ -26,6 +33,21 @@ const schema = z.object({
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
   /** Where the web app lives. Used for e-mail links and as the only allowed browser origin for cookie endpoints. */
   APP_BASE_URL: z.string().url().default('http://localhost:3001'),
+});
+
+const schema = base.superRefine((v, ctx) => {
+  if (v.NODE_ENV === 'production' && v.PAYMENT_PROVIDER === 'fake')
+    ctx.addIssue({
+      code: 'custom',
+      path: ['PAYMENT_PROVIDER'],
+      message: 'the fake payment provider is not allowed in production',
+    });
+  if (v.PAYMENT_PROVIDER === 'paystack' && !v.PAYSTACK_SECRET_KEY)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['PAYSTACK_SECRET_KEY'],
+      message: 'required when PAYMENT_PROVIDER=paystack',
+    });
 });
 
 export type Env = z.infer<typeof schema>;

@@ -26,6 +26,7 @@ export class NotificationHandlers {
     if (e.type.startsWith('workflow.')) return this.onWorkflow(tx, e);
     if (e.type === 'org.member.role_changed') return this.onRoleChanged(tx, e);
     if (e.type === 'org.invitation.accepted') return this.onInvitationAccepted(tx, e);
+    if (e.type.startsWith('billing.')) return this.onBilling(tx, e);
     // Unknown types are consumed and ignored, so the queue never grows with events nobody listens to.
   }
 
@@ -115,6 +116,51 @@ export class NotificationHandlers {
       link: '/profile',
       sourceEventId: e.id,
     });
+  }
+
+  /** Subscription news goes to the people who manage billing. It is always e-mailed: a lapse should never be missed. */
+  private async onBilling(tx: Tx, e: QueuedEvent): Promise<void> {
+    const p = e.payload;
+    let title: string;
+    let body: string;
+    if (e.type === 'billing.payment_succeeded') {
+      title = `Payment received: ${p.planName}`;
+      body = `Invoice ${p.number} (${formatNaira(p.total)}) is paid.${p.periodEnd ? ` Your plan runs until ${String(p.periodEnd).slice(0, 10)}.` : ''}`;
+    } else if (e.type === 'billing.status_changed') {
+      if (p.to === 'past_due') {
+        title = 'Your subscription payment is overdue';
+        body = `The company is view-only until payment is made.${p.graceEndsAt ? ` Pay by ${String(p.graceEndsAt).slice(0, 10)} to avoid expiry.` : ''}`;
+      } else if (p.to === 'expired') {
+        title = 'Your subscription has expired';
+        body = 'The company is view-only. Choose a plan to start again; nothing has been deleted.';
+      } else if (p.to === 'cancelled') {
+        title = 'Your subscription has ended';
+        body = 'As you asked, the subscription ended. Choose a plan any time to come back.';
+      } else return;
+    } else if (e.type === 'billing.reminder') {
+      const [when, n] = String(p.kind).split('_');
+      const days = Number(n);
+      const what = p.trial ? 'free trial' : 'subscription';
+      title =
+        when === 'before'
+          ? `Your ${what} ends in ${days} day${days === 1 ? '' : 's'}`
+          : `Your ${what} ended ${days} day${days === 1 ? '' : 's'} ago`;
+      body =
+        when === 'before'
+          ? 'Choose a plan to keep working without interruption.'
+          : 'The company is view-only until a plan is paid for.';
+    } else return;
+    for (const m of await membersWithPermission(tx, 'billing:subscription:approve')) {
+      await this.notify.create(tx, e.tenantId, {
+        userId: m.userId,
+        email: m.email,
+        category: 'billing',
+        title,
+        body,
+        link: '/billing',
+        sourceEventId: e.id,
+      });
+    }
   }
 
   private async onInvitationAccepted(tx: Tx, e: QueuedEvent): Promise<void> {

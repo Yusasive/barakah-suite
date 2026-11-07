@@ -13,6 +13,7 @@ import { RequireJsonMiddleware } from './security/http.js';
 import { ProblemFilter } from './common/problem.js';
 import { ConfigModule } from './config/config.module.js';
 import { LedgerModule } from './core/ledger/ledger.module.js';
+import { BillingModule } from './billing/billing.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { OrgModule } from './org/org.module.js';
 import { WorkflowModule } from './workflow/workflow.module.js';
@@ -31,6 +32,7 @@ import { HealthController } from './health/health.controller.js';
     OrgModule,
     WorkflowModule,
     NotificationsModule,
+    BillingModule,
   ],
   controllers: [HealthController],
   providers: [

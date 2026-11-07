@@ -11,7 +11,8 @@
     "migrate": "node --env-file=../../.env --import tsx src/db/migrate-cli.ts",
     "dev": "node --env-file=../../.env --import tsx --watch src/main.ts",
     "start": "node --env-file=../../.env --import tsx src/main.ts",
-    "worker": "node --env-file=../../.env --import tsx src/worker.ts"
+    "worker": "node --env-file=../../.env --import tsx src/worker.ts",
+    "seed:plans": "node --env-file=../../.env --import tsx src/billing/seed-cli.ts"
   },
   "dependencies": {
     "@barakah/contracts": "workspace:^",

@@ -143,6 +143,7 @@ describe('provisioning a company', () => {
           tenantId,
           ownerUserId: userId,
           businessName: 'Doomed',
+          planKey: 'growth-standard',
           email: 'd@example.ng',
           today: TODAY,
           fiscalYearStartMonth: 13,
