@@ -8,17 +8,32 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "migrate": "node --env-file=../../.env --import tsx src/db/migrate-cli.ts"
+    "migrate": "node --env-file=../../.env --import tsx src/db/migrate-cli.ts",
+    "dev": "node --env-file=../../.env --import tsx --watch src/main.ts",
+    "start": "node --env-file=../../.env --import tsx src/main.ts"
   },
   "dependencies": {
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/platform-express": "^11",
     "pg": "8.16.3",
-    "uuid": "11.1.0"
+    "pino": "^10.4.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "uuid": "11.1.0",
+    "zod": "3.25.76"
   },
   "devDependencies": {
+    "@nestjs/testing": "^11",
+    "@swc/core": "^1.16.22",
+    "@types/express": "^5.0.6",
     "@types/node": "24.6.0",
     "@types/pg": "8.15.5",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
     "tsx": "4.20.6",
     "typescript": "5.9.3",
+    "unplugin-swc": "^2.0.0",
     "vitest": "3.2.4"
   }
 }

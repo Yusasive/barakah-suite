@@ -3,7 +3,14 @@
 Multi-tenant business and Islamic finance platform for Nigerian small and medium businesses.
 Client: MTECH Noble Hub International Ltd. See [docs/](docs/) for the PRD and TRD.
 
-                                                                                                               |
+## Project status
+
+| Milestone                      | Status                                                                                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1 Discovery and documentation | Accepted. See `docs/`                                                                                                                                                |
+| M2 UI/UX design                | Accepted. See `design/`                                                                                                                                              |
+| M3 Core platform               | In progress. Slice S1 done: API skeleton, health checks, tenant-scoped database access. Next: ledger core. See `docs/M3_Build_Plan.md`. Not usable by end users yet. |
+| M4 to M6                       | Not started                                                                                                                                                          |
 
 ## What you can run today
 
@@ -41,7 +48,8 @@ pnpm install
 cp .env.example .env               # first time only
 pnpm db:up                         # Postgres on :5440, Redis on :6390
 pnpm --filter @barakah/api migrate # apply database migrations
-pnpm test                          # unit tests and tenant-isolation tests
+pnpm test                          # unit, tenant-isolation and real-server smoke tests
+pnpm --filter @barakah/api dev     # run the API on http://localhost:3000 (try /health/ready)
 ```
 
 Other commands:

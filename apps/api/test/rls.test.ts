@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { appPool, asTenant, migratorPool, platformPool, resetTestDatabase } from './helpers.js';
+import { appPool, asTenant, migratorPool, platformPool } from './helpers.js';
 
 let app: pg.Pool, platform: pg.Pool, owner: pg.Pool;
 const A = randomUUID();
 const B = randomUUID();
 
 beforeAll(async () => {
-  await resetTestDatabase();
   app = appPool();
   platform = platformPool();
   owner = migratorPool();
