@@ -8,20 +8,11 @@ import {
   Injectable,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { DomainError } from './domain-error.js';
 import { currentContext } from './request-context.js';
 import { Logger } from '../logger/logger.js';
 
-/** A business-rule failure with a stable machine code (see TRD section 8.1 and Appendix B). */
-export class DomainError extends Error {
-  constructor(
-    readonly code: string,
-    readonly status: number,
-    message: string,
-    readonly errors?: Array<{ path: string; message: string; code: string }>,
-  ) {
-    super(message);
-  }
-}
+export { DomainError };
 
 const slug = (code: string) => code.toLowerCase().replace(/_/g, '-');
 

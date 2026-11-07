@@ -5,12 +5,12 @@ Client: MTECH Noble Hub International Ltd. See [docs/](docs/) for the PRD and TR
 
 ## Project status
 
-| Milestone                      | Status                                                                                                                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1 Discovery and documentation | Accepted. See `docs/`                                                                                                                                                |
-| M2 UI/UX design                | Accepted. See `design/`                                                                                                                                              |
-| M3 Core platform               | In progress. Slice S1 done: API skeleton, health checks, tenant-scoped database access. Next: ledger core. See `docs/M3_Build_Plan.md`. Not usable by end users yet. |
-| M4 to M6                       | Not started                                                                                                                                                          |
+| Milestone                      | Status                                                                                                                                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1 Discovery and documentation | Accepted. See `docs/`                                                                                                                                                                   |
+| M2 UI/UX design                | Accepted. See `design/`                                                                                                                                                                 |
+| M3 Core platform               | In progress. Done: S1 API skeleton, S2 ledger core (posting engine, immutable ledger, reversals). Next: identity and sign-up. See `docs/M3_Build_Plan.md`. Not usable by end users yet. |
+| M4 to M6                       | Not started                                                                                                                                                                             |
 
 ## What you can run today
 
