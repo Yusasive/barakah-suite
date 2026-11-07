@@ -6,7 +6,7 @@ import { PostingEngine } from '../src/core/ledger/posting.engine.js';
 import { trialBalance, verifyPeriodBalances } from '../src/core/ledger/ledger.queries.js';
 import { DbService } from '../src/db/db.service.js';
 import { loadEnv } from '../src/config/env.js';
-import { url } from './helpers.js';
+import { url, testEnv } from './helpers.js';
 import { sale, seedTenant, type Seed } from './ledger.helpers.js';
 
 let db: DbService;
@@ -14,9 +14,7 @@ const engine = new PostingEngine();
 let s: Seed;
 
 beforeAll(async () => {
-  db = new DbService(
-    loadEnv({ DATABASE_APP_URL: url('barakah_app', 'app_dev') } as NodeJS.ProcessEnv),
-  );
+  db = new DbService(loadEnv(testEnv()));
   s = await db.withoutTenant((tx) => seedTenant(tx, 'Engine tests'));
 });
 afterAll(async () => {

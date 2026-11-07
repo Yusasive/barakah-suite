@@ -13,9 +13,12 @@
     "start": "node --env-file=../../.env --import tsx src/main.ts"
   },
   "dependencies": {
+    "@barakah/contracts": "workspace:^",
     "@nestjs/common": "^11",
     "@nestjs/core": "^11",
     "@nestjs/platform-express": "^11",
+    "@node-rs/argon2": "^2.2.2",
+    "jose": "^6.2.15",
     "pg": "8.16.3",
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2.2",

@@ -2,16 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DbService } from '../src/db/db.service.js';
 import { loadEnv } from '../src/config/env.js';
-import { url } from './helpers.js';
+import { url, testEnv } from './helpers.js';
 
 let db: DbService;
 const A = randomUUID();
 const B = randomUUID();
 
 beforeAll(async () => {
-  db = new DbService(
-    loadEnv({ DATABASE_APP_URL: url('barakah_app', 'app_dev') } as NodeJS.ProcessEnv),
-  );
+  db = new DbService(loadEnv(testEnv()));
   for (const [id, name] of [
     [A, 'Tenant A'],
     [B, 'Tenant B'],

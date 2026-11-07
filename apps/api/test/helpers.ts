@@ -49,3 +49,15 @@ export async function asTenant<T>(
     c.release();
   }
 }
+
+/** A complete, valid environment for tests. Secrets here are for tests only. */
+export const testEnv = (over: Record<string, string> = {}): NodeJS.ProcessEnv =>
+  ({
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
+    DATABASE_APP_URL: url('barakah_app', 'app_dev'),
+    JWT_SECRET: 'test-secret-test-secret-test-secret-123',
+    TOTP_ENC_KEY: Buffer.alloc(32, 7).toString('base64'),
+    APP_BASE_URL: 'http://localhost:3001',
+    ...over,
+  }) as NodeJS.ProcessEnv;

@@ -5,6 +5,14 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_APP_URL: z.string().url(),
+  /** Signs access tokens. At least 32 characters. Rotate by deploying a new value (sessions refresh transparently). */
+  JWT_SECRET: z.string().min(32),
+  /** 32 bytes, base64. Encrypts two-factor secrets at rest. */
+  TOTP_ENC_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
+  /** Where the web app lives. Used for e-mail links and as the only allowed browser origin for cookie endpoints. */
+  APP_BASE_URL: z.string().url().default('http://localhost:3001'),
 });
 
 export type Env = z.infer<typeof schema>;

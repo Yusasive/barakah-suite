@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DbService } from '../src/db/db.service.js';
 import { loadEnv } from '../src/config/env.js';
-import { migratorPool, url } from './helpers.js';
+import { migratorPool, url, testEnv } from './helpers.js';
 import { seedTenant, type Seed } from './ledger.helpers.js';
 
 /** Raw SQL against the guard rails, bypassing the engine: proves the database refuses bad data on its own. */
@@ -55,9 +55,7 @@ const insertLine = (
   );
 
 beforeAll(async () => {
-  db = new DbService(
-    loadEnv({ DATABASE_APP_URL: url('barakah_app', 'app_dev') } as NodeJS.ProcessEnv),
-  );
+  db = new DbService(loadEnv(testEnv()));
   owner = migratorPool();
   s = await db.withoutTenant((tx) => seedTenant(tx, 'Guard rails A'));
   other = await db.withoutTenant((tx) => seedTenant(tx, 'Guard rails B'));

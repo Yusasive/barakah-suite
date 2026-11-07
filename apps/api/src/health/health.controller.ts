@@ -1,7 +1,9 @@
 import { Controller, Get, HttpCode, Inject } from '@nestjs/common';
 import { DbService } from '../db/db.service.js';
+import { Public } from '../common/public.decorator.js';
 import { DomainError } from '../common/problem.js';
 
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(@Inject(DbService) private readonly db: DbService) {}

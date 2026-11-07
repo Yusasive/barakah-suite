@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { url } from './helpers.js';
+import { testEnv } from './helpers.js';
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -20,12 +20,7 @@ describe('real entrypoint', () => {
     const port = await freePort();
     const child = spawn('node', ['--import', 'tsx', 'src/main.ts'], {
       cwd: new URL('..', import.meta.url),
-      env: {
-        ...process.env,
-        PORT: String(port),
-        LOG_LEVEL: 'silent',
-        DATABASE_APP_URL: url('barakah_app', 'app_dev'),
-      },
+      env: { ...process.env, ...testEnv(), PORT: String(port) },
       stdio: 'ignore',
     });
     try {
@@ -42,6 +37,29 @@ describe('real entrypoint', () => {
       expect(missing.status).toBe(404);
       expect(missing.headers.get('content-type')).toContain('application/problem+json');
       expect((await missing.json()).requestId).toBeTruthy();
+
+      // The whole sign-up path under the production runner: every injected dependency must resolve.
+      const email = `smoke${Date.now()}@example.ng`;
+      const reg = await fetch(`http://127.0.0.1:${port}/auth/register`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          businessName: 'Smoke Co',
+          ownerName: 'Smoke Test',
+          email,
+          phone: '+234 803 000 0000',
+          password: 'Harmattan-wind-2026',
+        }),
+      });
+      expect(reg.status).toBe(201);
+      const login = await fetch(`http://127.0.0.1:${port}/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password: 'Harmattan-wind-2026' }),
+      });
+      expect(login.status).toBe(403); // e-mail not confirmed yet
+      expect((await login.json()).code).toBe('EMAIL_NOT_VERIFIED');
+      expect((await fetch(`http://127.0.0.1:${port}/me`)).status).toBe(401);
     } finally {
       child.kill('SIGTERM');
     }

@@ -208,13 +208,20 @@ export class PostingEngine {
     const out = new Map<string, string>();
 
     const rows = await tx.query(
-      `SELECT 'code:' || a.code AS ref, a.id, a.is_active FROM accounts a WHERE a.tenant_id=$1 AND a.code = ANY($2)
+      `SELECT 'code:' || a.code AS ref, a.id, a.is_active, a.flags FROM accounts a WHERE a.tenant_id=$1 AND a.code = ANY($2)
        UNION ALL
-       SELECT 'key:' || m.key, a.id, a.is_active FROM account_mappings m JOIN accounts a ON a.tenant_id=m.tenant_id AND a.id=m.account_id
+       SELECT 'key:' || m.key, a.id, a.is_active, a.flags FROM account_mappings m JOIN accounts a ON a.tenant_id=m.tenant_id AND a.id=m.account_id
         WHERE m.tenant_id=$1 AND m.key = ANY($3)`,
       [tenantId, codes, keys],
     );
     for (const r of rows.rows) {
+      const label = String(r.ref).slice(r.ref.indexOf(':') + 1);
+      if (r.flags?.header)
+        throw fail(
+          'ACCOUNT_IS_HEADER',
+          422,
+          `Account ${label} is a heading. Post to one of its sub-accounts`,
+        );
       if (!r.is_active)
         throw fail(
           'ACCOUNT_INACTIVE',

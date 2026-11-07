@@ -7,10 +7,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProblemFilter, DomainError } from '../src/common/problem.js';
 import { ZodValidationPipe } from '../src/common/zod.pipe.js';
 import { AppModule } from '../src/app.module.js';
-import { url } from './helpers.js';
+import { testEnv, url } from './helpers.js';
+import { Public } from '../src/common/public.decorator.js';
 
 const body = z.object({ name: z.string().min(2), qty: z.number().int().positive() });
 
+@Public()
 @Controller('probe')
 class ProbeController {
   @Get('boom') boom() {
@@ -29,9 +31,7 @@ class ProbeController {
 class ProbeModule {}
 
 async function boot(dbUrl: string): Promise<INestApplication> {
-  process.env.NODE_ENV = 'test';
-  process.env.LOG_LEVEL = 'silent';
-  process.env.DATABASE_APP_URL = dbUrl;
+  Object.assign(process.env, testEnv({ DATABASE_APP_URL: dbUrl }));
   const mod = await Test.createTestingModule({ imports: [AppModule, ProbeModule] }).compile();
   const app = mod.createNestApplication();
   await app.init();
@@ -130,9 +130,7 @@ describe('configuration', () => {
     expect(() => loadEnv({ NODE_ENV: 'test', PORT: 'abc' } as NodeJS.ProcessEnv)).toThrow(
       /Invalid environment/,
     );
-    expect(loadEnv({ DATABASE_APP_URL: 'postgres://u:p@h:5/d' } as NodeJS.ProcessEnv).PORT).toBe(
-      3000,
-    );
+    expect(loadEnv(testEnv()).PORT).toBe(3000);
   });
 });
 

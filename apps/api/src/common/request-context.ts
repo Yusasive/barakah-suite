@@ -5,6 +5,8 @@ export interface RequestContext {
   actor: 'anonymous' | 'tenant_user' | 'platform_user' | 'system';
   userId?: string;
   tenantId?: string;
+  /** The login session (refresh token family) this request belongs to. */
+  sessionId?: string;
   branchScope: 'all' | string[];
 }
 
