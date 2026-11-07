@@ -4,6 +4,7 @@ import type { Action } from '@barakah/contracts';
 export const PERMISSIONS_KEY = 'requiredPermissions';
 export const MODULE_KEY = 'requiredModule';
 export const AUTHENTICATED_ONLY = 'authenticatedOnly';
+export const TENANT_MEMBER = 'tenantMember';
 
 /** Declares the permission(s) a route needs, all of them. Written module:resource:action. */
 export const RequirePermission = (...permissions: string[]) =>
@@ -16,3 +17,10 @@ export const RequireModule = (module: string) => SetMetadata(MODULE_KEY, module)
 export const AuthenticatedOnly = () => SetMetadata(AUTHENTICATED_ONLY, true);
 
 export type { Action };
+
+/**
+ * For routes any active member of the company may call, where the finer rules depend on the record itself
+ * (an approval inbox, a document's history). The guard still resolves the company, the membership and the person's
+ * permissions, and the service applies the per-record rules.
+ */
+export const TenantMember = () => SetMetadata(TENANT_MEMBER, true);

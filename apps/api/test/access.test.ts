@@ -13,6 +13,7 @@ import {
   PERMISSIONS_KEY,
   RequireModule,
   RequirePermission,
+  TENANT_MEMBER,
 } from '../src/access/require.decorators.js';
 import { AppModule } from '../src/app.module.js';
 import { EmailSender, MemoryEmailSender } from '../src/auth/email-sender.js';
@@ -323,11 +324,13 @@ describe('every route declares its access (deny by default, checked in the build
             ? 'public'
             : reflector.getAllAndOverride<boolean>(AUTHENTICATED_ONLY, targets)
               ? 'authenticated'
-              : perms.length
-                ? perms.every(isPermission)
-                  ? 'permission'
-                  : 'unknown-permission'
-                : 'UNDECLARED';
+              : reflector.getAllAndOverride<boolean>(TENANT_MEMBER, targets)
+                ? 'member'
+                : perms.length
+                  ? perms.every(isPermission)
+                    ? 'permission'
+                    : 'unknown-permission'
+                  : 'UNDECLARED';
           out.push({ controller: wrapper.metatype!.name, method: name, verdict });
         }
       }

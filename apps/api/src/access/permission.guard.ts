@@ -5,7 +5,12 @@ import { IS_PUBLIC } from '../common/public.decorator.js';
 import { currentContext } from '../common/request-context.js';
 import { AccessService } from './access.service.js';
 import { EntitlementsService } from './entitlements.service.js';
-import { AUTHENTICATED_ONLY, MODULE_KEY, PERMISSIONS_KEY } from './require.decorators.js';
+import {
+  AUTHENTICATED_ONLY,
+  MODULE_KEY,
+  PERMISSIONS_KEY,
+  TENANT_MEMBER,
+} from './require.decorators.js';
 
 /**
  * Evaluation order (TRD 7.5): the AuthGuard has already proved who you are. Then, in order:
@@ -25,7 +30,8 @@ export class PermissionGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_ONLY, targets)) return true;
 
     const required = this.reflector.getAllAndOverride<string[]>(PERMISSIONS_KEY, targets) ?? [];
-    if (required.length === 0) {
+    const memberOnly = this.reflector.getAllAndOverride<boolean>(TENANT_MEMBER, targets) === true;
+    if (required.length === 0 && !memberOnly) {
       // A route that declares nothing is a programming error. The route test also catches this before release.
       throw new DomainError('ROUTE_NOT_DECLARED', 500, 'This route has no declared permission');
     }
@@ -57,6 +63,7 @@ export class PermissionGuard implements CanActivate {
 
     Object.assign(rc, {
       roleKey: a.roleKey,
+      roleId: a.roleId,
       membershipId: a.membershipId,
       branchScope: a.branchScope,
       permissions: a.permissions,

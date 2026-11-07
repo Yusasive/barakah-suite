@@ -11,6 +11,7 @@ import { ProblemFilter } from './common/problem.js';
 import { ConfigModule } from './config/config.module.js';
 import { LedgerModule } from './core/ledger/ledger.module.js';
 import { OrgModule } from './org/org.module.js';
+import { WorkflowModule } from './workflow/workflow.module.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 
@@ -24,6 +25,7 @@ import { HealthController } from './health/health.controller.js';
     LedgerModule,
     AuthModule,
     OrgModule,
+    WorkflowModule,
   ],
   controllers: [HealthController],
   providers: [

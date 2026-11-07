@@ -12,6 +12,7 @@ export interface RequestContext {
   /** web (the browser app), api (everything else), or system (background jobs). */
   source?: 'web' | 'api' | 'system';
   roleKey?: string;
+  roleId?: string;
   membershipId?: string;
   permissions?: ReadonlySet<string>;
 }
