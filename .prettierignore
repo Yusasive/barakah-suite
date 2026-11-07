@@ -1,0 +1,6 @@
+docs
+private
+pnpm-lock.yaml
+dist
+.next
+design

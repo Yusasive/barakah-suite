@@ -1,0 +1,77 @@
+# Barakah Suite
+
+Multi-tenant business and Islamic finance platform for Nigerian small and medium businesses.
+Client: MTECH Noble Hub International Ltd. See [docs/](docs/) for the PRD and TRD.
+
+                                                                                                               |
+
+## What you can run today
+
+### 1. The design prototype (M2)
+
+Open `design/prototype.html` in a browser. It links to the four journeys and all 82 screens. It is plain HTML, so no install is needed.
+
+To serve it over HTTP, for example to open it on a phone on the same network:
+
+```bash
+cd design
+python3 -m http.server 8000
+# then open http://localhost:8000/prototype.html
+```
+
+The design system (tokens and components) is at `design/index.html`. All data on screen is sample data and nothing is saved.
+
+Design checks (need Google Chrome on macOS and Python 3):
+
+```bash
+python3 design/tools/check.py      # layout at 390px width and broken links
+python3 design/tools/a11y.py       # WCAG 2.1 A and AA scan of every screen
+python3 design/tools/contrast.py   # colour contrast ratios
+python3 design/tools/gen/build.py auth business_core accounting operations islamic admin states   # rebuild screens/
+```
+
+`design/screens/` is generated from `design/tools/gen/`. To change a screen, edit the generator and rebuild.
+
+### 2. The platform foundation (M3 start)
+
+Requirements: Node 24 (`nvm use`), pnpm 9, Docker.
+
+```bash
+pnpm install
+cp .env.example .env               # first time only
+pnpm db:up                         # Postgres on :5440, Redis on :6390
+pnpm --filter @barakah/api migrate # apply database migrations
+pnpm test                          # unit tests and tenant-isolation tests
+```
+
+Other commands:
+
+```bash
+pnpm typecheck     # TypeScript, all packages
+pnpm build         # build all packages
+pnpm format        # Prettier
+pnpm db:down       # stop the database and Redis
+```
+
+Ports 5440 and 6390 are used so they do not clash with other local projects. Change them in `infra/docker/compose.yml` and `.env` if needed.
+
+The tests create a separate `barakah_test` database, so they never touch your development data.
+
+## Layout
+
+```
+apps/api        API (database migrations and tests so far)
+packages/contracts   Shared types and the Money value object
+design/         M2 design system, prototype and design notes
+docs/           PRD, TRD, M1 sign-off pack, brand assets
+infra/          Docker (local) and Terraform (not started)
+private/        Internal commercial documents, git-ignored
+```
+
+The planned structure for the full application follows TRD section 4 (`apps/web`, `apps/admin`, `apps/site`, `packages/ui`, and others).
+
+## Rules CI enforces
+
+- Every table with a `tenant_id` has forced row-level security and a `tenant_isolation` policy (`apps/api/test/rls.test.ts`). A new table without them fails the build.
+- Money is integer minor units (`Money` in `@barakah/contracts`), never floating point.
+- Formatting, types and tests must pass before merge (`.github/workflows/ci.yml`).

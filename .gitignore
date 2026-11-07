@@ -1,0 +1,16 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+# Internal commercial documents, never committed to the client repository
+private/
+# Terraform
+.terraform
+*.tfstate*
+*.tfvars

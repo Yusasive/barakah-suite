@@ -1,0 +1,30 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: barakah_migrator
+          POSTGRES_PASSWORD: migrator_dev
+          POSTGRES_DB: barakah
+        ports: ['5440:5432']
+        options: >-
+          --health-cmd "pg_isready -U barakah_migrator -d barakah"
+          --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Create application roles (same script as local dev)
+        run: PGPASSWORD=migrator_dev psql -h localhost -p 5440 -U barakah_migrator -d barakah -f infra/docker/init/01-roles.sql
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
