@@ -5,6 +5,7 @@ import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
 import { type Env, ENV } from '../config/env.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { Logger } from '../logger/logger.js';
 import { ProvisioningService } from '../platform/provisioning/provisioning.service.js';
 import { decrypt, encrypt, randomToken, sha256Hex } from './crypto.js';
@@ -67,6 +68,7 @@ export class AuthService {
     @Inject(Clock) private readonly clock: Clock,
     @Inject(Logger) private readonly log: Logger,
     @Inject(ENV) private readonly env: Env,
+    @Inject(AuditService) private readonly audits: AuditService,
   ) {
     this.totpKey = Buffer.from(env.TOTP_ENC_KEY, 'base64');
   }
@@ -134,6 +136,18 @@ export class AuthService {
           verifyToken,
           addMs(now, VERIFY_HOURS * 3_600_000),
         );
+        await this.audits.record(tx, {
+          tenantId,
+          actorType: 'tenant_user',
+          actorId: userId,
+          actorRole: 'owner',
+          module: 'org',
+          action: 'create',
+          category: 'security',
+          entityType: 'tenant',
+          entityId: tenantId,
+          summary: `Company "${input.businessName}" created`,
+        });
       });
     } catch (e) {
       const c = (e as { constraint?: string }).constraint;
@@ -221,6 +235,15 @@ export class AuthService {
         `UPDATE users SET email_verified_at = COALESCE(email_verified_at, $2) WHERE id=$1`,
         [row.user_id, now],
       );
+      await this.audits.record(tx, {
+        tenantId: null,
+        actorType: 'tenant_user',
+        actorId: row.user_id,
+        module: 'auth',
+        action: 'email_verified',
+        category: 'security',
+        summary: 'E-mail address confirmed',
+      });
     });
   }
 
@@ -260,6 +283,16 @@ export class AuthService {
     const u = await this.findUser(email);
     if (!u) {
       await verifyPassword(DUMMY_HASH, password); // same work as a real check, so timing does not reveal the account
+      await this.audits.recordStandalone({
+        tenantId: null,
+        actorType: 'anonymous',
+        actorId: null,
+        module: 'auth',
+        action: 'login_failed',
+        category: 'security',
+        summary: 'Sign-in attempt with an unknown e-mail',
+        changes: { email },
+      });
       throw fail('INVALID_CREDENTIALS', 401, 'E-mail or password is not correct');
     }
     this.assertNotLocked(u);
@@ -280,7 +313,28 @@ export class AuthService {
         tx.query('UPDATE users SET failed_login_count=0, locked_until=NULL WHERE id=$1', [u.id]),
       );
     if (u.totp_enabled_at) return { mfaRequired: true, mfaToken: await this.tokens.signMfa(u.id) };
-    return this.startSession(u.id, meta);
+    const session = await this.startSession(u.id, meta);
+    await this.auditSignIn(u.id, session, 'password');
+    return session;
+  }
+
+  /** Records a successful sign-in in the company the session opens in. */
+  private auditSignIn(
+    userId: string,
+    s: LoggedIn,
+    method: 'password' | 'two-factor' | 'recovery-code',
+  ) {
+    return this.audits.recordStandalone({
+      tenantId: s.tenant?.id ?? null,
+      actorType: 'tenant_user',
+      actorId: userId,
+      actorRole: s.tenant?.role ?? null,
+      module: 'auth',
+      action: 'login',
+      category: 'security',
+      summary: 'Signed in',
+      changes: { method },
+    });
   }
 
   private assertNotLocked(u: UserRow) {
@@ -295,16 +349,36 @@ export class AuthService {
   }
 
   /** Counts a wrong password or code. The fifth failure locks the account for 15 minutes. Persists even though the caller then throws. */
-  private async recordFailure(userId: string) {
+  private async recordFailure(userId: string, via: 'password' | 'two-factor' = 'password') {
     const lockUntil = addMs(this.clock.now(), LOCK_MINUTES * 60_000).toISOString();
-    await this.db.forUser(userId, (tx) =>
-      tx.query(
+    await this.db.forUser(userId, async (tx) => {
+      const r = await tx.query(
         `UPDATE users SET failed_login_count = CASE WHEN failed_login_count + 1 >= $2 THEN 0 ELSE failed_login_count + 1 END,
                           locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN $3::timestamptz ELSE locked_until END
-          WHERE id=$1`,
+          WHERE id=$1 RETURNING locked_until`,
         [userId, MAX_FAILED, lockUntil],
-      ),
-    );
+      );
+      const locked = r.rows[0]?.locked_until && r.rows[0].locked_until >= new Date(lockUntil);
+      const base = {
+        tenantId: null,
+        actorType: 'tenant_user' as const,
+        actorId: userId,
+        module: 'auth',
+        category: 'security' as const,
+      };
+      await this.audits.record(tx, {
+        ...base,
+        action: 'login_failed',
+        summary: via === 'password' ? 'Wrong password' : 'Wrong two-factor code',
+        changes: { via },
+      });
+      if (locked)
+        await this.audits.record(tx, {
+          ...base,
+          action: 'account_locked',
+          summary: `Locked for ${LOCK_MINUTES} minutes after ${MAX_FAILED} failed attempts`,
+        });
+    });
   }
 
   // ------------------------------------------------------------ two-factor
@@ -326,10 +400,12 @@ export class AuthService {
       ? await this.useRecoveryCode(u, input.recoveryCode)
       : await this.checkTotp(u, input.code!);
     if (!ok) {
-      await this.recordFailure(u.id);
+      await this.recordFailure(u.id, 'two-factor');
       throw fail('INVALID_MFA_CODE', 401, 'That code is not correct or was already used');
     }
-    return this.startSession(u.id, meta);
+    const session = await this.startSession(u.id, meta);
+    await this.auditSignIn(u.id, session, input.recoveryCode ? 'recovery-code' : 'two-factor');
+    return session;
   }
 
   /** Accepts a code once: the accepted 30-second step is stored, so a captured code cannot be replayed. */
@@ -401,6 +477,15 @@ export class AuthService {
         plain.map((c) => sha256Hex(c)),
       ]),
     );
+    await this.audits.recordStandalone({
+      actorId: userId,
+      module: 'auth',
+      action: 'two_factor_enabled',
+      category: 'security',
+      entityType: 'user',
+      entityId: userId,
+      summary: 'Two-factor authentication turned on',
+    });
     return { recoveryCodes: plain.map((c) => `${c.slice(0, 4)}-${c.slice(4)}`) };
   }
 
@@ -420,6 +505,15 @@ export class AuthService {
         [userId],
       ),
     );
+    await this.audits.recordStandalone({
+      actorId: userId,
+      module: 'auth',
+      action: 'two_factor_disabled',
+      category: 'security',
+      entityType: 'user',
+      entityId: userId,
+      summary: 'Two-factor authentication turned off',
+    });
   }
 
   // ---------------------------------------------------------------- sessions
@@ -509,6 +603,15 @@ export class AuthService {
         throw fail('REFRESH_RACE', 409, 'Session was just renewed. Retry');
       await this.revokeFamily(row.user_id, row.family_id);
       this.log.warn({ userId: row.user_id }, 'refresh token reuse detected, session revoked');
+      await this.audits.recordStandalone({
+        tenantId: row.active_tenant_id ?? null,
+        actorType: 'tenant_user',
+        actorId: row.user_id,
+        module: 'auth',
+        action: 'session_revoked',
+        category: 'security',
+        summary: 'A used refresh token was presented again, so the whole session was ended',
+      });
       throw fail('TOKEN_REUSED', 401, 'Your session has ended. Please sign in again');
     }
     const won = await this.db.forUser(row.user_id, (tx) =>
@@ -548,11 +651,23 @@ export class AuthService {
   async logout(token: string | undefined): Promise<void> {
     if (!token) return;
     const found = await this.db.withoutTenant((tx) =>
-      tx.query(`SELECT user_id, family_id FROM refresh_tokens WHERE token_hash=$1`, [
-        sha256Hex(token),
-      ]),
+      tx.query(
+        `SELECT user_id, family_id, active_tenant_id FROM refresh_tokens WHERE token_hash=$1`,
+        [sha256Hex(token)],
+      ),
     );
-    if (found.rows[0]) await this.revokeFamily(found.rows[0].user_id, found.rows[0].family_id);
+    const row = found.rows[0];
+    if (!row) return;
+    await this.revokeFamily(row.user_id, row.family_id);
+    await this.audits.recordStandalone({
+      tenantId: row.active_tenant_id ?? null,
+      actorType: 'tenant_user',
+      actorId: row.user_id,
+      module: 'auth',
+      action: 'logout',
+      category: 'security',
+      summary: 'Signed out',
+    });
   }
 
   async listSessions(userId: string, currentSessionId: string) {
@@ -575,6 +690,15 @@ export class AuthService {
 
   async endSession(userId: string, familyId: string): Promise<void> {
     await this.revokeFamily(userId, familyId);
+    await this.audits.recordStandalone({
+      actorId: userId,
+      module: 'auth',
+      action: 'session_ended',
+      category: 'security',
+      entityType: 'session',
+      entityId: familyId,
+      summary: 'A signed-in session was ended',
+    });
   }
 
   /** Moves the session to another company the person belongs to, and returns a fresh access token for it. */
@@ -617,15 +741,24 @@ export class AuthService {
     const u = await this.findUser(email);
     if (!u || u.status !== 'active') return;
     const token = randomToken();
-    await this.db.forUser(u.id, (tx) =>
-      this.storeEmailToken(
+    await this.db.forUser(u.id, async (tx) => {
+      await this.storeEmailToken(
         tx,
         u.id,
         'reset_password',
         token,
         addMs(this.clock.now(), RESET_MINUTES * 60_000),
-      ),
-    );
+      );
+      await this.audits.record(tx, {
+        tenantId: null,
+        actorType: 'tenant_user',
+        actorId: u.id,
+        module: 'auth',
+        action: 'password_reset_requested',
+        category: 'security',
+        summary: 'A password reset link was requested',
+      });
+    });
     try {
       await this.mail.send({
         to: u.email,
@@ -686,6 +819,15 @@ export class AuthService {
         `UPDATE refresh_tokens SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL`,
         [row.user_id, now],
       ); // everyone is signed out
+      await this.audits.record(tx, {
+        tenantId: null,
+        actorType: 'tenant_user',
+        actorId: row.user_id,
+        module: 'auth',
+        action: 'password_changed',
+        category: 'security',
+        summary: 'Password changed through a reset link; all sessions ended',
+      });
     });
   }
 

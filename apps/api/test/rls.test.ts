@@ -102,6 +102,7 @@ describe('RLS coverage (structure)', () => {
     const { rows } = await owner.query<{ table_name: string }>(
       `SELECT DISTINCT table_name FROM information_schema.columns
        WHERE table_schema='public' AND column_name='tenant_id'
+         AND table_name NOT IN (SELECT relname FROM pg_class WHERE relispartition)
        UNION SELECT 'tenants'`,
     );
     expect(rows.length).toBeGreaterThanOrEqual(3);

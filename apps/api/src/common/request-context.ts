@@ -8,6 +8,9 @@ export interface RequestContext {
   /** The login session (refresh token family) this request belongs to. */
   sessionId?: string;
   branchScope: 'all' | string[];
+  ip?: string;
+  /** web (the browser app), api (everything else), or system (background jobs). */
+  source?: 'web' | 'api' | 'system';
   roleKey?: string;
   membershipId?: string;
   permissions?: ReadonlySet<string>;

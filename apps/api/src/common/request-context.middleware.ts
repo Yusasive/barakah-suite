@@ -10,6 +10,7 @@ export class RequestContextMiddleware implements NestMiddleware {
     const inbound = req.header('x-request-id');
     const requestId = inbound && /^[\w-]{8,64}$/.test(inbound) ? inbound : randomUUID();
     res.setHeader('x-request-id', requestId);
-    runWithContext({ requestId, actor: 'anonymous', branchScope: 'all' }, next);
+    const source = req.header('x-client') === 'web' ? 'web' : 'api';
+    runWithContext({ requestId, actor: 'anonymous', branchScope: 'all', ip: req.ip, source }, next);
   }
 }
