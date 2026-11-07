@@ -1,0 +1,190 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  acceptInvitationSchema,
+  branchSchema,
+  companyProfileSchema,
+  companySettingsSchema,
+  createRoleSchema,
+  inviteSchema,
+  updateBranchSchema,
+  updateMemberSchema,
+  updateRoleSchema,
+} from '@barakah/contracts';
+import type { z } from 'zod';
+import { RequirePermission } from '../access/require.decorators.js';
+import { Public } from '../common/public.decorator.js';
+import { ZodValidationPipe } from '../common/zod.pipe.js';
+import { OrgService } from './org.service.js';
+
+const uuid = new ParseUUIDPipe();
+
+@Controller('org')
+export class OrgController {
+  constructor(@Inject(OrgService) private readonly org: OrgService) {}
+
+  // ---- roles
+  @Get('permissions')
+  @RequirePermission('org:role:read')
+  permissions() {
+    return this.org.permissionCatalogue();
+  }
+
+  @Get('roles')
+  @RequirePermission('org:role:read')
+  roles() {
+    return this.org.listRoles();
+  }
+
+  @Get('roles/:id')
+  @RequirePermission('org:role:read')
+  role(@Param('id', uuid) id: string) {
+    return this.org.getRole(id);
+  }
+
+  @Post('roles')
+  @RequirePermission('org:role:create')
+  createRole(@Body(new ZodValidationPipe(createRoleSchema)) b: z.infer<typeof createRoleSchema>) {
+    return this.org.createRole(b);
+  }
+
+  @Patch('roles/:id')
+  @HttpCode(200)
+  @RequirePermission('org:role:edit')
+  updateRole(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(updateRoleSchema)) b: z.infer<typeof updateRoleSchema>,
+  ) {
+    return this.org.updateRole(id, b);
+  }
+
+  @Delete('roles/:id')
+  @HttpCode(204)
+  @RequirePermission('org:role:delete')
+  async deleteRole(@Param('id', uuid) id: string) {
+    await this.org.deleteRole(id);
+  }
+
+  // ---- members
+  @Get('users')
+  @RequirePermission('org:user:read')
+  members() {
+    return this.org.listMembers();
+  }
+
+  @Patch('users/:id')
+  @HttpCode(200)
+  @RequirePermission('org:user:edit')
+  updateMember(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(updateMemberSchema)) b: z.infer<typeof updateMemberSchema>,
+  ) {
+    return this.org.updateMember(id, b);
+  }
+
+  @Post('users/:id/deactivate')
+  @HttpCode(204)
+  @RequirePermission('org:user:edit')
+  async deactivate(@Param('id', uuid) id: string) {
+    await this.org.setMemberStatus(id, 'deactivated');
+  }
+
+  @Post('users/:id/reactivate')
+  @HttpCode(204)
+  @RequirePermission('org:user:edit')
+  async reactivate(@Param('id', uuid) id: string) {
+    await this.org.setMemberStatus(id, 'active');
+  }
+
+  // ---- invitations
+  @Get('invitations')
+  @RequirePermission('org:user:read')
+  invitations() {
+    return this.org.listInvitations();
+  }
+
+  @Post('invitations')
+  @RequirePermission('org:user:create')
+  invite(@Body(new ZodValidationPipe(inviteSchema)) b: z.infer<typeof inviteSchema>) {
+    return this.org.invite(b);
+  }
+
+  @Delete('invitations/:id')
+  @HttpCode(204)
+  @RequirePermission('org:user:edit')
+  async revoke(@Param('id', uuid) id: string) {
+    await this.org.revokeInvitation(id);
+  }
+
+  @Public()
+  @Post('invitations/accept')
+  accept(
+    @Body(new ZodValidationPipe(acceptInvitationSchema)) b: z.infer<typeof acceptInvitationSchema>,
+  ) {
+    return this.org.acceptInvitation(b);
+  }
+
+  // ---- branches
+  @Get('branches')
+  @RequirePermission('org:branch:read')
+  branches() {
+    return this.org.listBranches();
+  }
+
+  @Post('branches')
+  @RequirePermission('org:branch:create')
+  createBranch(@Body(new ZodValidationPipe(branchSchema)) b: z.infer<typeof branchSchema>) {
+    return this.org.createBranch(b);
+  }
+
+  @Patch('branches/:id')
+  @HttpCode(204)
+  @RequirePermission('org:branch:edit')
+  async updateBranch(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(updateBranchSchema)) b: z.infer<typeof updateBranchSchema>,
+  ) {
+    await this.org.updateBranch(id, b);
+  }
+
+  // ---- company profile and settings
+  @Get('profile')
+  @RequirePermission('org:settings:read')
+  profile() {
+    return this.org.getProfile();
+  }
+
+  @Patch('profile')
+  @HttpCode(204)
+  @RequirePermission('org:settings:edit')
+  async updateProfile(
+    @Body(new ZodValidationPipe(companyProfileSchema)) b: z.infer<typeof companyProfileSchema>,
+  ) {
+    await this.org.updateProfile(b);
+  }
+
+  @Get('settings')
+  @RequirePermission('org:settings:read')
+  settings() {
+    return this.org.getSettings();
+  }
+
+  @Patch('settings')
+  @HttpCode(204)
+  @RequirePermission('org:settings:edit')
+  async updateSettings(
+    @Body(new ZodValidationPipe(companySettingsSchema)) b: z.infer<typeof companySettingsSchema>,
+  ) {
+    await this.org.updateSettings(b);
+  }
+}

@@ -1,0 +1,786 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { expandPermissions, PERMISSION_CATALOGUE } from '@barakah/contracts';
+import { Clock } from '../common/clock.js';
+import { DomainError } from '../common/domain-error.js';
+import { type Env, ENV } from '../config/env.js';
+import { AuditService } from '../audit/audit.service.js';
+import { checkPasswordPolicy, hashPassword, verifyPassword } from '../auth/password.js';
+import { randomToken, sha256Hex } from '../auth/crypto.js';
+import { EmailSender } from '../auth/email-sender.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { Logger } from '../logger/logger.js';
+import { assertCanGrant, actor, slug } from './org.guards.js';
+
+const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
+const INVITE_DAYS = 7;
+const sorted = (a: Iterable<string>) => [...new Set(a)].sort();
+
+type Actor = ReturnType<typeof actor>;
+interface RoleRow {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  is_system: boolean;
+}
+
+@Injectable()
+export class OrgService {
+  constructor(
+    @Inject(DbService) private readonly db: DbService,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(EmailSender) private readonly mail: EmailSender,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(Logger) private readonly log: Logger,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  // =================================================================== roles
+
+  /** Grants stored for a role. The Owner's single wildcard stands for the whole catalogue. */
+  private async grantsOf(tx: Tx, roleId: string): Promise<string[]> {
+    return (
+      await tx.query(
+        `SELECT permission FROM role_permissions WHERE role_id=$1 ORDER BY permission`,
+        [roleId],
+      )
+    ).rows.map((r) => r.permission);
+  }
+
+  private async loadRole(tx: Tx, id: string, lock = false): Promise<RoleRow> {
+    const r = await tx.query<RoleRow>(
+      `SELECT id, key, name, description, is_system FROM roles WHERE id=$1 ${lock ? 'FOR UPDATE' : ''}`,
+      [id],
+    );
+    if (!r.rows[0]) throw fail('ROLE_NOT_FOUND', 404, 'Role not found');
+    return r.rows[0];
+  }
+
+  permissionCatalogue() {
+    return { permissions: PERMISSION_CATALOGUE };
+  }
+
+  async listRoles() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT r.id, r.key, r.name, r.description, r.is_system,
+                (SELECT count(*)::int FROM role_permissions rp WHERE rp.role_id = r.id) AS permission_count,
+                (SELECT count(*)::int FROM tenant_users tu WHERE tu.role_id = r.id) AS member_count
+           FROM roles r ORDER BY r.is_system DESC, r.name`,
+      );
+      return {
+        roles: r.rows.map((x) => ({
+          id: x.id,
+          key: x.key,
+          name: x.name,
+          description: x.description,
+          isSystem: x.is_system,
+          permissionCount: x.permission_count,
+          memberCount: x.member_count,
+        })),
+      };
+    });
+  }
+
+  async getRole(id: string) {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const role = await this.loadRole(tx, id);
+      return {
+        id: role.id,
+        key: role.key,
+        name: role.name,
+        description: role.description,
+        isSystem: role.is_system,
+        permissions: await this.grantsOf(tx, id),
+      };
+    });
+  }
+
+  async createRole(input: {
+    name: string;
+    description?: string;
+    permissions?: string[];
+    copyFromRoleId?: string;
+  }) {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const grants = sorted(
+        input.copyFromRoleId
+          ? await this.grantsOfExisting(tx, input.copyFromRoleId)
+          : input.permissions!,
+      );
+      assertCanGrant(a.permissions, grants);
+      const key = `custom_${slug(input.name)}`;
+      const clash = await tx.query(`SELECT 1 FROM roles WHERE key=$1 OR lower(name)=lower($2)`, [
+        key,
+        input.name,
+      ]);
+      if (clash.rowCount)
+        throw fail('ROLE_NAME_TAKEN', 409, 'A role with this name already exists');
+      const id = randomUUID();
+      await tx.query(
+        `INSERT INTO roles (id, tenant_id, key, name, description, is_system) VALUES ($1,$2,$3,$4,$5,false)`,
+        [id, a.tenantId, key, input.name, input.description ?? null],
+      );
+      for (const g of grants)
+        await tx.query(
+          `INSERT INTO role_permissions (tenant_id, role_id, permission) VALUES ($1,$2,$3)`,
+          [a.tenantId, id, g],
+        );
+      await this.audit.record(tx, {
+        module: 'org',
+        action: 'role_created',
+        category: 'security',
+        entityType: 'role',
+        entityId: id,
+        summary: `Role "${input.name}" created with ${expandPermissions(grants).size} permissions`,
+        changes: { name: { from: null, to: input.name }, permissions: { added: grants } },
+      });
+      return { id, key, name: input.name };
+    });
+  }
+
+  private async grantsOfExisting(tx: Tx, roleId: string): Promise<string[]> {
+    await this.loadRole(tx, roleId);
+    return this.grantsOf(tx, roleId);
+  }
+
+  async updateRole(
+    id: string,
+    input: { name?: string; description?: string | null; permissions?: string[] },
+  ) {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const role = await this.loadRole(tx, id, true);
+      if (role.is_system)
+        throw fail(
+          'SYSTEM_ROLE_LOCKED',
+          409,
+          'Default roles cannot be edited. Copy the role and change the copy',
+        );
+      const changes: Record<string, unknown> = {};
+      if (input.name !== undefined && input.name !== role.name) {
+        const clash = await tx.query(
+          `SELECT 1 FROM roles WHERE lower(name)=lower($1) AND id <> $2`,
+          [input.name, id],
+        );
+        if (clash.rowCount)
+          throw fail('ROLE_NAME_TAKEN', 409, 'A role with this name already exists');
+        await tx.query(`UPDATE roles SET name=$2, updated_at=now() WHERE id=$1`, [id, input.name]);
+        changes.name = { from: role.name, to: input.name };
+      }
+      if (input.description !== undefined && input.description !== role.description) {
+        await tx.query(`UPDATE roles SET description=$2, updated_at=now() WHERE id=$1`, [
+          id,
+          input.description,
+        ]);
+        changes.description = { from: role.description, to: input.description };
+      }
+      if (input.permissions) {
+        const next = sorted(input.permissions);
+        const current = await this.grantsOf(tx, id);
+        const added = next.filter((g) => !current.includes(g));
+        const removed = current.filter((g) => !next.includes(g));
+        if (added.length) assertCanGrant(a.permissions, added); // taking permissions away is always allowed; giving them is not
+        for (const g of removed)
+          await tx.query(`DELETE FROM role_permissions WHERE role_id=$1 AND permission=$2`, [
+            id,
+            g,
+          ]);
+        for (const g of added)
+          await tx.query(
+            `INSERT INTO role_permissions (tenant_id, role_id, permission) VALUES ($1,$2,$3)`,
+            [a.tenantId, id, g],
+          );
+        if (added.length || removed.length) changes.permissions = { added, removed };
+        await tx.query(`UPDATE roles SET updated_at=now() WHERE id=$1`, [id]);
+      }
+      if (Object.keys(changes).length) {
+        await this.audit.record(tx, {
+          module: 'org',
+          action: 'role_updated',
+          category: 'security',
+          entityType: 'role',
+          entityId: id,
+          summary: `Role "${input.name ?? role.name}" changed`,
+          changes,
+        });
+      }
+      return { id };
+    });
+  }
+
+  async deleteRole(id: string) {
+    const a = actor();
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      const role = await this.loadRole(tx, id, true);
+      if (role.is_system) throw fail('SYSTEM_ROLE_LOCKED', 409, 'Default roles cannot be deleted');
+      const use = await tx.query(
+        `SELECT (SELECT count(*)::int FROM tenant_users WHERE role_id=$1) AS members,
+                (SELECT count(*)::int FROM invitations WHERE role_id=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2) AS invites`,
+        [id, this.clock.now().toISOString()],
+      );
+      const { members, invites } = use.rows[0];
+      if (members || invites) {
+        throw new DomainError(
+          'ROLE_IN_USE',
+          409,
+          `This role is still used by ${members} member(s) and ${invites} pending invitation(s). Move them to another role first`,
+        );
+      }
+      await tx.query(`DELETE FROM roles WHERE id=$1`, [id]);
+      await this.audit.record(tx, {
+        module: 'org',
+        action: 'role_deleted',
+        category: 'security',
+        entityType: 'role',
+        entityId: id,
+        summary: `Role "${role.name}" deleted`,
+      });
+    });
+  }
+
+  // ================================================================== members
+
+  async listMembers() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT tu.id AS membership_id, u.id AS user_id, u.name, u.email, tu.status, tu.branch_ids, tu.last_used_at, tu.created_at,
+                r.id AS role_id, r.key AS role_key, r.name AS role_name, (u.totp_enabled_at IS NOT NULL) AS two_factor
+           FROM tenant_users tu JOIN users u ON u.id = tu.user_id
+           JOIN roles r ON r.tenant_id = tu.tenant_id AND r.id = tu.role_id ORDER BY tu.created_at`,
+      );
+      return {
+        members: r.rows.map((x) => ({
+          id: x.membership_id,
+          userId: x.user_id,
+          name: x.name,
+          email: x.email,
+          status: x.status,
+          role: { id: x.role_id, key: x.role_key, name: x.role_name },
+          branchIds: x.branch_ids ?? null,
+          twoFactorEnabled: x.two_factor,
+          lastUsedAt: x.last_used_at,
+        })),
+      };
+    });
+  }
+
+  private async loadMember(tx: Tx, membershipId: string) {
+    const r = await tx.query(
+      `SELECT tu.id, tu.user_id, tu.status, tu.branch_ids, tu.role_id, r.key AS role_key, r.is_system, r.name AS role_name, u.email
+         FROM tenant_users tu JOIN roles r ON r.tenant_id = tu.tenant_id AND r.id = tu.role_id JOIN users u ON u.id = tu.user_id
+        WHERE tu.id = $1 FOR UPDATE OF tu`,
+      [membershipId],
+    );
+    if (!r.rows[0]) throw fail('MEMBER_NOT_FOUND', 404, 'Member not found');
+    return r.rows[0];
+  }
+
+  /** A company must always keep an active Owner. Locking the Owner rows makes two concurrent changes line up. */
+  private async lockOwners(tx: Tx): Promise<Array<{ id: string }>> {
+    return (
+      await tx.query(
+        `SELECT tu.id FROM tenant_users tu JOIN roles r ON r.tenant_id = tu.tenant_id AND r.id = tu.role_id
+          WHERE r.key = 'owner' AND r.is_system AND tu.status = 'active' ORDER BY tu.id FOR UPDATE OF tu`,
+      )
+    ).rows;
+  }
+
+  private async assertNotLastOwner(
+    tx: Tx,
+    member: { id: string; role_key: string; is_system: boolean; status: string },
+    becomingNonOwner: boolean,
+  ) {
+    if (
+      !(
+        member.role_key === 'owner' &&
+        member.is_system &&
+        member.status === 'active' &&
+        becomingNonOwner
+      )
+    )
+      return;
+    const owners = await this.lockOwners(tx);
+    if (owners.filter((o) => o.id !== member.id).length === 0)
+      throw fail(
+        'LAST_OWNER',
+        409,
+        'A company must keep at least one active Owner. Make someone else an Owner first',
+      );
+  }
+
+  /** You cannot change someone who holds more than you do (an Admin cannot touch an Owner). */
+  private async assertOutranks(tx: Tx, a: Actor, roleId: string) {
+    assertCanGrant(
+      a.permissions,
+      await this.grantsOf(tx, roleId).then((g) => (g.includes('*:*:*') ? ['*:*:*'] : g)),
+    );
+  }
+
+  private async validBranches(tx: Tx, ids: string[] | null | undefined): Promise<string[] | null> {
+    if (!ids || ids.length === 0) return null; // no restriction: all branches
+    const unique = [...new Set(ids)];
+    const found = await tx.query(`SELECT id FROM branches WHERE id = ANY($1) AND is_active`, [
+      unique,
+    ]);
+    if (found.rowCount !== unique.length)
+      throw fail('BRANCH_NOT_FOUND', 422, 'One or more branches do not exist or are inactive');
+    return unique;
+  }
+
+  async updateMember(
+    membershipId: string,
+    input: { roleId?: string; branchIds?: string[] | null },
+  ) {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      await this.lockOwners(tx); // always first, so concurrent member changes queue instead of deadlocking
+      const m = await this.loadMember(tx, membershipId);
+      await this.assertOutranks(tx, a, m.role_id);
+      const changes: Record<string, unknown> = {};
+      let action = 'user_updated';
+      if (input.roleId && input.roleId !== m.role_id) {
+        const next = await this.loadRole(tx, input.roleId);
+        await this.assertOutranks(tx, a, next.id);
+        await this.assertNotLastOwner(tx, m, !(next.key === 'owner' && next.is_system));
+        await tx.query(`UPDATE tenant_users SET role_id=$2 WHERE id=$1`, [membershipId, next.id]);
+        changes.role = { from: m.role_name, to: next.name };
+        action = 'user_role_changed';
+      }
+      if (input.branchIds !== undefined) {
+        const branches = await this.validBranches(tx, input.branchIds);
+        await tx.query(`UPDATE tenant_users SET branch_ids=$2 WHERE id=$1`, [
+          membershipId,
+          branches,
+        ]);
+        changes.branches = { from: m.branch_ids ?? 'all', to: branches ?? 'all' };
+        if (action === 'user_updated') action = 'user_branches_changed';
+      }
+      if (Object.keys(changes).length) {
+        await this.audit.record(tx, {
+          module: 'org',
+          action,
+          category: 'security',
+          entityType: 'member',
+          entityId: m.user_id,
+          summary: `Access changed for ${m.email}`,
+          changes,
+        });
+      }
+      return { id: membershipId };
+    });
+  }
+
+  async setMemberStatus(membershipId: string, status: 'active' | 'deactivated') {
+    const a = actor();
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      await this.lockOwners(tx); // same lock order as updateMember
+      const m = await this.loadMember(tx, membershipId);
+      if (m.status === status) return;
+      if (status === 'deactivated') {
+        if (m.id === a.membershipId)
+          throw fail('CANNOT_DEACTIVATE_SELF', 409, 'You cannot deactivate yourself');
+        await this.assertOutranks(tx, a, m.role_id);
+        await this.assertNotLastOwner(tx, m, true);
+      }
+      await tx.query(
+        `UPDATE tenant_users SET status=$2, deactivated_at = CASE WHEN $2 = 'deactivated' THEN $3::timestamptz ELSE NULL END WHERE id=$1`,
+        [membershipId, status, this.clock.now().toISOString()],
+      );
+      await this.audit.record(tx, {
+        module: 'org',
+        action: status === 'deactivated' ? 'user_deactivated' : 'user_reactivated',
+        category: 'security',
+        entityType: 'member',
+        entityId: m.user_id,
+        summary: `${m.email} ${status === 'deactivated' ? 'deactivated' : 'reactivated'}`,
+        changes: { status: { from: m.status, to: status } },
+      });
+    });
+  }
+
+  // ============================================================== invitations
+
+  async listInvitations() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT i.id, i.email, i.branch_ids, i.expires_at, i.created_at, r.id AS role_id, r.name AS role_name
+           FROM invitations i JOIN roles r ON r.tenant_id = i.tenant_id AND r.id = i.role_id
+          WHERE i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $1 ORDER BY i.created_at DESC`,
+        [this.clock.now().toISOString()],
+      );
+      return {
+        invitations: r.rows.map((x) => ({
+          id: x.id,
+          email: x.email,
+          role: { id: x.role_id, name: x.role_name },
+          branchIds: x.branch_ids ?? null,
+          expiresAt: x.expires_at,
+          createdAt: x.created_at,
+        })),
+      };
+    });
+  }
+
+  async invite(input: { email: string; roleId: string; branchIds?: string[] | null }) {
+    const a = actor();
+    const token = `${a.tenantId}.${randomToken()}`;
+    const now = this.clock.now();
+    const out = await this.db.forTenant(a.tenantId, async (tx) => {
+      const role = await this.loadRole(tx, input.roleId);
+      await this.assertOutranks(tx, a, role.id);
+      const existing = await tx.query(
+        `SELECT tu.status FROM tenant_users tu JOIN users u ON u.id = tu.user_id WHERE lower(u.email) = lower($1)`,
+        [input.email],
+      );
+      if (existing.rows[0]?.status === 'active')
+        throw fail('ALREADY_MEMBER', 409, 'This person is already a member');
+      if (existing.rows[0]?.status === 'deactivated')
+        throw fail(
+          'MEMBER_DEACTIVATED',
+          409,
+          'This person is a deactivated member. Reactivate them instead',
+        );
+      const branches = await this.validBranches(tx, input.branchIds);
+      await tx.query(
+        `UPDATE invitations SET revoked_at=$2 WHERE lower(email)=lower($1) AND accepted_at IS NULL AND revoked_at IS NULL`,
+        [input.email, now.toISOString()],
+      ); // a new invitation replaces the old one
+      const id = randomUUID();
+      await tx.query(
+        `INSERT INTO invitations (id, tenant_id, email, role_id, branch_ids, token_hash, invited_by, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [
+          id,
+          a.tenantId,
+          input.email,
+          role.id,
+          branches,
+          sha256Hex(token),
+          a.userId,
+          new Date(now.getTime() + INVITE_DAYS * 86_400_000).toISOString(),
+        ],
+      );
+      const company = (await tx.query(`SELECT name FROM tenants WHERE id=$1`, [a.tenantId])).rows[0]
+        .name as string;
+      await this.audit.record(tx, {
+        module: 'org',
+        action: 'invitation_sent',
+        category: 'security',
+        entityType: 'invitation',
+        entityId: id,
+        summary: `Invited ${input.email} as ${role.name}`,
+        changes: { email: input.email, role: role.name },
+      });
+      return { id, company, roleName: role.name };
+    });
+    try {
+      await this.mail.send({
+        to: input.email,
+        kind: 'invitation',
+        token,
+        subject: `You are invited to ${out.company} on Barakah Suite`,
+        text: `You have been invited to join ${out.company} as ${out.roleName}.\n\nAccept here:\n${this.env.APP_BASE_URL}/accept-invitation?token=${token}\n\nThe link works once and expires in ${INVITE_DAYS} days.`,
+      });
+    } catch (e) {
+      this.log.error({ err: e }, 'could not send invitation e-mail');
+    }
+    return { id: out.id };
+  }
+
+  async revokeInvitation(id: string) {
+    const a = actor();
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `UPDATE invitations SET revoked_at=$2 WHERE id=$1 AND accepted_at IS NULL AND revoked_at IS NULL RETURNING email`,
+        [id, this.clock.now().toISOString()],
+      );
+      if (!r.rowCount)
+        throw fail('INVITATION_NOT_FOUND', 404, 'Invitation not found, or already used');
+      await this.audit.record(tx, {
+        module: 'org',
+        action: 'invitation_revoked',
+        category: 'security',
+        entityType: 'invitation',
+        entityId: id,
+        summary: `Invitation for ${r.rows[0].email} cancelled`,
+      });
+    });
+  }
+
+  /** Public. The token carries the company id so the lookup still runs under row-level security. */
+  async acceptInvitation(input: {
+    token: string;
+    name?: string;
+    password: string;
+  }): Promise<{ tenantId: string; email: string }> {
+    const bad = () =>
+      fail('TOKEN_INVALID', 400, 'This invitation is not valid, has expired, or was already used');
+    const tenantId = input.token.split('.')[0] ?? '';
+    if (!/^[0-9a-f-]{36}$/i.test(tenantId)) throw bad();
+    const hash = sha256Hex(input.token);
+    const now = this.clock.now().toISOString();
+
+    const inv = await this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT i.*, r.key AS role_key FROM invitations i JOIN roles r ON r.tenant_id=i.tenant_id AND r.id=i.role_id WHERE i.token_hash=$1`,
+        [hash],
+      );
+      return r.rows[0];
+    });
+    if (!inv || inv.accepted_at || inv.revoked_at || new Date(inv.expires_at) <= new Date(now))
+      throw bad();
+
+    const existing = await this.db.forSignIn(
+      inv.email,
+      async (tx) =>
+        (
+          await tx.query(`SELECT id, password_hash FROM users WHERE lower(email)=lower($1)`, [
+            inv.email,
+          ])
+        ).rows[0],
+    );
+    let userId: string;
+    let passwordHash: string | null = null;
+    if (existing) {
+      if (!(await verifyPassword(existing.password_hash, input.password)))
+        throw fail('INVALID_CREDENTIALS', 401, 'Password is not correct');
+      userId = existing.id;
+    } else {
+      if (!input.name)
+        throw new DomainError('VALIDATION_FAILED', 422, 'Tell us your name', [
+          { path: 'name', message: 'Required', code: 'required' },
+        ]);
+      const issues = checkPasswordPolicy(input.password, inv.email);
+      if (issues.length)
+        throw new DomainError(
+          'WEAK_PASSWORD',
+          422,
+          'Choose a stronger password',
+          issues.map((i) => ({ path: 'password', message: i, code: i })),
+        );
+      userId = randomUUID();
+      passwordHash = await hashPassword(input.password);
+    }
+
+    try {
+      await this.db.run({ tenantId, userId }, async (tx) => {
+        const won = await tx.query(
+          `UPDATE invitations SET accepted_at=$2 WHERE id=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2 RETURNING id`,
+          [inv.id, now],
+        );
+        if (!won.rowCount) throw bad();
+        if (passwordHash) {
+          await tx.query(
+            `INSERT INTO users (id, email, password_hash, name, email_verified_at) VALUES ($1,$2,$3,$4,$5)`,
+            [userId, inv.email, passwordHash, input.name, now],
+          ); // the invitation proves the address
+        }
+        await tx.query(
+          `INSERT INTO tenant_users (id, tenant_id, user_id, role_id, branch_ids, status) VALUES ($1,$2,$3,$4,$5,'active')`,
+          [randomUUID(), tenantId, userId, inv.role_id, inv.branch_ids],
+        );
+        await this.audit.record(tx, {
+          actorType: 'tenant_user',
+          actorId: userId,
+          actorRole: inv.role_key,
+          module: 'org',
+          action: 'invitation_accepted',
+          category: 'security',
+          entityType: 'invitation',
+          entityId: inv.id,
+          summary: `${inv.email} joined`,
+          changes: { newAccount: !existing },
+        });
+      });
+    } catch (e) {
+      const c = (e as { constraint?: string }).constraint;
+      if (c === 'tenant_users_tenant_id_user_id_key')
+        throw fail('ALREADY_MEMBER', 409, 'This person is already a member');
+      if (c === 'users_email_lower_uq')
+        throw fail(
+          'EMAIL_ALREADY_REGISTERED',
+          409,
+          'An account with this e-mail already exists. Try again to sign in with it',
+        );
+      throw e;
+    }
+    return { tenantId, email: inv.email };
+  }
+
+  // ================================================================== branches
+
+  async listBranches() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT id, code, name, is_default, is_active FROM branches ORDER BY is_default DESC, code`,
+      );
+      return {
+        branches: r.rows.map((x) => ({
+          id: x.id,
+          code: x.code,
+          name: x.name,
+          isDefault: x.is_default,
+          isActive: x.is_active,
+        })),
+      };
+    });
+  }
+
+  async createBranch(input: { code: string; name: string }) {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      if ((await tx.query(`SELECT 1 FROM branches WHERE code=$1`, [input.code])).rowCount)
+        throw fail('BRANCH_CODE_TAKEN', 409, 'A branch with this code already exists');
+      const id = randomUUID();
+      await tx.query(`INSERT INTO branches (id, tenant_id, code, name) VALUES ($1,$2,$3,$4)`, [
+        id,
+        a.tenantId,
+        input.code,
+        input.name,
+      ]);
+      await this.audit.record(tx, {
+        module: 'org',
+        action: 'branch_created',
+        entityType: 'branch',
+        entityId: id,
+        summary: `Branch ${input.code} created`,
+        changes: { code: { from: null, to: input.code }, name: { from: null, to: input.name } },
+      });
+      return { id };
+    });
+  }
+
+  async updateBranch(id: string, input: { name?: string; isActive?: boolean }) {
+    const a = actor();
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT name, is_default, is_active FROM branches WHERE id=$1 FOR UPDATE`,
+        [id],
+      );
+      const b = r.rows[0];
+      if (!b) throw fail('BRANCH_NOT_FOUND', 404, 'Branch not found');
+      if (input.isActive === false && b.is_default)
+        throw fail('DEFAULT_BRANCH', 409, 'The default branch cannot be deactivated');
+      await tx.query(
+        `UPDATE branches SET name=COALESCE($2,name), is_active=COALESCE($3,is_active), updated_at=now() WHERE id=$1`,
+        [id, input.name ?? null, input.isActive ?? null],
+      );
+      await this.audit.record(tx, {
+        module: 'org',
+        action: 'branch_updated',
+        entityType: 'branch',
+        entityId: id,
+        summary: `Branch ${b.name} changed`,
+        changes: {
+          name: { from: b.name, to: input.name ?? b.name },
+          isActive: { from: b.is_active, to: input.isActive ?? b.is_active },
+        },
+      });
+    });
+  }
+
+  // =========================================================== company profile
+
+  async getProfile() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const t = (
+        await tx.query(
+          `SELECT name, category, address, state, country, phone, email, base_currency, fiscal_year_start_month, plan_key, trial_ends_at, status FROM tenants WHERE id=$1`,
+          [a.tenantId],
+        )
+      ).rows[0];
+      return {
+        name: t.name,
+        category: t.category,
+        address: t.address,
+        state: t.state,
+        country: t.country,
+        phone: t.phone,
+        email: t.email,
+        baseCurrency: t.base_currency,
+        fiscalYearStartMonth: t.fiscal_year_start_month,
+        planKey: t.plan_key,
+        trialEndsAt: t.trial_ends_at,
+        status: t.status,
+      };
+    });
+  }
+
+  async updateProfile(input: Record<string, string | null | undefined>) {
+    const a = actor();
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      const before = (
+        await tx.query(
+          `SELECT name, category, address, state, phone, email FROM tenants WHERE id=$1 FOR UPDATE`,
+          [a.tenantId],
+        )
+      ).rows[0];
+      const fields = ['name', 'category', 'address', 'state', 'phone', 'email'] as const;
+      const next = {
+        ...before,
+        ...Object.fromEntries(
+          Object.entries(input).filter(
+            ([k, v]) => (fields as readonly string[]).includes(k) && v !== undefined,
+          ),
+        ),
+      };
+      await tx.query(
+        `UPDATE tenants SET name=$2, category=$3, address=$4, state=$5, phone=$6, email=$7, updated_at=now() WHERE id=$1`,
+        [a.tenantId, next.name, next.category, next.address, next.state, next.phone, next.email],
+      );
+      const changes = Object.fromEntries(
+        fields
+          .filter((f) => before[f] !== next[f])
+          .map((f) => [f, { from: before[f], to: next[f] }]),
+      );
+      if (Object.keys(changes).length)
+        await this.audit.record(tx, {
+          module: 'org',
+          action: 'company_updated',
+          entityType: 'tenant',
+          entityId: a.tenantId,
+          summary: 'Company profile changed',
+          changes,
+        });
+    });
+  }
+
+  async getSettings() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const s = (await tx.query(`SELECT negative_stock_policy FROM tenant_settings`)).rows[0];
+      return { negativeStockPolicy: s.negative_stock_policy };
+    });
+  }
+
+  /** Changing the stock policy affects the books, so it is recorded as a financial event (PRD INV-007). */
+  async updateSettings(input: { negativeStockPolicy?: 'block' | 'warn' | 'allow' }) {
+    const a = actor();
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      const before = (
+        await tx.query(`SELECT negative_stock_policy FROM tenant_settings FOR UPDATE`)
+      ).rows[0].negative_stock_policy;
+      if (input.negativeStockPolicy && input.negativeStockPolicy !== before) {
+        await tx.query(`UPDATE tenant_settings SET negative_stock_policy=$1, updated_at=now()`, [
+          input.negativeStockPolicy,
+        ]);
+        await this.audit.record(tx, {
+          module: 'org',
+          action: 'setting_changed',
+          category: 'financial',
+          entityType: 'tenant_settings',
+          summary: 'Negative stock policy changed',
+          changes: { negativeStockPolicy: { from: before, to: input.negativeStockPolicy } },
+        });
+      }
+    });
+  }
+}

@@ -7,7 +7,7 @@ export interface EmailMessage {
   subject: string;
   text: string;
   /** Machine-readable purpose, used by tests and delivery logs. */
-  kind: 'verify_email' | 'reset_password';
+  kind: 'verify_email' | 'reset_password' | 'invitation';
   /** The secret link token. Never logged in production. */
   token: string;
 }

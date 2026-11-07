@@ -5,12 +5,12 @@ Client: MTECH Noble Hub International Ltd. See [docs/](docs/) for the PRD and TR
 
 ## Project status
 
-| Milestone                      | Status                                                                                                                                                                                                                       |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1 Discovery and documentation | Accepted. See `docs/`                                                                                                                                                                                                        |
-| M2 UI/UX design                | Accepted. See `design/`                                                                                                                                                                                                      |
-| M3 Core platform               | In progress. Done: S1 API skeleton, S2 ledger core, S3 identity (sign-up, sessions, two-factor, tenant provisioning). Next: roles, workflow, audit, notifications. See `docs/M3_Build_Plan.md`. Not usable by end users yet. |
-| M4 to M6                       | Not started                                                                                                                                                                                                                  |
+| Milestone                      | Status                                                                                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1 Discovery and documentation | Accepted. See `docs/`                                                                                                                                                                                                                                              |
+| M2 UI/UX design                | Accepted. See `design/`                                                                                                                                                                                                                                            |
+| M3 Core platform               | In progress. Done: S1 API skeleton, S2 ledger, S3 identity, S4 access control so far (permissions, audit log, roles, users, invitations, branches). Next: approval workflow, notifications, rate limits. See `docs/M3_Build_Plan.md`. Not usable by end users yet. |
+| M4 to M6                       | Not started                                                                                                                                                                                                                                                        |
 
 ## What you can run today
 
