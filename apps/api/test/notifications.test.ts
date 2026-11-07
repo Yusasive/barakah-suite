@@ -187,6 +187,8 @@ describe('formatting', () => {
 });
 
 describe('approvals reach the right people', () => {
+  beforeEach(settle);
+
   it('a submitted requisition notifies approvers (not the author or people who cannot approve), in app and by e-mail', async () => {
     const c = await company();
     const accountant = await person(c.tenantId, 'accountant');
