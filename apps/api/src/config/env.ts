@@ -5,6 +5,10 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_APP_URL: z.string().url(),
+  /** The background worker's own connection (a role that sees only the outbox and e-mail queues). Without it, jobs do not run. */
+  DATABASE_WORKER_URL: z.string().url().optional(),
+  /** True only in the worker process (src/worker.ts). The API process never polls the queues. */
+  JOBS_ENABLED: z.enum(['true', 'false']).default('false'),
   /** Signs access tokens. At least 32 characters. Rotate by deploying a new value (sessions refresh transparently). */
   JWT_SECRET: z.string().min(32),
   /** 32 bytes, base64. Encrypts two-factor secrets at rest. */

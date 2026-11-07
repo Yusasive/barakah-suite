@@ -10,7 +10,8 @@
     "test": "vitest run",
     "migrate": "node --env-file=../../.env --import tsx src/db/migrate-cli.ts",
     "dev": "node --env-file=../../.env --import tsx --watch src/main.ts",
-    "start": "node --env-file=../../.env --import tsx src/main.ts"
+    "start": "node --env-file=../../.env --import tsx src/main.ts",
+    "worker": "node --env-file=../../.env --import tsx src/worker.ts"
   },
   "dependencies": {
     "@barakah/contracts": "workspace:^",

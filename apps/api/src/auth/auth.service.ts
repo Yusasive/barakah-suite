@@ -9,7 +9,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { Logger } from '../logger/logger.js';
 import { ProvisioningService } from '../platform/provisioning/provisioning.service.js';
 import { decrypt, encrypt, randomToken, sha256Hex } from './crypto.js';
-import { EmailSender } from './email-sender.js';
+import { MailService } from '../notifications/email.service.js';
 import { checkPasswordPolicy, DUMMY_HASH, hashPassword, verifyPassword } from './password.js';
 import { newTotpSecret, base32Decode, base32Encode, otpauthUrl, verifyTotp } from './totp.js';
 import { TokenService } from './token.service.js';
@@ -63,7 +63,7 @@ export class AuthService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(ProvisioningService) private readonly provisioning: ProvisioningService,
-    @Inject(EmailSender) private readonly mail: EmailSender,
+    @Inject(MailService) private readonly mail: MailService,
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(Logger) private readonly log: Logger,

@@ -1,0 +1,132 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { Tx } from '../db/db.service.js';
+import { WORKFLOWS } from '../workflow/definitions.js';
+import { WorkflowService } from '../workflow/workflow.service.js';
+import { formatNaira } from './format.js';
+import { NotificationsService } from './notifications.service.js';
+import { membersWithPermission, type Recipient, userById } from './recipients.js';
+
+export interface QueuedEvent {
+  id: number;
+  tenantId: string;
+  type: string;
+  aggregateId: string;
+  payload: Record<string, any>;
+}
+
+/** Turns domain events into notifications. Runs inside the company's own scope and transaction. */
+@Injectable()
+export class NotificationHandlers {
+  constructor(
+    @Inject(NotificationsService) private readonly notify: NotificationsService,
+    @Inject(WorkflowService) private readonly workflow: WorkflowService,
+  ) {}
+
+  async handle(tx: Tx, e: QueuedEvent): Promise<void> {
+    if (e.type.startsWith('workflow.')) return this.onWorkflow(tx, e);
+    if (e.type === 'org.member.role_changed') return this.onRoleChanged(tx, e);
+    if (e.type === 'org.invitation.accepted') return this.onInvitationAccepted(tx, e);
+    // Unknown types are consumed and ignored, so the queue never grows with events nobody listens to.
+  }
+
+  // ------------------------------------------------------------ approvals
+
+  /** People who could approve now: hold the permission, are not the author (when separation applies), and fit the approver role. */
+  private async eligibleApprovers(
+    tx: Tx,
+    docType: string,
+    createdBy: string,
+    exclude: string[],
+  ): Promise<Recipient[]> {
+    const def = WORKFLOWS[docType];
+    const permission = def?.transitions.find((t) => t.approval)?.permission;
+    if (!def || !permission) return [];
+    const settings = await this.workflow.settingsFor(tx, docType);
+    return (await membersWithPermission(tx, permission)).filter(
+      (m) =>
+        !(settings.separationOfDuties && m.userId === createdBy) &&
+        !exclude.includes(m.userId) &&
+        (!settings.approverRoleId || m.roleId === settings.approverRoleId),
+    );
+  }
+
+  private async onWorkflow(tx: Tx, e: QueuedEvent): Promise<void> {
+    const [, docType, action] = e.type.split('.');
+    const def = WORKFLOWS[docType ?? ''];
+    if (!def || !action) return;
+    const p = e.payload;
+    const what = `${def.label.toLowerCase()} "${p.title}"${p.amount ? ` (${formatNaira(p.amount)})` : ''}`;
+    const author = await userById(tx, p.createdBy);
+
+    if (action === 'submit') {
+      for (const a of await this.eligibleApprovers(tx, docType!, p.createdBy, [])) {
+        await this.notify.create(tx, e.tenantId, {
+          userId: a.userId,
+          email: a.email,
+          category: 'approvals',
+          title: `Approval needed: ${what}`,
+          body: `${author?.name ?? 'A colleague'} is waiting for your decision.`,
+          link: '/approvals',
+          data: { instanceId: p.instanceId, docType },
+          sourceEventId: e.id,
+        });
+      }
+    } else if (action === 'approve' && p.to === 'pending_approval') {
+      for (const a of await this.eligibleApprovers(tx, docType!, p.createdBy, [p.actorId])) {
+        await this.notify.create(tx, e.tenantId, {
+          userId: a.userId,
+          email: a.email,
+          category: 'approvals',
+          title: `Second approval needed: ${what}`,
+          body: `${p.approvals} of ${p.required} approvals given.`,
+          link: '/approvals',
+          data: { instanceId: p.instanceId, docType },
+          sourceEventId: e.id,
+        });
+      }
+    } else if ((action === 'approve' && p.to === 'approved') || action === 'reject') {
+      if (!author) return;
+      const approved = action === 'approve';
+      await this.notify.create(tx, e.tenantId, {
+        userId: author.userId,
+        email: author.email,
+        category: 'approvals',
+        title: `${approved ? 'Approved' : 'Rejected'}: ${what}`,
+        body: p.comment ? `Reviewer's note: ${p.comment}` : undefined,
+        link: '/approvals',
+        data: { instanceId: p.instanceId, docType },
+        sourceEventId: e.id,
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------ org
+
+  private async onRoleChanged(tx: Tx, e: QueuedEvent): Promise<void> {
+    const who = await userById(tx, e.payload.userId);
+    if (!who) return;
+    // A change to someone's access is a security matter: it is e-mailed whatever their preferences say.
+    await this.notify.create(tx, e.tenantId, {
+      userId: who.userId,
+      email: who.email,
+      category: 'security',
+      title: 'Your access changed',
+      body: `Your role is now ${e.payload.to}${e.payload.from ? ` (it was ${e.payload.from})` : ''}.`,
+      link: '/profile',
+      sourceEventId: e.id,
+    });
+  }
+
+  private async onInvitationAccepted(tx: Tx, e: QueuedEvent): Promise<void> {
+    const inviter = await userById(tx, e.payload.invitedBy);
+    if (!inviter) return;
+    await this.notify.create(tx, e.tenantId, {
+      userId: inviter.userId,
+      email: inviter.email,
+      category: 'system',
+      title: `${e.payload.email} accepted your invitation`,
+      link: '/settings/users',
+      sourceEventId: e.id,
+    });
+  }
+}

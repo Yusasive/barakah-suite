@@ -56,6 +56,7 @@ export const testEnv = (over: Record<string, string> = {}): NodeJS.ProcessEnv =>
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     DATABASE_APP_URL: url('barakah_app', 'app_dev'),
+    DATABASE_WORKER_URL: url('barakah_worker', 'worker_dev'),
     JWT_SECRET: 'test-secret-test-secret-test-secret-123',
     TOTP_ENC_KEY: Buffer.alloc(32, 7).toString('base64'),
     APP_BASE_URL: 'http://localhost:3001',

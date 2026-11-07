@@ -7,14 +7,14 @@ export interface EmailMessage {
   subject: string;
   text: string;
   /** Machine-readable purpose, used by tests and delivery logs. */
-  kind: 'verify_email' | 'reset_password' | 'invitation';
+  kind: 'verify_email' | 'reset_password' | 'invitation' | 'notification';
   /** The secret link token. Never logged in production. */
   token: string;
 }
 
 /** The port every e-mail provider implements (SES, Resend, ...). Business code depends only on this. */
 export abstract class EmailSender {
-  abstract send(msg: EmailMessage): Promise<void>;
+  abstract send(msg: EmailMessage): Promise<{ messageId?: string } | void>;
 }
 
 /** Development adapter: writes the message to the log so a developer can click the link. Silent in production. */
@@ -39,7 +39,7 @@ export class LogEmailSender extends EmailSender {
 /** Test adapter: keeps messages in memory. */
 export class MemoryEmailSender extends EmailSender {
   readonly sent: EmailMessage[] = [];
-  async send(msg: EmailMessage): Promise<void> {
+  async send(msg: EmailMessage): Promise<{ messageId?: string } | void> {
     this.sent.push(msg);
   }
   last(kind: EmailMessage['kind'], to: string): EmailMessage | undefined {

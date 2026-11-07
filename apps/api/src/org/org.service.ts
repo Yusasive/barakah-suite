@@ -7,7 +7,8 @@ import { type Env, ENV } from '../config/env.js';
 import { AuditService } from '../audit/audit.service.js';
 import { checkPasswordPolicy, hashPassword, verifyPassword } from '../auth/password.js';
 import { randomToken, sha256Hex } from '../auth/crypto.js';
-import { EmailSender } from '../auth/email-sender.js';
+import { MailService } from '../notifications/email.service.js';
+import { EventsService } from '../workflow/events.service.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { Logger } from '../logger/logger.js';
 import { assertCanGrant, actor, slug } from './org.guards.js';
@@ -30,7 +31,8 @@ export class OrgService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(AuditService) private readonly audit: AuditService,
-    @Inject(EmailSender) private readonly mail: EmailSender,
+    @Inject(MailService) private readonly mail: MailService,
+    @Inject(EventsService) private readonly events: EventsService,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(Logger) private readonly log: Logger,
     @Inject(ENV) private readonly env: Env,
@@ -351,6 +353,12 @@ export class OrgService {
         await tx.query(`UPDATE tenant_users SET role_id=$2 WHERE id=$1`, [membershipId, next.id]);
         changes.role = { from: m.role_name, to: next.name };
         action = 'user_role_changed';
+        await this.events.emit(tx, {
+          type: 'org.member.role_changed',
+          aggregateType: 'member',
+          aggregateId: m.user_id,
+          payload: { userId: m.user_id, from: m.role_name, to: next.name },
+        });
       }
       if (input.branchIds !== undefined) {
         const branches = await this.validBranches(tx, input.branchIds);
@@ -480,13 +488,16 @@ export class OrgService {
       return { id, company, roleName: role.name };
     });
     try {
-      await this.mail.send({
-        to: input.email,
-        kind: 'invitation',
-        token,
-        subject: `You are invited to ${out.company} on Barakah Suite`,
-        text: `You have been invited to join ${out.company} as ${out.roleName}.\n\nAccept here:\n${this.env.APP_BASE_URL}/accept-invitation?token=${token}\n\nThe link works once and expires in ${INVITE_DAYS} days.`,
-      });
+      await this.mail.send(
+        {
+          to: input.email,
+          kind: 'invitation',
+          token,
+          subject: `You are invited to ${out.company} on Barakah Suite`,
+          text: `You have been invited to join ${out.company} as ${out.roleName}.\n\nAccept here:\n${this.env.APP_BASE_URL}/accept-invitation?token=${token}\n\nThe link works once and expires in ${INVITE_DAYS} days.`,
+        },
+        { tenantId: a.tenantId },
+      );
     } catch (e) {
       this.log.error({ err: e }, 'could not send invitation e-mail');
     }
@@ -596,6 +607,12 @@ export class OrgService {
           entityId: inv.id,
           summary: `${inv.email} joined`,
           changes: { newAccount: !existing },
+        });
+        await this.events.emit(tx, {
+          type: 'org.invitation.accepted',
+          aggregateType: 'invitation',
+          aggregateId: inv.id,
+          payload: { invitedBy: inv.invited_by, email: inv.email },
         });
       });
     } catch (e) {
