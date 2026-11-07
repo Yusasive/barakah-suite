@@ -11,6 +11,7 @@ import {
 } from '@barakah/contracts';
 import { z } from 'zod';
 import { Public } from '../common/public.decorator.js';
+import { RateLimit } from '../security/rate-limit.decorator.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { type Env, ENV } from '../config/env.js';
 import { AuthService, type RequestMeta } from './auth.service.js';
@@ -32,6 +33,7 @@ export class AuthController {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
+  @RateLimit({ name: 'register', limit: 20, windowSeconds: 3600, by: 'ip' })
   @Post('register')
   async register(
     @Body(new ZodValidationPipe(registerSchema)) body: z.infer<typeof registerSchema>,
@@ -48,12 +50,17 @@ export class AuthController {
     };
   }
 
+  @RateLimit({ name: 'verify', limit: 60, windowSeconds: 3600, by: 'ip' })
   @Post('verify-email')
   @HttpCode(204)
   async verifyEmail(@Body(new ZodValidationPipe(tokenSchema)) body: { token: string }) {
     await this.auth.verifyEmail(body.token);
   }
 
+  @RateLimit(
+    { name: 'resend', limit: 5, windowSeconds: 3600, by: 'email' },
+    { name: 'resend', limit: 30, windowSeconds: 3600, by: 'ip' },
+  )
   @Post('resend-verification')
   @HttpCode(202)
   async resend(@Body(new ZodValidationPipe(emailOnlySchema)) body: { email: string }) {
@@ -61,6 +68,10 @@ export class AuthController {
     return { message: 'If that account needs confirming, we sent a new link' };
   }
 
+  @RateLimit(
+    { name: 'login', limit: 10, windowSeconds: 60, by: 'email' },
+    { name: 'login', limit: 30, windowSeconds: 60, by: 'ip' },
+  )
   @Post('login')
   @HttpCode(200)
   async login(
@@ -75,6 +86,7 @@ export class AuthController {
     return rest;
   }
 
+  @RateLimit({ name: 'mfa', limit: 30, windowSeconds: 60, by: 'ip' })
   @Post('2fa/verify')
   @HttpCode(200)
   async mfa(
@@ -88,6 +100,7 @@ export class AuthController {
     return rest;
   }
 
+  @RateLimit({ name: 'refresh', limit: 60, windowSeconds: 60, by: 'ip' })
   @Post('refresh')
   @HttpCode(200)
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -115,6 +128,10 @@ export class AuthController {
     clearRefreshCookie(res);
   }
 
+  @RateLimit(
+    { name: 'forgot', limit: 5, windowSeconds: 3600, by: 'email' },
+    { name: 'forgot', limit: 30, windowSeconds: 3600, by: 'ip' },
+  )
   @Post('forgot-password')
   @HttpCode(202)
   async forgot(@Body(new ZodValidationPipe(emailOnlySchema)) body: { email: string }) {
@@ -125,6 +142,7 @@ export class AuthController {
     };
   }
 
+  @RateLimit({ name: 'reset', limit: 20, windowSeconds: 3600, by: 'ip' })
   @Post('reset-password')
   @HttpCode(204)
   async reset(

@@ -16,6 +16,11 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U barakah_migrator -d barakah"
           --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6390:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

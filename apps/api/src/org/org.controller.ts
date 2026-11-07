@@ -25,6 +25,7 @@ import type { z } from 'zod';
 import { RequirePermission } from '../access/require.decorators.js';
 import { Public } from '../common/public.decorator.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
+import { RateLimit } from '../security/rate-limit.decorator.js';
 import { OrgService } from './org.service.js';
 
 const uuid = new ParseUUIDPipe();
@@ -127,6 +128,7 @@ export class OrgController {
   }
 
   @Public()
+  @RateLimit({ name: 'invite-accept', limit: 20, windowSeconds: 600, by: 'ip' })
   @Post('invitations/accept')
   accept(
     @Body(new ZodValidationPipe(acceptInvitationSchema)) b: z.infer<typeof acceptInvitationSchema>,

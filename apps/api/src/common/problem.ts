@@ -14,6 +14,12 @@ import { Logger } from '../logger/logger.js';
 
 export { DomainError };
 
+const isParserError = (e: unknown): e is { status: number; type: string } =>
+  typeof e === 'object' &&
+  e !== null &&
+  typeof (e as { status?: unknown }).status === 'number' &&
+  ['entity.too.large', 'entity.parse.failed'].includes(String((e as { type?: unknown }).type));
+
 const slug = (code: string) => code.toLowerCase().replace(/_/g, '-');
 
 /** Turns every failure into an RFC 7807 problem response. Internal details never reach the client. */
@@ -39,6 +45,14 @@ export class ProblemFilter implements ExceptionFilter {
       title = err.message;
       detail = err.message;
       errors = err.errors;
+    } else if (isParserError(err)) {
+      // Raised by the request body parser before any of our code runs: too large, or not valid JSON.
+      status = err.status;
+      code = err.type === 'entity.too.large' ? 'PAYLOAD_TOO_LARGE' : 'INVALID_JSON';
+      title = detail =
+        err.type === 'entity.too.large'
+          ? 'The request is too large'
+          : 'The request body is not valid JSON';
     } else if (err instanceof HttpException) {
       status = err.getStatus();
       code = HttpStatus[status] ?? 'HTTP_ERROR';

@@ -9,6 +9,15 @@ const schema = z.object({
   DATABASE_WORKER_URL: z.string().url().optional(),
   /** True only in the worker process (src/worker.ts). The API process never polls the queues. */
   JOBS_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** Where request counters live. Without it the limiter is off (development only). */
+  REDIS_URL: z.string().url().optional(),
+  RATE_LIMIT_ENABLED: z.enum(['true', 'false']).default('true'),
+  /** Multiplies every limit. Below 1 is stricter (tests), above 1 more relaxed. */
+  RATE_LIMIT_SCALE: z.coerce.number().positive().default(1),
+  /** Namespaces the counters, so environments sharing one Redis never share limits. */
+  RATE_LIMIT_PREFIX: z.string().default('rl:'),
+  /** How many reverse proxies sit in front (a load balancer is 1). Only then is X-Forwarded-For believed. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   /** Signs access tokens. At least 32 characters. Rotate by deploying a new value (sessions refresh transparently). */
   JWT_SECRET: z.string().min(32),
   /** 32 bytes, base64. Encrypts two-factor secrets at rest. */

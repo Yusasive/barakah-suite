@@ -60,5 +60,9 @@ export const testEnv = (over: Record<string, string> = {}): NodeJS.ProcessEnv =>
     JWT_SECRET: 'test-secret-test-secret-test-secret-123',
     TOTP_ENC_KEY: Buffer.alloc(32, 7).toString('base64'),
     APP_BASE_URL: 'http://localhost:3001',
+    REDIS_URL: process.env.TEST_REDIS_URL ?? 'redis://localhost:6390',
+    // Ordinary tests are never throttled. The rate-limit tests turn the limits back on with their own scale and prefix.
+    RATE_LIMIT_SCALE: '1000',
+    RATE_LIMIT_PREFIX: `rl:test:${process.pid}:`,
     ...over,
   }) as NodeJS.ProcessEnv;

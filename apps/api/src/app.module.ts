@@ -7,6 +7,9 @@ import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { MailModule } from './auth/mail.module.js';
 import { RequestContextMiddleware } from './common/request-context.middleware.js';
+import { IpRateLimitGuard, PrincipalRateLimitGuard } from './security/rate-limit.guards.js';
+import { RateLimiter } from './security/rate-limiter.js';
+import { RequireJsonMiddleware } from './security/http.js';
 import { ProblemFilter } from './common/problem.js';
 import { ConfigModule } from './config/config.module.js';
 import { LedgerModule } from './core/ledger/ledger.module.js';
@@ -32,12 +35,15 @@ import { HealthController } from './health/health.controller.js';
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
+    RateLimiter,
+    { provide: APP_GUARD, useClass: IpRateLimitGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
+    { provide: APP_GUARD, useClass: PrincipalRateLimitGuard },
   ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestContextMiddleware).forRoutes('*');
+    consumer.apply(RequestContextMiddleware, RequireJsonMiddleware).forRoutes('*');
   }
 }

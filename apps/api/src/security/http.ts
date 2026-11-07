@@ -1,0 +1,106 @@
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+  NestMiddleware,
+} from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { randomUUID } from 'node:crypto';
+import { json, type NextFunction, type Request, type Response } from 'express';
+import helmet from 'helmet';
+import { DomainError } from '../common/domain-error.js';
+import type { Env } from '../config/env.js';
+
+/**
+ * Settings that must apply to every deployment of the API, in one place so main.ts and the tests cannot differ.
+ * The API serves JSON only, so the content policy forbids everything and the page can never be framed.
+ */
+export function configureApp(app: INestApplication, env: Env): void {
+  const express = app as NestExpressApplication;
+  express.set('trust proxy', env.TRUST_PROXY_HOPS); // only then is X-Forwarded-For believed: otherwise anyone could spoof an address
+  express.disable('x-powered-by');
+  // Answers carry personal and financial data, so no browser or proxy may keep a copy. Set for every response, errors included.
+  express.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
+  express.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'none'"],
+          formAction: ["'none'"],
+        },
+      },
+      strictTransportSecurity: { maxAge: 63_072_000, includeSubDomains: true, preload: true },
+      referrerPolicy: { policy: 'no-referrer' },
+      crossOriginResourcePolicy: { policy: 'same-site' },
+      crossOriginOpenerPolicy: { policy: 'same-origin' },
+    }),
+  );
+  express.enableCors({
+    origin: [new URL(env.APP_BASE_URL).origin],
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: [
+      'content-type',
+      'authorization',
+      'idempotency-key',
+      'x-request-id',
+      'x-client',
+      'if-match',
+    ],
+    exposedHeaders: [
+      'x-request-id',
+      'retry-after',
+      'ratelimit-limit',
+      'ratelimit-remaining',
+      'ratelimit-reset',
+      'etag',
+    ],
+    maxAge: 600,
+  });
+  // The body is read here, before Nest's own parser, so a too-large or malformed body is answered with a proper problem
+  // response (Nest would otherwise turn the parser's error into a generic one and lose which it was).
+  express.use(json({ limit: '1mb' }));
+  express.use(
+    (err: { status?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {
+      if (err?.type !== 'entity.too.large' && err?.type !== 'entity.parse.failed') return next(err);
+      const tooLarge = err.type === 'entity.too.large';
+      const requestId = req.header('x-request-id') ?? randomUUID();
+      res.setHeader('x-request-id', requestId);
+      res
+        .status(tooLarge ? 413 : 400)
+        .type('application/problem+json')
+        .json({
+          type: `https://docs.barakahsuite.com/errors/${tooLarge ? 'payload-too-large' : 'invalid-json'}`,
+          title: tooLarge ? 'The request is too large' : 'The request body is not valid JSON',
+          status: tooLarge ? 413 : 400,
+          code: tooLarge ? 'PAYLOAD_TOO_LARGE' : 'INVALID_JSON',
+          detail: tooLarge
+            ? 'Send less data in one request'
+            : 'Check the request body and send it again',
+          requestId,
+        });
+    },
+  );
+}
+
+/** A request with a body must say it is JSON. Refusing anything else shuts a door on form-based cross-site attacks. */
+@Injectable()
+export class RequireJsonMiddleware implements NestMiddleware {
+  use(req: Request, _res: Response, next: NextFunction): void {
+    const hasBody =
+      ['POST', 'PUT', 'PATCH'].includes(req.method) &&
+      (Number(req.header('content-length')) > 0 || req.header('transfer-encoding') === 'chunked');
+    if (hasBody && !/^application\/json\b/i.test(req.header('content-type') ?? '')) {
+      throw new DomainError('UNSUPPORTED_MEDIA_TYPE', 415, 'Send the request as application/json');
+    }
+    next();
+  }
+}
