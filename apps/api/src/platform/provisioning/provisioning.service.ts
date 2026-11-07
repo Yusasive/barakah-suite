@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { type DefaultRoleKey, defaultRolePermissions } from '@barakah/contracts';
 import type { Tx } from '../../db/db.service.js';
 import {
   DEFAULT_CHART,
@@ -97,6 +98,15 @@ export class ProvisioningService {
         `INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES ($1,$2,$3,$4,true)`,
         [id, t, r.key, r.name],
       );
+      // The Owner holds every permission through one wildcard grant, so new permissions reach it automatically.
+      const grants =
+        r.key === 'owner' ? ['*:*:*'] : defaultRolePermissions(r.key as DefaultRoleKey);
+      for (const permission of grants) {
+        await tx.query(
+          `INSERT INTO role_permissions (tenant_id, role_id, permission) VALUES ($1,$2,$3)`,
+          [t, id, permission],
+        );
+      }
     }
     const ownerRoleId = roleIds.get('owner')!;
     const membershipId = randomUUID();
@@ -144,6 +154,10 @@ export class ProvisioningService {
       );
     }
     await tx.query(`INSERT INTO tenant_settings (tenant_id) VALUES ($1)`, [t]);
+    await tx.query(
+      `INSERT INTO branches (id, tenant_id, code, name, is_default) VALUES ($1,$2,'MAIN','Main branch',true)`,
+      [randomUUID(), t],
+    );
 
     return {
       tenantId: t,

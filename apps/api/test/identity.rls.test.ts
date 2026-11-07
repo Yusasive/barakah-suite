@@ -116,6 +116,31 @@ describe('memberships and companies', () => {
       ),
     ).rejects.toThrow(/row-level security/);
   });
+  it("inside a company, a person's memberships in other companies are invisible", async () => {
+    const T3 = randomUUID();
+    await db.run({ tenantId: T3, userId: U1 }, async (tx) => {
+      await tx.query(`INSERT INTO tenants (id,name) VALUES ($1,'Third Co')`, [T3]);
+      await tx.query(`INSERT INTO tenant_users (id,tenant_id,user_id) VALUES ($1,$2,$3)`, [
+        randomUUID(),
+        T3,
+        U1,
+      ]);
+    });
+    // With no company chosen, U1 sees both of their own memberships...
+    const all = await db.forUser(U1, (tx) => tx.query('SELECT tenant_id FROM tenant_users'));
+    expect(all.rows.map((x) => x.tenant_id).sort()).toEqual([T1, T3].sort());
+    // ...but inside T1, even with their user id set, only T1 is visible. This is what stops an owner of one company
+    // being mistaken for an owner of another.
+    const inT1 = await db.forTenant(T1, (tx) => tx.query('SELECT tenant_id FROM tenant_users'), {
+      userId: U1,
+    });
+    expect(new Set(inT1.rows.map((x) => x.tenant_id))).toEqual(new Set([T1]));
+    expect(
+      (await db.forTenant(T1, (tx) => tx.query('SELECT id FROM tenants'), { userId: U1 })).rows.map(
+        (x) => x.id,
+      ),
+    ).toEqual([T1]);
+  });
   it('scope does not leak between pooled connections', async () => {
     await db.forUser(U1, (tx) => tx.query('SELECT 1'));
     expect((await db.withoutTenant((tx) => tx.query('SELECT id FROM users'))).rowCount).toBe(0);

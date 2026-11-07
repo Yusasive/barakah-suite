@@ -1,5 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { AccessModule } from './access/access.module.js';
+import { PermissionGuard } from './access/permission.guard.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { RequestContextMiddleware } from './common/request-context.middleware.js';
@@ -10,11 +12,12 @@ import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 
 @Module({
-  imports: [ConfigModule, DbModule, LedgerModule, AuthModule],
+  imports: [ConfigModule, DbModule, AccessModule, LedgerModule, AuthModule],
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PermissionGuard },
   ],
 })
 export class AppModule implements NestModule {

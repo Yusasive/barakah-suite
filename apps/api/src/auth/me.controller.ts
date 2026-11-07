@@ -16,6 +16,7 @@ import {
   profileSchema,
   switchTenantSchema,
 } from '@barakah/contracts';
+import { AuthenticatedOnly } from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
@@ -28,6 +29,7 @@ function who() {
   return { userId: c.userId, tenantId: c.tenantId, sessionId: c.sessionId };
 }
 
+@AuthenticatedOnly()
 @Controller('me')
 export class MeController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}

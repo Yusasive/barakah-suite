@@ -8,6 +8,9 @@ export interface RequestContext {
   /** The login session (refresh token family) this request belongs to. */
   sessionId?: string;
   branchScope: 'all' | string[];
+  roleKey?: string;
+  membershipId?: string;
+  permissions?: ReadonlySet<string>;
 }
 
 const store = new AsyncLocalStorage<RequestContext>();

@@ -101,14 +101,19 @@ END $$;
 
 -- A signed-in person can list their own memberships and the companies they belong to, before any company is chosen.
 -- Read-only: writes still need the company context.
+-- These three policies apply only while NO company is selected. Inside a company, a query sees that company and nothing else,
+-- so a person's other memberships can never leak into, or be mistaken for, the current company's data.
 CREATE POLICY own_memberships ON tenant_users FOR SELECT TO barakah_app
-  USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid);
+  USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
+         AND NULLIF(current_setting('app.tenant_id', true), '') IS NULL);
 CREATE POLICY member_roles ON roles FOR SELECT TO barakah_app
   USING (EXISTS (SELECT 1 FROM tenant_users tu WHERE tu.tenant_id = roles.tenant_id AND tu.role_id = roles.id
-                 AND tu.user_id = NULLIF(current_setting('app.user_id', true), '')::uuid));
+                 AND tu.user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)
+         AND NULLIF(current_setting('app.tenant_id', true), '') IS NULL);
 CREATE POLICY member_tenants ON tenants FOR SELECT TO barakah_app
   USING (EXISTS (SELECT 1 FROM tenant_users tu WHERE tu.tenant_id = tenants.id
-                 AND tu.user_id = NULLIF(current_setting('app.user_id', true), '')::uuid));
+                 AND tu.user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)
+         AND NULLIF(current_setting('app.tenant_id', true), '') IS NULL);
 
 -- Users hold password hashes and two-factor secrets, so they are protected too (TRD 11.3):
 -- a request sees its own row, or the one row matching the e-mail being signed in, or colleagues in the current company.
