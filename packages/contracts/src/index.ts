@@ -4,3 +4,4 @@ export * from './permissions.js';
 export * from './audit.js';
 export * from './org.js';
 export * from './workflow.js';
+export * from './sales.js';

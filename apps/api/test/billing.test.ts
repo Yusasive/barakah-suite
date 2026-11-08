@@ -507,8 +507,12 @@ describe('what a lapsed company can do', () => {
     expect((await rows(c, `SELECT status FROM subscriptions`))[0]!.status).toBe('past_due');
     await jobs.tick();
     expect(await rows(c, `SELECT 1 FROM audit_log WHERE action='status_changed'`)).toHaveLength(1);
-    await publisher.tick();
-    await dispatcher.tick();
+    // The queue is shared with every other test file, so drain it rather than assume one pass is enough.
+    for (let i = 0; i < 30; i++) {
+      const p = await publisher.tick(200);
+      const d = await dispatcher.tick(200);
+      if (p.published + p.failed + p.dead + d.sent + d.failed + d.dead === 0) break;
+    }
     const mine = (await http.get('/notifications').set(bearer(c.token)).expect(200)).body;
     expect(JSON.stringify(mine)).toContain('overdue');
   });

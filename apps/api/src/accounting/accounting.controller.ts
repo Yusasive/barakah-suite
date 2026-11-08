@@ -1,0 +1,234 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { z } from 'zod';
+import {
+  applyCreditSchema,
+  cancelSchema,
+  contactSchema,
+  creditNoteSchema,
+  invoiceSchema,
+  receiptSchema,
+  updateContactSchema,
+} from '@barakah/contracts';
+import { RequireModule, RequirePermission } from '../access/require.decorators.js';
+import { DomainError } from '../common/domain-error.js';
+import { ZodValidationPipe } from '../common/zod.pipe.js';
+import { actor } from '../org/org.guards.js';
+import { ContactsService } from './contacts.service.js';
+import { SalesService } from './sales.service.js';
+
+const uuid = new ParseUUIDPipe();
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const page = {
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+};
+const contactQuery = z
+  .object({
+    search: z.string().max(100).optional(),
+    kind: z.enum(['customer', 'supplier']).optional(),
+    active: z.enum(['true', 'false']).optional(),
+    ...page,
+  })
+  .strict();
+const invoiceQuery = z
+  .object({
+    status: z
+      .enum(['draft', 'submitted', 'partially_paid', 'paid', 'overdue', 'cancelled'])
+      .optional(),
+    contactId: z.string().uuid().optional(),
+    from: date.optional(),
+    to: date.optional(),
+    ...page,
+  })
+  .strict();
+const receiptQuery = z.object({ contactId: z.string().uuid().optional(), ...page }).strict();
+const rangeQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
+const asOfQuery = z.object({ asOf: date.optional() }).strict();
+
+function idemKey(k?: string) {
+  if (k !== undefined && !/^[A-Za-z0-9_-]{8,100}$/.test(k))
+    throw new DomainError(
+      'INVALID_IDEMPOTENCY_KEY',
+      400,
+      'Idempotency-Key must be 8-100 letters, digits, - or _',
+    );
+  return k;
+}
+
+@Controller('accounting')
+@RequireModule('accounting')
+export class AccountingController {
+  constructor(
+    @Inject(ContactsService) private readonly contacts: ContactsService,
+    @Inject(SalesService) private readonly sales: SalesService,
+  ) {}
+
+  // ---- contacts
+  @Get('contacts')
+  @RequirePermission('accounting:contact:read')
+  listContacts(@Query(new ZodValidationPipe(contactQuery)) q: z.infer<typeof contactQuery>) {
+    return this.contacts.list(actor().tenantId, {
+      ...q,
+      active: q.active === undefined ? undefined : q.active === 'true',
+    });
+  }
+  @Post('contacts')
+  @RequirePermission('accounting:contact:create')
+  createContact(@Body(new ZodValidationPipe(contactSchema)) b: z.infer<typeof contactSchema>) {
+    const a = actor();
+    return this.contacts.create(a.tenantId, a.userId, b);
+  }
+  @Get('contacts/:id')
+  @RequirePermission('accounting:contact:read')
+  contact(@Param('id', uuid) id: string) {
+    return this.contacts.get(actor().tenantId, id);
+  }
+  @Patch('contacts/:id')
+  @HttpCode(200)
+  @RequirePermission('accounting:contact:edit')
+  updateContact(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(updateContactSchema)) b: z.infer<typeof updateContactSchema>,
+  ) {
+    return this.contacts.update(actor().tenantId, id, b);
+  }
+  @Get('contacts/:id/statement')
+  @RequirePermission('accounting:contact:read')
+  statement(
+    @Param('id', uuid) id: string,
+    @Query(new ZodValidationPipe(rangeQuery)) q: z.infer<typeof rangeQuery>,
+  ) {
+    return this.contacts.statement(actor().tenantId, id, q.from, q.to);
+  }
+
+  // ---- invoices
+  @Get('invoices')
+  @RequirePermission('accounting:invoice:read')
+  listInvoices(@Query(new ZodValidationPipe(invoiceQuery)) q: z.infer<typeof invoiceQuery>) {
+    return this.sales.list(actor().tenantId, q);
+  }
+  @Post('invoices')
+  @RequirePermission('accounting:invoice:create')
+  createInvoice(@Body(new ZodValidationPipe(invoiceSchema)) b: z.infer<typeof invoiceSchema>) {
+    return this.sales.createDraft(actor(), b);
+  }
+  @Get('invoices/:id')
+  @RequirePermission('accounting:invoice:read')
+  invoice(@Param('id', uuid) id: string) {
+    return this.sales.get(actor().tenantId, id);
+  }
+  @Patch('invoices/:id')
+  @HttpCode(200)
+  @RequirePermission('accounting:invoice:edit')
+  updateInvoice(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(invoiceSchema)) b: z.infer<typeof invoiceSchema>,
+  ) {
+    return this.sales.updateDraft(actor(), id, b);
+  }
+  @Delete('invoices/:id')
+  @HttpCode(204)
+  @RequirePermission('accounting:invoice:delete')
+  async deleteInvoice(@Param('id', uuid) id: string) {
+    await this.sales.deleteDraft(actor(), id);
+  }
+  @Post('invoices/:id/issue')
+  @HttpCode(200)
+  @RequirePermission('accounting:invoice:create')
+  issueInvoice(@Param('id', uuid) id: string) {
+    return this.sales.issue(actor(), id);
+  }
+  @Post('invoices/:id/cancel')
+  @HttpCode(200)
+  @RequirePermission('accounting:invoice:approve')
+  cancelInvoice(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(cancelSchema)) b: z.infer<typeof cancelSchema>,
+  ) {
+    return this.sales.cancel(actor(), id, b.reason);
+  }
+
+  // ---- receipts
+  @Get('receipts')
+  @RequirePermission('accounting:payment:read')
+  listReceipts(@Query(new ZodValidationPipe(receiptQuery)) q: z.infer<typeof receiptQuery>) {
+    return this.sales.listReceipts(actor().tenantId, q);
+  }
+  @Post('receipts')
+  @RequirePermission('accounting:payment:create')
+  receipt(
+    @Body(new ZodValidationPipe(receiptSchema)) b: z.infer<typeof receiptSchema>,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    return this.sales.receipt(actor(), b, idemKey(key));
+  }
+  @Get('receipts/:id')
+  @RequirePermission('accounting:payment:read')
+  getReceipt(@Param('id', uuid) id: string) {
+    return this.sales.getReceipt(actor().tenantId, id);
+  }
+  @Post('receipts/:id/apply')
+  @HttpCode(200)
+  @RequirePermission('accounting:payment:create')
+  applyReceipt(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(applyCreditSchema)) b: z.infer<typeof applyCreditSchema>,
+  ) {
+    return this.sales.applyCredit(actor(), 'receipt', id, b.allocations);
+  }
+
+  // ---- credit notes: anyone with create may draft; issuing (which posts) needs approve
+  @Post('credit-notes')
+  @RequirePermission('accounting:credit_note:create')
+  createCreditNote(
+    @Body(new ZodValidationPipe(creditNoteSchema)) b: z.infer<typeof creditNoteSchema>,
+  ) {
+    return this.sales.createCreditNote(actor(), b);
+  }
+  @Get('credit-notes/:id')
+  @RequirePermission('accounting:credit_note:read')
+  creditNote(@Param('id', uuid) id: string) {
+    return this.sales.getCreditNote(actor().tenantId, id);
+  }
+  @Post('credit-notes/:id/issue')
+  @HttpCode(200)
+  @RequirePermission('accounting:credit_note:approve')
+  issueCreditNote(@Param('id', uuid) id: string) {
+    return this.sales.issueCreditNote(actor(), id);
+  }
+  @Delete('credit-notes/:id')
+  @HttpCode(204)
+  @RequirePermission('accounting:credit_note:edit')
+  async deleteCreditNote(@Param('id', uuid) id: string) {
+    await this.sales.deleteCreditNote(actor(), id);
+  }
+  @Post('credit-notes/:id/apply')
+  @HttpCode(200)
+  @RequirePermission('accounting:credit_note:approve')
+  applyCreditNote(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(applyCreditSchema)) b: z.infer<typeof applyCreditSchema>,
+  ) {
+    return this.sales.applyCredit(actor(), 'credit_note', id, b.allocations);
+  }
+
+  // ---- reports
+  @Get('reports/receivables-ageing')
+  @RequirePermission('reports:report:read')
+  ageing(@Query(new ZodValidationPipe(asOfQuery)) q: z.infer<typeof asOfQuery>) {
+    return this.sales.ageing(actor().tenantId, q.asOf);
+  }
+}

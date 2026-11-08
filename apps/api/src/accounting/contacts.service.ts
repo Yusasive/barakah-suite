@@ -1,0 +1,285 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import type { z } from 'zod';
+import type { contactSchema, updateContactSchema } from '@barakah/contracts';
+import { AuditService } from '../audit/audit.service.js';
+import { Clock } from '../common/clock.js';
+import { DomainError } from '../common/domain-error.js';
+import { DbService, type Tx } from '../db/db.service.js';
+
+const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
+
+/** Digits only, with Nigeria's +234 and leading 0 treated alike, so "+234 803 123 4567" and "0803-123-4567" are one number. */
+export function phoneDigits(p: string | undefined | null): string | null {
+  if (!p) return null;
+  let d = p.replace(/\D/g, '');
+  if (d.startsWith('234') && d.length === 13) d = `0${d.slice(3)}`;
+  return d.length >= 7 ? d : null;
+}
+
+/** The ledger balance of one contact's receivable: positive means they owe us, negative means we hold their credit. */
+export async function receivableBalance(tx: Tx, contactId: string, upTo?: string): Promise<bigint> {
+  const r = await tx.query(
+    `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS bal
+       FROM journal_lines jl
+       JOIN account_mappings am ON am.account_id = jl.account_id AND am.key = 'AR_CONTROL'
+       JOIN journal_entries je ON je.id = jl.entry_id
+      WHERE jl.contact_id = $1 AND ($2::date IS NULL OR je.entry_date <= $2::date)`,
+    [contactId, upTo ?? null],
+  );
+  return BigInt(r.rows[0].bal);
+}
+
+const view = (c: any) => ({
+  id: c.id,
+  name: c.name,
+  contactPerson: c.contact_person,
+  email: c.email,
+  phone: c.phone,
+  address: c.address,
+  taxId: c.tax_id,
+  isCustomer: c.is_customer,
+  isSupplier: c.is_supplier,
+  creditLimit: c.credit_limit === null ? null : String(c.credit_limit),
+  paymentTermsDays: c.payment_terms_days,
+  isActive: c.is_active,
+  createdAt: c.created_at,
+});
+
+@Injectable()
+export class ContactsService {
+  constructor(
+    @Inject(DbService) private readonly db: DbService,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(Clock) private readonly clock: Clock,
+  ) {}
+
+  /** People who look like the same contact: same name, phone number or e-mail (ACC-024). */
+  private async similar(
+    tx: Tx,
+    i: { name?: string; phone?: string; email?: string },
+    excludeId?: string,
+  ) {
+    const r = await tx.query(
+      `SELECT id, name, phone, email FROM contacts
+        WHERE ($4::uuid IS NULL OR id <> $4)
+          AND (lower(btrim(name)) = lower(btrim($1::text)) OR ($2::text IS NOT NULL AND phone_digits = $2) OR ($3::text IS NOT NULL AND lower(email) = lower($3)))
+        LIMIT 5`,
+      [i.name ?? null, phoneDigits(i.phone), i.email ?? null, excludeId ?? null],
+    );
+    return r.rows as Array<{
+      id: string;
+      name: string;
+      phone: string | null;
+      email: string | null;
+    }>;
+  }
+
+  async create(tenantId: string, userId: string, i: z.infer<typeof contactSchema>) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const isCustomer = i.isCustomer ?? !i.isSupplier;
+      const isSupplier = i.isSupplier ?? false;
+      if (!isCustomer && !isSupplier)
+        throw fail('NO_ROLE', 422, 'A contact must be a customer, a supplier or both');
+      if (!i.force) {
+        const dup = await this.similar(tx, i);
+        if (dup.length)
+          throw new DomainError(
+            'DUPLICATE_CONTACT',
+            409,
+            'A similar contact already exists. Open it, or confirm to create another',
+            dup.map((d) => ({ path: 'name', message: `${d.name} (${d.id})`, code: 'DUPLICATE' })),
+          );
+      }
+      const id = randomUUID();
+      await tx.query(
+        `INSERT INTO contacts (id, tenant_id, name, contact_person, email, phone, phone_digits, address, tax_id, is_customer, is_supplier, credit_limit, payment_terms_days, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        [
+          id,
+          tenantId,
+          i.name.trim(),
+          i.contactPerson ?? null,
+          i.email ?? null,
+          i.phone ?? null,
+          phoneDigits(i.phone),
+          i.address ?? null,
+          i.taxId ?? null,
+          isCustomer,
+          isSupplier,
+          i.creditLimit ?? null,
+          i.paymentTermsDays ?? 14,
+          userId,
+        ],
+      );
+      await this.audit.record(tx, {
+        module: 'accounting',
+        action: 'contact_created',
+        entityType: 'contact',
+        entityId: id,
+        summary: `Contact ${i.name.trim()} created`,
+      });
+      return this.getIn(tx, id);
+    });
+  }
+
+  async update(tenantId: string, id: string, i: z.infer<typeof updateContactSchema>) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const cur = (await tx.query(`SELECT * FROM contacts WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+      if (!cur) throw fail('CONTACT_NOT_FOUND', 404, 'Contact not found');
+      const { force, ...rest } = i;
+      if (!force && (rest.name || rest.phone || rest.email)) {
+        const dup = await this.similar(
+          tx,
+          { name: rest.name, phone: rest.phone, email: rest.email },
+          id,
+        );
+        if (dup.length)
+          throw new DomainError(
+            'DUPLICATE_CONTACT',
+            409,
+            'A similar contact already exists',
+            dup.map((d) => ({ path: 'name', message: `${d.name} (${d.id})`, code: 'DUPLICATE' })),
+          );
+      }
+      const next = {
+        name: rest.name?.trim() ?? cur.name,
+        contact_person: rest.contactPerson ?? cur.contact_person,
+        email: rest.email ?? cur.email,
+        phone: rest.phone ?? cur.phone,
+        address: rest.address ?? cur.address,
+        tax_id: rest.taxId ?? cur.tax_id,
+        is_customer: rest.isCustomer ?? cur.is_customer,
+        is_supplier: rest.isSupplier ?? cur.is_supplier,
+        credit_limit: rest.creditLimit === undefined ? cur.credit_limit : rest.creditLimit,
+        payment_terms_days: rest.paymentTermsDays ?? cur.payment_terms_days,
+        is_active: rest.isActive ?? cur.is_active,
+      };
+      if (!next.is_customer && !next.is_supplier)
+        throw fail('NO_ROLE', 422, 'A contact must be a customer, a supplier or both');
+      await tx.query(
+        `UPDATE contacts SET name=$2, contact_person=$3, email=$4, phone=$5, phone_digits=$6, address=$7, tax_id=$8, is_customer=$9, is_supplier=$10, credit_limit=$11, payment_terms_days=$12, is_active=$13, updated_at=$14 WHERE id=$1`,
+        [
+          id,
+          next.name,
+          next.contact_person,
+          next.email,
+          next.phone,
+          phoneDigits(next.phone),
+          next.address,
+          next.tax_id,
+          next.is_customer,
+          next.is_supplier,
+          next.credit_limit,
+          next.payment_terms_days,
+          next.is_active,
+          this.clock.now().toISOString(),
+        ],
+      );
+      const changes: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(next))
+        if (String(v ?? '') !== String(cur[k] ?? ''))
+          changes[k] = { from: cur[k] ?? null, to: v ?? null };
+      await this.audit.record(tx, {
+        module: 'accounting',
+        action: 'contact_updated',
+        entityType: 'contact',
+        entityId: id,
+        summary: `Contact ${next.name} updated`,
+        changes,
+      });
+      return this.getIn(tx, id);
+    });
+  }
+
+  async list(
+    tenantId: string,
+    q: {
+      search?: string;
+      kind?: 'customer' | 'supplier';
+      active?: boolean;
+      limit?: number;
+      offset?: number;
+    },
+  ) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const s = q.search?.trim();
+      const r = await tx.query(
+        `SELECT * FROM contacts
+          WHERE ($1::text IS NULL OR name ILIKE '%' || $1 || '%' OR email ILIKE '%' || $1 || '%' OR phone_digits LIKE '%' || $2 || '%')
+            AND ($3::text IS NULL OR ($3 = 'customer' AND is_customer) OR ($3 = 'supplier' AND is_supplier))
+            AND ($4::boolean IS NULL OR is_active = $4)
+          ORDER BY lower(name), id LIMIT $5 OFFSET $6`,
+        [
+          s || null,
+          phoneDigits(s) ?? '~none~',
+          q.kind ?? null,
+          q.active ?? null,
+          Math.min(q.limit ?? 50, 200),
+          q.offset ?? 0,
+        ],
+      );
+      return { contacts: r.rows.map(view) };
+    });
+  }
+
+  private async getIn(tx: Tx, id: string) {
+    const c = (await tx.query(`SELECT * FROM contacts WHERE id=$1`, [id])).rows[0];
+    if (!c) throw fail('CONTACT_NOT_FOUND', 404, 'Contact not found');
+    return { ...view(c), balance: (await receivableBalance(tx, id)).toString() };
+  }
+  get(tenantId: string, id: string) {
+    return this.db.forTenant(tenantId, (tx) => this.getIn(tx, id));
+  }
+
+  /** Every receivable movement for a contact, with a running balance, straight from the ledger (ACC-022). */
+  async statement(tenantId: string, id: string, from?: string, to?: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const c = (await tx.query(`SELECT id, name FROM contacts WHERE id=$1`, [id])).rows[0];
+      if (!c) throw fail('CONTACT_NOT_FOUND', 404, 'Contact not found');
+      const opening = from
+        ? await receivableBalance(
+            tx,
+            id,
+            new Date(Date.parse(from) - 86_400_000).toISOString().slice(0, 10),
+          )
+        : 0n;
+      const r = await tx.query(
+        `SELECT je.entry_date::text AS date, je.entry_no, je.source_type, je.memo, je.reversal_of_id IS NOT NULL AS is_reversal, jl.debit, jl.credit,
+                COALESCE(si.number, rc.number, cn.number) AS document
+           FROM journal_lines jl
+           JOIN account_mappings am ON am.account_id = jl.account_id AND am.key = 'AR_CONTROL'
+           JOIN journal_entries je ON je.id = jl.entry_id
+           LEFT JOIN sales_invoices si ON je.source_type = 'sales_invoice' AND si.id = je.source_id
+           LEFT JOIN receipts rc ON je.source_type = 'receipt' AND rc.id = je.source_id
+           LEFT JOIN credit_notes cn ON je.source_type = 'credit_note' AND cn.id = je.source_id
+          WHERE jl.contact_id = $1 AND ($2::date IS NULL OR je.entry_date >= $2::date) AND ($3::date IS NULL OR je.entry_date <= $3::date)
+          ORDER BY je.entry_date, je.entry_no, jl.line_no`,
+        [id, from ?? null, to ?? null],
+      );
+      let bal = opening;
+      const rows = r.rows.map((x) => {
+        bal += BigInt(x.debit) - BigInt(x.credit);
+        return {
+          date: x.date,
+          entryNo: Number(x.entry_no),
+          type: x.source_type,
+          document: x.document,
+          memo: x.memo,
+          reversal: x.is_reversal,
+          debit: String(x.debit),
+          credit: String(x.credit),
+          balance: bal.toString(),
+        };
+      });
+      return {
+        contact: { id: c.id, name: c.name },
+        from: from ?? null,
+        to: to ?? null,
+        openingBalance: opening.toString(),
+        closingBalance: bal.toString(),
+        rows,
+      };
+    });
+  }
+}
