@@ -31,6 +31,27 @@ import {
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
+/**
+ * Two requests with the same Idempotency-Key can both pass the "have I seen this?" check before either commits. The loser then
+ * hits the unique index. It is not an error: run it again and it finds the winner's result.
+ */
+export async function retryOnKeyRace<T>(
+  key: string | undefined,
+  run: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    if (
+      key &&
+      (e as { code?: string }).code === '23505' &&
+      /idem/.test((e as { constraint?: string }).constraint ?? '')
+    )
+      return run();
+    throw e;
+  }
+}
+
 export interface Actor {
   userId: string;
   tenantId: string;
@@ -198,46 +219,49 @@ export class SalesService {
   }
 
   async createDraft(a: Actor, i: z.infer<typeof invoiceSchema>) {
-    return this.db.forTenant(a.tenantId, async (tx) => {
-      const c = await this.lockContact(tx, i.contactId);
-      if (!c.is_active) throw fail('CONTACT_INACTIVE', 422, 'This customer is inactive');
-      const lines = buildLines(i.lines);
-      const t = documentTotals(lines);
-      if (t.total <= 0n) throw fail('ZERO_INVOICE', 422, 'An invoice must be for more than zero');
-      const due = await this.dueDate(c, i.issueDate, i.dueDate);
-      const branchId = await this.branch(tx, i.branchId);
-      const id = randomUUID();
-      await tx.query(
-        `INSERT INTO sales_invoices (id, tenant_id, contact_id, branch_id, issue_date, due_date, gross_total, discount_total, net_total, vat_total, total, notes, created_by)
+    return this.db.forTenant(a.tenantId, (tx) => this.createDraftIn(tx, a, i));
+  }
+
+  /** The same work inside a transaction the caller already holds, so it can be combined with other steps atomically. */
+  async createDraftIn(tx: Tx, a: Actor, i: z.infer<typeof invoiceSchema>) {
+    const c = await this.lockContact(tx, i.contactId);
+    if (!c.is_active) throw fail('CONTACT_INACTIVE', 422, 'This customer is inactive');
+    const lines = buildLines(i.lines);
+    const t = documentTotals(lines);
+    if (t.total <= 0n) throw fail('ZERO_INVOICE', 422, 'An invoice must be for more than zero');
+    const due = await this.dueDate(c, i.issueDate, i.dueDate);
+    const branchId = await this.branch(tx, i.branchId);
+    const id = randomUUID();
+    await tx.query(
+      `INSERT INTO sales_invoices (id, tenant_id, contact_id, branch_id, issue_date, due_date, gross_total, discount_total, net_total, vat_total, total, notes, created_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [
-          id,
-          a.tenantId,
-          i.contactId,
-          branchId,
-          i.issueDate,
-          due,
-          t.gross.toString(),
-          t.discount.toString(),
-          t.net.toString(),
-          t.vat.toString(),
-          t.total.toString(),
-          i.notes ?? null,
-          a.userId,
-        ],
-      );
-      await this.writeLines(tx, a.tenantId, id, lines);
-      await this.audit.record(tx, {
-        module: 'accounting',
-        action: 'invoice_drafted',
-        category: 'financial',
-        entityType: 'sales_invoice',
-        entityId: id,
-        summary: `Draft invoice for ${c.name}`,
-        changes: { total: { from: null, to: t.total.toString() } },
-      });
-      return this.getIn(tx, id);
+      [
+        id,
+        a.tenantId,
+        i.contactId,
+        branchId,
+        i.issueDate,
+        due,
+        t.gross.toString(),
+        t.discount.toString(),
+        t.net.toString(),
+        t.vat.toString(),
+        t.total.toString(),
+        i.notes ?? null,
+        a.userId,
+      ],
+    );
+    await this.writeLines(tx, a.tenantId, id, lines);
+    await this.audit.record(tx, {
+      module: 'accounting',
+      action: 'invoice_drafted',
+      category: 'financial',
+      entityType: 'sales_invoice',
+      entityId: id,
+      summary: `Draft invoice for ${c.name}`,
+      changes: { total: { from: null, to: t.total.toString() } },
     });
+    return this.getIn(tx, id);
   }
 
   private async writeLines(
@@ -344,64 +368,65 @@ export class SalesService {
 
   /** Takes the number and posts to the ledger, in one transaction: either both happen or neither (ACC-043). */
   async issue(a: Actor, id: string) {
-    return this.db.forTenant(a.tenantId, async (tx) => {
-      const pre = (await tx.query(`SELECT contact_id FROM sales_invoices WHERE id=$1`, [id]))
-        .rows[0];
-      if (!pre) throw fail('INVOICE_NOT_FOUND', 404, 'Invoice not found');
-      const c = await this.lockContact(tx, pre.contact_id);
-      const inv = (
-        await tx.query(
-          `SELECT *, issue_date::text AS issue_d FROM sales_invoices WHERE id=$1 FOR UPDATE`,
-          [id],
-        )
-      ).rows[0];
-      if (inv.status !== 'draft')
-        throw fail('ALREADY_ISSUED', 409, 'This invoice is already issued');
-      const t = {
-        gross: BigInt(inv.gross_total),
-        discount: BigInt(inv.discount_total),
-        net: BigInt(inv.net_total),
-        vat: BigInt(inv.vat_total),
-        total: BigInt(inv.total),
-      };
-      if (c.credit_limit !== null) {
-        const owed = await receivableBalance(tx, c.id);
-        if (owed + t.total > BigInt(c.credit_limit))
-          throw fail(
-            'CREDIT_LIMIT_EXCEEDED',
-            409,
-            `${c.name} would owe more than the credit limit of ${c.credit_limit} kobo`,
-          );
-      }
-      const number = await this.nextNumber(tx, a.tenantId, 'sales_invoice', 'INV-');
-      const entry = await this.posting.post(tx, a.tenantId, {
-        entryDate: inv.issue_d,
-        sourceType: 'sales_invoice',
-        sourceId: id,
-        branchId: inv.branch_id ?? undefined,
-        currency: inv.currency,
-        memo: `Invoice ${number} to ${c.name}`,
-        postedBy: a.userId,
-        lines: invoiceLines(t, c.id, inv.branch_id ?? undefined),
-      });
+    return this.db.forTenant(a.tenantId, (tx) => this.issueIn(tx, a, id));
+  }
+
+  /** The same work inside a transaction the caller already holds, so it can be combined with other steps atomically. */
+  async issueIn(tx: Tx, a: Actor, id: string, opts: { skipCreditLimit?: boolean } = {}) {
+    const pre = (await tx.query(`SELECT contact_id FROM sales_invoices WHERE id=$1`, [id])).rows[0];
+    if (!pre) throw fail('INVOICE_NOT_FOUND', 404, 'Invoice not found');
+    const c = await this.lockContact(tx, pre.contact_id);
+    const inv = (
       await tx.query(
-        `UPDATE sales_invoices SET status='issued', number=$2, entry_id=$3, issued_at=$4, issued_by=$5, version=version+1, updated_at=$4 WHERE id=$1`,
-        [id, number, entry.id, this.clock.now().toISOString(), a.userId],
-      );
-      await this.audit.record(tx, {
-        module: 'accounting',
-        action: 'invoice_issued',
-        category: 'financial',
-        entityType: 'sales_invoice',
-        entityId: id,
-        summary: `Invoice ${number} issued to ${c.name}`,
-        changes: {
-          total: { from: null, to: t.total.toString() },
-          number: { from: null, to: number },
-        },
-      });
-      return this.getIn(tx, id);
+        `SELECT *, issue_date::text AS issue_d FROM sales_invoices WHERE id=$1 FOR UPDATE`,
+        [id],
+      )
+    ).rows[0];
+    if (inv.status !== 'draft') throw fail('ALREADY_ISSUED', 409, 'This invoice is already issued');
+    const t = {
+      gross: BigInt(inv.gross_total),
+      discount: BigInt(inv.discount_total),
+      net: BigInt(inv.net_total),
+      vat: BigInt(inv.vat_total),
+      total: BigInt(inv.total),
+    };
+    if (c.credit_limit !== null && !opts.skipCreditLimit) {
+      const owed = await receivableBalance(tx, c.id);
+      if (owed + t.total > BigInt(c.credit_limit))
+        throw fail(
+          'CREDIT_LIMIT_EXCEEDED',
+          409,
+          `${c.name} would owe more than the credit limit of ${c.credit_limit} kobo`,
+        );
+    }
+    const number = await this.nextNumber(tx, a.tenantId, 'sales_invoice', 'INV-');
+    const entry = await this.posting.post(tx, a.tenantId, {
+      entryDate: inv.issue_d,
+      sourceType: 'sales_invoice',
+      sourceId: id,
+      branchId: inv.branch_id ?? undefined,
+      currency: inv.currency,
+      memo: `Invoice ${number} to ${c.name}`,
+      postedBy: a.userId,
+      lines: invoiceLines(t, c.id, inv.branch_id ?? undefined),
     });
+    await tx.query(
+      `UPDATE sales_invoices SET status='issued', number=$2, entry_id=$3, issued_at=$4, issued_by=$5, version=version+1, updated_at=$4 WHERE id=$1`,
+      [id, number, entry.id, this.clock.now().toISOString(), a.userId],
+    );
+    await this.audit.record(tx, {
+      module: 'accounting',
+      action: 'invoice_issued',
+      category: 'financial',
+      entityType: 'sales_invoice',
+      entityId: id,
+      summary: `Invoice ${number} issued to ${c.name}`,
+      changes: {
+        total: { from: null, to: t.total.toString() },
+        number: { from: null, to: number },
+      },
+    });
+    return this.getIn(tx, id);
   }
 
   /** An issued invoice is never edited or deleted. Cancelling reverses its entry, and is refused once any money is applied to it. */
@@ -569,81 +594,86 @@ export class SalesService {
 
   /** Records money received. Posts cash or bank against the customer's receivable, and applies it to invoices (ACC-080, ACC-081). */
   async receipt(a: Actor, i: z.infer<typeof receiptSchema>, idempotencyKey?: string) {
-    return this.db.forTenant(a.tenantId, async (tx) => {
-      if (idempotencyKey) {
-        const again = (
-          await tx.query(`SELECT id FROM receipts WHERE idempotency_key=$1`, [idempotencyKey])
-        ).rows[0];
-        if (again) return this.receiptIn(tx, again.id);
-      }
-      const c = await this.lockContact(tx, i.contactId, 'any');
-      const amount = BigInt(i.amount);
-      if (amount <= 0n) throw fail('INVALID_AMOUNT', 422, 'The amount must be above zero');
-      const branchId = await this.branch(tx, i.branchId);
-      const id = randomUUID();
-      const number = await this.nextNumber(tx, a.tenantId, 'receipt', 'RCT-');
-      const entry = await this.posting.post(tx, a.tenantId, {
-        entryDate: i.receivedDate,
-        sourceType: 'receipt',
-        sourceId: id,
-        branchId: branchId ?? undefined,
-        currency: 'NGN',
-        memo: `Receipt ${number} from ${c.name}`,
-        postedBy: a.userId,
-        lines: receiptLines(amount, i.method as Method, c.id, branchId ?? undefined),
-      });
-      await tx.query(
-        `INSERT INTO receipts (id, tenant_id, number, contact_id, branch_id, received_date, method, amount, reference, notes, entry_id, idempotency_key, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [
-          id,
-          a.tenantId,
-          number,
-          c.id,
-          branchId,
-          i.receivedDate,
-          i.method,
-          amount.toString(),
-          i.reference ?? null,
-          i.notes ?? null,
-          entry.id,
-          idempotencyKey ?? null,
-          a.userId,
-        ],
-      );
-      let parts: Array<{ invoiceId: string; amount: bigint }>;
-      if (i.allocations) {
-        parts = i.allocations.map((p) => ({ invoiceId: p.invoiceId, amount: BigInt(p.amount) }));
-        if (new Set(parts.map((p) => p.invoiceId)).size !== parts.length)
-          throw fail('DUPLICATE_ALLOCATION', 422, 'An invoice appears twice');
-        if (parts.reduce((s, p) => s + p.amount, 0n) > amount)
-          throw fail('OVER_ALLOCATION', 422, 'More is allocated than was received');
-      } else {
-        const owing = (
-          await tx.query(
-            `SELECT i.id, i.due_date::text AS due, ${OUTSTANDING} AS outstanding FROM sales_invoices i WHERE i.contact_id=$1 AND i.status='issued' ORDER BY i.id FOR UPDATE`,
-            [c.id],
-          )
-        ).rows;
-        parts = autoAllocate(
-          amount,
-          owing.map((o) => ({ id: o.id, due: o.due, outstanding: BigInt(o.outstanding) })),
-        ).allocations.map((x) => ({ invoiceId: x.id, amount: x.amount }));
-      }
-      await this.allocate(tx, a, c.id, 'receipt', id, parts);
-      await this.audit.record(tx, {
-        module: 'accounting',
-        action: 'receipt_recorded',
-        category: 'financial',
-        entityType: 'receipt',
-        entityId: id,
-        summary: `Receipt ${number} from ${c.name}`,
-        changes: {
-          amount: { from: null, to: amount.toString() },
-          method: { from: null, to: i.method },
-        },
-      });
-      return this.receiptIn(tx, id);
+    return retryOnKeyRace(idempotencyKey, () =>
+      this.db.forTenant(a.tenantId, (tx) => this.receiptWithin(tx, a, i, idempotencyKey)),
+    );
+  }
+
+  /** The same work inside a transaction the caller already holds, so it can be combined with other steps atomically. */
+  async receiptWithin(tx: Tx, a: Actor, i: z.infer<typeof receiptSchema>, idempotencyKey?: string) {
+    if (idempotencyKey) {
+      const again = (
+        await tx.query(`SELECT id FROM receipts WHERE idempotency_key=$1`, [idempotencyKey])
+      ).rows[0];
+      if (again) return this.receiptIn(tx, again.id);
+    }
+    const c = await this.lockContact(tx, i.contactId, 'any');
+    const amount = BigInt(i.amount);
+    if (amount <= 0n) throw fail('INVALID_AMOUNT', 422, 'The amount must be above zero');
+    const branchId = await this.branch(tx, i.branchId);
+    const id = randomUUID();
+    const number = await this.nextNumber(tx, a.tenantId, 'receipt', 'RCT-');
+    const entry = await this.posting.post(tx, a.tenantId, {
+      entryDate: i.receivedDate,
+      sourceType: 'receipt',
+      sourceId: id,
+      branchId: branchId ?? undefined,
+      currency: 'NGN',
+      memo: `Receipt ${number} from ${c.name}`,
+      postedBy: a.userId,
+      lines: receiptLines(amount, i.method as Method, c.id, branchId ?? undefined),
     });
+    await tx.query(
+      `INSERT INTO receipts (id, tenant_id, number, contact_id, branch_id, received_date, method, amount, reference, notes, entry_id, idempotency_key, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [
+        id,
+        a.tenantId,
+        number,
+        c.id,
+        branchId,
+        i.receivedDate,
+        i.method,
+        amount.toString(),
+        i.reference ?? null,
+        i.notes ?? null,
+        entry.id,
+        idempotencyKey ?? null,
+        a.userId,
+      ],
+    );
+    let parts: Array<{ invoiceId: string; amount: bigint }>;
+    if (i.allocations) {
+      parts = i.allocations.map((p) => ({ invoiceId: p.invoiceId, amount: BigInt(p.amount) }));
+      if (new Set(parts.map((p) => p.invoiceId)).size !== parts.length)
+        throw fail('DUPLICATE_ALLOCATION', 422, 'An invoice appears twice');
+      if (parts.reduce((s, p) => s + p.amount, 0n) > amount)
+        throw fail('OVER_ALLOCATION', 422, 'More is allocated than was received');
+    } else {
+      const owing = (
+        await tx.query(
+          `SELECT i.id, i.due_date::text AS due, ${OUTSTANDING} AS outstanding FROM sales_invoices i WHERE i.contact_id=$1 AND i.status='issued' ORDER BY i.id FOR UPDATE`,
+          [c.id],
+        )
+      ).rows;
+      parts = autoAllocate(
+        amount,
+        owing.map((o) => ({ id: o.id, due: o.due, outstanding: BigInt(o.outstanding) })),
+      ).allocations.map((x) => ({ invoiceId: x.id, amount: x.amount }));
+    }
+    await this.allocate(tx, a, c.id, 'receipt', id, parts);
+    await this.audit.record(tx, {
+      module: 'accounting',
+      action: 'receipt_recorded',
+      category: 'financial',
+      entityType: 'receipt',
+      entityId: id,
+      summary: `Receipt ${number} from ${c.name}`,
+      changes: {
+        amount: { from: null, to: amount.toString() },
+        method: { from: null, to: i.method },
+      },
+    });
+    return this.receiptIn(tx, id);
   }
 
   private async receiptIn(tx: Tx, id: string) {

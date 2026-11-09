@@ -29,7 +29,7 @@ describe('calendar months', () => {
   it('a period always ends after it starts, and a year is longer than a month', () => {
     fc.assert(
       fc.property(
-        fc.date({ min: new Date('2020-01-01'), max: new Date('2040-01-01') }),
+        fc.date({ min: new Date('2020-01-01'), max: new Date('2040-01-01'), noInvalidDate: true }),
         (start) => {
           expect(periodEnd(start, 'monthly').getTime()).toBeGreaterThan(start.getTime());
           expect(periodEnd(start, 'yearly').getTime()).toBeGreaterThan(

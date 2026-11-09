@@ -78,3 +78,59 @@ export const creditNoteSchema = z
   .strict();
 
 export const cancelSchema = z.object({ reason: text(500).min(3) }).strict();
+
+/** A sale paid for on the spot (ACC-044): invoice, ledger entry and receipt in one step. */
+export const quickSaleSchema = z
+  .object({
+    /** Omit for a walk-in customer. */
+    contactId: z.string().uuid().optional(),
+    lines: z.array(lineSchema).min(1).max(100),
+    method: z.enum(['cash', 'bank_transfer', 'cheque', 'card', 'pos', 'mobile_money']),
+    /** What the customer handed over, so the change can be shown. Must cover the total. */
+    amountTendered: kobo.optional(),
+    reference: optText(120),
+    branchId: z.string().uuid().optional(),
+  })
+  .strict();
+
+const qty = z.string().regex(/^\d{1,9}(\.\d{1,3})?$/, 'Up to three decimal places');
+const waybillLine = z
+  .object({
+    /** The invoice line this sends goods for. Omit on a stand-alone waybill. */
+    invoiceLineNo: z.number().int().min(1).optional(),
+    description: text(300).min(1),
+    quantity: qty,
+  })
+  .strict();
+
+export const waybillSchema = z
+  .object({
+    invoiceId: z.string().uuid().optional(),
+    contactId: z.string().uuid().optional(),
+    branchId: z.string().uuid().optional(),
+    deliveryAddress: optText(400),
+    vehicle: optText(60),
+    driver: optText(120),
+    notes: optText(500),
+    lines: z.array(waybillLine).min(1).max(100),
+  })
+  .strict()
+  .refine((v) => v.invoiceId || v.contactId, {
+    message: 'Name an invoice or a customer',
+    path: ['invoiceId'],
+  });
+
+export const dispatchSchema = z.object({ dispatchDate: date.optional() }).strict();
+
+/** Confirming delivery: who received it, and how much of each line actually arrived. */
+export const deliverSchema = z
+  .object({
+    receiverName: text(120).min(2),
+    receiverPhone: optText(40),
+    receivedAt: z.string().datetime().optional(),
+    lines: z
+      .array(z.object({ lineNo: z.number().int().min(1), delivered: qty }).strict())
+      .min(1)
+      .max(100),
+  })
+  .strict();
