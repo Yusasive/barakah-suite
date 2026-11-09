@@ -109,6 +109,16 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             )}
             {inv.status !== 'draft' &&
               inv.status !== 'cancelled' &&
+              can('accounting:credit_note:create') && (
+                <Link
+                  className={buttonClass('secondary')}
+                  href={`/accounting/credit-notes/new?invoiceId=${inv.id}`}
+                >
+                  Credit note
+                </Link>
+              )}
+            {inv.status !== 'draft' &&
+              inv.status !== 'cancelled' &&
               can('accounting:waybill:create') && (
                 <Link
                   className={buttonClass('secondary')}
@@ -292,7 +302,13 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
                 {inv.payments.map((p) => (
                   <li key={`${p.type}-${p.id}-${p.at}`}>
                     <span>
-                      {p.type === 'receipt' ? 'Payment' : 'Credit note'} · {showDate(p.at)}
+                      <Link
+                        className="link"
+                        href={`/accounting/${p.type === 'receipt' ? 'receipts' : 'credit-notes'}/${p.id}`}
+                      >
+                        {p.type === 'receipt' ? 'Payment' : 'Credit note'}
+                      </Link>{' '}
+                      · {showDate(p.at)}
                     </span>
                     <Money kobo={p.amount} />
                   </li>

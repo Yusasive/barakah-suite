@@ -46,7 +46,13 @@ function initialLines(inv?: Invoice): FormLine[] {
 }
 
 /** Creates or edits a draft invoice. The totals shown while typing use the same arithmetic the ledger posts with. */
-export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
+export function InvoiceForm({
+  invoice,
+  initialContactId,
+}: {
+  invoice?: Invoice;
+  initialContactId?: string;
+}) {
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
@@ -56,7 +62,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
     active: 'true',
     limit: 200,
   });
-  const [contactId, setContactId] = useState(invoice?.contact.id ?? '');
+  const [contactId, setContactId] = useState(invoice?.contact.id ?? initialContactId ?? '');
   const [issueDate, setIssueDate] = useState(invoice?.issueDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? '');
   const [notes, setNotes] = useState(invoice?.notes ?? '');

@@ -11,6 +11,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useApi } from '@/lib/queries';
@@ -157,7 +158,15 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
             <tbody>
               {q.data.contacts.map((c) => (
                 <tr key={c.id}>
-                  <td>{c.name}</td>
+                  <td>
+                    {kind === 'customer' ? (
+                      <Link className="link" href={`/accounting/customers/${c.id}`}>
+                        {c.name}
+                      </Link>
+                    ) : (
+                      c.name
+                    )}
+                  </td>
                   <td>{c.phone ?? '—'}</td>
                   <td>{c.email ?? '—'}</td>
                   <td>{c.paymentTermsDays} days</td>

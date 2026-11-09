@@ -377,3 +377,58 @@ export interface DeliveryStatus {
     remainingMilli: string;
   }>;
 }
+
+export interface ReceiptRow {
+  id: string;
+  number: string;
+  date: string;
+  method: string;
+  amount: string;
+  unallocated: string;
+  contact: { id: string; name: string };
+}
+export interface Receipt extends ReceiptRow {
+  reference: string | null;
+  allocations: Array<{ invoiceId: string; invoice: string; amount: string }>;
+}
+export interface CreditNote {
+  id: string;
+  number: string | null;
+  status: string;
+  invoice: { id: string; number: string };
+  contact: { id: string; name: string };
+  date: string;
+  reason: string;
+  lines: Array<{
+    lineNo: number;
+    description: string;
+    quantityMilli: string;
+    unitPrice: string;
+    discountBp: number;
+    taxRateBp: number;
+    net: string;
+    vat: string;
+    total: string;
+  }>;
+  totals: { net: string; vat: string; total: string };
+  applied: string;
+  unapplied: string;
+}
+export interface Statement {
+  contact: { id: string; name: string };
+  from: string | null;
+  to: string | null;
+  openingBalance: string;
+  closingBalance: string;
+  rows: Array<{
+    date: string;
+    entryNo: number;
+    type: string;
+    document: string | null;
+    memo: string | null;
+    reversal: boolean;
+    debit: string;
+    credit: string;
+    balance: string;
+  }>;
+}

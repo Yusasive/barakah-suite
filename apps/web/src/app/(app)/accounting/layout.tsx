@@ -6,6 +6,7 @@ import { useSession } from '@/lib/session';
 
 const TABS = [
   { href: '/accounting/invoices', label: 'Invoices', permission: 'accounting:invoice:read' },
+  { href: '/accounting/receipts', label: 'Receipts', permission: 'accounting:payment:read' },
   { href: '/accounting/customers', label: 'Customers', permission: 'accounting:contact:read' },
   {
     href: '/accounting/quick-sale',
