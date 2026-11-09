@@ -61,6 +61,8 @@ export const receiptSchema = z
     reference: optText(120),
     notes: optText(500),
     branchId: z.string().uuid().optional(),
+    /** Which bank account it was paid into. Omit for the main one. Not for cash. */
+    bankAccountId: z.string().uuid().optional(),
     /** Omit to pay the oldest invoices first. */
     allocations: allocationsSchema.optional(),
   })
@@ -90,6 +92,7 @@ export const quickSaleSchema = z
     amountTendered: kobo.optional(),
     reference: optText(120),
     branchId: z.string().uuid().optional(),
+    bankAccountId: z.string().uuid().optional(),
   })
   .strict();
 

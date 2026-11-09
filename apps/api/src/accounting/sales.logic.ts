@@ -112,13 +112,25 @@ export function creditNoteLines(t: Totals, contactId: string, branchId?: string)
 export const METHODS = ['cash', 'bank_transfer', 'cheque', 'card', 'pos', 'mobile_money'] as const;
 export type Method = (typeof METHODS)[number];
 /** Cash goes to the cash account; everything else lands in the bank account until reconciliation says otherwise. */
+/** Where money held in this way sits: the cash account, a named bank account (by its ledger code), or the main bank account. */
+const holding = (
+  method: Method,
+  bankCode?: string,
+): Pick<PostingLine, 'accountKey' | 'accountCode'> =>
+  method === 'cash'
+    ? { accountKey: 'CASH' }
+    : bankCode
+      ? { accountCode: bankCode }
+      : { accountKey: 'BANK_DEFAULT' };
+
 export const receiptLines = (
   amount: bigint,
   method: Method,
   contactId: string,
   branchId?: string,
+  bankCode?: string,
 ): PostingLine[] => [
-  { accountKey: method === 'cash' ? 'CASH' : 'BANK_DEFAULT', debit: amount, branchId },
+  { ...holding(method, bankCode), debit: amount, branchId },
   { accountKey: 'AR_CONTROL', credit: amount, contactId, branchId },
 ];
 
@@ -189,9 +201,10 @@ export const supplierPaymentLines = (
   method: Method,
   contactId: string,
   branchId?: string,
+  bankCode?: string,
 ): PostingLine[] => [
   { accountKey: 'AP_CONTROL', debit: amount, contactId, branchId },
-  { accountKey: method === 'cash' ? 'CASH' : 'BANK_DEFAULT', credit: amount, branchId },
+  { ...holding(method, bankCode), credit: amount, branchId },
 ];
 /** Paying out a requisition: the expense up, cash or bank down. */
 export const requisitionLines = (
@@ -199,7 +212,8 @@ export const requisitionLines = (
   code: string,
   method: Method,
   branchId?: string,
+  bankCode?: string,
 ): PostingLine[] => [
   { accountCode: code, debit: amount, branchId },
-  { accountKey: method === 'cash' ? 'CASH' : 'BANK_DEFAULT', credit: amount, branchId },
+  { ...holding(method, bankCode), credit: amount, branchId },
 ];

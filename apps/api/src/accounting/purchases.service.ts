@@ -15,7 +15,15 @@ import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { WorkflowService } from '../workflow/workflow.service.js';
 import { payableBalance } from './contacts.service.js';
-import { costAccount, fail, lagosDate, lockContact, nextNumber, resolveBranch } from './shared.js';
+import {
+  bankCodeFor,
+  costAccount,
+  fail,
+  lagosDate,
+  lockContact,
+  nextNumber,
+  resolveBranch,
+} from './shared.js';
 import {
   ageingBucket,
   autoAllocate,
@@ -525,6 +533,7 @@ export class PurchasesService {
       if (parts.reduce((s, p) => s + p.amount, 0n) > amount)
         throw fail('OVER_ALLOCATION', 422, 'More is allocated than is being paid');
       const branchId = await resolveBranch(tx, i.branchId);
+      await bankCodeFor(tx, i.method, i.bankAccountId); // refuse a bad bank account now, not at posting
       const id = randomUUID();
       const w = await this.wf.create(tx, a, {
         docType: 'expense_payment',
@@ -534,7 +543,7 @@ export class PurchasesService {
         branchId,
       });
       await tx.query(
-        `INSERT INTO supplier_payments (id, tenant_id, contact_id, branch_id, payment_date, method, amount, reference, notes, allocations, workflow_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        `INSERT INTO supplier_payments (id, tenant_id, contact_id, branch_id, payment_date, method, amount, reference, notes, allocations, workflow_id, created_by, bank_account_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
           id,
           a.tenantId,
@@ -548,6 +557,7 @@ export class PurchasesService {
           JSON.stringify(parts.map((p) => ({ billId: p.billId, amount: p.amount.toString() }))),
           w.id,
           a.userId,
+          i.bankAccountId ?? null,
         ],
       );
       await this.audit.record(tx, {
@@ -596,7 +606,13 @@ export class PurchasesService {
         currency: 'NGN',
         memo: `Payment ${number} to ${c.name}`,
         postedBy: a.userId,
-        lines: supplierPaymentLines(amount, p.method as Method, c.id, p.branch_id ?? undefined),
+        lines: supplierPaymentLines(
+          amount,
+          p.method as Method,
+          c.id,
+          p.branch_id ?? undefined,
+          await bankCodeFor(tx, p.method, p.bank_account_id ?? undefined),
+        ),
       });
       await tx.query(
         `UPDATE supplier_payments SET status='posted', number=$2, entry_id=$3, posted_at=$4, posted_by=$5 WHERE id=$1`,

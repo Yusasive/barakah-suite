@@ -156,7 +156,10 @@ describe('ledger guard rails in the database', () => {
     await expect(owner.query(`DELETE FROM journal_entries WHERE id = $1`, [entry])).rejects.toThrow(
       /append-only/,
     );
-    await expect(owner.query(`TRUNCATE journal_lines`)).rejects.toThrow(/append-only/);
+    // Either the append-only trigger or, now that other tables point at journal lines, Postgres itself refuses.
+    await expect(owner.query(`TRUNCATE journal_lines`)).rejects.toThrow(
+      /append-only|cannot truncate a table referenced/,
+    );
   });
   it("a line cannot point at another tenant's entry", async () => {
     let foreignEntry = '';

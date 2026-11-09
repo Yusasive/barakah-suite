@@ -34,6 +34,8 @@ export const supplierPaymentSchema = z
     reference: text(120).optional(),
     notes: text(500).optional(),
     branchId: z.string().uuid().optional(),
+    /** Which bank account it is paid from. Omit for the main one. Not for cash. */
+    bankAccountId: z.string().uuid().optional(),
     /** Omit to pay the oldest bills first. */
     allocations: payableAllocationsSchema.optional(),
   })
@@ -67,5 +69,10 @@ export const updateRequisitionSchema = requisitionSchema.partial().strict();
 
 /** Paying an approved requisition: which expense it is, and how the money leaves. */
 export const payRequisitionSchema = z
-  .object({ accountId: z.string().uuid(), method, paidDate: date })
+  .object({
+    accountId: z.string().uuid(),
+    method,
+    paidDate: date,
+    bankAccountId: z.string().uuid().optional(),
+  })
   .strict();

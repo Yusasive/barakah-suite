@@ -14,6 +14,7 @@ import { currentContext } from '../common/request-context.js';
 import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { receivableBalance } from './contacts.service.js';
+import { bankCodeFor, lagosDate } from './shared.js';
 import {
   ageingBucket,
   autoAllocate,
@@ -57,9 +58,7 @@ export interface Actor {
   tenantId: string;
 }
 
-/** Today's date in Lagos, which is the date a Nigerian business means by "today". */
-export const lagosDate = (d: Date): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(d);
+export { lagosDate };
 
 /** "1.5" becomes 1500 thousandths. Decimal text in, integer out: no floating point ever. */
 export function toMilli(q: string): bigint {
@@ -621,7 +620,13 @@ export class SalesService {
       currency: 'NGN',
       memo: `Receipt ${number} from ${c.name}`,
       postedBy: a.userId,
-      lines: receiptLines(amount, i.method as Method, c.id, branchId ?? undefined),
+      lines: receiptLines(
+        amount,
+        i.method as Method,
+        c.id,
+        branchId ?? undefined,
+        await bankCodeFor(tx, i.method, i.bankAccountId),
+      ),
     });
     await tx.query(
       `INSERT INTO receipts (id, tenant_id, number, contact_id, branch_id, received_date, method, amount, reference, notes, entry_id, idempotency_key, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,

@@ -82,6 +82,7 @@ export class QuickSaleService {
             method: i.method,
             amount: total.toString(),
             reference: i.reference,
+            bankAccountId: i.bankAccountId,
             branchId: i.branchId,
             allocations: [{ invoiceId: invoice.id, amount: total.toString() }],
           },

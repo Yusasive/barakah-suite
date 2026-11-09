@@ -7,12 +7,14 @@ import { RequisitionsService } from './requisitions.service.js';
 import { FulfilmentController } from './fulfilment.controller.js';
 import { QuickSaleService } from './quick-sale.service.js';
 import { WaybillsService } from './waybills.service.js';
+import { BankingController } from './banking.controller.js';
+import { BankingService } from './banking.service.js';
 import { ContactsService } from './contacts.service.js';
 import { SalesService } from './sales.service.js';
 
 @Module({
   imports: [LedgerModule],
-  controllers: [AccountingController, PurchasesController, FulfilmentController],
+  controllers: [AccountingController, PurchasesController, FulfilmentController, BankingController],
   providers: [
     ContactsService,
     SalesService,
@@ -20,7 +22,8 @@ import { SalesService } from './sales.service.js';
     RequisitionsService,
     QuickSaleService,
     WaybillsService,
+    BankingService,
   ],
-  exports: [ContactsService, SalesService, PurchasesService, RequisitionsService],
+  exports: [ContactsService, SalesService, PurchasesService, RequisitionsService, BankingService],
 })
 export class AccountingModule {}

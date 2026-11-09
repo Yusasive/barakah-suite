@@ -12,7 +12,7 @@ import { currentContext } from '../common/request-context.js';
 import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService } from '../db/db.service.js';
 import { type WorkflowActor, WorkflowService } from '../workflow/workflow.service.js';
-import { costAccount, fail, nextNumber, resolveBranch } from './shared.js';
+import { bankCodeFor, costAccount, fail, nextNumber, resolveBranch } from './shared.js';
 import { type Method, requisitionLines } from './sales.logic.js';
 import type { Actor } from './sales.service.js';
 
@@ -168,6 +168,7 @@ export class RequisitionsService {
           acct.code,
           i.method as Method,
           r.branch_id ?? undefined,
+          await bankCodeFor(tx, i.method, i.bankAccountId),
         ),
       });
       await tx.query(

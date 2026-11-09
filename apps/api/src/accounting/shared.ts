@@ -1,11 +1,12 @@
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import type { Tx } from '../db/db.service.js';
-import { lagosDate } from './sales.service.js';
 
 export const fail = (code: string, status: number, msg: string) =>
   new DomainError(code, status, msg);
-export { lagosDate };
+/** Today's date in Lagos, which is the date a Nigerian business means by "today". */
+export const lagosDate = (d: Date): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(d);
 
 /** Gap-free numbering: the sequence row is locked until the document is saved, and a rolled-back document never uses a number. */
 export async function nextNumber(
@@ -53,6 +54,30 @@ export async function lockContact(
   if (need === 'customer' && !c.is_customer)
     throw fail('NOT_A_CUSTOMER', 422, 'This contact is not a customer');
   return c;
+}
+
+/**
+ * The ledger code of the bank account money moves through, when a named one was chosen. Cash has no bank account, and a bank
+ * account must be this company's and active. Without a choice the main bank account (the BANK_DEFAULT mapping) is used.
+ */
+export async function bankCodeFor(
+  tx: Tx,
+  method: string,
+  bankAccountId?: string,
+): Promise<string | undefined> {
+  if (!bankAccountId) return undefined;
+  if (method === 'cash')
+    throw fail('CASH_HAS_NO_BANK', 422, 'Cash does not go through a bank account');
+  const b = (
+    await tx.query(
+      `SELECT a.code, b.is_active FROM bank_accounts b JOIN accounts a ON a.id = b.ledger_account_id AND a.tenant_id = b.tenant_id WHERE b.id=$1`,
+      [bankAccountId],
+    )
+  ).rows[0];
+  if (!b) throw fail('BANK_ACCOUNT_NOT_FOUND', 404, 'Bank account not found');
+  if (!b.is_active)
+    throw fail('BANK_ACCOUNT_INACTIVE', 422, 'That bank account is no longer in use');
+  return b.code as string;
 }
 
 /** The expense or asset account a cost may be charged to. */
