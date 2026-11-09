@@ -45,6 +45,9 @@ const STATUS: Record<string, [Tone, string]> = {
   active: ['success', 'Active'],
   past_due: ['warning', 'Past due'],
   expired: ['danger', 'Expired'],
+  dispatched: ['info', 'On the way'],
+  partially_delivered: ['warning', 'Partly delivered'],
+  delivered: ['success', 'Delivered'],
 };
 export function StatusBadge({ status }: { status: string }) {
   const [tone, label] = STATUS[status] ?? ['neutral', status.replace(/_/g, ' ')];

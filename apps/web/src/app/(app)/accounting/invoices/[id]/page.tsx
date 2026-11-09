@@ -107,6 +107,16 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
                 Record payment
               </Button>
             )}
+            {inv.status !== 'draft' &&
+              inv.status !== 'cancelled' &&
+              can('accounting:waybill:create') && (
+                <Link
+                  className={buttonClass('secondary')}
+                  href={`/accounting/waybills/new?invoiceId=${inv.id}`}
+                >
+                  Send goods
+                </Link>
+              )}
             {(inv.status !== 'draft' || can('accounting:invoice:export')) &&
               can('accounting:invoice:export') && (
                 <Button

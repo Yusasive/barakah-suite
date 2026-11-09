@@ -323,3 +323,57 @@ export interface SupplierPayment extends SupplierPaymentRow {
   allocations: Array<{ billId: string; bill?: string; amount: string }>;
   unallocated: string;
 }
+
+export interface Requisition {
+  id: string;
+  number: string;
+  title: string;
+  purpose: string | null;
+  amount: string;
+  state: string;
+  requester: { id: string; name: string };
+  payee: { id: string; name: string } | null;
+  neededBy: string | null;
+  workflowId: string;
+  paidAt: string | null;
+  createdAt: string;
+}
+export interface WaybillRow {
+  id: string;
+  number: string | null;
+  status: string;
+  dispatchDate: string | null;
+  invoice: { id: string; number: string | null } | null;
+  contact: { id: string; name: string };
+}
+export interface Waybill {
+  id: string;
+  number: string | null;
+  status: string;
+  invoice: { id: string; number: string | null } | null;
+  contact: { id: string; name: string };
+  dispatchDate: string | null;
+  deliveryAddress: string | null;
+  vehicle: string | null;
+  driver: string | null;
+  receiver: { name: string; phone: string | null; receivedAt: string } | null;
+  notes: string | null;
+  cancelReason: string | null;
+  lines: Array<{
+    lineNo: number;
+    invoiceLineNo: number | null;
+    description: string;
+    quantityMilli: string;
+    deliveredMilli: string | null;
+  }>;
+}
+export interface DeliveryStatus {
+  invoice: { id: string; number: string | null };
+  lines: Array<{
+    lineNo: number;
+    description: string;
+    invoicedMilli: string;
+    committedMilli: string;
+    remainingMilli: string;
+  }>;
+}
