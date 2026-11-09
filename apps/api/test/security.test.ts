@@ -335,6 +335,8 @@ describe('HTTP hardening', () => {
     const ok = await http.get('/health/live').set('origin', 'http://localhost:3001');
     expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:3001');
     expect(ok.headers['access-control-allow-credentials']).toBe('true');
+    // The app reads a download's file name from this header; without it a browser shows only "download.pdf".
+    expect(ok.headers['access-control-expose-headers']).toContain('content-disposition');
     expect(
       (await http.get('/health/live').set('origin', 'https://evil.example')).headers[
         'access-control-allow-origin'

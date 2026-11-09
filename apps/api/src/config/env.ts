@@ -33,9 +33,25 @@ const base = z.object({
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
   /** Where the web app lives. Used for e-mail links and as the only allowed browser origin for cookie endpoints. */
   APP_BASE_URL: z.string().url().default('http://localhost:3001'),
+  /** How e-mail leaves: only written to the log (development), or also appended to a file the end-to-end tests read. Never the file in production. */
+  EMAIL_TRANSPORT: z.enum(['log', 'file']).default('log'),
+  EMAIL_FILE: z.string().optional(),
 });
 
 const schema = base.superRefine((v, ctx) => {
+  if (v.EMAIL_TRANSPORT === 'file' && v.NODE_ENV === 'production')
+    ctx.addIssue({
+      code: 'custom',
+      path: ['EMAIL_TRANSPORT'],
+      message:
+        'the file e-mail transport writes secret links to disk and is not allowed in production',
+    });
+  if (v.EMAIL_TRANSPORT === 'file' && !v.EMAIL_FILE)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['EMAIL_FILE'],
+      message: 'required when EMAIL_TRANSPORT=file',
+    });
   if (v.NODE_ENV === 'production' && v.PAYMENT_PROVIDER === 'fake')
     ctx.addIssue({
       code: 'custom',

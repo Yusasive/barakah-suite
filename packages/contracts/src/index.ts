@@ -7,3 +7,4 @@ export * from './workflow.js';
 export * from './sales.js';
 export * from './purchases.js';
 export * from './banking.js';
+export * from './invoice-math.js';

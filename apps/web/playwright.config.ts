@@ -1,0 +1,63 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Browser tests against the real API and a real database. Own ports and own database (barakah_e2e), so they never touch
+ * development data or a running dev server. E-mails are appended to a file the tests read, in place of an inbox.
+ */
+const API = 'http://localhost:3100';
+const WEB = 'http://localhost:3101';
+export const MAIL_FILE = new URL('./e2e/.tmp/mail.jsonl', import.meta.url).pathname;
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: false,
+  workers: 1,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: [['list']],
+  globalSetup: './e2e/global-setup.ts',
+  // Reduced motion: the design switches animation off for it, so accessibility scans never catch a fade half way through.
+  use: {
+    baseURL: WEB,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    reducedMotion: 'reduce',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: 'pnpm --filter @barakah/api start',
+      url: `${API}/health/ready`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: {
+        PORT: '3100',
+        NODE_ENV: 'development',
+        APP_BASE_URL: WEB,
+        DATABASE_APP_URL: 'postgres://barakah_app:app_dev@localhost:5440/barakah_e2e',
+        DATABASE_WORKER_URL: 'postgres://barakah_worker:worker_dev@localhost:5440/barakah_e2e',
+        DATABASE_MIGRATOR_URL:
+          'postgres://barakah_migrator:migrator_dev@localhost:5440/barakah_e2e',
+        EMAIL_TRANSPORT: 'file',
+        EMAIL_FILE: MAIL_FILE,
+        PAYMENT_PROVIDER: 'fake',
+        RATE_LIMIT_SCALE: '1000',
+        RATE_LIMIT_PREFIX: `rl:e2e:${Date.now()}:`,
+        LOG_LEVEL: 'warn',
+        // Everything the API needs, so the run does not depend on a developer's own .env file (CI has none).
+        DATABASE_PLATFORM_URL:
+          'postgres://barakah_platform:platform_dev@localhost:5440/barakah_e2e',
+        REDIS_URL: 'redis://localhost:6390',
+        JWT_SECRET: 'e2e-only-secret-e2e-only-secret-0123456789',
+        TOTP_ENC_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
+      },
+    },
+    {
+      command: 'pnpm exec next build && pnpm exec next start -p 3101',
+      url: `${WEB}/login`,
+      reuseExistingServer: false,
+      timeout: 240_000,
+      env: { NEXT_PUBLIC_API_URL: API },
+    },
+  ],
+});

@@ -1,0 +1,47 @@
+/**
+ * The sidebar, built from what the person may use. An item shows only when the plan includes its module AND the person holds
+ * its permission, so nobody is offered a screen that would refuse them. (The API still checks every request; this is courtesy.)
+ */
+export interface NavItem {
+  label: string;
+  href: string;
+  icon: string;
+  module: string;
+  permission: string;
+  /** The first path segment(s) that mark this item as current. */
+  match: string;
+}
+export type NavEntry = NavItem | { label: string; group: true };
+
+export const NAV: NavEntry[] = [
+  {
+    label: 'Dashboard',
+    href: '/dashboard',
+    icon: 'layout-dashboard',
+    module: 'dashboard',
+    permission: '',
+    match: '/dashboard',
+  },
+  {
+    label: 'Accounting',
+    href: '/accounting/invoices',
+    icon: 'receipt',
+    module: 'accounting',
+    permission: 'accounting:invoice:read',
+    match: '/accounting',
+  },
+];
+
+export function visibleNav(
+  can: (p: string) => boolean,
+  hasModule: (m: string) => boolean,
+): NavEntry[] {
+  const shown = NAV.filter(
+    (e) => 'group' in e || (hasModule(e.module) && (e.permission === '' || can(e.permission))),
+  );
+  // Drop group labels with nothing under them, and doubled labels.
+  return shown.filter((e, i) => !('group' in e) || (shown[i + 1] && !('group' in shown[i + 1]!)));
+}
+
+export const isCurrent = (item: NavItem, path: string) =>
+  path === item.match || path.startsWith(`${item.match}/`);

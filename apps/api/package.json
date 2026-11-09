@@ -8,11 +8,12 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "migrate": "node --env-file=../../.env --import tsx src/db/migrate-cli.ts",
-    "dev": "node --env-file=../../.env --import tsx --watch src/main.ts",
-    "start": "node --env-file=../../.env --import tsx src/main.ts",
-    "worker": "node --env-file=../../.env --import tsx src/worker.ts",
-    "seed:plans": "node --env-file=../../.env --import tsx src/billing/seed-cli.ts"
+    "migrate": "node --env-file-if-exists=../../.env --import tsx src/db/migrate-cli.ts",
+    "dev": "node --env-file-if-exists=../../.env --import tsx --watch src/main.ts",
+    "start": "node --env-file-if-exists=../../.env --import tsx src/main.ts",
+    "worker": "node --env-file-if-exists=../../.env --import tsx src/worker.ts",
+    "seed:plans": "node --env-file-if-exists=../../.env --import tsx src/billing/seed-cli.ts",
+    "e2e:db": "node --import tsx src/e2e-db.ts"
   },
   "dependencies": {
     "@barakah/contracts": "workspace:^",

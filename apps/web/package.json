@@ -1,0 +1,36 @@
+{
+  "name": "@barakah/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build",
+    "start": "next start -p 3001",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@barakah/contracts": "workspace:^",
+    "@barakah/ui": "workspace:^",
+    "@tanstack/react-query": "5",
+    "next": "^15",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4",
+    "@playwright/test": "1",
+    "@testing-library/jest-dom": "6",
+    "@testing-library/react": "16",
+    "@testing-library/user-event": "14",
+    "@types/node": "22",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "jsdom": "25",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

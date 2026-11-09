@@ -1,0 +1,187 @@
+/**
+ * The one way the web app talks to the API.
+ * - The access token lives in memory only (never localStorage), so a script on the page cannot steal it for later.
+ * - The refresh token is an HttpOnly cookie the browser sends to /auth only. Refreshing is single-flight: the API rotates the
+ *   token on every use and treats reuse as theft, so two parts of the page must never refresh at the same moment.
+ * - Failures arrive as problem+json and become an ApiError with a stable code, which screens turn into words.
+ */
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(
+  /\/$/,
+  '',
+);
+
+export interface FieldProblem {
+  path: string;
+  message: string;
+  code: string;
+}
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly errors: FieldProblem[] = [],
+    readonly requestId?: string,
+  ) {
+    super(message);
+  }
+  /** The message for one field, if the API named it. */
+  field(path: string): string | undefined {
+    return this.errors.find((e) => e.path === path)?.message;
+  }
+}
+
+let accessToken: string | null = null;
+let onSessionLost: (() => void) | null = null;
+let inflight: Promise<string | null> | null = null;
+let lastRefresh: { at: number; token: string | null } | null = null;
+
+export const setAccessToken = (t: string | null) => {
+  accessToken = t;
+};
+export const getAccessToken = () => accessToken;
+export const setSessionLostHandler = (fn: (() => void) | null) => {
+  onSessionLost = fn;
+};
+
+async function toError(res: Response): Promise<ApiError> {
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await res.json()) as Record<string, unknown>;
+  } catch {
+    /* not JSON: a gateway or network page */
+  }
+  const detail =
+    typeof body.detail === 'string'
+      ? body.detail
+      : typeof body.title === 'string'
+        ? body.title
+        : res.status >= 500
+          ? 'Something went wrong on our side. Nothing was lost; please try again'
+          : 'The request could not be completed';
+  return new ApiError(
+    res.status,
+    typeof body.code === 'string' ? body.code : `HTTP_${res.status}`,
+    detail,
+    Array.isArray(body.errors) ? (body.errors as FieldProblem[]) : [],
+    typeof body.requestId === 'string'
+      ? body.requestId
+      : (res.headers.get('x-request-id') ?? undefined),
+  );
+}
+
+/** Exchanges the refresh cookie for a new access token. Concurrent callers share one request; a result under 3 seconds old is reused. */
+export function refreshSession(): Promise<string | null> {
+  if (inflight) return inflight;
+  if (lastRefresh && Date.now() - lastRefresh.at < 3000) return Promise.resolve(lastRefresh.token);
+  inflight = (async () => {
+    try {
+      const res = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      if (!res.ok) {
+        accessToken = null;
+        lastRefresh = { at: Date.now(), token: null };
+        return null;
+      }
+      const j = (await res.json()) as { accessToken: string };
+      accessToken = j.accessToken;
+      lastRefresh = { at: Date.now(), token: j.accessToken };
+      return j.accessToken;
+    } catch {
+      return null; // offline: keep what we have; the caller sees the failure of its own request
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  body?: unknown;
+  query?: Record<string, string | number | boolean | undefined | null>;
+  /** Sent as Idempotency-Key so a repeated tap or a retry cannot do the thing twice. */
+  idempotencyKey?: string;
+  /** Do not try to refresh on 401 (sign-in and the like). */
+  anonymous?: boolean;
+}
+
+export function newIdempotencyKey(): string {
+  return `web-${crypto.randomUUID()}`;
+}
+
+function url(path: string, query?: RequestOptions['query']): string {
+  const u = new URL(`${API_URL}${path}`);
+  for (const [k, v] of Object.entries(query ?? {}))
+    if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, String(v));
+  return u.toString();
+}
+
+async function send(path: string, o: RequestOptions, token: string | null): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (o.body !== undefined) headers['content-type'] = 'application/json';
+  if (token && !o.anonymous) headers.authorization = `Bearer ${token}`;
+  if (o.idempotencyKey) headers['idempotency-key'] = o.idempotencyKey;
+  return fetch(url(path, o.query), {
+    method: o.method ?? 'GET',
+    credentials: 'include',
+    headers,
+    body: o.body === undefined ? undefined : JSON.stringify(o.body),
+  });
+}
+
+async function execute(path: string, o: RequestOptions): Promise<Response> {
+  let res = await send(path, o, accessToken);
+  if (res.status === 401 && !o.anonymous) {
+    const fresh = await refreshSession();
+    if (fresh) res = await send(path, o, fresh);
+    if (res.status === 401) {
+      accessToken = null;
+      onSessionLost?.();
+    }
+  }
+  if (!res.ok) throw await toError(res);
+  return res;
+}
+
+export async function api<T = unknown>(path: string, o: RequestOptions = {}): Promise<T> {
+  const res = await execute(path, o);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** A file from the API (a PDF or spreadsheet), with the authorisation header a plain link cannot carry. */
+export async function apiFile(
+  path: string,
+  o: RequestOptions = {},
+): Promise<{ blob: Blob; fileName: string }> {
+  const res = await execute(path, o);
+  const cd = res.headers.get('content-disposition') ?? '';
+  const m = /filename="([^"]+)"/.exec(cd);
+  return { blob: await res.blob(), fileName: m?.[1] ?? 'download' };
+}
+
+/** Saves a downloaded file through the browser. */
+export function saveFile(blob: Blob, fileName: string) {
+  const a = document.createElement('a');
+  const href = URL.createObjectURL(blob);
+  a.href = href;
+  a.download = fileName;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+}
+
+/** Test seam: forget module state between tests. */
+export function __resetForTests() {
+  accessToken = null;
+  inflight = null;
+  lastRefresh = null;
+  onSessionLost = null;
+}

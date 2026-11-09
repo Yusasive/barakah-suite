@@ -36,6 +36,20 @@ export class LogEmailSender extends EmailSender {
   }
 }
 
+/**
+ * End-to-end test adapter: appends each message, secret link included, to a file as one JSON line, so a browser test can
+ * "open the e-mail". Refused in production by the environment check; never selected unless asked for.
+ */
+export class FileEmailSender extends EmailSender {
+  constructor(private readonly file: string) {
+    super();
+  }
+  async send(msg: EmailMessage): Promise<void> {
+    const { appendFile } = await import('node:fs/promises');
+    await appendFile(this.file, `${JSON.stringify({ at: new Date().toISOString(), ...msg })}\n`);
+  }
+}
+
 /** Test adapter: keeps messages in memory. */
 export class MemoryEmailSender extends EmailSender {
   readonly sent: EmailMessage[] = [];

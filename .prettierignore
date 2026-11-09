@@ -4,3 +4,7 @@ pnpm-lock.yaml
 dist
 .next
 design
+test-results
+playwright-report
+.turbo
+e2e/.tmp

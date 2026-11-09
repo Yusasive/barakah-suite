@@ -1,0 +1,158 @@
+'use client';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { api, ApiError, refreshSession, setAccessToken, setSessionLostHandler } from './api';
+
+export interface Me {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  twoFactorEnabled: boolean;
+  tenant: { id: string; name: string; role: string } | null;
+  tenants: Array<{ id: string; name: string; role: string }>;
+}
+export interface Access {
+  company: { id: string; name: string };
+  role: { key: string; name: string } | null;
+  permissions: string[];
+  branchScope: 'all' | string[];
+  plan: {
+    key: string | null;
+    modules: string[];
+    features: { multi_currency: boolean; api_access: boolean };
+    userLimit: number | null;
+  };
+  subscription: {
+    status: string | null;
+    readOnly: boolean;
+    daysLeft: number | null;
+    graceEndsAt: string | null;
+  };
+}
+type State =
+  | { status: 'loading' }
+  | { status: 'anonymous' }
+  | { status: 'ready'; me: Me; access: Access | null };
+
+interface SessionValue {
+  state: State;
+  /** Returns whether a second step (two-factor) is needed. */
+  login(email: string, password: string): Promise<{ mfaToken?: string }>;
+  completeMfa(mfaToken: string, code: string): Promise<void>;
+  logout(): Promise<void>;
+  reload(): Promise<void>;
+  can(permission: string): boolean;
+  hasModule(module: string): boolean;
+}
+const Ctx = createContext<SessionValue | null>(null);
+
+async function load(): Promise<{ me: Me; access: Access | null }> {
+  const me = await api<Me>('/me');
+  let access: Access | null = null;
+  if (me.tenant) {
+    try {
+      access = await api<Access>('/me/access');
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status >= 500) throw e; // no company yet is not an error here
+    }
+  }
+  return { me, access };
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>({ status: 'loading' });
+  const started = useRef(false);
+
+  const reload = useCallback(async () => {
+    const r = await load();
+    setState({ status: 'ready', ...r });
+  }, []);
+
+  useEffect(() => {
+    setSessionLostHandler(() => setState({ status: 'anonymous' }));
+    if (started.current) return; // React runs effects twice in development; refreshing twice would look like token theft
+    started.current = true;
+    (async () => {
+      const token = await refreshSession();
+      if (!token) return setState({ status: 'anonymous' });
+      try {
+        await reload();
+      } catch {
+        setState({ status: 'anonymous' });
+      }
+    })();
+    return () => setSessionLostHandler(null);
+  }, [reload]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const r = await api<{ accessToken?: string; mfaRequired?: boolean; mfaToken?: string }>(
+        '/auth/login',
+        { method: 'POST', body: { email, password }, anonymous: true },
+      );
+      if (r.mfaRequired) return { mfaToken: r.mfaToken };
+      setAccessToken(r.accessToken!);
+      await reload();
+      return {};
+    },
+    [reload],
+  );
+  const completeMfa = useCallback(
+    async (mfaToken: string, code: string) => {
+      const body = /^\d{6}$/.test(code) ? { mfaToken, code } : { mfaToken, recoveryCode: code };
+      const r = await api<{ accessToken: string }>('/auth/2fa/verify', {
+        method: 'POST',
+        body,
+        anonymous: true,
+      });
+      setAccessToken(r.accessToken);
+      await reload();
+    },
+    [reload],
+  );
+  const logout = useCallback(async () => {
+    try {
+      await api('/auth/logout', { method: 'POST', body: {}, anonymous: true });
+    } finally {
+      setAccessToken(null);
+      setState({ status: 'anonymous' });
+    }
+  }, []);
+
+  const value = useMemo<SessionValue>(() => {
+    const perms =
+      state.status === 'ready' && state.access
+        ? new Set(state.access.permissions)
+        : new Set<string>();
+    const mods =
+      state.status === 'ready' && state.access
+        ? new Set(state.access.plan.modules)
+        : new Set<string>();
+    return {
+      state,
+      login,
+      completeMfa,
+      logout,
+      reload,
+      can: (p) => perms.has(p),
+      hasModule: (m) => mods.has(m),
+    };
+  }, [state, login, completeMfa, logout, reload]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSession() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('useSession needs a SessionProvider');
+  return c;
+}

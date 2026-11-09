@@ -33,3 +33,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Browser tests (the M2 journeys against the real API)
+        run: |
+          pnpm --filter @barakah/web exec playwright install --with-deps chromium
+          pnpm --filter @barakah/web e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-traces, path: apps/web/test-results }

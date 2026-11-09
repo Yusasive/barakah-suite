@@ -1,0 +1,33 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { useSession } from '@/lib/session';
+
+const TABS = [
+  { href: '/accounting/invoices', label: 'Invoices', permission: 'accounting:invoice:read' },
+  { href: '/accounting/customers', label: 'Customers', permission: 'accounting:contact:read' },
+];
+
+export default function AccountingLayout({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const { can, hasModule } = useSession();
+  if (!hasModule('accounting')) return null;
+  return (
+    <>
+      <nav className="tabs" aria-label="Accounting sections">
+        {TABS.filter((t) => can(t.permission)).map((t) => (
+          <Link
+            key={t.href}
+            className="tab"
+            href={t.href}
+            aria-current={path === t.href || path.startsWith(`${t.href}/`) ? 'page' : undefined}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      {children}
+    </>
+  );
+}

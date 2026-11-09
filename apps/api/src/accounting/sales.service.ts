@@ -7,6 +7,7 @@ import type {
   invoiceSchema,
   receiptSchema,
 } from '@barakah/contracts';
+import { toMilli } from '@barakah/contracts';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
@@ -60,11 +61,7 @@ export interface Actor {
 
 export { lagosDate };
 
-/** "1.5" becomes 1500 thousandths. Decimal text in, integer out: no floating point ever. */
-export function toMilli(q: string): bigint {
-  const [w, f = ''] = q.split('.');
-  return BigInt(w!) * 1000n + BigInt(f.padEnd(3, '0'));
-}
+export { toMilli };
 
 type LineIn = z.infer<typeof invoiceSchema>['lines'][number];
 function buildLines(lines: LineIn[]) {

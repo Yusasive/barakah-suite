@@ -56,6 +56,7 @@ export function configureApp(app: INestApplication, env: Env): void {
       'if-match',
     ],
     exposedHeaders: [
+      'content-disposition', // lets the app read a download's file name
       'x-request-id',
       'retry-after',
       'ratelimit-limit',
