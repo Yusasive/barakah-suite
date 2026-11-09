@@ -96,7 +96,7 @@ export default async function PublicInvoicePage({
             </dd>
           </>
         </dl>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Invoice items">
           <table className="table">
             <caption className="visually-hidden">Invoice items</caption>
             <thead>

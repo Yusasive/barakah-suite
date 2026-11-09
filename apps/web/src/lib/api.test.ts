@@ -162,3 +162,36 @@ describe('api', () => {
     expect(calls('/auth/refresh')).toHaveLength(0);
   });
 });
+
+describe('what a 401 means', () => {
+  it('a wrong two-step code or password is shown to the person and never signs them out', async () => {
+    setAccessToken('tok');
+    const lost = vi.fn();
+    setSessionLostHandler(lost);
+    fetchMock.mockResolvedValue(problem(401, 'INVALID_MFA_CODE', 'That code is not correct'));
+    await expect(
+      api('/me/2fa/confirm', { method: 'POST', body: { code: '000000' } }),
+    ).rejects.toMatchObject({ status: 401, code: 'INVALID_MFA_CODE' });
+    expect(calls('/auth/refresh')).toHaveLength(0); // no pointless refresh
+    expect(lost).not.toHaveBeenCalled();
+    expect(getAccessToken()).toBe('tok');
+  });
+
+  it('a session renewed a moment ago by another tab is retried, and then works', async () => {
+    vi.useFakeTimers();
+    try {
+      let n = 0;
+      fetchMock.mockImplementation(async () =>
+        ++n === 1
+          ? problem(409, 'REFRESH_RACE', 'Session was just renewed. Retry')
+          : json({ accessToken: 'fresh', expiresIn: 900 }),
+      );
+      const p = refreshSession();
+      await vi.advanceTimersByTimeAsync(800);
+      expect(await p).toBe('fresh');
+      expect(calls('/auth/refresh')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

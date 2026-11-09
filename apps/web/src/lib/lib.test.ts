@@ -37,21 +37,37 @@ describe('the sidebar shows only what a person may use', () => {
     () => true,
   ).filter((e): e is NavItem => !('group' in e));
   it('shows everything to someone who has everything', () => {
-    expect(full.map((e) => e.label)).toEqual(['Dashboard', 'Accounting', 'Plan and billing']);
+    expect(full.map((e) => e.label)).toEqual([
+      'Dashboard',
+      'Accounting',
+      'Approvals',
+      'Users and roles',
+      'Plan and billing',
+    ]);
   });
   it('hides a module the plan does not include, even from the owner', () => {
     const items = visibleNav(
       () => true,
       (m) => m !== 'accounting',
     ).filter((e): e is NavItem => !('group' in e));
-    expect(items.map((e) => e.label)).toEqual(['Dashboard', 'Plan and billing']);
+    expect(items.map((e) => e.label)).toEqual([
+      'Dashboard',
+      'Approvals',
+      'Users and roles',
+      'Plan and billing',
+    ]);
   });
   it('hides a screen the person has no permission for', () => {
     const items = visibleNav(
       (p) => p !== 'accounting:invoice:read',
       () => true,
     ).filter((e): e is NavItem => !('group' in e));
-    expect(items.map((e) => e.label)).toEqual(['Dashboard', 'Plan and billing']); // billing is still allowed
+    expect(items.map((e) => e.label)).toEqual([
+      'Dashboard',
+      'Approvals',
+      'Users and roles',
+      'Plan and billing',
+    ]); // the rest are still allowed
   });
   it('marks the current section from the path', () => {
     const acc = full.find((e) => e.label === 'Accounting')!;

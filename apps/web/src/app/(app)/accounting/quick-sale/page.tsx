@@ -157,7 +157,7 @@ export default function QuickSalePage() {
       {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="cols-3-1">
         <Card title="Items">
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Items sold">
             <table className="table doc-lines">
               <caption className="visually-hidden">Items sold</caption>
               <thead>

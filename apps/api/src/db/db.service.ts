@@ -1,5 +1,6 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import pg from 'pg';
+import { survivePoolErrors } from './pool-errors.js';
 import { type Env, ENV } from '../config/env.js';
 
 export type Tx = pg.PoolClient;
@@ -32,6 +33,7 @@ export class DbService implements OnModuleDestroy {
 
   constructor(@Inject(ENV) env: Env) {
     this.pool = new pg.Pool({ connectionString: env.DATABASE_APP_URL, max: 10 });
+    survivePoolErrors(this.pool, 'app');
   }
 
   /** Runs work for one tenant. Row-level security hides every other tenant's rows. */

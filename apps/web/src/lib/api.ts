@@ -76,21 +76,29 @@ export function refreshSession(): Promise<string | null> {
   if (lastRefresh && Date.now() - lastRefresh.at < 3000) return Promise.resolve(lastRefresh.token);
   inflight = (async () => {
     try {
-      const res = await fetch(`${API_URL}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: '{}',
-      });
-      if (!res.ok) {
-        accessToken = null;
-        lastRefresh = { at: Date.now(), token: null };
-        return null;
+      // 409 "just renewed, retry": another tab renewed the session a moment ago and its new cookie is in the shared jar.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await fetch(`${API_URL}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        });
+        if (res.status === 409 && attempt < 3) {
+          await new Promise((r) => setTimeout(r, 700));
+          continue;
+        }
+        if (!res.ok) {
+          accessToken = null;
+          lastRefresh = { at: Date.now(), token: null };
+          return null;
+        }
+        const j = (await res.json()) as { accessToken: string };
+        accessToken = j.accessToken;
+        lastRefresh = { at: Date.now(), token: j.accessToken };
+        return j.accessToken;
       }
-      const j = (await res.json()) as { accessToken: string };
-      accessToken = j.accessToken;
-      lastRefresh = { at: Date.now(), token: j.accessToken };
-      return j.accessToken;
+      return null;
     } catch {
       return null; // offline: keep what we have; the caller sees the failure of its own request
     } finally {
@@ -134,12 +142,25 @@ async function send(path: string, o: RequestOptions, token: string | null): Prom
   });
 }
 
+/**
+ * A 401 can mean two different things. "UNAUTHENTICATED": the access token is missing or expired, so renew it. Anything else
+ * (a wrong password, a wrong two-step code) is an ordinary refusal that must be shown to the person, never a reason to sign them out.
+ */
+async function isSessionProblem(res: Response): Promise<boolean> {
+  try {
+    const body = (await res.clone().json()) as { code?: string };
+    return body.code === 'UNAUTHENTICATED';
+  } catch {
+    return true; // a 401 with no readable body comes from a gateway, not from a business rule
+  }
+}
+
 async function execute(path: string, o: RequestOptions): Promise<Response> {
   let res = await send(path, o, accessToken);
-  if (res.status === 401 && !o.anonymous) {
+  if (res.status === 401 && !o.anonymous && (await isSessionProblem(res))) {
     const fresh = await refreshSession();
     if (fresh) res = await send(path, o, fresh);
-    if (res.status === 401) {
+    if (res.status === 401 && (await isSessionProblem(res))) {
       accessToken = null;
       onSessionLost?.();
     }

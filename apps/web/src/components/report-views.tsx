@@ -62,7 +62,7 @@ const Wrap = ({
   head: string[];
   children: React.ReactNode;
 }) => (
-  <div className="table-wrap">
+  <div className="table-wrap" tabIndex={0} role="region" aria-label={caption}>
     <table className="table">
       <caption className="visually-hidden">{caption}</caption>
       <thead>
@@ -247,7 +247,7 @@ export function Ageing({ d, who }: { d: Json; who: string }) {
   const cols = ['current', 'd1_30', 'd31_60', 'd61_90', 'over_90', 'total'] as const;
   return (
     <>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label={`${who} ageing`}>
         <table className="table">
           <caption className="visually-hidden">{who} ageing</caption>
           <thead>

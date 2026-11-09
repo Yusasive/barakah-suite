@@ -26,7 +26,8 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: 'pnpm --filter @barakah/api start',
+      // The database is prepared first, then the API starts against it (servers start before global setup runs).
+      command: 'pnpm --filter @barakah/api e2e:db && pnpm --filter @barakah/api start',
       url: `${API}/health/ready`,
       reuseExistingServer: false,
       timeout: 60_000,
@@ -44,6 +45,7 @@ export default defineConfig({
         RATE_LIMIT_SCALE: '1000',
         RATE_LIMIT_PREFIX: `rl:e2e:${Date.now()}:`,
         LOG_LEVEL: 'warn',
+        JOBS_ENABLED: 'true', // the in-process queue pollers, so notifications and e-mail are produced as they would be live
         // Everything the API needs, so the run does not depend on a developer's own .env file (CI has none).
         DATABASE_PLATFORM_URL:
           'postgres://barakah_platform:platform_dev@localhost:5440/barakah_e2e',

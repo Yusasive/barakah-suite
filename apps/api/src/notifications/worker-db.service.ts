@@ -1,5 +1,6 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import pg from 'pg';
+import { survivePoolErrors } from '../db/pool-errors.js';
 import { type Env, ENV } from '../config/env.js';
 import type { Tx } from '../db/db.service.js';
 
@@ -14,6 +15,7 @@ export class WorkerDbService implements OnModuleDestroy {
   constructor(@Inject(ENV) env: Env) {
     if (env.DATABASE_WORKER_URL)
       this.pool = new pg.Pool({ connectionString: env.DATABASE_WORKER_URL, max: 4 });
+    if (this.pool) survivePoolErrors(this.pool, 'worker');
   }
 
   get enabled(): boolean {

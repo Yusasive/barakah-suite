@@ -1,0 +1,166 @@
+'use client';
+import {
+  Alert,
+  Button,
+  buttonClass,
+  Card,
+  Money,
+  PageHead,
+  Skeleton,
+  StatusBadge,
+  TextAreaField,
+  useToast,
+} from '@barakah/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { use, useState } from 'react';
+import { api } from '@/lib/api';
+import { useApi } from '@/lib/queries';
+import type { WorkflowDetail } from '@/lib/types';
+import { useSubmit } from '@/lib/use-submit';
+
+const VERB: Record<string, string> = {
+  submit: 'Submit for approval',
+  approve: 'Approve',
+  reject: 'Reject',
+  reopen: 'Reopen and edit',
+  cancel: 'Cancel request',
+  pay: 'Mark as paid',
+  post: 'Post',
+};
+const PAST: Record<string, string> = {
+  create: 'Created',
+  submit: 'Submitted',
+  approve: 'Approved',
+  reject: 'Rejected',
+  reopen: 'Reopened',
+  cancel: 'Cancelled',
+  pay: 'Paid',
+  post: 'Posted',
+};
+
+export default function ApprovalPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useApi<WorkflowDetail>(`/workflow/instances/${id}`);
+  const [comment, setComment] = useState('');
+  const [needs, setNeeds] = useState<string | null>(null);
+  const s = useSubmit();
+  if (q.isPending) return <Skeleton lines={5} />;
+  if (q.isError)
+    return (
+      <Alert tone="danger">
+        {q.error.status === 404
+          ? 'That request was not found, or you are not involved in it.'
+          : q.error.message}
+      </Alert>
+    );
+  const d = q.data;
+
+  const run = (action: string, requireComment: boolean) => {
+    if (requireComment && comment.trim().length < 3) return setNeeds(action);
+    void s.run(async () => {
+      await api(`/workflow/instances/${id}/${action}`, {
+        method: 'POST',
+        body: {
+          ...(comment.trim() ? { comment: comment.trim() } : {}),
+          expectedVersion: d.version,
+        },
+      });
+      setComment('');
+      setNeeds(null);
+      await qc.invalidateQueries();
+      toast(`${PAST[action] ?? action}`);
+    });
+  };
+
+  return (
+    <>
+      <PageHead
+        title={d.title}
+        sub={d.label}
+        actions={
+          <>
+            <StatusBadge status={d.state} />
+            <Link className={buttonClass('ghost')} href="/approvals">
+              All approvals
+            </Link>
+          </>
+        }
+      />
+      {s.message && <Alert tone="danger">{s.message}</Alert>}
+      <div className="cols-3-1">
+        <Card title="Decision">
+          <dl className="kv">
+            <dt>Amount</dt>
+            <dd>{d.amount ? <Money kobo={d.amount} /> : '—'}</dd>
+            <dt>Approvals</dt>
+            <dd>
+              {d.approvalsGiven} of {d.approvalsRequired}
+            </dd>
+          </dl>
+          {d.actions.length === 0 ? (
+            <p className="muted">Nothing for you to do here.</p>
+          ) : (
+            <>
+              {d.actions.some((a) => a.requireComment && a.allowed) && (
+                <TextAreaField
+                  label="Comment"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  hint="Needed to reject or cancel: say why."
+                  error={needs ? 'Please say why, in a few words.' : undefined}
+                />
+              )}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {d.actions.map((a) => (
+                  <span key={a.action}>
+                    <Button
+                      variant={
+                        a.action === 'reject' || a.action === 'cancel' ? 'danger' : 'primary'
+                      }
+                      disabled={!a.allowed}
+                      loading={s.pending}
+                      onClick={() => run(a.action, a.requireComment)}
+                      aria-describedby={a.reason ? `why-${a.action}` : undefined}
+                    >
+                      {VERB[a.action] ?? a.action}
+                    </Button>
+                    {!a.allowed && a.reason && (
+                      <small
+                        id={`why-${a.action}`}
+                        className="muted"
+                        style={{ display: 'block', maxInlineSize: 260 }}
+                      >
+                        {a.reason}
+                      </small>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
+        </Card>
+        <Card title="History">
+          <ol className="timeline">
+            {d.history.map((h, i) => (
+              <li key={i}>
+                <strong>{PAST[h.action] ?? h.action}</strong> by {h.by?.name ?? 'the system'}
+                <br />
+                <span className="muted small">
+                  {new Date(h.at).toLocaleString('en-NG', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                    timeZone: 'Africa/Lagos',
+                  })}
+                </span>
+                {h.comment && <p style={{ margin: '4px 0 0' }}>“{h.comment}”</p>}
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+    </>
+  );
+}

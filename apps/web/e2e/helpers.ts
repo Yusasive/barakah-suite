@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const MAIL_FILE = new URL('./.tmp/mail.jsonl', import.meta.url).pathname;
@@ -79,4 +80,31 @@ export async function expectAccessible(page: Page) {
 export async function expectNoHorizontalScroll(page: Page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);
+}
+
+/** A 6-digit code from an authenticator app's base32 secret (RFC 6238: HMAC-SHA1, 30-second steps), so the tests can really use two-step sign-in. */
+export function totp(secretBase32: string, at = Date.now()): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of secretBase32.replace(/=+$/, '').toUpperCase())
+    bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const h = createHmac('sha1', key).update(counter).digest();
+  const o = h[h.length - 1]! & 0xf;
+  const n = ((h[o]! & 0x7f) << 24) | (h[o + 1]! << 16) | (h[o + 2]! << 8) | h[o + 3]!;
+  return String(n % 1_000_000).padStart(6, '0');
+}
+
+/** Signs in through the API with its own cookie jar, so it never disturbs the browser page's session. */
+export async function apiLogin(
+  request: import('@playwright/test').APIRequestContext,
+  email: string,
+  password = PASSWORD,
+) {
+  const res = await request.post(`${API}/auth/login`, { data: { email, password } });
+  expect(res.status()).toBe(200);
+  const { accessToken } = (await res.json()) as { accessToken: string };
+  return { Authorization: `Bearer ${accessToken}` };
 }

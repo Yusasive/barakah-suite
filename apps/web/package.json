@@ -17,6 +17,7 @@
     "@barakah/ui": "workspace:^",
     "@tanstack/react-query": "5",
     "next": "^15",
+    "qrcode": "1",
     "react": "^19",
     "react-dom": "^19"
   },
@@ -27,6 +28,7 @@
     "@testing-library/react": "16",
     "@testing-library/user-event": "14",
     "@types/node": "22",
+    "@types/qrcode": "1",
     "@types/react": "19",
     "@types/react-dom": "19",
     "jsdom": "25",

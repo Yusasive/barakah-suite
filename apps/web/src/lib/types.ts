@@ -168,3 +168,95 @@ export interface QuickSaleSummary {
   total: string;
   byMethod: Array<{ method: string; sales: number; total: string }>;
 }
+
+export interface Member {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  status: 'invited' | 'active' | 'deactivated';
+  role: { id: string; key: string; name: string };
+  branchIds: string[] | null;
+  twoFactorEnabled: boolean;
+  lastUsedAt: string | null;
+}
+export interface Invitation {
+  id: string;
+  email: string;
+  role: { id: string; name: string };
+  expiresAt: string;
+  createdAt: string;
+}
+export interface RoleRow {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  permissionCount: number;
+  memberCount: number;
+}
+export interface RoleDetail {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  permissions: string[];
+}
+export interface WorkflowItem {
+  id: string;
+  docType: string;
+  label: string;
+  title: string;
+  amount: string | null;
+  currency?: string;
+  requestedBy?: { id: string; name: string };
+  waitingSeconds?: number;
+  approvalsGiven: number;
+  approvalsRequired: number;
+  state?: string;
+  updatedAt?: string;
+}
+export interface WorkflowDetail {
+  id: string;
+  docType: string;
+  label: string;
+  title: string;
+  state: string;
+  version: number;
+  amount: string | null;
+  approvalsGiven: number;
+  approvalsRequired: number;
+  actions: Array<{ action: string; allowed: boolean; reason?: string; requireComment: boolean }>;
+  history: Array<{
+    from: string | null;
+    to: string;
+    action: string;
+    comment: string | null;
+    at: string;
+    by: { id: string; name: string } | null;
+  }>;
+}
+export interface NotificationItem {
+  id: string;
+  category: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+export interface NotificationPage {
+  data: NotificationItem[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+export interface Session {
+  id: string;
+  startedAt: string;
+  lastActiveAt: string;
+  userAgent: string | null;
+  ip: string | null;
+  current: boolean;
+}

@@ -136,7 +136,7 @@ export default function CustomersPage() {
             : 'Add the people you sell to so you can invoice them.'}
         </EmptyState>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Customers">
           <table className="table">
             <caption className="visually-hidden">Customers</caption>
             <thead>

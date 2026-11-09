@@ -74,3 +74,24 @@ describe('DbService tenant transactions', () => {
     results.forEach((ids, i) => expect(ids).toEqual([i % 2 ? A : B]));
   });
 });
+
+describe('a database connection that is cut while idle', () => {
+  it('does not take the process down, and the next request simply works', async () => {
+    const own = new DbService(loadEnv(testEnv()));
+    await own.withoutTenant((tx) => tx.query('SELECT 1')); // leaves an idle connection in the pool
+    const admin = migratorPoolForTest();
+    // An administrator (or a restart, or a failover) cuts every connection the app role holds.
+    await admin.query(
+      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'barakah_app' AND pid <> pg_backend_pid()`,
+    );
+    await admin.end();
+    await new Promise((r) => setTimeout(r, 300)); // an unhandled idle-client error would be raised here and fail the run
+    const r = await own.withoutTenant((tx) => tx.query('SELECT 1 AS ok'));
+    expect(r.rows[0]).toEqual({ ok: 1 });
+    await own.onModuleDestroy();
+  });
+});
+
+import pg from 'pg';
+const migratorPoolForTest = () =>
+  new pg.Pool({ connectionString: url('barakah_migrator', 'migrator_dev'), max: 1 });

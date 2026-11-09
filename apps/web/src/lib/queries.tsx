@@ -30,7 +30,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
 export function useApi<T>(
   path: string,
   query?: RequestOptions['query'],
-  opts: { enabled?: boolean } = {},
+  opts: { enabled?: boolean; refetchMs?: number } = {},
 ): UseQueryResult<T, ApiError> {
   const { state } = useSession();
   const tenant = state.status === 'ready' ? (state.me.tenant?.id ?? 'none') : 'none';
@@ -38,5 +38,6 @@ export function useApi<T>(
     queryKey: [tenant, path, query ?? null],
     queryFn: () => api<T>(path, { query }),
     enabled: state.status === 'ready' && (opts.enabled ?? true),
+    refetchInterval: opts.refetchMs,
   });
 }

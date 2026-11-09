@@ -175,7 +175,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice }) {
 
       <div className="card">
         <h2>Items</h2>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Invoice items">
           <table className="table doc-lines">
             <caption className="visually-hidden">Invoice items</caption>
             <thead>

@@ -30,7 +30,23 @@ export const NAV: NavEntry[] = [
     permission: 'accounting:invoice:read',
     match: '/accounting',
   },
+  {
+    label: 'Approvals',
+    href: '/approvals',
+    icon: 'check-check',
+    module: 'dashboard',
+    permission: '',
+    match: '/approvals',
+  },
   { label: 'Settings', group: true },
+  {
+    label: 'Users and roles',
+    href: '/settings/users',
+    icon: 'user-cog',
+    module: 'org',
+    permission: 'org:user:read',
+    match: '/settings',
+  },
   {
     label: 'Plan and billing',
     href: '/billing',

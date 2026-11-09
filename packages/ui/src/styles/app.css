@@ -733,3 +733,15 @@ a.link {
 .cols-2 > * {
   min-inline-size: 0;
 }
+
+/* The person's name in the top bar is a link to their profile; it keeps the designed look. */
+a.who {
+  color: inherit;
+  text-decoration: none;
+}
+a.who:hover .who-name {
+  text-decoration: underline;
+}
+a.who small {
+  text-decoration: none;
+}

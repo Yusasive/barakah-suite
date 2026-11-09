@@ -198,7 +198,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
               <dd>{showDate(inv.dueDate)}</dd>
             </>
           </dl>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Invoice items">
             <table className="table">
               <caption className="visually-hidden">Invoice items</caption>
               <thead>

@@ -122,7 +122,7 @@ export default function DashboardPage() {
               Invoices you create appear here, with what is owed on each.
             </EmptyState>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Recent invoices">
               <table className="table">
                 <caption className="visually-hidden">Recent invoices</caption>
                 <thead>

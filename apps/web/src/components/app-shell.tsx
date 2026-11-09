@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { isCurrent, type NavItem, visibleNav } from '@/lib/nav';
+import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
 const initials = (name: string) =>
@@ -20,6 +21,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const unread = useApi<{ unreadCount: number }>('/notifications/unread-count', undefined, {
+    refetchMs: 60_000,
+  });
 
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
@@ -94,7 +98,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             </strong>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div className="who">
+            <Link
+              className="icon-btn"
+              href="/notifications"
+              aria-label={`Notifications${unread.data?.unreadCount ? `, ${unread.data.unreadCount} unread` : ''}`}
+            >
+              <Icon name="bell" />
+              {Boolean(unread.data?.unreadCount) && <span className="dot" />}
+            </Link>
+            <Link className="who" href="/profile" title="Profile and security">
               <span className="who-name">
                 {me.name}
                 <small>{access?.role?.name ?? me.tenant?.role ?? ''}</small>
@@ -102,7 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="avatar" aria-hidden="true">
                 {initials(me.name)}
               </span>
-            </div>
+            </Link>
             <button
               className="btn btn-ghost btn-sm"
               onClick={() => void logout().then(() => router.replace('/login'))}

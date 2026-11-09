@@ -122,7 +122,7 @@ export default function InvoicesPage() {
         </EmptyState>
       ) : (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Sales invoices">
             <table className="table">
               <caption className="visually-hidden">Sales invoices</caption>
               <thead>
