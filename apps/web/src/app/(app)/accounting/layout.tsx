@@ -7,6 +7,12 @@ import { useSession } from '@/lib/session';
 const TABS = [
   { href: '/accounting/invoices', label: 'Invoices', permission: 'accounting:invoice:read' },
   { href: '/accounting/customers', label: 'Customers', permission: 'accounting:contact:read' },
+  {
+    href: '/accounting/quick-sale',
+    label: 'Quick sale',
+    permission: 'accounting:quick_sale:create',
+  },
+  { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
 ];
 
 export default function AccountingLayout({ children }: { children: ReactNode }) {

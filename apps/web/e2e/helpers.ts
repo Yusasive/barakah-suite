@@ -67,6 +67,7 @@ export async function logIn(page: Page, email: string, password = PASSWORD) {
 
 /** No serious or critical accessibility problem, by the same rules the design was checked with. */
 export async function expectAccessible(page: Page) {
+  await expect(page).toHaveTitle(/.+/); // every page has a title, and a client-side navigation has finished setting it
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

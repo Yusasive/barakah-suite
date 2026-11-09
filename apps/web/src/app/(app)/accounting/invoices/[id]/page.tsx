@@ -185,18 +185,18 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
       <div className="cols-3-1">
         <Card>
           <dl className="kv">
-            <div>
+            <>
               <dt>Customer</dt>
               <dd>{inv.contact.name}</dd>
-            </div>
-            <div>
+            </>
+            <>
               <dt>Invoice date</dt>
               <dd>{showDate(inv.issueDate)}</dd>
-            </div>
-            <div>
+            </>
+            <>
               <dt>Due date</dt>
               <dd>{showDate(inv.dueDate)}</dd>
-            </div>
+            </>
           </dl>
           <div className="table-wrap">
             <table className="table">

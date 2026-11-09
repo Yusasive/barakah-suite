@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { type Env, ENV } from '../config/env.js';
 import { BillingController, WebhooksController } from './billing.controller.js';
+import { DevGatewayController } from './dev.controller.js';
 import { BillingJobs } from './billing.jobs.js';
 import { BillingService } from './billing.service.js';
 import { FakeGateway } from './fake.gateway.js';
@@ -8,7 +9,7 @@ import { PaymentGateway } from './payment-gateway.js';
 import { PaystackGateway } from './paystack.gateway.js';
 
 @Module({
-  controllers: [BillingController, WebhooksController],
+  controllers: [BillingController, WebhooksController, DevGatewayController],
   providers: [
     BillingService,
     BillingJobs,
@@ -16,7 +17,9 @@ import { PaystackGateway } from './paystack.gateway.js';
     {
       provide: PaymentGateway,
       useFactory: (env: Env) =>
-        env.PAYMENT_PROVIDER === 'paystack' ? new PaystackGateway(env) : new FakeGateway(),
+        env.PAYMENT_PROVIDER === 'paystack'
+          ? new PaystackGateway(env)
+          : new FakeGateway(env.APP_BASE_URL),
       inject: [ENV],
     },
   ],

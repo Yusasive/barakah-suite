@@ -37,21 +37,21 @@ describe('the sidebar shows only what a person may use', () => {
     () => true,
   ).filter((e): e is NavItem => !('group' in e));
   it('shows everything to someone who has everything', () => {
-    expect(full.map((e) => e.label)).toEqual(['Dashboard', 'Accounting']);
+    expect(full.map((e) => e.label)).toEqual(['Dashboard', 'Accounting', 'Plan and billing']);
   });
   it('hides a module the plan does not include, even from the owner', () => {
     const items = visibleNav(
       () => true,
       (m) => m !== 'accounting',
     ).filter((e): e is NavItem => !('group' in e));
-    expect(items.map((e) => e.label)).toEqual(['Dashboard']);
+    expect(items.map((e) => e.label)).toEqual(['Dashboard', 'Plan and billing']);
   });
   it('hides a screen the person has no permission for', () => {
     const items = visibleNav(
       (p) => p !== 'accounting:invoice:read',
       () => true,
     ).filter((e): e is NavItem => !('group' in e));
-    expect(items.map((e) => e.label)).toEqual(['Dashboard']);
+    expect(items.map((e) => e.label)).toEqual(['Dashboard', 'Plan and billing']); // billing is still allowed
   });
   it('marks the current section from the path', () => {
     const acc = full.find((e) => e.label === 'Accounting')!;
@@ -172,5 +172,51 @@ describe('messages', () => {
     expect(passwordProblems(new Error('x'))).toEqual([]);
     expect(referenceFor(new ApiError(500, 'X', 'x', [], 'req-1'))).toBe('req-1');
     expect(referenceFor(new ApiError(404, 'X', 'x', [], 'req-2'))).toBeUndefined();
+  });
+});
+
+import { directionFor, directionLabel, planPoints } from './plans';
+
+describe('plan cards', () => {
+  const cur = (over: object = {}) => ({
+    key: 'growth-standard',
+    period: 'monthly' as const,
+    paying: true,
+    monthlyPrice: 2_500_000n,
+    ...over,
+  });
+  const target = (key: string, monthlyPrice: string) => ({ key, monthlyPrice });
+  it('says what choosing a plan means, as the API will treat it', () => {
+    expect(directionFor(cur(), target('growth-standard', '2500000'), 'monthly')).toBe('current');
+    expect(directionFor(cur(), target('growth-standard', '2500000'), 'yearly')).toBe('period');
+    expect(directionFor(cur(), target('growth-premium', '4000000'), 'monthly')).toBe('upgrade');
+    expect(directionFor(cur(), target('growth-basic', '1500000'), 'monthly')).toBe('downgrade');
+    expect(
+      directionFor(cur({ paying: false }), target('growth-standard', '2500000'), 'monthly'),
+    ).toBe('choose'); // a trial has nothing to compare with
+    expect(directionFor(null, target('growth-basic', '1500000'), 'yearly')).toBe('choose');
+    expect(directionLabel.downgrade).toMatch(/renewal/);
+  });
+  it('lists what a plan really includes, leaving out what every plan has', () => {
+    expect(
+      planPoints({
+        userLimit: 1,
+        modules: ['dashboard', 'reports', 'org', 'billing', 'accounting', 'hr'],
+        features: {},
+      }),
+    ).toEqual(['Up to 1 user', 'Accounting, HR']);
+    expect(
+      planPoints({
+        userLimit: null,
+        modules: ['accounting'],
+        features: { multi_currency: true, api_access: true },
+      }),
+    ).toEqual(['Unlimited users', 'Accounting', 'Multi-currency', 'API access']);
+    const many = planPoints({
+      userLimit: 10,
+      modules: ['accounting', 'hr', 'payroll', 'inventory', 'islamic', 'crm', 'assets'],
+      features: {},
+    });
+    expect(many[1]).toBe('Accounting, HR, Payroll, Inventory, Zakah and halal finance and 2 more');
   });
 });

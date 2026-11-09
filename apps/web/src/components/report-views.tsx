@@ -1,0 +1,304 @@
+import { Alert, Badge, formatNaira, Money } from '@barakah/ui';
+import { showDate } from '@/lib/invoice-form';
+
+/** How each report is drawn. The numbers arrive ready from the API (which builds the PDF and spreadsheet from the same result). */
+type Json = Record<string, any>;
+interface Line {
+  code: string;
+  name: string;
+  amount: string;
+}
+const lineRows = (lines: Line[]) =>
+  lines.map((l) => (
+    <tr key={l.code}>
+      <td>{l.code}</td>
+      <td>{l.name}</td>
+      <td className="num-col">
+        <Money kobo={l.amount} />
+      </td>
+    </tr>
+  ));
+const Section = ({
+  title,
+  lines,
+  total,
+  totalLabel,
+}: {
+  title: string;
+  lines: Line[];
+  total: string;
+  totalLabel: string;
+}) => (
+  <>
+    <tr>
+      <th colSpan={3} scope="colgroup">
+        {title}
+      </th>
+    </tr>
+    {lines.length ? (
+      lineRows(lines)
+    ) : (
+      <tr>
+        <td colSpan={3} className="muted">
+          Nothing in this period.
+        </td>
+      </tr>
+    )}
+    <tr style={{ fontWeight: 600 }}>
+      <td />
+      <td>{totalLabel}</td>
+      <td className="num-col">
+        <Money kobo={total} />
+      </td>
+    </tr>
+  </>
+);
+const Wrap = ({
+  caption,
+  head,
+  children,
+}: {
+  caption: string;
+  head: string[];
+  children: React.ReactNode;
+}) => (
+  <div className="table-wrap">
+    <table className="table">
+      <caption className="visually-hidden">{caption}</caption>
+      <thead>
+        <tr>
+          {head.map((h, i) => (
+            <th
+              key={h}
+              className={
+                i === head.length - 1 || (head.length > 3 && i > 1) ? 'num-col' : undefined
+              }
+            >
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  </div>
+);
+
+export function TrialBalance({ d }: { d: Json }) {
+  return (
+    <>
+      {d.balanced ? (
+        <Badge tone="success">Balanced</Badge>
+      ) : (
+        <Alert tone="danger">Debits and credits do not agree. Please contact support.</Alert>
+      )}
+      <Wrap caption="Trial balance" head={['Code', 'Account', 'Debit', 'Credit']}>
+        {d.lines.map((l: Json) => (
+          <tr key={l.accountId}>
+            <td>{l.code}</td>
+            <td>{l.name}</td>
+            <td className="num-col">{l.debit !== '0' ? <Money kobo={l.debit} /> : ''}</td>
+            <td className="num-col">{l.credit !== '0' ? <Money kobo={l.credit} /> : ''}</td>
+          </tr>
+        ))}
+        <tr style={{ fontWeight: 600 }}>
+          <td />
+          <td>Total</td>
+          <td className="num-col">
+            <Money kobo={d.totalDebit} />
+          </td>
+          <td className="num-col">
+            <Money kobo={d.totalCredit} />
+          </td>
+        </tr>
+      </Wrap>
+    </>
+  );
+}
+
+export function ProfitAndLoss({ d }: { d: Json }) {
+  return (
+    <Wrap caption="Profit and loss" head={['Code', 'Account', 'Amount']}>
+      <Section
+        title="Income"
+        lines={d.income.lines}
+        total={d.income.total}
+        totalLabel="Total income"
+      />
+      <Section
+        title="Expenses"
+        lines={d.expenses.lines}
+        total={d.expenses.total}
+        totalLabel="Total expenses"
+      />
+      <tr style={{ fontWeight: 700 }}>
+        <td />
+        <td>{BigInt(d.netProfit) >= 0n ? 'Net profit' : 'Net loss'}</td>
+        <td className="num-col" data-testid="net-profit">
+          <Money kobo={d.netProfit} />
+        </td>
+      </tr>
+    </Wrap>
+  );
+}
+
+export function BalanceSheet({ d }: { d: Json }) {
+  return (
+    <>
+      {d.balanced ? (
+        <Badge tone="success">Balanced</Badge>
+      ) : (
+        <Alert tone="danger">
+          Assets do not equal liabilities plus equity. Please contact support.
+        </Alert>
+      )}
+      <Wrap caption="Balance sheet" head={['Code', 'Account', 'Amount']}>
+        <Section
+          title="Assets"
+          lines={d.assets.lines}
+          total={d.assets.total}
+          totalLabel="Total assets"
+        />
+        <Section
+          title="Liabilities"
+          lines={d.liabilities.lines}
+          total={d.liabilities.total}
+          totalLabel="Total liabilities"
+        />
+        <tr>
+          <th colSpan={3} scope="colgroup">
+            Equity
+          </th>
+        </tr>
+        {lineRows(d.equity.lines)}
+        <tr>
+          <td />
+          <td>Earnings to date (not yet closed)</td>
+          <td className="num-col">
+            <Money kobo={d.equity.earningsToDate} />
+          </td>
+        </tr>
+        <tr style={{ fontWeight: 600 }}>
+          <td />
+          <td>Total equity</td>
+          <td className="num-col">
+            <Money kobo={d.equity.total} />
+          </td>
+        </tr>
+        <tr style={{ fontWeight: 700 }}>
+          <td />
+          <td>Total liabilities and equity</td>
+          <td className="num-col">
+            <Money kobo={d.totalLiabilitiesAndEquity} />
+          </td>
+        </tr>
+      </Wrap>
+    </>
+  );
+}
+
+export function VatSummary({ d }: { d: Json }) {
+  return (
+    <>
+      <div className="stats">
+        <div className="card stat">
+          <div className="top">
+            <span className="label">Output VAT</span>
+          </div>
+          <div className="value money">
+            <Money kobo={d.outputVat} />
+          </div>
+          <span className="muted small">Charged on sales, less credit notes</span>
+        </div>
+        <div className="card stat">
+          <div className="top">
+            <span className="label">Input VAT</span>
+          </div>
+          <div className="value money">
+            <Money kobo={d.inputVat} />
+          </div>
+          <span className="muted small">Paid on purchases, less supplier credits</span>
+        </div>
+        <div className="card stat">
+          <div className="top">
+            <span className="label">
+              {d.position === 'payable' ? 'VAT payable' : 'VAT refundable'}
+            </span>
+          </div>
+          <div className="value money" data-testid="vat-net">
+            <Money kobo={d.netPayable.replace('-', '')} />
+          </div>
+          <span className="muted small">
+            {showDate(d.from)} to {showDate(d.to)}
+          </span>
+        </div>
+      </div>
+      <p className="muted small">
+        For reference, from the documents in the period: {d.documents.invoices} invoice
+        {d.documents.invoices === 1 ? '' : 's'} with sales of {formatNaira(d.documents.salesNet)},
+        and {d.documents.bills} bill{d.documents.bills === 1 ? '' : 's'} with purchases of{' '}
+        {formatNaira(d.documents.purchasesNet)}, both excluding VAT.
+      </p>
+    </>
+  );
+}
+
+export function Ageing({ d, who }: { d: Json; who: string }) {
+  const cols = ['current', 'd1_30', 'd31_60', 'd61_90', 'over_90', 'total'] as const;
+  return (
+    <>
+      <div className="table-wrap">
+        <table className="table">
+          <caption className="visually-hidden">{who} ageing</caption>
+          <thead>
+            <tr>
+              <th>{who}</th>
+              <th className="num-col">Current</th>
+              <th className="num-col">1–30 days</th>
+              <th className="num-col">31–60</th>
+              <th className="num-col">61–90</th>
+              <th className="num-col">Over 90</th>
+              <th className="num-col">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.rows.length === 0 && (
+              <tr>
+                <td colSpan={7} className="muted">
+                  Nothing is outstanding.
+                </td>
+              </tr>
+            )}
+            {d.rows.map((r: Json) => (
+              <tr key={r.contactId}>
+                <td>{r.name}</td>
+                {cols.map((c) => (
+                  <td key={c} className="num-col">
+                    {r[c] !== '0' ? <Money kobo={r[c]} /> : ''}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr style={{ fontWeight: 600 }}>
+              <td>Total</td>
+              {cols.map((c) => (
+                <td key={c} className="num-col">
+                  <Money kobo={d.totals[c]} />
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        Credit held (money received or credited and not yet applied):{' '}
+        <Money kobo={d.totals.unappliedCredit} />. Net owing, which equals the control account in
+        the books:{' '}
+        <strong data-testid="ageing-net">
+          <Money kobo={d.totals.net} />
+        </strong>
+        .
+      </p>
+    </>
+  );
+}

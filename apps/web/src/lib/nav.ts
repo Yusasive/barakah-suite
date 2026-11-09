@@ -30,6 +30,15 @@ export const NAV: NavEntry[] = [
     permission: 'accounting:invoice:read',
     match: '/accounting',
   },
+  { label: 'Settings', group: true },
+  {
+    label: 'Plan and billing',
+    href: '/billing',
+    icon: 'credit-card',
+    module: 'billing',
+    permission: 'billing:subscription:read',
+    match: '/billing',
+  },
 ];
 
 export function visibleNav(

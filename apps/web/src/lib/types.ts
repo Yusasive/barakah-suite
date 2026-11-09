@@ -75,3 +75,96 @@ export interface ProfitAndLoss {
   expenses: { total: string };
   netProfit: string;
 }
+
+export interface Plan {
+  key: string;
+  name: string;
+  tier: string;
+  description: string | null;
+  userLimit: number | null;
+  modules: string[];
+  features: { multi_currency?: boolean; api_access?: boolean };
+  monthlyPrice: string;
+  yearlyPrice: string;
+  yearlySavings: string;
+  currency: string;
+}
+export interface Subscription {
+  status: string;
+  readOnly: boolean;
+  daysLeft: number | null;
+  graceEndsAt: string | null;
+  plan: {
+    key: string;
+    name: string;
+    tier: string;
+    userLimit: number | null;
+    modules: string[];
+    features: Plan['features'];
+  };
+  billingPeriod: 'monthly' | 'yearly';
+  trialEndsAt: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  pendingChange: {
+    planKey: string;
+    planName: string;
+    billingPeriod: string;
+    effectiveAt: string;
+  } | null;
+  usage: { users: number; userLimit: number | null };
+}
+export interface BillingInvoiceRow {
+  id: string;
+  number: string;
+  kind: string;
+  billingPeriod: string;
+  total: string;
+  currency: string;
+  status: string;
+  plan: string;
+  createdAt: string;
+  paidAt: string | null;
+}
+export interface BillingInvoice extends BillingInvoiceRow {
+  company: string;
+  amount: string;
+  vat: string;
+  payment: { provider: string; method: string | null; paidAt: string } | null;
+  authorizationUrl: string | null;
+}
+export type CheckoutResult =
+  | {
+      invoice: {
+        id: string;
+        number: string;
+        total: string;
+        currency: string;
+        status: string;
+        reference: string;
+      };
+      authorizationUrl: string | null;
+    }
+  | { scheduled: true; planName: string; effectiveAt: string }
+  | { applied: true; planName: string };
+
+export interface BankAccount {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  isActive: boolean;
+  ledgerAccount: { id: string; code: string; name: string };
+}
+export interface QuickSaleResult {
+  invoice: Invoice;
+  receipt: { id: string; number: string; method: string; amount: string };
+  tendered: string | null;
+  change: string | null;
+}
+export interface QuickSaleSummary {
+  date: string;
+  sales: number;
+  total: string;
+  byMethod: Array<{ method: string; sales: number; total: string }>;
+}

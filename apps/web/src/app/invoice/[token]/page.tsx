@@ -79,22 +79,22 @@ export default async function PublicInvoicePage({
       </div>
       <section className="card">
         <dl className="kv">
-          <div>
+          <>
             <dt>Invoice date</dt>
             <dd>{showDate(inv.issueDate)}</dd>
-          </div>
-          <div>
+          </>
+          <>
             <dt>Due date</dt>
             <dd>{showDate(inv.dueDate)}</dd>
-          </div>
-          <div>
+          </>
+          <>
             <dt>Amount due</dt>
             <dd>
               <strong data-testid="public-balance">
                 <Money kobo={inv.balanceDue} />
               </strong>
             </dd>
-          </div>
+          </>
         </dl>
         <div className="table-wrap">
           <table className="table">

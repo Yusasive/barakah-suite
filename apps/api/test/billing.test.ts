@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module.js';
 import { EmailSender, MemoryEmailSender } from '../src/auth/email-sender.js';
 import { TokenService } from '../src/auth/token.service.js';
 import { BillingJobs } from '../src/billing/billing.jobs.js';
+import { BillingService } from '../src/billing/billing.service.js';
 import { FakeGateway } from '../src/billing/fake.gateway.js';
 import { PaymentGateway } from '../src/billing/payment-gateway.js';
 import { loadEnv } from '../src/config/env.js';
@@ -652,5 +653,44 @@ describe('isolation and access', () => {
     expect((await deliver(forged).expect(200)).body.status).toBe('ignored');
     expect((await sub(b)).status).toBe('trialing');
     expect((await sub(a)).status).toBe('trialing');
+  });
+});
+
+describe('the stand-in payment page (development only)', () => {
+  it('points checkout at the web app’s stand-in page, and paying there activates the plan through the signed-webhook path', async () => {
+    const c = await company();
+    const out = (await checkout(c, 'growth-standard', 'monthly').expect(200)).body;
+    expect(out.authorizationUrl).toBe(
+      `http://localhost:3001/dev/fake-pay?reference=${encodeURIComponent(out.invoice.reference)}`,
+    );
+    const info = (await http.get(`/dev/fake-gateway/${out.invoice.reference}`).expect(200)).body;
+    expect(info).toMatchObject({ amount: '2500000', currency: 'NGN', status: 'pending' });
+    expect((await sub(c)).status).toBe('trialing');
+    const paid = (await http.post(`/dev/fake-gateway/${out.invoice.reference}/pay`).expect(201))
+      .body;
+    expect(paid).toEqual({ ok: true, outcome: 'applied' });
+    expect((await sub(c)).status).toBe('active');
+    expect(await rows(c, `SELECT 1 FROM billing_payments`)).toHaveLength(1);
+    // paying the same reference again changes nothing
+    await http.post(`/dev/fake-gateway/${out.invoice.reference}/pay`).expect(201);
+    expect(await rows(c, `SELECT 1 FROM billing_payments`)).toHaveLength(1);
+  });
+
+  it('knows nothing of a reference it never issued', async () => {
+    await http.get('/dev/fake-gateway/bsb-nope').expect(404);
+    await http.post('/dev/fake-gateway/bsb-nope/pay').expect(404);
+  });
+
+  it('does not exist in production, or with a real provider', async () => {
+    const { DevGatewayController } = await import('../src/billing/dev.controller.js');
+    const gw = app.get(PaymentGateway);
+    const svc = app.get(BillingService);
+    const live = new DevGatewayController(gw, svc, { NODE_ENV: 'production' } as never);
+    expect(() => live.info('x')).toThrow(/Not Found/);
+    await expect(live.pay('x')).rejects.toThrow(/Not Found/);
+    const paystackLike = new DevGatewayController({ name: 'paystack' } as never, svc, {
+      NODE_ENV: 'development',
+    } as never);
+    expect(() => paystackLike.info('x')).toThrow(/Not Found/);
   });
 });

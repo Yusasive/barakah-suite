@@ -30,6 +30,11 @@ export class FakeGateway extends PaymentGateway {
   failVerify = false;
   private n = 1000;
 
+  /** Where the stand-in payment page lives: a development screen in the web app. */
+  constructor(private readonly appBaseUrl = 'http://localhost:3001') {
+    super();
+  }
+
   async initialize(i: InitializeInput): Promise<InitializeResult> {
     if (this.failInitialize) throw new GatewayError('fake gateway is down');
     if (this.transactions.has(i.reference)) throw new GatewayError('duplicate reference', false);
@@ -41,7 +46,7 @@ export class FakeGateway extends PaymentGateway {
       amountKobo: i.amountKobo,
     });
     return {
-      authorizationUrl: `https://fake-gateway.test/pay/${i.reference}`,
+      authorizationUrl: `${this.appBaseUrl}/dev/fake-pay?reference=${encodeURIComponent(i.reference)}`,
       reference: i.reference,
     };
   }

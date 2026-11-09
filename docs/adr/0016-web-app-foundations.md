@@ -25,7 +25,16 @@ First part of S7 (S7a). It runs design journey 1 (sign up to first invoice) agai
 - **Browser tests** with Playwright against the real API, a real database and a real browser: sign up, confirm the e-mail, log in, add a customer (with the duplicate warning), create and issue an invoice, record a payment, download the PDF, open the share link as a stranger, log out. Also: a wrong password and an unconfirmed e-mail, a weak password, a read-only colleague who is not offered to change anything and cannot reach the form by address, login redirects, and every main screen at 390 pixels wide with no sideways scroll and no serious accessibility violation (axe, WCAG 2.1 A and AA).
 - Tests run with reduced motion, which the design switches animation off for, so scans never catch a fade half way.
 
+## Added in S7b (part 1)
+
+- **Plan and billing (design journey 2).** Plans with a monthly/yearly toggle; each card says what choosing it means (choose, upgrade, downgrade at renewal, switch period) using the same comparison the API makes. Checkout is two honest steps: raise the invoice and show the **exact** amount (an upgrade shows only the difference), then pay. Paystack returns to a page that waits for the signed confirmation and polls, and says plainly when it is still waiting ("you do not need to pay again"). The checkout shows no VAT line, because the API charges none yet (an open question for the Client, ADR 0010).
+- **Quick sale.** Items, how it was paid, change from the amount handed over, a receipt PDF, and the day's takings. One idempotency key per sale, so a double tap records one sale.
+- **Reports.** Profit and loss, balance sheet, trial balance, VAT summary and both ageing reports, each exportable to Excel and PDF; the numbers on screen are the API's, the same result the files are built from.
+- **A development-only payment page.** With the fake provider outside production, checkout sends the browser to `/dev/fake-pay`, which pays through the same signed-webhook path a real payment takes. The API routes behind it answer 404 in production and with a real provider (tested). This lets a developer, and the browser tests, click through a whole checkout without Paystack keys.
+
 ## Found while building
+
+- The key/value lists on the plan page were wrapped in extra elements the design's stylesheet does not expect, and overflowed a phone screen by 3 pixels. The mobile test caught it.
 
 - The API did not expose `Content-Disposition` to the browser, so a downloaded PDF would have been named "download.pdf". Fixed and tested.
 - The first mobile test passed while scanning the log-in page repeatedly, because the helper did not wait for the login to finish. Fixed, and the test now checks the address it is on.
