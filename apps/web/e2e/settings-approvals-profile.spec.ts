@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   API,
+  acceptInvitation,
   apiLogin,
   expectAccessible,
   expectNoHorizontalScroll,
@@ -11,25 +12,6 @@ import {
   totp,
   uniqueEmail,
 } from './helpers';
-
-/** The colleague accepts the invitation in a browser of their own. */
-async function acceptInvitation(
-  browser: import('@playwright/test').Browser,
-  email: string,
-  name: string,
-) {
-  const ctx = await browser.newContext();
-  const page = await ctx.newPage();
-  const mail = await latestMail('invitation', email);
-  await page.goto(`/accept-invitation?token=${mail.token}`);
-  await page.getByLabel('Your name').fill(name);
-  await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(page).toHaveURL(/login/);
-  await logIn(page, email);
-  await expect(page.getByRole('heading', { name: /^Welcome,/ })).toBeVisible();
-  return { ctx, page };
-}
 
 test.describe('users and roles', () => {
   test('invite a colleague, change their role, deactivate and reactivate them, and make a role of your own', async ({

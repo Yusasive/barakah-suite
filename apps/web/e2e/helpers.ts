@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -107,4 +107,19 @@ export async function apiLogin(
   expect(res.status()).toBe(200);
   const { accessToken } = (await res.json()) as { accessToken: string };
   return { Authorization: `Bearer ${accessToken}` };
+}
+
+/** The colleague accepts the invitation in a browser of their own. */
+export async function acceptInvitation(browser: Browser, email: string, name: string) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const mail = await latestMail('invitation', email);
+  await page.goto(`/accept-invitation?token=${mail.token}`);
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(page).toHaveURL(/login/);
+  await logIn(page, email);
+  await expect(page.getByRole('heading', { name: /^Welcome,/ })).toBeVisible();
+  return { ctx, page };
 }

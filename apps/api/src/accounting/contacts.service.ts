@@ -17,6 +17,30 @@ export function phoneDigits(p: string | undefined | null): string | null {
   return d.length >= 7 ? d : null;
 }
 
+/** The chart of accounts, for choosing where a cost or income belongs. Postable accounts only, with their type. */
+export async function listAccounts(
+  db: DbService,
+  tenantId: string,
+  q: { type?: string; active?: boolean },
+) {
+  return db.forTenant(tenantId, async (tx) => {
+    const r = await tx.query(
+      `SELECT id, code, name, type, is_active FROM accounts
+        WHERE ($1::text IS NULL OR type = $1) AND ($2::boolean IS NULL OR is_active = $2) ORDER BY code`,
+      [q.type ?? null, q.active ?? null],
+    );
+    return {
+      accounts: r.rows.map((x) => ({
+        id: x.id as string,
+        code: x.code as string,
+        name: x.name as string,
+        type: x.type as string,
+        isActive: x.is_active as boolean,
+      })),
+    };
+  });
+}
+
 /** The ledger balance of one contact's receivable: positive means they owe us, negative means we hold their credit. */
 export async function receivableBalance(tx: Tx, contactId: string, upTo?: string): Promise<bigint> {
   const r = await tx.query(

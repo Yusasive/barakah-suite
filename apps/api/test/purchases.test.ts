@@ -900,6 +900,29 @@ describe('isolation and lapse', () => {
   });
 });
 
+describe('the chart of accounts', () => {
+  it('lists expense accounts for a bill line, only to people who may read accounts', async () => {
+    const c = await company();
+    const r = await http
+      .get('/accounting/accounts?type=expense&active=true')
+      .set(bearer(c.token))
+      .expect(200);
+    expect(r.body.accounts.length).toBeGreaterThan(1);
+    expect(r.body.accounts.every((a: { type: string }) => a.type === 'expense')).toBe(true);
+    expect(r.body.accounts.map((a: { id: string }) => a.id)).toEqual(expect.arrayContaining(c.exp));
+    await http.get('/accounting/accounts?type=nonsense').set(bearer(c.token)).expect(422);
+    // another business sees none of these
+    const other = await company();
+    const o = await http
+      .get('/accounting/accounts?type=expense')
+      .set(bearer(other.token))
+      .expect(200);
+    expect(o.body.accounts.map((a: { id: string }) => a.id)).not.toEqual(
+      expect.arrayContaining(c.exp),
+    );
+  });
+});
+
 function req(c: Co, over: Record<string, unknown> = {}) {
   return http
     .post('/accounting/requisitions')

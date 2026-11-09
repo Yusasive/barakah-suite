@@ -260,3 +260,66 @@ export interface Session {
   ip: string | null;
   current: boolean;
 }
+
+export interface Account {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  isActive: boolean;
+}
+export interface BillRow {
+  id: string;
+  number: string | null;
+  supplierRef: string | null;
+  status: string;
+  contact: { id: string; name: string };
+  billDate: string;
+  dueDate: string;
+  total: string;
+  outstanding: string;
+}
+export interface BillLine {
+  lineNo: number;
+  description: string;
+  account: { id: string; code: string; name: string };
+  quantityMilli: string;
+  unitPrice: string;
+  discountBp: number;
+  taxRateBp: number;
+  net: string;
+  vat: string;
+  total: string;
+}
+export interface Bill {
+  id: string;
+  number: string | null;
+  supplierRef: string | null;
+  status: string;
+  contact: { id: string; name: string };
+  billDate: string;
+  dueDate: string;
+  totals: { gross: string; discount: string; net: string; vat: string; total: string };
+  settled: string;
+  outstanding: string;
+  notes: string | null;
+  cancelReason: string | null;
+  lines: BillLine[];
+  payments: Array<{ type: string; id: string; amount: string; at: string }>;
+}
+export interface SupplierPaymentRow {
+  id: string;
+  number: string | null;
+  status: string;
+  approval: string | null;
+  date: string;
+  method: string;
+  amount: string;
+  contact: { id: string; name: string };
+}
+export interface SupplierPayment extends SupplierPaymentRow {
+  workflowId: string | null;
+  reference: string | null;
+  allocations: Array<{ billId: string; bill?: string; amount: string }>;
+  unallocated: string;
+}

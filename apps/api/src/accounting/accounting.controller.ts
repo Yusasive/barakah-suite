@@ -30,7 +30,8 @@ import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
 import { ageingDoc, statementDoc } from '../reports/adapters.js';
 import { ReportOutput, ReportsService } from '../reports/reports.service.js';
-import { ContactsService } from './contacts.service.js';
+import { ContactsService, listAccounts } from './contacts.service.js';
+import { DbService } from '../db/db.service.js';
 import { SalesService } from './sales.service.js';
 
 const uuid = new ParseUUIDPipe();
@@ -45,6 +46,12 @@ const contactQuery = z
     kind: z.enum(['customer', 'supplier']).optional(),
     active: z.enum(['true', 'false']).optional(),
     ...page,
+  })
+  .strict();
+const accountQuery = z
+  .object({
+    type: z.enum(['asset', 'liability', 'equity', 'income', 'expense']).optional(),
+    active: z.enum(['true', 'false']).optional(),
   })
   .strict();
 const invoiceQuery = z
@@ -78,10 +85,21 @@ function idemKey(k?: string) {
 export class AccountingController {
   constructor(
     @Inject(ContactsService) private readonly contacts: ContactsService,
+    @Inject(DbService) private readonly db: DbService,
     @Inject(SalesService) private readonly sales: SalesService,
     @Inject(ReportOutput) private readonly out: ReportOutput,
     @Inject(ReportsService) private readonly reports: ReportsService,
   ) {}
+
+  // ---- chart of accounts (read only here; the cost account of a bill line is chosen from it)
+  @Get('accounts')
+  @RequirePermission('accounting:account:read')
+  accounts(@Query(new ZodValidationPipe(accountQuery)) q: z.infer<typeof accountQuery>) {
+    return listAccounts(this.db, actor().tenantId, {
+      type: q.type,
+      active: q.active === undefined ? undefined : q.active === 'true',
+    });
+  }
 
   // ---- contacts
   @Get('contacts')

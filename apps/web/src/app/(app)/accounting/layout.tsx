@@ -12,6 +12,13 @@ const TABS = [
     label: 'Quick sale',
     permission: 'accounting:quick_sale:create',
   },
+  { href: '/accounting/bills', label: 'Bills', permission: 'accounting:bill:read' },
+  { href: '/accounting/suppliers', label: 'Suppliers', permission: 'accounting:contact:read' },
+  {
+    href: '/accounting/supplier-payments',
+    label: 'Payments out',
+    permission: 'accounting:payment:read',
+  },
   { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
 ];
 
