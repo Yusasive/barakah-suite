@@ -30,6 +30,15 @@ export async function receivableBalance(tx: Tx, contactId: string, upTo?: string
   return BigInt(r.rows[0].bal);
 }
 
+/** The ledger balance of one contact's payable: positive means we owe them, negative means they hold our prepayment. */
+export async function payableBalance(tx: Tx, contactId: string): Promise<bigint> {
+  const r = await tx.query(
+    `SELECT COALESCE(SUM(jl.credit - jl.debit), 0) AS bal FROM journal_lines jl JOIN account_mappings am ON am.account_id = jl.account_id AND am.key = 'AP_CONTROL' WHERE jl.contact_id = $1`,
+    [contactId],
+  );
+  return BigInt(r.rows[0].bal);
+}
+
 const view = (c: any) => ({
   id: c.id,
   name: c.name,
@@ -226,7 +235,11 @@ export class ContactsService {
   private async getIn(tx: Tx, id: string) {
     const c = (await tx.query(`SELECT * FROM contacts WHERE id=$1`, [id])).rows[0];
     if (!c) throw fail('CONTACT_NOT_FOUND', 404, 'Contact not found');
-    return { ...view(c), balance: (await receivableBalance(tx, id)).toString() };
+    return {
+      ...view(c),
+      balance: (await receivableBalance(tx, id)).toString(),
+      payable: (await payableBalance(tx, id)).toString(),
+    };
   }
   get(tenantId: string, id: string) {
     return this.db.forTenant(tenantId, (tx) => this.getIn(tx, id));

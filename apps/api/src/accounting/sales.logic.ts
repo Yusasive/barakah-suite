@@ -139,3 +139,67 @@ export function autoAllocate(
   }
   return { allocations, unallocated: left };
 }
+
+// ------------------------------------------------------------------ purchases
+
+/** A cost, by the account (code) it belongs to. */
+export interface CostPart {
+  code: string;
+  net: bigint;
+}
+/** Costs and input VAT up, payable up. Costs for the same account are combined into one line. */
+export function billPostingLines(
+  parts: CostPart[],
+  vat: bigint,
+  total: bigint,
+  contactId: string,
+  branchId?: string,
+): PostingLine[] {
+  const byCode = new Map<string, bigint>();
+  for (const p of parts) byCode.set(p.code, (byCode.get(p.code) ?? 0n) + p.net);
+  return [
+    ...[...byCode.entries()]
+      .filter(([, n]) => n > 0n)
+      .map(([code, net]): PostingLine => ({ accountCode: code, debit: net, branchId })),
+    ...(vat > 0n ? [{ accountKey: 'VAT_INPUT', debit: vat, branchId }] : []),
+    { accountKey: 'AP_CONTROL', credit: total, contactId, branchId },
+  ];
+}
+/** A supplier credit note is the bill's mirror image. */
+export function supplierCreditPostingLines(
+  parts: CostPart[],
+  vat: bigint,
+  total: bigint,
+  contactId: string,
+  branchId?: string,
+): PostingLine[] {
+  const byCode = new Map<string, bigint>();
+  for (const p of parts) byCode.set(p.code, (byCode.get(p.code) ?? 0n) + p.net);
+  return [
+    { accountKey: 'AP_CONTROL', debit: total, contactId, branchId },
+    ...[...byCode.entries()]
+      .filter(([, n]) => n > 0n)
+      .map(([code, net]): PostingLine => ({ accountCode: code, credit: net, branchId })),
+    ...(vat > 0n ? [{ accountKey: 'VAT_INPUT', credit: vat, branchId }] : []),
+  ];
+}
+/** Paying a supplier: payable down, cash or bank down. */
+export const supplierPaymentLines = (
+  amount: bigint,
+  method: Method,
+  contactId: string,
+  branchId?: string,
+): PostingLine[] => [
+  { accountKey: 'AP_CONTROL', debit: amount, contactId, branchId },
+  { accountKey: method === 'cash' ? 'CASH' : 'BANK_DEFAULT', credit: amount, branchId },
+];
+/** Paying out a requisition: the expense up, cash or bank down. */
+export const requisitionLines = (
+  amount: bigint,
+  code: string,
+  method: Method,
+  branchId?: string,
+): PostingLine[] => [
+  { accountCode: code, debit: amount, branchId },
+  { accountKey: method === 'cash' ? 'CASH' : 'BANK_DEFAULT', credit: amount, branchId },
+];

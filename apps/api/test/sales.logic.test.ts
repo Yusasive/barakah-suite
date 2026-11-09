@@ -223,3 +223,72 @@ describe('allocating a receipt', () => {
     );
   });
 });
+
+import {
+  billPostingLines,
+  requisitionLines,
+  supplierCreditPostingLines,
+  supplierPaymentLines,
+} from '../src/accounting/sales.logic.js';
+
+describe('purchase postings', () => {
+  const contact = '22222222-2222-2222-2222-222222222222';
+  const ok = (lines: ReturnType<typeof billPostingLines>) =>
+    validatePosting({
+      entryDate: '2026-01-01',
+      sourceType: 'x',
+      sourceId: 'y',
+      currency: 'NGN',
+      lines,
+    });
+  it('a bill debits each cost and the input VAT, and credits the payable; same-account costs are combined', () => {
+    const lines = billPostingLines(
+      [
+        { code: '6200', net: 1000n },
+        { code: '6200', net: 500n },
+        { code: '6300', net: 2000n },
+      ],
+      262n,
+      3762n,
+      contact,
+    );
+    expect(lines.filter((l) => l.accountCode === '6200')).toEqual([
+      { accountCode: '6200', debit: 1500n, branchId: undefined },
+    ]);
+    expect(lines.at(-1)).toMatchObject({
+      accountKey: 'AP_CONTROL',
+      credit: 3762n,
+      contactId: contact,
+    });
+    expect(() => ok(lines)).not.toThrow();
+  });
+  it('balances for any mix, with and without VAT, and so does its mirror', () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.tuple(
+            fc.constantFrom('6200', '6300', '1500'),
+            fc.integer({ min: 1, max: 1_000_000_000 }),
+          ),
+          { minLength: 1, maxLength: 8 },
+        ),
+        fc.constantFrom(0, 750),
+        (rows, rate) => {
+          const parts = rows.map(([code, net]) => ({ code, net: BigInt(net) }));
+          const net = parts.reduce((s, p) => s + p.net, 0n);
+          const vat = (net * BigInt(rate)) / 10_000n;
+          expect(() => ok(billPostingLines(parts, vat, net + vat, contact))).not.toThrow();
+          expect(() =>
+            ok(supplierCreditPostingLines(parts, vat, net + vat, contact)),
+          ).not.toThrow();
+        },
+      ),
+    );
+  });
+  it('payments and requisitions balance and pick cash or bank', () => {
+    expect(supplierPaymentLines(100n, 'cash', contact)[1]!.accountKey).toBe('CASH');
+    expect(supplierPaymentLines(100n, 'cheque', contact)[1]!.accountKey).toBe('BANK_DEFAULT');
+    expect(() => ok(supplierPaymentLines(100n, 'pos', contact))).not.toThrow();
+    expect(() => ok(requisitionLines(100n, '6200', 'cash'))).not.toThrow();
+  });
+});
