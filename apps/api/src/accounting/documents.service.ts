@@ -1,0 +1,433 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import { randomToken, sha256Hex } from '../auth/crypto.js';
+import { Clock } from '../common/clock.js';
+import { DomainError } from '../common/domain-error.js';
+import { type Env, ENV } from '../config/env.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { MailService } from '../notifications/email.service.js';
+import { type DocLayout, qty, renderDocument } from './document-pdf.js';
+import { SalesService } from './sales.service.js';
+import { WaybillsService } from './waybills.service.js';
+import { formatKobo } from '../reports/table-doc.js';
+import { fail } from './shared.js';
+
+const TOKEN_FORMAT =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9_-]{20,64}$/i;
+const money = (v: unknown) => formatKobo(BigInt(String(v)));
+const METHOD: Record<string, string> = {
+  cash: 'Cash',
+  bank_transfer: 'Bank transfer',
+  cheque: 'Cheque',
+  card: 'Card',
+  pos: 'POS',
+  mobile_money: 'Mobile money',
+};
+
+interface Company {
+  name: string;
+  lines: string[];
+  bank: { title: string; lines: string[] } | undefined;
+}
+
+/** Printable business documents (ACC-048, ACC-049), and the links that let a customer open an invoice without an account. */
+@Injectable()
+export class DocumentsService {
+  constructor(
+    @Inject(DbService) private readonly db: DbService,
+    @Inject(SalesService) private readonly sales: SalesService,
+    @Inject(WaybillsService) private readonly waybills: WaybillsService,
+    @Inject(MailService) private readonly mail: MailService,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  private async company(
+    tx: Tx,
+  ): Promise<Company & { phone: string | null; email: string | null; address: string | null }> {
+    const t = (await tx.query(`SELECT name, address, state, phone, email FROM tenants LIMIT 1`))
+      .rows[0];
+    const b = (
+      await tx.query(
+        `SELECT name, bank_name, account_number FROM bank_accounts WHERE is_default AND account_number IS NOT NULL`,
+      )
+    ).rows[0];
+    const lines = [
+      [t.address, t.state].filter(Boolean).join(', '),
+      [t.phone, t.email].filter(Boolean).join('  ·  '),
+    ].filter(Boolean);
+    return {
+      name: t.name,
+      lines,
+      phone: t.phone,
+      email: t.email,
+      address: [t.address, t.state].filter(Boolean).join(', ') || null,
+      bank: b
+        ? {
+            title: 'Payment details',
+            lines: [
+              b.bank_name ? `Bank: ${b.bank_name}` : null,
+              `Account name: ${t.name}`,
+              `Account number: ${b.account_number}`,
+            ].filter(Boolean) as string[],
+          }
+        : undefined,
+    };
+  }
+
+  private async party(tx: Tx, contactId: string) {
+    const c = (
+      await tx.query(`SELECT name, address, email, phone, tax_id FROM contacts WHERE id=$1`, [
+        contactId,
+      ])
+    ).rows[0];
+    return [
+      c.name,
+      c.address,
+      [c.phone, c.email].filter(Boolean).join('  ·  '),
+      c.tax_id ? `Tax ID: ${c.tax_id}` : null,
+    ].filter(Boolean) as string[];
+  }
+
+  // ----------------------------------------------------------------- layouts
+
+  async invoiceLayout(tenantId: string, id: string): Promise<DocLayout> {
+    const inv = await this.sales.get(tenantId, id);
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const discount = BigInt(inv.totals.discount);
+      const settled = BigInt(inv.settled);
+      return {
+        company: { name: co.name, lines: co.lines },
+        kind: 'INVOICE',
+        number: inv.number,
+        status: inv.status,
+        watermark:
+          inv.status === 'draft' ? 'DRAFT' : inv.status === 'cancelled' ? 'CANCELLED' : undefined,
+        meta: [
+          ['Invoice date', inv.issueDate],
+          ['Due date', inv.dueDate],
+          ['Currency', inv.currency],
+        ],
+        party: { label: 'Bill to', lines: await this.party(tx, inv.contact.id) },
+        columns: [
+          { label: '#', weight: 0.6 },
+          { label: 'Description', weight: 5 },
+          { label: 'Qty', align: 'right', weight: 1.2 },
+          { label: 'Unit price', align: 'right', weight: 2 },
+          { label: 'Disc.', align: 'right', weight: 1 },
+          { label: 'VAT', align: 'right', weight: 1 },
+          { label: 'Amount', align: 'right', weight: 2 },
+        ],
+        rows: inv.lines.map((l) => [
+          String(l.lineNo),
+          l.description,
+          qty(l.quantityMilli),
+          money(l.unitPrice),
+          l.discountBp ? `${l.discountBp / 100}%` : '-',
+          `${l.taxRateBp / 100}%`,
+          money(l.net),
+        ]),
+        totals: [
+          { label: 'Subtotal', value: BigInt(inv.totals.gross) },
+          ...(discount > 0n ? [{ label: 'Discount', value: -discount }] : []),
+          { label: 'VAT', value: BigInt(inv.totals.vat) },
+          { label: 'Total', value: BigInt(inv.totals.total), strong: true },
+          ...(settled > 0n ? [{ label: 'Paid or credited', value: -settled }] : []),
+          ...(inv.status !== 'draft' && inv.status !== 'cancelled'
+            ? [{ label: 'Balance due', value: BigInt(inv.outstanding), strong: true }]
+            : []),
+        ],
+        payment:
+          co.bank && inv.status !== 'draft'
+            ? {
+                title: co.bank.title,
+                lines: [...co.bank.lines, `Please quote ${inv.number} as the payment reference.`],
+              }
+            : undefined,
+        notes: inv.notes,
+      };
+    });
+  }
+
+  async receiptLayout(tenantId: string, id: string): Promise<DocLayout> {
+    const r = await this.sales.getReceipt(tenantId, id);
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const unallocated = BigInt(r.unallocated);
+      return {
+        company: { name: co.name, lines: co.lines },
+        kind: 'RECEIPT',
+        number: r.number,
+        meta: [
+          ['Date', r.date],
+          ['Paid by', METHOD[r.method] ?? r.method],
+          ...(r.reference ? ([['Reference', r.reference]] as Array<[string, string]>) : []),
+        ],
+        party: { label: 'Received from', lines: await this.party(tx, r.contact.id) },
+        columns: [
+          { label: 'Applied to', weight: 6 },
+          { label: 'Amount', align: 'right', weight: 2 },
+        ],
+        rows: [
+          ...r.allocations.map((x) => [`Invoice ${x.invoice}`, money(x.amount)]),
+          ...(unallocated > 0n ? [['Held on account as credit', money(unallocated)]] : []),
+        ],
+        totals: [{ label: 'Amount received', value: BigInt(r.amount), strong: true }],
+        notes: 'Thank you for your payment.',
+      };
+    });
+  }
+
+  async creditNoteLayout(tenantId: string, id: string): Promise<DocLayout> {
+    const c = await this.sales.getCreditNote(tenantId, id);
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const lines = c.lines as Array<Record<string, any>>;
+      return {
+        company: { name: co.name, lines: co.lines },
+        kind: 'CREDIT NOTE',
+        number: c.number,
+        status: c.status,
+        watermark: c.status === 'draft' ? 'DRAFT' : undefined,
+        meta: [
+          ['Date', c.date],
+          ['Against invoice', c.invoice.number ?? '-'],
+        ],
+        party: { label: 'Credit to', lines: await this.party(tx, c.contact.id) },
+        columns: [
+          { label: '#', weight: 0.6 },
+          { label: 'Description', weight: 5 },
+          { label: 'Qty', align: 'right', weight: 1.2 },
+          { label: 'Unit price', align: 'right', weight: 2 },
+          { label: 'VAT', align: 'right', weight: 1 },
+          { label: 'Amount', align: 'right', weight: 2 },
+        ],
+        rows: lines.map((l) => [
+          String(l.lineNo),
+          l.description,
+          qty(l.quantityMilli),
+          money(l.unitPrice),
+          `${l.taxRateBp / 100}%`,
+          money(l.net),
+        ]),
+        totals: [
+          { label: 'Subtotal', value: BigInt(c.totals.net) },
+          { label: 'VAT', value: BigInt(c.totals.vat) },
+          { label: 'Total credit', value: BigInt(c.totals.total), strong: true },
+        ],
+        notes: `Reason: ${c.reason}`,
+      };
+    });
+  }
+
+  async waybillLayout(tenantId: string, id: string): Promise<DocLayout> {
+    const w = await this.waybills.get(tenantId, id);
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const party = await this.party(tx, w.contact.id);
+      if (w.deliveryAddress) party.splice(1, 0, `Deliver to: ${w.deliveryAddress}`);
+      const delivered = w.status === 'delivered' || w.status === 'partially_delivered';
+      return {
+        company: { name: co.name, lines: co.lines },
+        kind: 'WAYBILL',
+        number: w.number,
+        status: w.status,
+        watermark:
+          w.status === 'draft' ? 'DRAFT' : w.status === 'cancelled' ? 'CANCELLED' : undefined,
+        meta: [
+          ...(w.dispatchDate ? ([['Dispatched', w.dispatchDate]] as Array<[string, string]>) : []),
+          ...(w.invoice?.number
+            ? ([['Invoice', w.invoice.number]] as Array<[string, string]>)
+            : []),
+          ...(w.vehicle ? ([['Vehicle', w.vehicle]] as Array<[string, string]>) : []),
+          ...(w.driver ? ([['Driver', w.driver]] as Array<[string, string]>) : []),
+        ],
+        party: { label: 'Deliver to', lines: party },
+        columns: [
+          { label: '#', weight: 0.6 },
+          { label: 'Description', weight: 6 },
+          { label: 'Qty sent', align: 'right', weight: 1.6 },
+          { label: 'Qty delivered', align: 'right', weight: 1.8 },
+        ],
+        rows: w.lines.map((l) => [
+          String(l.lineNo),
+          l.description,
+          qty(l.quantityMilli),
+          l.deliveredMilli === null ? '' : qty(l.deliveredMilli),
+        ]),
+        totals: [],
+        notes:
+          [
+            w.notes,
+            delivered && w.receiver
+              ? `Received by ${w.receiver.name}${w.receiver.phone ? ` (${w.receiver.phone})` : ''}`
+              : null,
+            w.cancelReason ? `Cancelled: ${w.cancelReason}` : null,
+          ]
+            .filter(Boolean)
+            .join('\n') || null,
+        signatures: ['Dispatched by', 'Received by (name, signature, date)'],
+      };
+    });
+  }
+
+  async pdf(layout: DocLayout): Promise<Buffer> {
+    return renderDocument(layout, this.clock.now());
+  }
+
+  // ------------------------------------------------------------ share links
+
+  async createShare(a: { tenantId: string; userId: string }, invoiceId: string, days = 30) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const inv = (
+        await tx.query(`SELECT id, number, status FROM sales_invoices WHERE id=$1`, [invoiceId])
+      ).rows[0];
+      if (!inv) throw fail('INVOICE_NOT_FOUND', 404, 'Invoice not found');
+      if (inv.status === 'draft')
+        throw fail('INVOICE_NOT_ISSUED', 409, 'Issue the invoice before sharing it');
+      const token = `${a.tenantId}.${randomToken(24)}`;
+      const expiresAt = new Date(this.clock.now().getTime() + days * 86_400_000);
+      await tx.query(
+        `INSERT INTO document_shares (id, tenant_id, invoice_id, token_hash, expires_at, created_by) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [randomUUID(), a.tenantId, invoiceId, sha256Hex(token), expiresAt.toISOString(), a.userId],
+      );
+      await this.audit.record(tx, {
+        module: 'accounting',
+        action: 'invoice_shared',
+        category: 'data',
+        entityType: 'sales_invoice',
+        entityId: invoiceId,
+        summary: `Share link created for ${inv.number}`,
+        changes: { expiresAt: { from: null, to: expiresAt.toISOString() } },
+      });
+      return {
+        token,
+        url: `${this.env.APP_BASE_URL}/invoice/${token}`,
+        expiresAt: expiresAt.toISOString(),
+        number: inv.number as string,
+      };
+    });
+  }
+
+  async revokeShares(a: { tenantId: string }, invoiceId: string) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `UPDATE document_shares SET revoked_at=$2 WHERE invoice_id=$1 AND revoked_at IS NULL`,
+        [invoiceId, this.clock.now().toISOString()],
+      );
+      if (r.rowCount)
+        await this.audit.record(tx, {
+          module: 'accounting',
+          action: 'invoice_share_revoked',
+          category: 'data',
+          entityType: 'sales_invoice',
+          entityId: invoiceId,
+          summary: `${r.rowCount} share link(s) revoked`,
+        });
+      return { revoked: r.rowCount ?? 0 };
+    });
+  }
+
+  /** Mails the link, not the file: a link can be withdrawn, and the customer always sees the current balance. */
+  async send(a: { tenantId: string; userId: string }, invoiceId: string, to?: string) {
+    const contact = await this.db.forTenant(
+      a.tenantId,
+      async (tx) =>
+        (
+          await tx.query(
+            `SELECT c.email, c.name FROM sales_invoices i JOIN contacts c ON c.id = i.contact_id AND c.tenant_id = i.tenant_id WHERE i.id=$1`,
+            [invoiceId],
+          )
+        ).rows[0],
+    );
+    if (!contact) throw fail('INVOICE_NOT_FOUND', 404, 'Invoice not found');
+    const address = to ?? contact.email;
+    if (!address)
+      throw new DomainError(
+        'NO_EMAIL',
+        422,
+        'This customer has no e-mail address. Add one, or say where to send it',
+      );
+    const share = await this.createShare(a, invoiceId);
+    const company = await this.db.forTenant(
+      a.tenantId,
+      async (tx) => (await this.company(tx)).name,
+    );
+    const delivered = await this.mail.send(
+      {
+        to: address,
+        kind: 'document_share',
+        token: share.token,
+        subject: `Invoice ${share.number} from ${company}`,
+        text: `Hello ${contact.name},\n\n${company} has sent you invoice ${share.number}.\n\nView, print or save it here:\n${share.url}\n\nThe link works until ${share.expiresAt.slice(0, 10)}.`,
+      },
+      { tenantId: a.tenantId, userId: a.userId },
+    );
+    return { sentTo: address, delivered, expiresAt: share.expiresAt };
+  }
+
+  /** Looks a link up. Every way of being wrong (malformed, unknown, expired, withdrawn) is the same answer. */
+  private async resolve(token: string): Promise<{ tenantId: string; invoiceId: string }> {
+    const bad = () => fail('INVALID_LINK', 404, 'This link is not valid or has expired');
+    const m = TOKEN_FORMAT.exec(token);
+    if (!m) throw bad();
+    const tenantId = m[1]!.toLowerCase();
+    const found = await this.db.forTenant(tenantId, async (tx) => {
+      const s = (
+        await tx.query(
+          `SELECT id, invoice_id FROM document_shares WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at > $2`,
+          [sha256Hex(token), this.clock.now().toISOString()],
+        )
+      ).rows[0];
+      if (s)
+        await tx.query(
+          `UPDATE document_shares SET view_count = view_count + 1, last_viewed_at=$2 WHERE id=$1`,
+          [s.id, this.clock.now().toISOString()],
+        );
+      return s;
+    });
+    if (!found) throw bad();
+    return { tenantId, invoiceId: found.invoice_id };
+  }
+
+  /** What a customer sees: the invoice and how to pay, and nothing internal (no ids, no audit trail, no other documents). */
+  async publicInvoice(token: string) {
+    const { tenantId, invoiceId } = await this.resolve(token);
+    const inv = await this.sales.get(tenantId, invoiceId);
+    const co = await this.db.forTenant(tenantId, (tx) => this.company(tx));
+    return {
+      company: { name: co.name, address: co.address, phone: co.phone, email: co.email },
+      number: inv.number,
+      status: inv.status,
+      billTo: inv.contact.name,
+      issueDate: inv.issueDate,
+      dueDate: inv.dueDate,
+      currency: inv.currency,
+      lines: inv.lines.map((l) => ({
+        lineNo: l.lineNo,
+        description: l.description,
+        quantityMilli: l.quantityMilli,
+        unitPrice: l.unitPrice,
+        discountBp: l.discountBp,
+        taxRateBp: l.taxRateBp,
+        net: l.net,
+        vat: l.vat,
+        total: l.total,
+      })),
+      totals: inv.totals,
+      paid: inv.settled,
+      balanceDue: inv.outstanding,
+      notes: inv.notes,
+      payment: co.bank ? co.bank.lines : [],
+    };
+  }
+
+  async publicInvoicePdf(token: string): Promise<{ buffer: Buffer; number: string }> {
+    const { tenantId, invoiceId } = await this.resolve(token);
+    const layout = await this.invoiceLayout(tenantId, invoiceId);
+    return { buffer: await this.pdf(layout), number: layout.number ?? 'invoice' };
+  }
+}

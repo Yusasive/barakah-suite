@@ -1,5 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ReportsModule } from './reports/reports.module.js';
 import { AccountingModule } from './accounting/accounting.module.js';
 import { AccessModule } from './access/access.module.js';
 import { PermissionGuard } from './access/permission.guard.js';
@@ -34,6 +35,7 @@ import { HealthController } from './health/health.controller.js';
     WorkflowModule,
     NotificationsModule,
     BillingModule,
+    ReportsModule,
     AccountingModule,
   ],
   controllers: [HealthController],

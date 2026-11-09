@@ -11,7 +11,9 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import {
   applyCreditSchema,
@@ -26,6 +28,8 @@ import { RequireModule, RequirePermission } from '../access/require.decorators.j
 import { DomainError } from '../common/domain-error.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
+import { ageingDoc, statementDoc } from '../reports/adapters.js';
+import { ReportOutput, ReportsService } from '../reports/reports.service.js';
 import { ContactsService } from './contacts.service.js';
 import { SalesService } from './sales.service.js';
 
@@ -55,8 +59,9 @@ const invoiceQuery = z
   })
   .strict();
 const receiptQuery = z.object({ contactId: z.string().uuid().optional(), ...page }).strict();
-const rangeQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
-const asOfQuery = z.object({ asOf: date.optional() }).strict();
+const format = z.enum(['json', 'xlsx', 'pdf']).optional();
+const rangeQuery = z.object({ from: date.optional(), to: date.optional(), format }).strict();
+const asOfQuery = z.object({ asOf: date.optional(), format }).strict();
 
 function idemKey(k?: string) {
   if (k !== undefined && !/^[A-Za-z0-9_-]{8,100}$/.test(k))
@@ -74,6 +79,8 @@ export class AccountingController {
   constructor(
     @Inject(ContactsService) private readonly contacts: ContactsService,
     @Inject(SalesService) private readonly sales: SalesService,
+    @Inject(ReportOutput) private readonly out: ReportOutput,
+    @Inject(ReportsService) private readonly reports: ReportsService,
   ) {}
 
   // ---- contacts
@@ -107,11 +114,21 @@ export class AccountingController {
   }
   @Get('contacts/:id/statement')
   @RequirePermission('accounting:contact:read')
-  statement(
+  async statement(
     @Param('id', uuid) id: string,
     @Query(new ZodValidationPipe(rangeQuery)) q: z.infer<typeof rangeQuery>,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.contacts.statement(actor().tenantId, id, q.from, q.to);
+    const a = actor();
+    const j = await this.contacts.statement(a.tenantId, id, q.from, q.to);
+    return this.out.respond(
+      res,
+      a,
+      q.format,
+      j,
+      async () => statementDoc(await this.reports.companyName(a.tenantId), j),
+      'accounting:contact:export',
+    );
   }
 
   // ---- invoices
@@ -228,7 +245,19 @@ export class AccountingController {
   // ---- reports
   @Get('reports/receivables-ageing')
   @RequirePermission('reports:report:read')
-  ageing(@Query(new ZodValidationPipe(asOfQuery)) q: z.infer<typeof asOfQuery>) {
-    return this.sales.ageing(actor().tenantId, q.asOf);
+  async ageing(
+    @Query(new ZodValidationPipe(asOfQuery)) q: z.infer<typeof asOfQuery>,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = actor();
+    const j = await this.sales.ageing(a.tenantId, q.asOf);
+    return this.out.respond(res, a, q.format, j, async () =>
+      ageingDoc(
+        await this.reports.companyName(a.tenantId),
+        'Receivables ageing',
+        'receivables-ageing',
+        j,
+      ),
+    );
   }
 }

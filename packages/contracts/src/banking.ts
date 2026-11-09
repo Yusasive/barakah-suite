@@ -76,4 +76,10 @@ export const transferSchema = z
   })
   .strict();
 
-export const bookQuerySchema = z.object({ from: date.optional(), to: date.optional() }).strict();
+export const bookQuerySchema = z
+  .object({
+    from: date.optional(),
+    to: date.optional(),
+    format: z.enum(['json', 'xlsx', 'pdf']).optional(),
+  })
+  .strict();

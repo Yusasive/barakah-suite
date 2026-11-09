@@ -1,0 +1,471 @@
+import { Inject, Injectable, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
+import { AuditService } from '../audit/audit.service.js';
+import { Clock } from '../common/clock.js';
+import { DomainError } from '../common/domain-error.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { lagosDate } from '../accounting/shared.js';
+import { ExportService } from './export.service.js';
+import {
+  type AccountTotals,
+  balanceSheet,
+  fiscalYearStart,
+  profitAndLoss,
+  runningLedger,
+  trialBalance,
+  vatPosition,
+} from './statements.logic.js';
+import { safeFileName, type TableDoc } from './table-doc.js';
+
+const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
+export type Format = 'json' | 'xlsx' | 'pdf';
+const s = (v: bigint) => v.toString();
+const money = (v: bigint) => v;
+
+const MIME: Record<Exclude<Format, 'json'>, string> = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pdf: 'application/pdf',
+};
+
+/** Turns a report into what was asked for: JSON for the screen, or a file. Files need the export permission and are audited. */
+@Injectable()
+export class ReportOutput {
+  constructor(
+    @Inject(ExportService) private readonly exp: ExportService,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(Clock) private readonly clock: Clock,
+  ) {}
+
+  async respond(
+    res: Response,
+    a: { tenantId: string; userId: string; permissions: ReadonlySet<string> },
+    format: Format | undefined,
+    json: unknown,
+    doc: () => Promise<TableDoc>,
+    exportPermission = 'reports:report:export',
+  ) {
+    if (!format || format === 'json') return json;
+    if (!a.permissions.has(exportPermission))
+      throw fail('FORBIDDEN', 403, 'You do not have permission to export this');
+    const d = await doc();
+    const buf =
+      format === 'xlsx' ? await this.exp.xlsx(d) : await this.exp.pdf(d, this.clock.now());
+    await this.audit.recordStandalone({
+      module: 'reports',
+      action: 'report_exported',
+      category: 'data',
+      entityType: 'report',
+      summary: `${d.title} exported as ${format.toUpperCase()}`,
+      tenantId: a.tenantId,
+      actorId: a.userId,
+    });
+    res.setHeader('Content-Type', MIME[format]);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${safeFileName(d.slug)}.${format}"`,
+    );
+    return new StreamableFile(buf);
+  }
+}
+
+@Injectable()
+export class ReportsService {
+  constructor(
+    @Inject(DbService) private readonly db: DbService,
+    @Inject(Clock) private readonly clock: Clock,
+  ) {}
+  private today = () => lagosDate(this.clock.now());
+
+  private async company(tx: Tx): Promise<{ name: string; fyStart: number }> {
+    const t = (await tx.query(`SELECT name, fiscal_year_start_month FROM tenants LIMIT 1`)).rows[0];
+    return { name: t.name, fyStart: t.fiscal_year_start_month };
+  }
+
+  /** Debit and credit totals per account for entries dated from..to (from may be open). Every account is returned, including empty ones. */
+  private async totals(tx: Tx, from: string | null, to: string): Promise<AccountTotals[]> {
+    const r = await tx.query(
+      `SELECT a.id, a.code, a.name, a.type, a.subtype, COALESCE(t.d,0) AS debit, COALESCE(t.c,0) AS credit
+         FROM accounts a LEFT JOIN (SELECT jl.account_id, SUM(jl.debit) AS d, SUM(jl.credit) AS c FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id
+                                     WHERE ($1::date IS NULL OR je.entry_date >= $1::date) AND je.entry_date <= $2::date GROUP BY jl.account_id) t ON t.account_id = a.id
+        ORDER BY a.code`,
+      [from, to],
+    );
+    return r.rows.map((x) => ({
+      id: x.id,
+      code: x.code,
+      name: x.name,
+      type: x.type,
+      subtype: x.subtype,
+      debit: BigInt(x.debit),
+      credit: BigInt(x.credit),
+    }));
+  }
+
+  private checkRange(from: string, to: string) {
+    if (from > to) throw fail('INVALID_RANGE', 422, 'The start date is after the end date');
+  }
+
+  // ------------------------------------------------------------ trial balance
+  async trialBalance(tenantId: string, asOf?: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const date = asOf ?? this.today();
+      const co = await this.company(tx);
+      const tb = trialBalance(await this.totals(tx, null, date));
+      const json = {
+        asOf: date,
+        lines: tb.lines.map((l) => ({
+          accountId: l.id,
+          code: l.code,
+          name: l.name,
+          type: l.type,
+          debit: s(l.debit),
+          credit: s(l.credit),
+        })),
+        totalDebit: s(tb.totalDebit),
+        totalCredit: s(tb.totalCredit),
+        balanced: tb.balanced,
+      };
+      const doc: TableDoc = {
+        company: co.name,
+        title: 'Trial balance',
+        subtitle: `As at ${date}. Amounts in naira`,
+        slug: `trial-balance-${date}`,
+        columns: [
+          { key: 'code', label: 'Code', weight: 1 },
+          { key: 'name', label: 'Account', weight: 5 },
+          { key: 'type', label: 'Type', weight: 2 },
+          { key: 'debit', label: 'Debit', kind: 'money', weight: 3 },
+          { key: 'credit', label: 'Credit', kind: 'money', weight: 3 },
+        ],
+        rows: [
+          ...tb.lines.map((l) => ({
+            cells: {
+              code: l.code,
+              name: l.name,
+              type: l.type,
+              debit: money(l.debit),
+              credit: money(l.credit),
+            },
+          })),
+          {
+            style: 'total' as const,
+            cells: { name: 'Total', debit: money(tb.totalDebit), credit: money(tb.totalCredit) },
+          },
+        ],
+        notes: tb.balanced ? [] : ['WARNING: debits and credits do not agree.'],
+      };
+      return { json, doc };
+    });
+  }
+
+  // ---------------------------------------------------------- profit and loss
+  async profitAndLoss(tenantId: string, q: { from?: string; to?: string }) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const to = q.to ?? this.today();
+      const from = q.from ?? fiscalYearStart(to, co.fyStart);
+      this.checkRange(from, to);
+      const pl = profitAndLoss(await this.totals(tx, from, to));
+      const lines = (xs: typeof pl.income.lines) =>
+        xs.map((l) => ({ accountId: l.id, code: l.code, name: l.name, amount: s(l.amount) }));
+      const json = {
+        from,
+        to,
+        income: { lines: lines(pl.income.lines), total: s(pl.income.total) },
+        expenses: { lines: lines(pl.expenses.lines), total: s(pl.expenses.total) },
+        netProfit: s(pl.netProfit),
+      };
+      const row = (l: { code: string; name: string; amount: bigint }) => ({
+        cells: { code: l.code, name: l.name, amount: money(l.amount) },
+      });
+      const doc: TableDoc = {
+        company: co.name,
+        title: 'Profit and loss',
+        subtitle: `${from} to ${to}. Amounts in naira`,
+        slug: `profit-and-loss-${from}-to-${to}`,
+        columns: [
+          { key: 'code', label: 'Code', weight: 1 },
+          { key: 'name', label: 'Account', weight: 6 },
+          { key: 'amount', label: 'Amount', kind: 'money', weight: 3 },
+        ],
+        rows: [
+          { style: 'heading', cells: { name: 'Income' } },
+          ...pl.income.lines.map(row),
+          { style: 'subtotal', cells: { name: 'Total income', amount: money(pl.income.total) } },
+          { style: 'heading', cells: { name: 'Expenses' } },
+          ...pl.expenses.lines.map(row),
+          {
+            style: 'subtotal',
+            cells: { name: 'Total expenses', amount: money(pl.expenses.total) },
+          },
+          {
+            style: 'total',
+            cells: {
+              name: pl.netProfit >= 0n ? 'Net profit' : 'Net loss',
+              amount: money(pl.netProfit),
+            },
+          },
+        ],
+      };
+      return { json, doc };
+    });
+  }
+
+  // ------------------------------------------------------------ balance sheet
+  async balanceSheet(tenantId: string, asOf?: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const date = asOf ?? this.today();
+      const co = await this.company(tx);
+      const bs = balanceSheet(await this.totals(tx, null, date));
+      const lines = (xs: typeof bs.assets.lines) =>
+        xs.map((l) => ({ accountId: l.id, code: l.code, name: l.name, amount: s(l.amount) }));
+      const json = {
+        asOf: date,
+        assets: { lines: lines(bs.assets.lines), total: s(bs.assets.total) },
+        liabilities: { lines: lines(bs.liabilities.lines), total: s(bs.liabilities.total) },
+        equity: {
+          lines: lines(bs.equity.lines),
+          earningsToDate: s(bs.earnings),
+          total: s(bs.totalEquity),
+        },
+        totalLiabilitiesAndEquity: s(bs.totalLiabilitiesAndEquity),
+        balanced: bs.balanced,
+      };
+      const row = (l: { code: string; name: string; amount: bigint }) => ({
+        cells: { code: l.code, name: l.name, amount: money(l.amount) },
+      });
+      const doc: TableDoc = {
+        company: co.name,
+        title: 'Balance sheet',
+        subtitle: `As at ${date}. Amounts in naira`,
+        slug: `balance-sheet-${date}`,
+        columns: [
+          { key: 'code', label: 'Code', weight: 1 },
+          { key: 'name', label: 'Account', weight: 6 },
+          { key: 'amount', label: 'Amount', kind: 'money', weight: 3 },
+        ],
+        rows: [
+          { style: 'heading', cells: { name: 'Assets' } },
+          ...bs.assets.lines.map(row),
+          { style: 'subtotal', cells: { name: 'Total assets', amount: money(bs.assets.total) } },
+          { style: 'heading', cells: { name: 'Liabilities' } },
+          ...bs.liabilities.lines.map(row),
+          {
+            style: 'subtotal',
+            cells: { name: 'Total liabilities', amount: money(bs.liabilities.total) },
+          },
+          { style: 'heading', cells: { name: 'Equity' } },
+          ...bs.equity.lines.map(row),
+          { cells: { name: 'Earnings to date (not yet closed)', amount: money(bs.earnings) } },
+          { style: 'subtotal', cells: { name: 'Total equity', amount: money(bs.totalEquity) } },
+          {
+            style: 'total',
+            cells: {
+              name: 'Total liabilities and equity',
+              amount: money(bs.totalLiabilitiesAndEquity),
+            },
+          },
+        ],
+        notes: bs.balanced ? [] : ['WARNING: assets do not equal liabilities plus equity.'],
+      };
+      return { json, doc };
+    });
+  }
+
+  // -------------------------------------------------------------- VAT summary
+  /** Output VAT, input VAT and the net, from the VAT control accounts, so it agrees to the ledger (ACC-103). */
+  async vatSummary(tenantId: string, q: { from?: string; to?: string }) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const to = q.to ?? this.today();
+      const from = q.from ?? fiscalYearStart(to, co.fyStart);
+      this.checkRange(from, to);
+      const mv = async (key: string) => {
+        const r = (
+          await tx.query(
+            `SELECT COALESCE(SUM(jl.debit),0) AS d, COALESCE(SUM(jl.credit),0) AS c FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id JOIN account_mappings am ON am.account_id = jl.account_id AND am.key=$3 WHERE je.entry_date BETWEEN $1::date AND $2::date`,
+            [from, to, key],
+          )
+        ).rows[0];
+        return { debit: BigInt(r.d), credit: BigInt(r.c) };
+      };
+      const out = await mv('VAT_OUTPUT');
+      const inn = await mv('VAT_INPUT');
+      const v = vatPosition(out.credit - out.debit, inn.debit - inn.credit);
+      // For reference: what the documents in the period say.
+      const sales = (
+        await tx.query(
+          `SELECT COALESCE(SUM(net_total),0) AS net, COALESCE(SUM(vat_total),0) AS vat, COUNT(*)::int AS n FROM sales_invoices WHERE status='issued' AND issue_date BETWEEN $1::date AND $2::date`,
+          [from, to],
+        )
+      ).rows[0];
+      const credits = (
+        await tx.query(
+          `SELECT COALESCE(SUM(net_total),0) AS net, COALESCE(SUM(vat_total),0) AS vat FROM credit_notes WHERE status='issued' AND issue_date BETWEEN $1::date AND $2::date`,
+          [from, to],
+        )
+      ).rows[0];
+      const buys = (
+        await tx.query(
+          `SELECT COALESCE(SUM(net_total),0) AS net, COALESCE(SUM(vat_total),0) AS vat, COUNT(*)::int AS n FROM bills WHERE status='posted' AND bill_date BETWEEN $1::date AND $2::date`,
+          [from, to],
+        )
+      ).rows[0];
+      const supCredits = (
+        await tx.query(
+          `SELECT COALESCE(SUM(net_total),0) AS net, COALESCE(SUM(vat_total),0) AS vat FROM supplier_credit_notes WHERE status='issued' AND issue_date BETWEEN $1::date AND $2::date`,
+          [from, to],
+        )
+      ).rows[0];
+      const salesNet = BigInt(sales.net) - BigInt(credits.net);
+      const purchasesNet = BigInt(buys.net) - BigInt(supCredits.net);
+      const json = {
+        from,
+        to,
+        outputVat: s(v.outputVat),
+        inputVat: s(v.inputVat),
+        netPayable: s(v.netPayable),
+        position: v.netPayable >= 0n ? 'payable' : 'refundable',
+        documents: {
+          invoices: sales.n,
+          salesNet: s(salesNet),
+          bills: buys.n,
+          purchasesNet: s(purchasesNet),
+        },
+      };
+      const doc: TableDoc = {
+        company: co.name,
+        title: 'VAT summary',
+        subtitle: `${from} to ${to}. Amounts in naira`,
+        slug: `vat-summary-${from}-to-${to}`,
+        columns: [
+          { key: 'item', label: 'Item', weight: 6 },
+          { key: 'amount', label: 'Amount', kind: 'money', weight: 3 },
+        ],
+        rows: [
+          {
+            cells: {
+              item: 'Output VAT (charged on sales, less credit notes)',
+              amount: money(v.outputVat),
+            },
+          },
+          {
+            cells: {
+              item: 'Input VAT (paid on purchases, less supplier credits)',
+              amount: money(v.inputVat),
+            },
+          },
+          {
+            style: 'total',
+            cells: {
+              item: v.netPayable >= 0n ? 'VAT payable' : 'VAT refundable',
+              amount: money(v.netPayable < 0n ? -v.netPayable : v.netPayable),
+            },
+          },
+          { style: 'heading', cells: { item: 'For reference, from the documents in the period' } },
+          {
+            style: 'muted',
+            cells: {
+              item: `Sales (${sales.n} invoices, net of credit notes), excluding VAT`,
+              amount: money(salesNet),
+            },
+          },
+          {
+            style: 'muted',
+            cells: {
+              item: `Purchases (${buys.n} bills, net of supplier credits), excluding VAT`,
+              amount: money(purchasesNet),
+            },
+          },
+        ],
+        notes: [
+          'Output and input VAT come from the VAT accounts in the ledger. Rates are 7.5% unless a line was marked exempt.',
+        ],
+      };
+      return { json, doc };
+    });
+  }
+
+  // ----------------------------------------------------------- general ledger
+  async generalLedger(tenantId: string, accountId: string, q: { from?: string; to?: string }) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const a = (
+        await tx.query(`SELECT id, code, name, type FROM accounts WHERE id=$1`, [accountId])
+      ).rows[0];
+      if (!a) throw fail('ACCOUNT_NOT_FOUND', 404, 'Account not found');
+      const to = q.to ?? this.today();
+      const from = q.from ?? fiscalYearStart(to, co.fyStart);
+      this.checkRange(from, to);
+      const open = (
+        await tx.query(
+          `SELECT COALESCE(SUM(jl.debit),0) AS d, COALESCE(SUM(jl.credit),0) AS c FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id WHERE jl.account_id=$1 AND je.entry_date < $2::date`,
+          [accountId, from],
+        )
+      ).rows[0];
+      const sign = a.type === 'asset' || a.type === 'expense' ? 1n : -1n;
+      const opening = sign * (BigInt(open.d) - BigInt(open.c));
+      const r = await tx.query(
+        `SELECT je.entry_date::text AS date, je.entry_no, je.source_type, COALESCE(jl.memo, je.memo) AS memo, jl.debit, jl.credit FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id WHERE jl.account_id=$1 AND je.entry_date BETWEEN $2::date AND $3::date ORDER BY je.entry_date, je.entry_no, jl.line_no`,
+        [accountId, from, to],
+      );
+      const moves = r.rows.map((x) => ({ debit: BigInt(x.debit), credit: BigInt(x.credit) }));
+      const run = runningLedger(a.type, opening, moves);
+      const json = {
+        account: { id: a.id, code: a.code, name: a.name, type: a.type },
+        from,
+        to,
+        openingBalance: s(opening),
+        closingBalance: s(run.closing),
+        rows: r.rows.map((x, i) => ({
+          date: x.date,
+          entryNo: Number(x.entry_no),
+          type: x.source_type,
+          memo: x.memo,
+          debit: s(moves[i]!.debit),
+          credit: s(moves[i]!.credit),
+          balance: s(run.balances[i]!),
+        })),
+      };
+      const doc: TableDoc = {
+        company: co.name,
+        title: `General ledger: ${a.code} ${a.name}`,
+        subtitle: `${from} to ${to}. Amounts in naira`,
+        slug: `ledger-${a.code}-${from}-to-${to}`,
+        columns: [
+          { key: 'date', label: 'Date', weight: 2 },
+          { key: 'no', label: 'Entry', weight: 1 },
+          { key: 'type', label: 'Type', weight: 2 },
+          { key: 'memo', label: 'Memo', weight: 5 },
+          { key: 'debit', label: 'Debit', kind: 'money', weight: 2 },
+          { key: 'credit', label: 'Credit', kind: 'money', weight: 2 },
+          { key: 'balance', label: 'Balance', kind: 'money', weight: 2 },
+        ],
+        rows: [
+          { style: 'muted', cells: { memo: 'Opening balance', balance: money(opening) } },
+          ...json.rows.map((x) => ({
+            cells: {
+              date: x.date,
+              no: x.entryNo,
+              type: x.type,
+              memo: x.memo,
+              debit: BigInt(x.debit),
+              credit: BigInt(x.credit),
+              balance: BigInt(x.balance),
+            },
+          })),
+          {
+            style: 'total' as const,
+            cells: { memo: 'Closing balance', balance: money(run.closing) },
+          },
+        ],
+      };
+      return { json, doc };
+    });
+  }
+
+  /** The company's name, for documents built elsewhere. */
+  companyName(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => (await this.company(tx)).name);
+  }
+}

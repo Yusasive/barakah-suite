@@ -10,7 +10,9 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import {
   applySupplierCreditSchema,
@@ -25,6 +27,8 @@ import {
 import { RequireModule, RequirePermission } from '../access/require.decorators.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
+import { ageingDoc } from '../reports/adapters.js';
+import { ReportOutput, ReportsService } from '../reports/reports.service.js';
 import { PurchasesService } from './purchases.service.js';
 import { RequisitionsService } from './requisitions.service.js';
 import { fail } from './shared.js';
@@ -51,7 +55,9 @@ const paymentQuery = z
     ...page,
   })
   .strict();
-const asOfQuery = z.object({ asOf: date.optional() }).strict();
+const asOfQuery = z
+  .object({ asOf: date.optional(), format: z.enum(['json', 'xlsx', 'pdf']).optional() })
+  .strict();
 const reqQuery = z
   .object({
     state: z
@@ -67,6 +73,8 @@ export class PurchasesController {
   constructor(
     @Inject(PurchasesService) private readonly purchases: PurchasesService,
     @Inject(RequisitionsService) private readonly requisitions: RequisitionsService,
+    @Inject(ReportOutput) private readonly out: ReportOutput,
+    @Inject(ReportsService) private readonly reports: ReportsService,
   ) {}
 
   // ---- bills: anyone with create may draft; posting (which commits the books) needs approve
@@ -190,8 +198,20 @@ export class PurchasesController {
 
   @Get('reports/payables-ageing')
   @RequirePermission('reports:report:read')
-  ageing(@Query(new ZodValidationPipe(asOfQuery)) q: z.infer<typeof asOfQuery>) {
-    return this.purchases.ageing(actor().tenantId, q.asOf);
+  async ageing(
+    @Query(new ZodValidationPipe(asOfQuery)) q: z.infer<typeof asOfQuery>,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = actor();
+    const j = await this.purchases.ageing(a.tenantId, q.asOf);
+    return this.out.respond(res, a, q.format, j, async () =>
+      ageingDoc(
+        await this.reports.companyName(a.tenantId),
+        'Payables ageing',
+        'payables-ageing',
+        j,
+      ),
+    );
   }
 
   // ---- requisitions: approval is /workflow/instances/:workflowId/(submit|approve|reject|...)

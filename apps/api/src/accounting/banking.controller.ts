@@ -10,7 +10,9 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import {
   bankAccountSchema,
@@ -27,6 +29,8 @@ import { RequireModule, RequirePermission } from '../access/require.decorators.j
 import { DomainError } from '../common/domain-error.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
+import { cashBookDoc } from '../reports/adapters.js';
+import { ReportOutput, ReportsService } from '../reports/reports.service.js';
 import { BankingService } from './banking.service.js';
 
 const uuid = new ParseUUIDPipe();
@@ -51,7 +55,11 @@ const reopenSchema = z.object({ reason: z.string().trim().max(300).optional() })
 @Controller('accounting')
 @RequireModule('accounting')
 export class BankingController {
-  constructor(@Inject(BankingService) private readonly banking: BankingService) {}
+  constructor(
+    @Inject(BankingService) private readonly banking: BankingService,
+    @Inject(ReportOutput) private readonly out: ReportOutput,
+    @Inject(ReportsService) private readonly reports: ReportsService,
+  ) {}
 
   // ---- bank accounts
   @Get('bank-accounts')
@@ -218,10 +226,15 @@ export class BankingController {
   }
   @Get('cash-and-bank/:accountId/book')
   @RequirePermission('reports:report:read')
-  cashBook(
+  async cashBook(
     @Param('accountId', uuid) accountId: string,
     @Query(new ZodValidationPipe(bookQuerySchema)) q: z.infer<typeof bookQuerySchema>,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.banking.cashBook(actor(), accountId, q.from, q.to);
+    const a = actor();
+    const j = await this.banking.cashBook(a, accountId, q.from, q.to);
+    return this.out.respond(res, a, q.format, j, async () =>
+      cashBookDoc(await this.reports.companyName(a.tenantId), j),
+    );
   }
 }
