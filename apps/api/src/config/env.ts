@@ -34,6 +34,8 @@ const base = z.object({
   /** Where the web app lives. Used for e-mail links and as the only allowed browser origin for cookie endpoints. */
   APP_BASE_URL: z.string().url().default('http://localhost:3001'),
   /** How e-mail leaves: only written to the log (development), or also appended to a file the end-to-end tests read. Never the file in production. */
+  /** The public marketing site. Its pages may send contact and demo requests to the API from the browser. */
+  SITE_BASE_URL: z.string().url().default('http://localhost:3002'),
   EMAIL_TRANSPORT: z.enum(['log', 'file']).default('log'),
   EMAIL_FILE: z.string().optional(),
 });

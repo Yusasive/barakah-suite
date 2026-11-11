@@ -19,6 +19,7 @@ import { BillingModule } from './billing/billing.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { OrgModule } from './org/org.module.js';
 import { WorkflowModule } from './workflow/workflow.module.js';
+import { EnquiriesModule } from './enquiries/enquiries.module.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 
@@ -37,6 +38,7 @@ import { HealthController } from './health/health.controller.js';
     BillingModule,
     ReportsModule,
     AccountingModule,
+    EnquiriesModule,
   ],
   controllers: [HealthController],
   providers: [

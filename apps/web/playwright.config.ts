@@ -6,6 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const API = 'http://localhost:3100';
 const WEB = 'http://localhost:3101';
+const SITE = 'http://localhost:3102';
 export const MAIL_FILE = new URL('./e2e/.tmp/mail.jsonl', import.meta.url).pathname;
 
 export default defineConfig({
@@ -35,6 +36,7 @@ export default defineConfig({
         PORT: '3100',
         NODE_ENV: 'development',
         APP_BASE_URL: WEB,
+        SITE_BASE_URL: SITE,
         DATABASE_APP_URL: 'postgres://barakah_app:app_dev@localhost:5440/barakah_e2e',
         DATABASE_WORKER_URL: 'postgres://barakah_worker:worker_dev@localhost:5440/barakah_e2e',
         DATABASE_MIGRATOR_URL:
@@ -60,6 +62,19 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 240_000,
       env: { NEXT_PUBLIC_API_URL: API },
+    },
+    {
+      // The public site, built against the same API (its pricing page reads the live plans).
+      command: 'pnpm --filter @barakah/site build && pnpm --filter @barakah/site start -p 3102',
+      url: `${SITE}/pricing`,
+      reuseExistingServer: false,
+      timeout: 240_000,
+      env: {
+        NEXT_PUBLIC_API_URL: API,
+        NEXT_PUBLIC_APP_URL: WEB,
+        NEXT_PUBLIC_SITE_URL: SITE,
+        API_URL: API,
+      },
     },
   ],
 });
