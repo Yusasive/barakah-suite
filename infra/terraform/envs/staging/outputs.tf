@@ -1,0 +1,9 @@
+output "hosts" { value = local.hosts }
+output "ecr_repository_urls" { value = module.platform.ecr_repository_urls }
+output "cluster_name" { value = module.platform.cluster_name }
+output "task_families" { value = module.platform.task_families }
+output "private_subnets" { value = module.network.app_subnet_ids }
+output "app_security_group" { value = module.network.app_sg_id }
+output "github_deploy_role_arn" { value = module.ci_access.deploy_role_arn }
+output "alerts_topic_arn" { value = module.monitoring.alerts_topic_arn }
+output "tools_log_group" { value = module.platform.tools_log_group }

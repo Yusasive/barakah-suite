@@ -60,3 +60,37 @@ export class MemoryEmailSender extends EmailSender {
     return [...this.sent].reverse().find((m) => m.kind === kind && m.to === to);
   }
 }
+
+/** The minimal slice of the SES client the adapter uses, so tests can stand in for AWS. */
+export interface SesLike {
+  send(command: { input: unknown }): Promise<{ MessageId?: string }>;
+}
+
+/**
+ * Sends through Amazon SES (plain text only: every message here is a short instruction or a link). The sending identity
+ * must be verified in SES. A refusal from SES throws, so the caller records the failure and the person can ask again.
+ */
+export class SesEmailSender extends EmailSender {
+  constructor(
+    private readonly ses: SesLike,
+    private readonly from: string,
+    private readonly makeCommand: (input: unknown) => { input: unknown },
+  ) {
+    super();
+  }
+  async send(msg: EmailMessage): Promise<{ messageId?: string }> {
+    const res = await this.ses.send(
+      this.makeCommand({
+        FromEmailAddress: this.from,
+        Destination: { ToAddresses: [msg.to] },
+        Content: {
+          Simple: {
+            Subject: { Data: msg.subject, Charset: 'UTF-8' },
+            Body: { Text: { Data: msg.text, Charset: 'UTF-8' } },
+          },
+        },
+      }),
+    );
+    return { messageId: res.MessageId };
+  }
+}

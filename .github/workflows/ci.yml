@@ -40,3 +40,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: playwright-traces, path: apps/web/test-results }
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.9.8 }
+      - name: Terraform is formatted and valid
+        run: |
+          terraform fmt -check -recursive infra/terraform
+          cd infra/terraform/envs/staging
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: The images build
+        run: |
+          docker build -q -f infra/docker/api.Dockerfile -t barakah-api:ci .
+          for app in web site; do docker build -q -f infra/docker/$app.Dockerfile -t barakah-$app:ci .; done

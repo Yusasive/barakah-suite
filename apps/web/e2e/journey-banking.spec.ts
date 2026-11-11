@@ -7,9 +7,9 @@ import {
   signUpAndLogIn,
 } from './helpers';
 
-const now = new Date();
-const iso = now.toISOString().slice(0, 10);
-const dmy = `${String(now.getUTCDate()).padStart(2, '0')}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${now.getUTCFullYear()}`;
+// "Today" is Lagos's day, which is what the app uses (it can differ from the UTC day for an hour each evening).
+const iso = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+const dmy = iso.split('-').reverse().join('/');
 
 test.describe('banking', () => {
   test('import a statement, match it, record a bank charge, reconcile, then move money', async ({

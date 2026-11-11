@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { type Env, ENV } from '../config/env.js';
-import { EmailSender, FileEmailSender, LogEmailSender } from './email-sender.js';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { EmailSender, FileEmailSender, LogEmailSender, SesEmailSender } from './email-sender.js';
 import { Logger } from '../logger/logger.js';
 
 /** E-mail is shared infrastructure: sign-up, invitations and notifications all send through the same port. */
@@ -13,7 +14,13 @@ import { Logger } from '../logger/logger.js';
       useFactory: (env: Env, log: Logger) =>
         env.EMAIL_TRANSPORT === 'file'
           ? new FileEmailSender(env.EMAIL_FILE!)
-          : new LogEmailSender(log, env),
+          : env.EMAIL_TRANSPORT === 'ses'
+            ? new SesEmailSender(
+                new SESv2Client({ region: env.AWS_REGION }),
+                env.EMAIL_FROM!,
+                (input) => new SendEmailCommand(input as never),
+              )
+            : new LogEmailSender(log, env),
     },
   ],
   exports: [EmailSender],

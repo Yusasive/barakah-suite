@@ -36,7 +36,10 @@ const base = z.object({
   /** How e-mail leaves: only written to the log (development), or also appended to a file the end-to-end tests read. Never the file in production. */
   /** The public marketing site. Its pages may send contact and demo requests to the API from the browser. */
   SITE_BASE_URL: z.string().url().default('http://localhost:3002'),
-  EMAIL_TRANSPORT: z.enum(['log', 'file']).default('log'),
+  EMAIL_TRANSPORT: z.enum(['log', 'file', 'ses']).default('log'),
+  /** The verified sender, for example "Barakah Suite <no-reply@barakahsuite.com>". Required for ses. */
+  EMAIL_FROM: z.string().min(5).optional(),
+  AWS_REGION: z.string().default('af-south-1'),
   EMAIL_FILE: z.string().optional(),
 });
 
@@ -53,6 +56,19 @@ const schema = base.superRefine((v, ctx) => {
       code: 'custom',
       path: ['EMAIL_FILE'],
       message: 'required when EMAIL_TRANSPORT=file',
+    });
+  if (v.EMAIL_TRANSPORT === 'ses' && !v.EMAIL_FROM)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['EMAIL_FROM'],
+      message: 'required when EMAIL_TRANSPORT=ses',
+    });
+  if (v.NODE_ENV === 'production' && v.EMAIL_TRANSPORT === 'log')
+    ctx.addIssue({
+      code: 'custom',
+      path: ['EMAIL_TRANSPORT'],
+      message:
+        'the log transport delivers nothing, so sign-up and reset e-mails would never arrive. Use ses',
     });
   if (v.NODE_ENV === 'production' && v.PAYMENT_PROVIDER === 'fake')
     ctx.addIssue({

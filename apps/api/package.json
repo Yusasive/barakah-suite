@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
@@ -13,9 +13,16 @@
     "start": "node --env-file-if-exists=../../.env --import tsx src/main.ts",
     "worker": "node --env-file-if-exists=../../.env --import tsx src/worker.ts",
     "seed:plans": "node --env-file-if-exists=../../.env --import tsx src/billing/seed-cli.ts",
-    "e2e:db": "node --import tsx src/e2e-db.ts"
+    "e2e:db": "node --import tsx src/e2e-db.ts",
+    "start:prod": "node dist/main.js",
+    "worker:prod": "node dist/worker.js",
+    "migrate:prod": "node dist/db/migrate-cli.js",
+    "bootstrap:prod": "node dist/db/bootstrap-cli.js",
+    "seed:plans:prod": "node dist/billing/seed-cli.js",
+    "bootstrap": "node --env-file-if-exists=../../.env --import tsx src/db/bootstrap-cli.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "3",
     "@barakah/contracts": "workspace:^",
     "@nestjs/common": "^11",
     "@nestjs/core": "^11",

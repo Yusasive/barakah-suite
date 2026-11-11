@@ -1,0 +1,5 @@
+# Copy to staging.tfvars (git-ignored) and fill in.
+domain      = "barakahsuite.com"
+zone_id     = "Z0000000000000000000"
+alert_email = "ops@example.com"
+github_repo = "owner/barakah-suite"

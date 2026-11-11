@@ -879,7 +879,7 @@ describe('reconciling', () => {
     const { c, b } = await scenario();
     const r = (await start(c, b.id, 1_545_000).expect(201)).body;
     expect((await start(c, b.id, 1)).body.code).toBe('DRAFT_EXISTS');
-    const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const tomorrow = lagosDate(new Date(Date.now() + 2 * 86_400_000));
     expect(
       (
         await http
@@ -956,15 +956,10 @@ describe('reconciling', () => {
       .set(bearer(approver.token))
       .send({ accountId: exp })
       .expect(200);
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const yesterday = lagosDate(new Date(Date.now() - 86_400_000));
     // an earlier, empty period reconciles to zero
     const r1 = (
-      await start(
-        c,
-        b.id,
-        0,
-        new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10),
-      ).expect(201)
+      await start(c, b.id, 0, lagosDate(new Date(Date.now() - 5 * 86_400_000))).expect(201)
     ).body;
     await http
       .post(`/accounting/reconciliations/${r1.id}/finish`)
@@ -1047,7 +1042,7 @@ describe('transfers, cash and bank books', () => {
     const later = (
       await http
         .get(
-          `/accounting/cash-and-bank/${b.ledgerAccount.id}/book?from=${new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}`,
+          `/accounting/cash-and-bank/${b.ledgerAccount.id}/book?from=${lagosDate(new Date(Date.now() + 86_400_000))}`,
         )
         .set(bearer(c.token))
         .expect(200)

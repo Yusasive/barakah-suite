@@ -25,7 +25,7 @@ let n = 0;
 const PASSWORD = 'Harmattan-wind-2026';
 const TODAY = lagosDate(new Date());
 const YEAR_START = `${TODAY.slice(0, 4)}-01-01`;
-const plusDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+const plusDays = (d: number) => lagosDate(new Date(Date.now() + d * 86_400_000));
 
 beforeAll(async () => {
   Object.assign(process.env, testEnv());

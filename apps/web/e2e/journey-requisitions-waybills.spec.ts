@@ -59,7 +59,7 @@ test.describe('requisitions and waybills', () => {
       headers: auth,
       data: {
         contactId,
-        issueDate: new Date().toISOString().slice(0, 10),
+        issueDate: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }),
         lines: [
           { description: 'Bags of rice', quantity: '10', unitPrice: '5000000', taxRateBp: 0 },
         ],
