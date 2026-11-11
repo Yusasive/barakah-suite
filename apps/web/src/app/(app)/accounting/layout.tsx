@@ -26,6 +26,11 @@ const TABS = [
     permission: 'accounting:requisition:read',
   },
   { href: '/accounting/waybills', label: 'Waybills', permission: 'accounting:waybill:read' },
+  {
+    href: '/accounting/banking',
+    label: 'Banking',
+    permission: 'accounting:bank_reconciliation:read',
+  },
   { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
 ];
 

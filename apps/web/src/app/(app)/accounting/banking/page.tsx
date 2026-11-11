@@ -1,0 +1,311 @@
+'use client';
+import {
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  Money,
+  PageHead,
+  SelectField,
+  Skeleton,
+  TextField,
+  parseNairaToKobo,
+  formatNaira,
+  useToast,
+} from '@barakah/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { type FormEvent, useRef, useState } from 'react';
+import { api, newIdempotencyKey } from '@/lib/api';
+import { lagosToday, showDate } from '@/lib/invoice-form';
+import { useApi } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+import type { BankAccount, CashAndBank, Transfer } from '@/lib/types';
+import { useSubmit } from '@/lib/use-submit';
+
+export default function BankingPage() {
+  const { can } = useSession();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const cash = useApi<CashAndBank>('/accounting/cash-and-bank', undefined, {
+    enabled: can('accounting:bank_reconciliation:read'),
+  });
+  const banks = useApi<{ bankAccounts: BankAccount[] }>('/accounting/bank-accounts', undefined, {
+    enabled: can('accounting:bank_reconciliation:read'),
+  });
+  const transfers = useApi<{ transfers: Transfer[] }>(
+    '/accounting/transfers',
+    { limit: 10 },
+    { enabled: can('accounting:payment:read') },
+  );
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ name: '', bankName: '', accountNumber: '' });
+  const [t, setT] = useState({ from: '', to: '', amount: '', date: lagosToday(), reference: '' });
+  const [tried, setTried] = useState(false);
+  const addS = useSubmit();
+  const trS = useSubmit();
+  const key = useRef(newIdempotencyKey());
+  if (!can('accounting:bank_reconciliation:read'))
+    return <Alert tone="warning">You do not have permission to see banking. Ask the owner.</Alert>;
+
+  const addBank = (e: FormEvent) => {
+    e.preventDefault();
+    void addS.run(async () => {
+      await api('/accounting/bank-accounts', {
+        method: 'POST',
+        body: {
+          name: f.name.trim(),
+          ...(f.bankName.trim() ? { bankName: f.bankName.trim() } : {}),
+          ...(f.accountNumber.trim() ? { accountNumber: f.accountNumber.trim() } : {}),
+        },
+      });
+      setF({ name: '', bankName: '', accountNumber: '' });
+      setAdding(false);
+      await qc.invalidateQueries();
+      toast('Bank account added');
+    });
+  };
+  const kobo = parseNairaToKobo(t.amount);
+  const sameAccount = t.from !== '' && t.from === t.to;
+  const transfer = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (!t.from || !t.to || sameAccount || kobo === null || kobo <= 0n) return;
+    void trS.run(async () => {
+      const r = await api<Transfer>('/accounting/transfers', {
+        method: 'POST',
+        idempotencyKey: key.current,
+        body: {
+          fromAccountId: t.from,
+          toAccountId: t.to,
+          amount: kobo.toString(),
+          date: t.date,
+          ...(t.reference.trim() ? { reference: t.reference.trim() } : {}),
+        },
+      });
+      key.current = newIdempotencyKey();
+      setT({ from: '', to: '', amount: '', date: lagosToday(), reference: '' });
+      setTried(false);
+      await qc.invalidateQueries();
+      toast(`Transfer ${r.number} recorded`);
+    });
+  };
+  const accounts = (cash.data?.accounts ?? []).filter((a) => a.active);
+  const bankOf = (accountId: string) =>
+    banks.data?.bankAccounts.find((b) => b.ledgerAccount.id === accountId);
+
+  return (
+    <>
+      <PageHead
+        title="Cash and bank"
+        sub="Where your money is, straight from the books."
+        actions={
+          can('accounting:account:create') && (
+            <Button onClick={() => setAdding((a) => !a)}>
+              {adding ? 'Close' : 'Add bank account'}
+            </Button>
+          )
+        }
+      />
+      {adding && (
+        <Card title="New bank account">
+          {addS.message && <Alert tone="danger">{addS.message}</Alert>}
+          <form onSubmit={addBank} noValidate>
+            <div className="form-grid">
+              <TextField
+                label="Name"
+                value={f.name}
+                onChange={(e) => setF({ ...f, name: e.target.value })}
+                required
+                hint="For example: GTBank current"
+              />
+              <TextField
+                label="Bank"
+                value={f.bankName}
+                onChange={(e) => setF({ ...f, bankName: e.target.value })}
+              />
+              <TextField
+                label="Account number"
+                inputMode="numeric"
+                value={f.accountNumber}
+                onChange={(e) => setF({ ...f, accountNumber: e.target.value })}
+                hint="Digits only. Only the last four digits are shown afterwards."
+              />
+            </div>
+            <Button type="submit" loading={addS.pending} disabled={f.name.trim().length < 2}>
+              Add bank account
+            </Button>
+          </form>
+        </Card>
+      )}
+      {cash.isPending ? (
+        <Skeleton lines={4} />
+      ) : cash.isError ? (
+        <Alert tone="danger">{cash.error.message}</Alert>
+      ) : accounts.length === 0 ? (
+        <EmptyState title="No cash or bank accounts">Add a bank account to start.</EmptyState>
+      ) : (
+        <>
+          <div
+            className="table-wrap"
+            tabIndex={0}
+            role="region"
+            aria-label="Cash and bank accounts"
+          >
+            <table className="table">
+              <caption className="visually-hidden">Cash and bank accounts</caption>
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>Type</th>
+                  <th>To check</th>
+                  <th className="num-col">Balance</th>
+                  <th>
+                    <span className="visually-hidden">Book</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((a) => {
+                  const b = bankOf(a.accountId);
+                  return (
+                    <tr key={a.accountId}>
+                      <td>
+                        {b ? (
+                          <>
+                            {a.name}
+                            {b.accountNumber ? (
+                              <span className="muted small"> · {b.accountNumber}</span>
+                            ) : null}
+                          </>
+                        ) : (
+                          a.name
+                        )}
+                      </td>
+                      <td>{a.kind === 'bank' ? 'Bank' : 'Cash'}</td>
+                      <td>
+                        {b
+                          ? `${b.unmatchedStatementLines} statement, ${b.unclearedLedgerLines} books`
+                          : '—'}
+                      </td>
+                      <td className="num-col">
+                        <Money kobo={a.balance} />
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {b && (
+                          <>
+                            <Link className="link" href={`/accounting/banking/${b.id}`}>
+                              Match and reconcile
+                            </Link>{' '}
+                          </>
+                        )}
+                        {can('reports:report:read') && (
+                          <Link className="link" href={`/accounting/banking/book/${a.accountId}`}>
+                            {a.kind === 'bank' ? 'Bank book' : 'Cash book'}
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th colSpan={3}>Total</th>
+                  <th className="num-col" data-testid="total">
+                    {formatNaira(cash.data.total)}
+                  </th>
+                  <th />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </>
+      )}
+      {can('accounting:payment:create') && accounts.length >= 2 && (
+        <Card title="Move money between accounts">
+          {trS.message && <Alert tone="danger">{trS.message}</Alert>}
+          <form onSubmit={transfer} noValidate>
+            <div className="form-grid">
+              <SelectField
+                label="From"
+                value={t.from}
+                onChange={(e) => setT({ ...t, from: e.target.value })}
+                required
+                error={tried && !t.from ? 'Choose where the money leaves.' : undefined}
+              >
+                <option value="">Choose…</option>
+                {accounts.map((a) => (
+                  <option key={a.accountId} value={a.accountId}>
+                    {a.name}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="To"
+                value={t.to}
+                onChange={(e) => setT({ ...t, to: e.target.value })}
+                required
+                error={
+                  tried && (!t.to || sameAccount)
+                    ? sameAccount
+                      ? 'Choose a different account.'
+                      : 'Choose where it goes.'
+                    : undefined
+                }
+              >
+                <option value="">Choose…</option>
+                {accounts.map((a) => (
+                  <option key={a.accountId} value={a.accountId}>
+                    {a.name}
+                  </option>
+                ))}
+              </SelectField>
+              <TextField
+                label="Amount (₦)"
+                inputMode="decimal"
+                value={t.amount}
+                onChange={(e) => setT({ ...t, amount: e.target.value })}
+                required
+                error={
+                  tried && (kobo === null || kobo <= 0n)
+                    ? 'Enter an amount, for example 50,000.00.'
+                    : undefined
+                }
+              />
+              <TextField
+                label="Date"
+                type="date"
+                value={t.date}
+                onChange={(e) => setT({ ...t, date: e.target.value })}
+                required
+              />
+              <TextField
+                label="Reference"
+                value={t.reference}
+                onChange={(e) => setT({ ...t, reference: e.target.value })}
+              />
+            </div>
+            <Button type="submit" loading={trS.pending}>
+              Move money
+            </Button>
+          </form>
+        </Card>
+      )}
+      {transfers.data && transfers.data.transfers.length > 0 && (
+        <Card title="Recent transfers">
+          <ul className="list">
+            {transfers.data.transfers.map((x) => (
+              <li key={x.id}>
+                <span>
+                  {x.number} · {showDate(x.date)} · {x.from.name} to {x.to.name}
+                </span>
+                <Money kobo={x.amount} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </>
+  );
+}

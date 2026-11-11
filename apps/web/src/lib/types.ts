@@ -66,7 +66,15 @@ export interface Ageing {
 }
 export interface CashAndBank {
   total: string;
-  accounts: Array<{ accountId: string; name: string; kind: string; balance: string }>;
+  accounts: Array<{
+    accountId: string;
+    code: string;
+    name: string;
+    kind: string;
+    active: boolean;
+    bankAccountId: string | null;
+    balance: string;
+  }>;
 }
 export interface ProfitAndLoss {
   from: string;
@@ -431,4 +439,101 @@ export interface Statement {
     credit: string;
     balance: string;
   }>;
+}
+
+export interface BankAccount {
+  id: string;
+  name: string;
+  bankName: string | null;
+  accountNumber: string | null;
+  currency: string;
+  isDefault: boolean;
+  isActive: boolean;
+  ledgerAccount: { id: string; code: string; name: string };
+  ledgerBalance: string;
+  unmatchedStatementLines: number;
+  unclearedLedgerLines: number;
+  lastReconciledTo: string | null;
+}
+export interface Transfer {
+  id: string;
+  number: string;
+  date: string;
+  from: { id: string; code: string; name: string };
+  to: { id: string; code: string; name: string };
+  amount: string;
+  reference: string | null;
+}
+export interface CashBook {
+  account: { id: string; code: string; name: string };
+  from: string | null;
+  to: string | null;
+  openingBalance: string;
+  totalReceived: string;
+  totalPaid: string;
+  closingBalance: string;
+  rows: Array<{
+    date: string;
+    entryNo: number;
+    type: string;
+    memo: string | null;
+    reversal: boolean;
+    received: string;
+    paid: string;
+    balance: string;
+  }>;
+}
+
+export interface StatementLine {
+  id: string;
+  date: string;
+  description: string;
+  reference: string | null;
+  amount: string;
+  balance: string | null;
+  matched: {
+    journalLineId: string;
+    entryNo: number | null;
+    memo: string | null;
+    at: string;
+    booked: boolean;
+  } | null;
+}
+export interface LedgerLine {
+  id: string;
+  date: string;
+  amount: string;
+  memo: string | null;
+  type: string;
+  entryNo: number;
+  reversal: boolean;
+}
+export interface Suggestion extends LedgerLine {
+  score: number;
+  daysApart: number;
+  reason: string;
+}
+export interface ReconciliationRow {
+  id: string;
+  asOf: string;
+  statementBalance: string;
+  status: string;
+  finishedAt: string | null;
+  reopenedCount: number;
+}
+export interface Reconciliation {
+  id: string;
+  bankAccount: { id: string; name: string };
+  asOf: string;
+  status: string;
+  note: string | null;
+  statementBalance: string;
+  ledgerBalance: string;
+  matchedLines: number;
+  outstandingLedger: { total: string; lines: LedgerLine[] };
+  unbookedStatement: { total: string; lines: StatementLine[] };
+  adjustedBankBalance: string;
+  adjustedBookBalance: string;
+  difference: string;
+  balanced: boolean;
 }
