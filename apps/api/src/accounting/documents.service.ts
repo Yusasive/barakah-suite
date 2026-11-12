@@ -29,6 +29,7 @@ interface Company {
   name: string;
   lines: string[];
   bank: { title: string; lines: string[] } | undefined;
+  logo: Buffer | undefined;
 }
 
 /** Printable business documents (ACC-048, ACC-049), and the links that let a customer open an invoice without an account. */
@@ -54,12 +55,16 @@ export class DocumentsService {
         `SELECT name, bank_name, account_number FROM bank_accounts WHERE is_default AND account_number IS NOT NULL`,
       )
     ).rows[0];
+    const logo = (await tx.query(`SELECT content FROM tenant_logos`)).rows[0]?.content as
+      | Buffer
+      | undefined;
     const lines = [
       [t.address, t.state].filter(Boolean).join(', '),
       [t.phone, t.email].filter(Boolean).join('  ·  '),
     ].filter(Boolean);
     return {
       name: t.name,
+      logo,
       lines,
       phone: t.phone,
       email: t.email,
@@ -100,7 +105,7 @@ export class DocumentsService {
       const discount = BigInt(inv.totals.discount);
       const settled = BigInt(inv.settled);
       return {
-        company: { name: co.name, lines: co.lines },
+        company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'INVOICE',
         number: inv.number,
         status: inv.status,
@@ -158,7 +163,7 @@ export class DocumentsService {
       const co = await this.company(tx);
       const unallocated = BigInt(r.unallocated);
       return {
-        company: { name: co.name, lines: co.lines },
+        company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'RECEIPT',
         number: r.number,
         meta: [
@@ -187,7 +192,7 @@ export class DocumentsService {
       const co = await this.company(tx);
       const lines = c.lines as Array<Record<string, any>>;
       return {
-        company: { name: co.name, lines: co.lines },
+        company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'CREDIT NOTE',
         number: c.number,
         status: c.status,
@@ -231,7 +236,7 @@ export class DocumentsService {
       if (w.deliveryAddress) party.splice(1, 0, `Deliver to: ${w.deliveryAddress}`);
       const delivered = w.status === 'delivered' || w.status === 'partially_delivered';
       return {
-        company: { name: co.name, lines: co.lines },
+        company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'WAYBILL',
         number: w.number,
         status: w.status,
@@ -332,7 +337,12 @@ export class DocumentsService {
   }
 
   /** Mails the link, not the file: a link can be withdrawn, and the customer always sees the current balance. */
-  async send(a: { tenantId: string; userId: string }, invoiceId: string, to?: string) {
+  async send(
+    a: { tenantId: string; userId: string },
+    invoiceId: string,
+    to?: string,
+    reminder = false,
+  ) {
     const contact = await this.db.forTenant(
       a.tenantId,
       async (tx) =>
@@ -361,8 +371,14 @@ export class DocumentsService {
         to: address,
         kind: 'document_share',
         token: share.token,
-        subject: `Invoice ${share.number} from ${company}`,
-        text: `Hello ${contact.name},\n\n${company} has sent you invoice ${share.number}.\n\nView, print or save it here:\n${share.url}\n\nThe link works until ${share.expiresAt.slice(0, 10)}.`,
+        subject: reminder
+          ? `Reminder: invoice ${share.number} from ${company}`
+          : `Invoice ${share.number} from ${company}`,
+        text: `Hello ${contact.name},\n\n${
+          reminder
+            ? `This is a friendly reminder that invoice ${share.number} from ${company} is still waiting for payment.`
+            : `${company} has sent you invoice ${share.number}.`
+        }\n\nView, print or save it here:\n${share.url}\n\nThe link works until ${share.expiresAt.slice(0, 10)}.`,
       },
       { tenantId: a.tenantId, userId: a.userId },
     );
@@ -370,7 +386,7 @@ export class DocumentsService {
   }
 
   /** Looks a link up. Every way of being wrong (malformed, unknown, expired, withdrawn) is the same answer. */
-  private async resolve(token: string): Promise<{ tenantId: string; invoiceId: string }> {
+  async resolve(token: string, count = true): Promise<{ tenantId: string; invoiceId: string }> {
     const bad = () => fail('INVALID_LINK', 404, 'This link is not valid or has expired');
     const m = TOKEN_FORMAT.exec(token);
     if (!m) throw bad();
@@ -382,7 +398,7 @@ export class DocumentsService {
           [sha256Hex(token), this.clock.now().toISOString()],
         )
       ).rows[0];
-      if (s)
+      if (s && count)
         await tx.query(
           `UPDATE document_shares SET view_count = view_count + 1, last_viewed_at=$2 WHERE id=$1`,
           [s.id, this.clock.now().toISOString()],
@@ -393,13 +409,39 @@ export class DocumentsService {
     return { tenantId, invoiceId: found.invoice_id };
   }
 
+  /** The logo shown on the page a customer opens. Reachable only with a valid share link, like the invoice itself. */
+  async publicLogo(token: string): Promise<{ mime: string; content: Buffer }> {
+    const { tenantId } = await this.resolve(token);
+    const r = await this.db.forTenant(
+      tenantId,
+      async (tx) => (await tx.query(`SELECT mime, content FROM tenant_logos`)).rows[0],
+    );
+    if (!r) throw fail('NO_LOGO', 404, 'No logo');
+    return { mime: r.mime, content: r.content };
+  }
+
   /** What a customer sees: the invoice and how to pay, and nothing internal (no ids, no audit trail, no other documents). */
   async publicInvoice(token: string) {
     const { tenantId, invoiceId } = await this.resolve(token);
     const inv = await this.sales.get(tenantId, invoiceId);
     const co = await this.db.forTenant(tenantId, (tx) => this.company(tx));
+    const online = await this.db.forTenant(
+      tenantId,
+      async (tx) =>
+        (await tx.query(`SELECT 1 FROM payment_accounts WHERE is_enabled`)).rowCount === 1,
+    );
     return {
-      company: { name: co.name, address: co.address, phone: co.phone, email: co.email },
+      payOnline:
+        online &&
+        BigInt(inv.outstanding) > 0n &&
+        ['submitted', 'partially_paid', 'overdue'].includes(inv.status),
+      company: {
+        name: co.name,
+        address: co.address,
+        phone: co.phone,
+        email: co.email,
+        hasLogo: Boolean(co.logo),
+      },
       number: inv.number,
       status: inv.status,
       billTo: inv.contact.name,

@@ -31,7 +31,11 @@ function Verify() {
 
   if (token) {
     return (
-      <AuthLayout title="Confirming your e-mail" foot={<Link href="/login">Go to log in</Link>}>
+      <AuthLayout
+        title="Confirming your e-mail"
+        icon={state === 'done' ? 'circle-check' : state === 'failed' ? 'circle-alert' : 'clock'}
+        foot={<Link href="/login">Go to log in</Link>}
+      >
         {state === 'working' && <p aria-busy="true">One moment…</p>}
         {state === 'done' && (
           <Alert tone="success">Your e-mail is confirmed. You can log in now.</Alert>
@@ -52,6 +56,7 @@ function Verify() {
   return (
     <AuthLayout
       title="Check your inbox"
+      icon="inbox"
       sub={
         email
           ? `We sent a link to ${email}. It works once and expires in 24 hours.`

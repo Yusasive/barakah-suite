@@ -129,6 +129,7 @@ test.describe('quick sale and reports', () => {
 
     // exports download as real files
     await page.getByRole('link', { name: 'Profit and loss' }).click();
+    await expect(page.getByTestId('net-profit')).toBeVisible(); // the report has really switched, so the export is for it
     const [xlsx] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Export Excel' }).click(),

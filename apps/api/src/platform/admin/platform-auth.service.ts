@@ -1,0 +1,252 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { decrypt, randomToken, sha256Hex } from '../../auth/crypto.js';
+import { DUMMY_HASH, verifyPassword } from '../../auth/password.js';
+import { base32Decode, verifyTotp } from '../../auth/totp.js';
+import { Clock } from '../../common/clock.js';
+import { DomainError } from '../../common/domain-error.js';
+import { type Env, ENV } from '../../config/env.js';
+import { PlatformAuditService } from './platform-audit.service.js';
+import { PlatformDbService } from './platform-db.service.js';
+import { PlatformTokenService } from './platform-token.service.js';
+
+/** Five wrong passwords or codes lock the account for 15 minutes (the same rule as business users). */
+const MAX_FAILURES = 5;
+const LOCK_MINUTES = 15;
+/** A staff session that is not used for 30 minutes ends (TRD 11.2); nothing lasts longer than 12 hours in total. */
+const IDLE_MINUTES = 30;
+const ABSOLUTE_HOURS = 12;
+
+export interface StaffProfile {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+}
+interface Meta {
+  ip?: string;
+  userAgent?: string;
+}
+const fail = (code: string, status: number, message: string) =>
+  new DomainError(code, status, message);
+const BAD = () => fail('INVALID_CREDENTIALS', 401, 'That e-mail and password do not match');
+
+@Injectable()
+export class PlatformAuthService {
+  private readonly totpKey: Buffer;
+  constructor(
+    @Inject(PlatformDbService) private readonly db: PlatformDbService,
+    @Inject(PlatformAuditService) private readonly audit: PlatformAuditService,
+    @Inject(PlatformTokenService) private readonly tokens: PlatformTokenService,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(ENV) env: Env,
+  ) {
+    this.totpKey = Buffer.from(env.TOTP_ENC_KEY, 'base64');
+  }
+
+  private enabled() {
+    if (!this.db.enabled) throw fail('NOT_FOUND', 404, 'Not found');
+  }
+
+  /** Step one: e-mail and password. Always answers with a short-lived pass to the second step, never a session. */
+  async login(email: string, password: string, meta: Meta = {}): Promise<{ mfaToken: string }> {
+    this.enabled();
+    const now = this.clock.now();
+    const user = await this.db.tx(async (tx) => {
+      const u = (
+        await tx.query(`SELECT * FROM platform_users WHERE lower(email)=lower($1) FOR UPDATE`, [
+          email,
+        ])
+      ).rows[0];
+      if (!u) {
+        await verifyPassword(DUMMY_HASH, password); // the same work whether or not the account exists
+        return null;
+      }
+      if (u.locked_until && new Date(u.locked_until) > now)
+        throw fail('ACCOUNT_LOCKED', 423, 'Too many wrong attempts. Try again in a few minutes');
+      const ok = u.status === 'active' && (await verifyPassword(u.password_hash, password));
+      if (!ok) {
+        await this.recordFailure(tx, u, now, meta, 'The password was wrong');
+        return null;
+      }
+      return u as { id: string };
+    });
+    if (!user) throw BAD();
+    return { mfaToken: await this.tokens.signMfa(user.id) };
+  }
+
+  /** Step two: the six-digit code from the authenticator app. A code works once. */
+  async verifyCode(mfaToken: string, code: string, meta: Meta) {
+    this.enabled();
+    const userId = await this.tokens.verifyMfa(mfaToken);
+    const now = this.clock.now();
+    const out = await this.db.tx(async (tx) => {
+      const u = (await tx.query(`SELECT * FROM platform_users WHERE id=$1 FOR UPDATE`, [userId]))
+        .rows[0];
+      if (!u || u.status !== 'active') throw BAD();
+      if (u.locked_until && new Date(u.locked_until) > now)
+        throw fail('ACCOUNT_LOCKED', 423, 'Too many wrong attempts. Try again in a few minutes');
+      const step = verifyTotp(
+        base32Decode(decrypt(u.totp_secret_enc, this.totpKey)),
+        code.trim(),
+        Math.floor(now.getTime() / 1000),
+        u.totp_last_step === null ? null : Number(u.totp_last_step),
+      );
+      if (step === null) {
+        await this.recordFailure(tx, u, now, meta, 'The code was wrong or already used');
+        // the failure and its count must stick, so this answer is returned, not thrown
+        return { bad: true as const };
+      }
+      await tx.query(
+        `UPDATE platform_users SET totp_last_step=$2, failed_attempts=0, locked_until=NULL, last_login_at=$3 WHERE id=$1`,
+        [u.id, step, now.toISOString()],
+      );
+      const session = await this.openSession(tx, u.id, randomUUID(), now, now, meta);
+      await this.audit.record(tx, u, { action: 'signed_in', summary: 'Signed in', ip: meta.ip });
+      return { bad: false as const, user: this.profile(u), refresh: session };
+    });
+    if (out.bad)
+      throw fail('INVALID_CODE', 401, 'That code is not right, or has already been used');
+    const access = await this.tokens.signAccess(out.user.id);
+    return {
+      staff: out.user,
+      accessToken: access.token,
+      expiresIn: access.expiresIn,
+      refresh: out.refresh,
+    };
+  }
+
+  /** Silent renewal. The presented token is spent and replaced; presenting a spent one again ends the whole sign-in. */
+  async refresh(refreshToken: string, meta: Meta) {
+    this.enabled();
+    const now = this.clock.now();
+    const out = await this.db.tx(async (tx) => {
+      const s = (
+        await tx.query(`SELECT * FROM platform_sessions WHERE token_hash=$1 FOR UPDATE`, [
+          sha256Hex(refreshToken),
+        ])
+      ).rows[0];
+      if (!s) return { ok: false as const };
+      if (s.revoked_at || new Date(s.expires_at) <= now) return { ok: false as const };
+      if (s.used_at) {
+        // a token that was already rotated is being used again: someone copied it. End every token of this sign-in.
+        await tx.query(
+          `UPDATE platform_sessions SET revoked_at=$2 WHERE family_id=$1 AND revoked_at IS NULL`,
+          [s.family_id, now.toISOString()],
+        );
+        return { ok: false as const };
+      }
+      const started = new Date(s.family_started_at);
+      if (now.getTime() - started.getTime() > ABSOLUTE_HOURS * 3600_000)
+        return { ok: false as const };
+      const u = (await tx.query(`SELECT * FROM platform_users WHERE id=$1`, [s.user_id])).rows[0];
+      if (!u || u.status !== 'active') return { ok: false as const };
+      await tx.query(`UPDATE platform_sessions SET used_at=$2 WHERE id=$1`, [
+        s.id,
+        now.toISOString(),
+      ]);
+      const next = await this.openSession(tx, u.id, s.family_id, started, now, meta);
+      return { ok: true as const, user: this.profile(u), refresh: next };
+    });
+    if (!out.ok) throw fail('UNAUTHENTICATED', 401, 'Your session has ended. Please sign in again');
+    const access = await this.tokens.signAccess(out.user.id);
+    return {
+      staff: out.user,
+      accessToken: access.token,
+      expiresIn: access.expiresIn,
+      refresh: out.refresh,
+    };
+  }
+
+  async logout(refreshToken: string | undefined, meta: Meta = {}): Promise<void> {
+    if (!refreshToken || !this.db.enabled) return;
+    await this.db.tx(async (tx) => {
+      const u = (
+        await tx.query(
+          `SELECT u.id, u.name FROM platform_sessions s JOIN platform_users u ON u.id = s.user_id
+            WHERE s.token_hash=$1 AND s.revoked_at IS NULL`,
+          [sha256Hex(refreshToken)],
+        )
+      ).rows[0];
+      await tx.query(
+        `UPDATE platform_sessions SET revoked_at=now() WHERE revoked_at IS NULL AND family_id IN
+           (SELECT family_id FROM platform_sessions WHERE token_hash=$1)`,
+        [sha256Hex(refreshToken)],
+      );
+      if (u)
+        await this.audit.record(tx, u, {
+          action: 'signed_out',
+          summary: 'Signed out',
+          ip: meta.ip,
+        });
+    });
+  }
+
+  /** The signed-in staff member, from a valid access token. A disabled account loses access at once, not when the token expires. */
+  async staff(userId: string): Promise<StaffProfile> {
+    this.enabled();
+    const u = (
+      await this.db.tx((tx) => tx.query(`SELECT * FROM platform_users WHERE id=$1`, [userId]))
+    ).rows[0];
+    if (!u || u.status !== 'active')
+      throw fail('UNAUTHENTICATED', 401, 'Your session is not valid. Please sign in again');
+    return this.profile(u);
+  }
+
+  private profile(u: { id: string; email: string; name: string; role: string }): StaffProfile {
+    return { id: u.id, email: u.email, name: u.name, role: u.role };
+  }
+
+  private async openSession(
+    tx: import('./platform-db.service.js').PTx,
+    userId: string,
+    family: string,
+    started: Date,
+    now: Date,
+    meta: Meta,
+  ): Promise<string> {
+    const token = randomToken();
+    await tx.query(
+      `INSERT INTO platform_sessions (id, user_id, family_id, token_hash, family_started_at, expires_at, user_agent, ip)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        randomUUID(),
+        userId,
+        family,
+        sha256Hex(token),
+        started.toISOString(),
+        new Date(now.getTime() + IDLE_MINUTES * 60_000).toISOString(),
+        meta.userAgent?.slice(0, 300) ?? null,
+        meta.ip ?? null,
+      ],
+    );
+    return token;
+  }
+
+  private async recordFailure(
+    tx: import('./platform-db.service.js').PTx,
+    u: { id: string; name: string; failed_attempts: number },
+    now: Date,
+    meta: Meta,
+    why: string,
+  ) {
+    const count = u.failed_attempts + 1;
+    const lock = count >= MAX_FAILURES ? new Date(now.getTime() + LOCK_MINUTES * 60_000) : null;
+    await tx.query(`UPDATE platform_users SET failed_attempts=$2, locked_until=$3 WHERE id=$1`, [
+      u.id,
+      lock ? 0 : count,
+      lock?.toISOString() ?? null,
+    ]);
+    await this.audit.record(tx, u, {
+      action: 'sign_in_failed',
+      summary: `A sign-in failed: ${why}`,
+      ip: meta.ip,
+    });
+    if (lock)
+      await this.audit.record(tx, u, {
+        action: 'account_locked',
+        summary: `Locked for ${LOCK_MINUTES} minutes after ${MAX_FAILURES} wrong attempts`,
+        ip: meta.ip,
+      });
+  }
+}

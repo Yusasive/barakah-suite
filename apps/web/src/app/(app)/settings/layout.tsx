@@ -5,8 +5,10 @@ import type { ReactNode } from 'react';
 import { useSession } from '@/lib/session';
 
 const TABS = [
+  { href: '/settings/company', label: 'Company', permission: 'org:settings:read' },
   { href: '/settings/users', label: 'Users', permission: 'org:user:read' },
   { href: '/settings/roles', label: 'Roles', permission: 'org:role:read' },
+  { href: '/settings/audit', label: 'Audit log', permission: 'org:audit_log:read' },
 ];
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {

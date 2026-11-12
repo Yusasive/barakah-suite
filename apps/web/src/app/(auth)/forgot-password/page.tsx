@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { AuthLayout } from '@/components/auth-layout';
 import { api } from '@/lib/api';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useSubmit } from '@/lib/use-submit';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const s = useSubmit();
+  const hydrated = useHydrated();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void s.run(async () => {
@@ -24,6 +26,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthLayout
       title="Reset your password"
+      icon={sent ? 'inbox' : 'lock'}
       sub="Enter your e-mail and we will send a link."
       foot={<Link href="/login">Back to log in</Link>}
     >
@@ -35,7 +38,7 @@ export default function ForgotPasswordPage() {
           one hour.
         </Alert>
       ) : (
-        <form onSubmit={submit} noValidate>
+        <form method="post" onSubmit={submit} noValidate>
           <TextField
             label="Email"
             name="email"
@@ -45,7 +48,7 @@ export default function ForgotPasswordPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
           />
-          <Button type="submit" loading={s.pending}>
+          <Button type="submit" loading={s.pending} disabled={!hydrated}>
             Send reset link
           </Button>
         </form>

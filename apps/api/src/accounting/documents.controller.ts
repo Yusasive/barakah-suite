@@ -28,7 +28,10 @@ const shareSchema = z
   .object({ expiresInDays: z.number().int().min(1).max(90).optional() })
   .strict();
 const sendSchema = z
-  .object({ to: z.string().trim().toLowerCase().email().max(254).optional() })
+  .object({
+    to: z.string().trim().toLowerCase().email().max(254).optional(),
+    reminder: z.boolean().optional(),
+  })
   .strict();
 
 @Controller('accounting')
@@ -110,7 +113,7 @@ export class DocumentsController {
     @Param('id', uuid) id: string,
     @Body(new ZodValidationPipe(sendSchema)) b: z.infer<typeof sendSchema>,
   ) {
-    return this.docs.send(actor(), id, b.to);
+    return this.docs.send(actor(), id, b.to, b.reminder);
   }
 }
 
@@ -124,6 +127,17 @@ export class PublicDocumentsController {
   @RateLimit({ name: 'public-invoice', limit: 60, windowSeconds: 60, by: 'ip' })
   invoice(@Param('token') token: string) {
     return this.docs.publicInvoice(token);
+  }
+
+  @Get('invoices/:token/logo')
+  @Public()
+  @RateLimit({ name: 'public-invoice-logo', limit: 60, windowSeconds: 60, by: 'ip' })
+  async logo(@Param('token') token: string, @Res({ passthrough: true }) res: Response) {
+    const l = await this.docs.publicLogo(token);
+    res.setHeader('Content-Type', l.mime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    return new StreamableFile(l.content);
   }
 
   @Get('invoices/:token/pdf')

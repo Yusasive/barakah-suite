@@ -180,7 +180,7 @@ function NewWaybill() {
             onChange={(e) => setNotes(e.target.value)}
             maxLength={500}
           />
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div className="form-actions submit-first">
             <Button type="submit" loading={s.pending}>
               Save waybill
             </Button>

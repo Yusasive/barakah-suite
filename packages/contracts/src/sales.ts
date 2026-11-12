@@ -26,6 +26,25 @@ export const updateContactSchema = contactSchema
   .extend({ isActive: z.boolean().optional() })
   .strict();
 
+/** A product or service on the price list. An invoice line copies what it needs, so changing an item never alters a document already written. */
+export const itemSchema = z
+  .object({
+    name: text(200).min(2),
+    description: optText(300),
+    sku: optText(60),
+    /** What it is counted in: "bag", "hour", "carton". */
+    unit: optText(30),
+    unitPrice: kobo,
+    /** What it costs to buy, if known. Suggested on supplier bills. */
+    costPrice: kobo.nullable().optional(),
+    taxRateBp: z.number().int().min(0).max(10_000).optional(),
+  })
+  .strict();
+export const updateItemSchema = itemSchema
+  .partial()
+  .extend({ isActive: z.boolean().optional() })
+  .strict();
+
 /** Quantity is a decimal string with up to three places, so no floating point reaches the money maths. */
 export const lineSchema = z
   .object({

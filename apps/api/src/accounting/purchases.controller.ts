@@ -45,6 +45,7 @@ const billQuery = z
     contactId: z.string().uuid().optional(),
     from: date.optional(),
     to: date.optional(),
+    search: z.string().trim().max(100).optional(),
     ...page,
   })
   .strict();
@@ -52,6 +53,7 @@ const paymentQuery = z
   .object({
     contactId: z.string().uuid().optional(),
     status: z.enum(['draft', 'posted']).optional(),
+    search: z.string().trim().max(100).optional(),
     ...page,
   })
   .strict();

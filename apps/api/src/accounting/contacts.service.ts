@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { readContactsCsv } from './contacts.import.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
@@ -153,6 +154,79 @@ export class ContactsService {
         summary: `Contact ${i.name.trim()} created`,
       });
       return this.getIn(tx, id);
+    });
+  }
+
+  /**
+   * Adds many customers or suppliers from a spreadsheet saved as CSV. Always checks the whole file first; with commit=false it only
+   * reports what would happen, so the person sees problems before anything is saved. People who look like someone already in the book
+   * (same name, phone or e-mail) are skipped, never doubled up. Bad rows are skipped and named; the rest are added together or not at all.
+   */
+  async importCsv(
+    tenantId: string,
+    userId: string,
+    i: { csv: string; kind: 'customer' | 'supplier'; commit: boolean },
+  ) {
+    let read: ReturnType<typeof readContactsCsv>;
+    try {
+      read = readContactsCsv(i.csv);
+    } catch (e) {
+      if (e instanceof RangeError) throw fail('BAD_CSV', 422, e.message);
+      throw e;
+    }
+    return this.db.forTenant(tenantId, async (tx) => {
+      for (const r of read.rows) {
+        if (r.status !== 'ok' || !r.data) continue;
+        const dup = await this.similar(tx, r.data);
+        if (dup.length) {
+          r.status = 'duplicate';
+          r.reason = `${dup[0]!.name} is already in your ${i.kind}s`;
+        }
+      }
+      const ok = read.rows.filter((r) => r.status === 'ok');
+      if (i.commit) {
+        for (const r of ok) {
+          const d = r.data!;
+          await tx.query(
+            `INSERT INTO contacts (id, tenant_id, name, contact_person, email, phone, phone_digits, address, tax_id, is_customer, is_supplier, payment_terms_days, created_by)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            [
+              randomUUID(),
+              tenantId,
+              d.name.trim(),
+              d.contactPerson ?? null,
+              d.email ?? null,
+              d.phone ?? null,
+              phoneDigits(d.phone),
+              d.address ?? null,
+              d.taxId ?? null,
+              i.kind === 'customer',
+              i.kind === 'supplier',
+              d.paymentTermsDays ?? 14,
+              userId,
+            ],
+          );
+        }
+        if (ok.length)
+          await this.audit.record(tx, {
+            module: 'accounting',
+            action: 'contacts_imported',
+            entityType: 'contact',
+            summary: `${ok.length} ${i.kind}${ok.length === 1 ? '' : 's'} imported from a file`,
+          });
+      }
+      return {
+        committed: i.commit,
+        willAdd: ok.length,
+        skipped: read.rows.length - ok.length,
+        ignoredColumns: read.ignoredColumns,
+        rows: read.rows.map((r) => ({
+          line: r.line,
+          name: r.name || null,
+          status: r.status,
+          reason: r.reason ?? null,
+        })),
+      };
     });
   }
 

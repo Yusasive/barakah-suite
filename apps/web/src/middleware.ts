@@ -15,6 +15,8 @@ export function middleware(req: NextRequest) {
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
     `font-src 'self'`,
+    `worker-src 'self'`,
+    `manifest-src 'self'`,
     `connect-src 'self' ${api}${dev ? ' ws:' : ''}`,
     `frame-src 'none'`,
     `frame-ancestors 'none'`,

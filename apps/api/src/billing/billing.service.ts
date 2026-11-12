@@ -403,7 +403,18 @@ export class BillingService {
    * Turns a confirmed payment into an active subscription. Asks the provider what really happened (never trusting the message
    * that prompted this), checks amount and currency against our own invoice, and applies it once, however many times it is called.
    */
+  /** Other kinds of payment (a customer paying a business's invoice) arrive on the same provider message; each registers the references it owns. */
+  private readonly settlers: Array<{
+    prefix: string;
+    run: (ref: string) => Promise<SettleOutcome>;
+  }> = [];
+  registerSettler(prefix: string, run: (ref: string) => Promise<SettleOutcome>) {
+    this.settlers.push({ prefix, run });
+  }
+
   async settle(reference: string): Promise<SettleOutcome> {
+    const other = this.settlers.find((x) => reference.startsWith(x.prefix));
+    if (other) return other.run(reference);
     const tenantId = tenantOfReference(reference);
     if (!tenantId) return { outcome: 'ignored', note: 'not one of our references' };
     const peek = await this.db.forTenant(

@@ -392,6 +392,26 @@ describe('share links', () => {
     expect(JSON.stringify(log)).not.toContain(m.token.split('.')[1]);
   });
 
+  it('sends a reminder in its own words when asked, with a working link', async () => {
+    const c = await company();
+    const k = await customer(c, { email: 'late@customer.ng' });
+    const inv = await invoice(c, k.id);
+    await http
+      .post(`/accounting/invoices/${inv.id}/send`)
+      .set(bearer(c.token))
+      .send({ reminder: true })
+      .expect(200);
+    const m = mail.last('document_share', 'late@customer.ng')!;
+    expect(m.subject).toBe('Reminder: invoice INV-00001 from Documents Co');
+    expect(m.text).toContain('still waiting for payment');
+    await http.get(`/public/invoices/${m.token}`).expect(200);
+    await http
+      .post(`/accounting/invoices/${inv.id}/send`)
+      .set(bearer(c.token))
+      .send({ reminder: 'yes' })
+      .expect(422); // only a real boolean is accepted
+  });
+
   it('says so when the customer has no e-mail address and none is given', async () => {
     const c = await company();
     const k = await customer(c, { email: undefined });

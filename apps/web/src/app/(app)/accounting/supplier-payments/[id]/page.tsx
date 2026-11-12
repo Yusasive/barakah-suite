@@ -13,6 +13,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { use } from 'react';
+import { ApprovalBanner } from '@/components/approval-banner';
 import { api } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -72,47 +73,41 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
         }
       />
       {act.message && <Alert tone="danger">{act.message}</Alert>}
-      {waiting && (
-        <Alert tone="info">
-          This payment is {String(p.approval ?? 'draft').replace(/_/g, ' ')}. It can be paid once
-          someone other than its author approves it.
-        </Alert>
-      )}
-      <Card>
-        <dl className="kv">
-          <>
-            <dt>Supplier</dt>
-            <dd>{p.contact.name}</dd>
-          </>
-          <>
-            <dt>Date</dt>
-            <dd>{showDate(p.date)}</dd>
-          </>
-          <>
-            <dt>Method</dt>
-            <dd>{METHOD_LABEL[p.method] ?? p.method}</dd>
-          </>
-          <>
-            <dt>Amount</dt>
-            <dd>
-              <Money kobo={p.amount} />
-            </dd>
-          </>
-          {p.reference && (
-            <>
-              <dt>Reference</dt>
-              <dd>{p.reference}</dd>
-            </>
-          )}
-          {posted && (
-            <>
-              <dt>Not yet applied to a bill</dt>
-              <dd>
-                <Money kobo={p.unallocated} />
-              </dd>
-            </>
-          )}
-        </dl>
+      {waiting && <ApprovalBanner approval={p.approval} />}
+      <section className="approval-summary" aria-label="Summary">
+        <div>
+          <span className="muted small">Amount</span>
+          <strong className="approval-big">
+            <Money kobo={p.amount} />
+          </strong>
+        </div>
+        <div>
+          <span className="muted small">Supplier</span>
+          <strong>{p.contact.name}</strong>
+        </div>
+        <div>
+          <span className="muted small">Date</span>
+          <strong>{showDate(p.date)}</strong>
+        </div>
+        <div>
+          <span className="muted small">Method</span>
+          <strong>{METHOD_LABEL[p.method] ?? p.method}</strong>
+          {p.reference && <span className="muted small">{p.reference}</span>}
+        </div>
+        {posted && (
+          <div>
+            <span className="muted small">Not yet applied to a bill</span>
+            <strong>
+              <Money kobo={p.unallocated} />
+            </strong>
+          </div>
+        )}
+      </section>
+      <Card title="Applied to">
+        {!posted && <p className="muted small">Bills are settled once the payment is made.</p>}
+        {posted && p.allocations.length === 0 && (
+          <p className="muted small">Not applied to any bill yet.</p>
+        )}
         {posted && p.allocations.length > 0 && (
           <ul className="list">
             {p.allocations.map((a) => (

@@ -7,13 +7,14 @@ import { defineConfig, devices } from '@playwright/test';
 const API = 'http://localhost:3100';
 const WEB = 'http://localhost:3101';
 const SITE = 'http://localhost:3102';
+const ADMIN = 'http://localhost:3103';
 export const MAIL_FILE = new URL('./e2e/.tmp/mail.jsonl', import.meta.url).pathname;
 
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
   workers: 1,
-  timeout: 60_000,
+  timeout: 180_000,
   expect: { timeout: 10_000 },
   reporter: [['list']],
   globalSetup: './e2e/global-setup.ts',
@@ -54,26 +55,43 @@ export default defineConfig({
         REDIS_URL: 'redis://localhost:6390',
         JWT_SECRET: 'e2e-only-secret-e2e-only-secret-0123456789',
         TOTP_ENC_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
+        // The staff (admin console) realm: its own signing key, and the one browser origin allowed to use its cookie.
+        PLATFORM_JWT_SECRET: 'e2e-platform-secret-e2e-platform-secret-0123',
+        ADMIN_BASE_URL: ADMIN,
       },
     },
     {
       command: 'pnpm exec next build && pnpm exec next start -p 3101',
       url: `${WEB}/login`,
       reuseExistingServer: false,
-      timeout: 240_000,
-      env: { NEXT_PUBLIC_API_URL: API },
+      timeout: 420_000,
+      env: { NEXT_PUBLIC_API_URL: API, NEXT_DIST_DIR: '.next-e2e' },
     },
     {
       // The public site, built against the same API (its pricing page reads the live plans).
       command: 'pnpm --filter @barakah/site build && pnpm --filter @barakah/site start -p 3102',
       url: `${SITE}/pricing`,
       reuseExistingServer: false,
-      timeout: 240_000,
+      timeout: 420_000,
       env: {
         NEXT_PUBLIC_API_URL: API,
         NEXT_PUBLIC_APP_URL: WEB,
         NEXT_PUBLIC_SITE_URL: SITE,
         API_URL: API,
+        NEXT_DIST_DIR: '.next-e2e',
+      },
+    },
+    {
+      // The admin console. Its idle sign-out is shortened so a test can watch it happen.
+      command: 'pnpm --filter @barakah/admin build && pnpm --filter @barakah/admin start -p 3103',
+      url: `${ADMIN}/login`,
+      reuseExistingServer: false,
+      timeout: 420_000,
+      env: {
+        NEXT_PUBLIC_API_URL: API,
+        NEXT_PUBLIC_ADMIN_IDLE_SECONDS: '14',
+        NEXT_PUBLIC_ADMIN_SHOW_UPCOMING: 'true',
+        NEXT_DIST_DIR: '.next-e2e',
       },
     },
   ],

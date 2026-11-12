@@ -13,7 +13,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { showDate } from '@/lib/invoice-form';
 import { METHOD_LABEL } from '@/lib/methods';
+import { Pager, PartyCell, SearchBox } from '@/components/list-kit';
 import { useApi } from '@/lib/queries';
+import { useDebounced } from '@/lib/use-debounced';
 import { useSession } from '@/lib/session';
 import type { SupplierPaymentRow } from '@/lib/types';
 
@@ -21,8 +23,11 @@ const PAGE = 20;
 
 export default function SupplierPaymentsPage() {
   const { can } = useSession();
+  const [search, setSearch] = useState('');
+  const term = useDebounced(search.trim());
   const [offset, setOffset] = useState(0);
   const q = useApi<{ payments: SupplierPaymentRow[] }>('/accounting/supplier-payments', {
+    search: term,
     limit: PAGE + 1,
     offset,
   });
@@ -41,15 +46,32 @@ export default function SupplierPaymentsPage() {
           )
         }
       />
+      <div className="toolbar">
+        <SearchBox
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setOffset(0);
+          }}
+          placeholder="Number or supplier"
+        />
+      </div>
       {q.isPending ? (
         <Skeleton lines={5} />
       ) : q.isError ? (
         <Alert tone="danger">{q.error.message}</Alert>
       ) : rows.length === 0 ? (
-        <EmptyState title="No payments yet">Payments you make to suppliers appear here.</EmptyState>
+        <EmptyState title={term ? 'No payments match' : 'No payments yet'}>
+          {term ? 'Try a different number or name.' : 'Payments you make to suppliers appear here.'}
+        </EmptyState>
       ) : (
         <>
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Supplier payments">
+          <div
+            className="table-wrap stack"
+            tabIndex={0}
+            role="region"
+            aria-label="Supplier payments"
+          >
             <table className="table">
               <caption className="visually-hidden">Supplier payments</caption>
               <thead>
@@ -70,7 +92,9 @@ export default function SupplierPaymentsPage() {
                         {p.number ?? 'Draft'}
                       </Link>
                     </td>
-                    <td>{p.contact.name}</td>
+                    <td>
+                      <PartyCell name={p.contact.name} />
+                    </td>
                     <td>{showDate(p.date)}</td>
                     <td>{METHOD_LABEL[p.method] ?? p.method}</td>
                     <td>
@@ -86,29 +110,7 @@ export default function SupplierPaymentsPage() {
               </tbody>
             </table>
           </div>
-          <div className="muted small" style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>
-              Showing {offset + 1} to {offset + rows.length}
-            </span>
-            <span>
-              <Button
-                small
-                variant="ghost"
-                disabled={offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - PAGE))}
-              >
-                Previous
-              </Button>{' '}
-              <Button
-                small
-                variant="ghost"
-                disabled={!more}
-                onClick={() => setOffset(offset + PAGE)}
-              >
-                Next
-              </Button>
-            </span>
-          </div>
+          <Pager offset={offset} shown={rows.length} size={PAGE} more={more} onChange={setOffset} />
         </>
       )}
     </>

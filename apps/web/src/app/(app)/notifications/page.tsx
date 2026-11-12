@@ -1,22 +1,14 @@
 'use client';
 import { Alert, Button, Card, EmptyState, Icon, PageHead, Skeleton, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import type { NotificationPage } from '@/lib/types';
+import { ago, CATEGORY, dayHeading, ICON, TONE } from '@/lib/notification-ui';
 import { useSubmit } from '@/lib/use-submit';
 
-const CATEGORY: Record<string, string> = {
-  approvals: 'Approvals',
-  security: 'Security',
-  billing: 'Billing',
-  invoices: 'Invoices',
-  reminders: 'Reminders',
-  system: 'System',
-};
 const OPTIONAL = ['approvals', 'invoices', 'reminders'];
 
 export default function NotificationsPage() {
@@ -31,6 +23,14 @@ export default function NotificationsPage() {
   const s = useSubmit();
   // Show a tick the moment it is clicked; the server's answer replaces it.
   const [pending, setPending] = useState<Record<string, boolean>>({});
+
+  const groups: Array<[string, NotificationPage['data']]> = [];
+  for (const n of q.data?.data ?? []) {
+    const h = dayHeading(n.createdAt);
+    const last = groups[groups.length - 1];
+    if (last && last[0] === h) last[1].push(n);
+    else groups.push([h, [n]]);
+  }
 
   const open = (id: string, link: string | null, read: boolean) =>
     void s.run(async () => {
@@ -61,15 +61,13 @@ export default function NotificationsPage() {
         }
       />
       {s.message && <Alert tone="danger">{s.message}</Alert>}
-      <div className="toolbar">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={unreadOnly}
-            onChange={(e) => setUnreadOnly(e.target.checked)}
-          />{' '}
+      <div className="segmented" role="group" aria-label="Show">
+        <button type="button" aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>
+          All
+        </button>
+        <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
           Unread only
-        </label>
+        </button>
       </div>
       {q.isPending ? (
         <Skeleton lines={5} />
@@ -80,49 +78,53 @@ export default function NotificationsPage() {
           Approvals, payment news and reminders arrive here.
         </EmptyState>
       ) : (
-        <Card>
-          <ul className="list">
-            {q.data.data.map((n) => (
-              <li key={n.id} style={{ alignItems: 'start' }}>
-                <button
-                  type="button"
-                  onClick={() => open(n.id, n.link, n.read)}
-                  style={{ all: 'unset', cursor: 'pointer', display: 'block', flex: 1 }}
-                  aria-label={`${n.read ? '' : 'Unread: '}${n.title}`}
-                >
-                  <span style={{ fontWeight: n.read ? 400 : 600 }}>
-                    {!n.read && (
+        <div className="notif-groups">
+          {groups.map(([day, items]) => (
+            <section key={day} aria-label={day}>
+              <h2 className="notif-day">{day}</h2>
+              <ul className="notif-list">
+                {items.map((n) => (
+                  <li key={n.id}>
+                    <button
+                      type="button"
+                      className={`notif${n.read ? '' : ' unread'}`}
+                      onClick={() => open(n.id, n.link, n.read)}
+                    >
                       <span
-                        className="dot"
-                        style={{ position: 'static', display: 'inline-block', marginInlineEnd: 8 }}
+                        className={`notif-icon ${TONE[n.category] ?? 'grey'}`}
                         aria-hidden="true"
-                      />
-                    )}
-                    {n.title}
-                  </span>
-                  {n.body && (
-                    <span className="muted small" style={{ display: 'block' }}>
-                      {n.body}
-                    </span>
-                  )}
-                  <span className="muted small">
-                    {CATEGORY[n.category] ?? n.category} ·{' '}
-                    {new Date(n.createdAt).toLocaleString('en-NG', {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                      timeZone: 'Africa/Lagos',
-                    })}
-                  </span>
-                </button>
-                {n.link && (
-                  <Link className="link small" href={n.link} aria-hidden tabIndex={-1}>
-                    <Icon name="file-text" size="sm" />
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
+                      >
+                        <Icon name={ICON[n.category] ?? 'bell'} />
+                      </span>
+                      <span className="notif-body">
+                        <span className="notif-title">
+                          {!n.read && <span className="visually-hidden">Unread: </span>}
+                          {n.title}
+                        </span>
+                        {n.body && <span className="notif-text">{n.body}</span>}
+                        <span className="notif-meta">
+                          <span className="notif-cat">{CATEGORY[n.category] ?? n.category}</span>
+                          <time
+                            dateTime={n.createdAt}
+                            title={new Date(n.createdAt).toLocaleString('en-NG', {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                              timeZone: 'Africa/Lagos',
+                            })}
+                          >
+                            {ago(n.createdAt)}
+                          </time>
+                        </span>
+                      </span>
+                      {!n.read && <span className="notif-dot" aria-hidden="true" />}
+                      {n.link && <Icon name="chevron-right" />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
 
       <Card title="E-mail me about">
@@ -131,9 +133,9 @@ export default function NotificationsPage() {
           billing e-mails are always sent.
         </p>
         {prefs.data ? (
-          <div style={{ display: 'grid', gap: 8 }}>
+          <div className="pref-grid">
             {Object.entries(prefs.data.email).map(([cat, on]) => (
-              <label key={cat} className="check">
+              <label key={cat} className="check pref">
                 <input
                   type="checkbox"
                   checked={pending[cat] ?? on}

@@ -53,7 +53,7 @@ export default function BillingHistoryPage() {
           When you choose a plan, its invoice and receipt appear here.
         </EmptyState>
       ) : (
-        <div className="table-wrap" tabIndex={0} role="region" aria-label="Billing invoices">
+        <div className="table-wrap stack" tabIndex={0} role="region" aria-label="Billing invoices">
           <table className="table">
             <caption className="visually-hidden">Billing invoices</caption>
             <thead>

@@ -5,15 +5,10 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { isCurrent, type NavItem, visibleNav } from '@/lib/nav';
 import { useApi } from '@/lib/queries';
+import { OfflineBanner } from './offline-banner';
 import { useSession } from '@/lib/session';
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
+import { NotificationBell } from './notification-bell';
+import { UserMenu } from './user-menu';
 
 /** The signed-in frame: sidebar built from the person's access, top bar, trial and lapse notices. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -26,6 +21,37 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => setOpen(false), [path]);
+  // On a phone, list tables become cards (see .stack in the stylesheet). Each cell needs its column's name and table roles
+  // restated, because a table drawn as blocks loses its table meaning for some screen readers.
+  useEffect(() => {
+    const root = document.getElementById('main');
+    if (!root) return;
+    const label = () => {
+      root
+        .querySelectorAll<HTMLTableElement>('.table-wrap.stack table, table.doc-lines')
+        .forEach((t) => {
+          const heads = [...t.querySelectorAll('thead th')].map((h) =>
+            h.querySelector('.visually-hidden') ? '' : (h.textContent?.trim() ?? ''),
+          );
+          t.setAttribute('role', 'table');
+          t.querySelectorAll('thead, tbody, tfoot').forEach((g) =>
+            g.setAttribute('role', 'rowgroup'),
+          );
+          t.querySelectorAll('tr').forEach((tr) => tr.setAttribute('role', 'row'));
+          t.querySelectorAll('th').forEach((h) => h.setAttribute('role', 'columnheader'));
+          t.querySelectorAll('tbody tr').forEach((tr) =>
+            [...tr.children].forEach((td, i) => {
+              td.setAttribute('role', 'cell');
+              if (!td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i] ?? '');
+            }),
+          );
+        });
+    };
+    label();
+    const mo = new MutationObserver(label);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [state.status, path]);
   useEffect(() => {
     if (state.status === 'anonymous') router.replace(`/login?next=${encodeURIComponent(path)}`);
   }, [state.status, path, router]);
@@ -93,37 +119,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Icon name="menu" />
             </button>
-            <strong className="co-name">
-              {access?.company.name ?? me.tenant?.name ?? 'Barakah Suite'}
-            </strong>
+            <span className="co-name">
+              <Icon name="building-2" />
+              <strong>{access?.company.name ?? me.tenant?.name ?? 'Barakah Suite'}</strong>
+            </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <Link
-              className="icon-btn"
-              href="/notifications"
-              aria-label={`Notifications${unread.data?.unreadCount ? `, ${unread.data.unreadCount} unread` : ''}`}
-            >
-              <Icon name="bell" />
-              {Boolean(unread.data?.unreadCount) && <span className="dot" />}
-            </Link>
-            <Link className="who" href="/profile" title="Profile and security">
-              <span className="who-name">
-                {me.name}
-                <small>{access?.role?.name ?? me.tenant?.role ?? ''}</small>
-              </span>
-              <span className="avatar" aria-hidden="true">
-                {initials(me.name)}
-              </span>
-            </Link>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => void logout().then(() => router.replace('/login'))}
-            >
-              Log out
-            </button>
+            <NotificationBell unread={unread.data?.unreadCount ?? 0} />
+            <UserMenu
+              name={me.name}
+              email={me.email}
+              role={access?.role?.name ?? me.tenant?.role ?? ''}
+              onLogout={() => void logout().then(() => router.replace('/login'))}
+            />
           </div>
         </header>
         <div className="main" id="main">
+          <OfflineBanner />
           {sub?.readOnly && (
             <Alert tone="warning">
               Your{' '}

@@ -7,6 +7,7 @@ import {
   PASSWORD,
   signUpAndLogIn,
   uniqueEmail,
+  logOut,
 } from './helpers';
 
 /** Design journey 1: sign up to first invoice, then paid, printed and shared, all against the real API. */
@@ -25,7 +26,7 @@ test.describe('journey 1: from sign-up to a paid, shared invoice', () => {
     await page.getByRole('button', { name: 'Add customer' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Kano Grain Co.');
     await page.getByLabel('Phone').fill('0803 111 2222');
-    await page.getByRole('button', { name: 'Add customer' }).click();
+    await page.getByRole('button', { name: 'Add customer' }).last().click();
     await expect(page.getByRole('cell', { name: 'Kano Grain Co.' })).toBeVisible();
     await page.getByRole('button', { name: 'Add customer' }).first().click();
     await page.getByLabel('Name', { exact: true }).fill('Other Name');
@@ -84,7 +85,7 @@ test.describe('journey 1: from sign-up to a paid, shared invoice', () => {
     await expect(page.getByRole('cell', { name: 'INV-00001' })).toBeVisible();
 
     // log out, and the app is closed again
-    await page.getByRole('button', { name: 'Log out' }).click();
+    await logOut(page);
     await expect(page).toHaveURL(/login/);
     await page.goto('/accounting/invoices');
     await expect(page).toHaveURL(/login\?next=/);

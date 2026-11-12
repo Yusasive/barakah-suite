@@ -15,7 +15,7 @@ import { currentContext } from '../common/request-context.js';
 import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { receivableBalance } from './contacts.service.js';
-import { bankCodeFor, lagosDate } from './shared.js';
+import { bankCodeFor, lagosDate, likePattern } from './shared.js';
 import {
   ageingBucket,
   autoAllocate,
@@ -58,6 +58,8 @@ export interface Actor {
   userId: string;
   tenantId: string;
 }
+/** Who is recording money: a person, or no one (the system, when a customer pays online). */
+export type MoneyActor = { tenantId: string; userId: string | null };
 
 export { lagosDate };
 
@@ -158,7 +160,7 @@ export class SalesService {
   /** Applies money to invoices. Callers hold the customer lock, so what is outstanding cannot change underneath. */
   private async allocate(
     tx: Tx,
-    a: Actor,
+    a: MoneyActor,
     contactId: string,
     sourceType: 'receipt' | 'credit_note',
     sourceId: string,
@@ -548,6 +550,7 @@ export class SalesService {
       contactId?: string;
       from?: string;
       to?: string;
+      search?: string;
       limit?: number;
       offset?: number;
     },
@@ -560,6 +563,7 @@ export class SalesService {
            FROM sales_invoices i JOIN contacts c ON c.id = i.contact_id AND c.tenant_id = i.tenant_id
           WHERE ($1::text IS NULL OR ${status} = $1) AND ($2::uuid IS NULL OR i.contact_id = $2)
             AND ($3::date IS NULL OR i.issue_date >= $3) AND ($4::date IS NULL OR i.issue_date <= $4)
+            AND ($8::text IS NULL OR i.number ILIKE $8 OR c.name ILIKE $8)
           ORDER BY i.issue_date DESC, i.created_at DESC, i.id LIMIT $5 OFFSET $6`,
         [
           q.status ?? null,
@@ -569,6 +573,7 @@ export class SalesService {
           Math.min(q.limit ?? 50, 200),
           q.offset ?? 0,
           this.today(),
+          likePattern(q.search),
         ],
       );
       return {
@@ -596,7 +601,12 @@ export class SalesService {
   }
 
   /** The same work inside a transaction the caller already holds, so it can be combined with other steps atomically. */
-  async receiptWithin(tx: Tx, a: Actor, i: z.infer<typeof receiptSchema>, idempotencyKey?: string) {
+  async receiptWithin(
+    tx: Tx,
+    a: MoneyActor,
+    i: z.infer<typeof receiptSchema>,
+    idempotencyKey?: string,
+  ) {
     if (idempotencyKey) {
       const again = (
         await tx.query(`SELECT id FROM receipts WHERE idempotency_key=$1`, [idempotencyKey])
@@ -616,7 +626,7 @@ export class SalesService {
       branchId: branchId ?? undefined,
       currency: 'NGN',
       memo: `Receipt ${number} from ${c.name}`,
-      postedBy: a.userId,
+      postedBy: a.userId ?? undefined,
       lines: receiptLines(
         amount,
         i.method as Method,
@@ -713,13 +723,16 @@ export class SalesService {
   getReceipt(tenantId: string, id: string) {
     return this.db.forTenant(tenantId, (tx) => this.receiptIn(tx, id));
   }
-  async listReceipts(tenantId: string, q: { contactId?: string; limit?: number; offset?: number }) {
+  async listReceipts(
+    tenantId: string,
+    q: { contactId?: string; search?: string; limit?: number; offset?: number },
+  ) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
         `SELECT r.id, r.number, r.received_date::text AS d, r.method, r.amount, r.contact_id, c.name AS contact_name,
                 r.amount - COALESCE((SELECT SUM(a.amount) FROM allocations a WHERE a.source_type='receipt' AND a.source_id=r.id),0) AS unallocated
-           FROM receipts r JOIN contacts c ON c.id=r.contact_id AND c.tenant_id=r.tenant_id WHERE ($1::uuid IS NULL OR r.contact_id=$1) ORDER BY r.received_date DESC, r.created_at DESC LIMIT $2 OFFSET $3`,
-        [q.contactId ?? null, Math.min(q.limit ?? 50, 200), q.offset ?? 0],
+           FROM receipts r JOIN contacts c ON c.id=r.contact_id AND c.tenant_id=r.tenant_id WHERE ($1::uuid IS NULL OR r.contact_id=$1) AND ($4::text IS NULL OR r.number ILIKE $4 OR c.name ILIKE $4) ORDER BY r.received_date DESC, r.created_at DESC LIMIT $2 OFFSET $3`,
+        [q.contactId ?? null, Math.min(q.limit ?? 50, 200), q.offset ?? 0, likePattern(q.search)],
       );
       return {
         receipts: r.rows.map((x) => ({

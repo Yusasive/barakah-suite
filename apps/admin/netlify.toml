@@ -1,0 +1,12 @@
+# Netlify build for the admin console. In Netlify set "Base directory" to apps/admin (see docs/runbooks/netlify.md).
+# The shared contracts package is built first; the app then builds with Netlify's Next.js support, which is added automatically.
+[build]
+  command = "cd ../.. && pnpm --filter @barakah/contracts build && pnpm --filter @barakah/admin build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

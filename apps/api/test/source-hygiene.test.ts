@@ -20,6 +20,7 @@ const SKIP = new Set([
   '.git',
   'dist',
   '.next',
+  '.next-e2e', // the browser tests' build output, like .next: other people's code, not ours
   'test-results',
   'playwright-report',
   '.turbo',

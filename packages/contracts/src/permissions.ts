@@ -31,6 +31,8 @@ export const AREAS = {
     R('accounting', 'waybill', NO_APPROVE),
     R('accounting', 'quick_sale', ['read', 'create']),
     R('accounting', 'contact', NO_APPROVE),
+    /** The price list: products and services that can be picked when writing an invoice. Stock levels come with the inventory module. */
+    R('accounting', 'item', NO_APPROVE),
   ],
   purchases_payments: [
     R('accounting', 'bill', ALL),

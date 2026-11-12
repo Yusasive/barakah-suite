@@ -7,11 +7,13 @@ export function AuthLayout({
   sub,
   children,
   foot,
+  icon,
 }: {
   title: string;
   sub?: string;
   children: ReactNode;
   foot?: ReactNode;
+  icon?: string;
 }) {
   return (
     <div className="auth">
@@ -46,6 +48,11 @@ export function AuthLayout({
       <main className="auth-main" id="main">
         <div className="auth-card">
           <div>
+            {icon && (
+              <span className="auth-icon" aria-hidden="true">
+                <Icon name={icon} />
+              </span>
+            )}
             <h1>{title}</h1>
             {sub && <p className="sub">{sub}</p>}
           </div>

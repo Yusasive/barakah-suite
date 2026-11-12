@@ -4,6 +4,7 @@ import {
   Button,
   buttonClass,
   Card,
+  Icon,
   Money,
   PageHead,
   Skeleton,
@@ -15,6 +16,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { api } from '@/lib/api';
+import { STEP_ICON, STEP_TONE } from '@/lib/approval-ui';
 import { useApi } from '@/lib/queries';
 import type { WorkflowDetail } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
@@ -75,35 +77,63 @@ export default function ApprovalPage({ params }: { params: Promise<{ id: string 
     });
   };
 
+  const starter = d.history.find((h) => h.action === 'create' || h.action === 'submit');
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleString('en-NG', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Africa/Lagos',
+    });
+  const history = [...d.history].reverse();
+
   return (
     <>
       <PageHead
         title={d.title}
         sub={d.label}
         actions={
-          <>
-            <StatusBadge status={d.state} />
-            <Link className={buttonClass('ghost')} href="/approvals">
-              All approvals
-            </Link>
-          </>
+          <Link className={buttonClass('ghost')} href="/approvals">
+            All approvals
+          </Link>
         }
       />
       {s.message && <Alert tone="danger">{s.message}</Alert>}
+      <section className="approval-summary" aria-label="Summary">
+        <div>
+          <span className="muted small">Amount</span>
+          <strong className="approval-big">{d.amount ? <Money kobo={d.amount} /> : '—'}</strong>
+        </div>
+        <div>
+          <span className="muted small">Status</span>
+          <StatusBadge status={d.state} />
+        </div>
+        <div>
+          <span className="muted small">Requested by</span>
+          <strong>{starter?.by?.name ?? '—'}</strong>
+          {starter && <span className="muted small">{fmt(starter.at)}</span>}
+        </div>
+        <div>
+          <span className="muted small">Approvals</span>
+          <strong>
+            {d.approvalsGiven} of {d.approvalsRequired}
+          </strong>
+          <div
+            className="steps"
+            role="img"
+            aria-label={`${d.approvalsGiven} of ${d.approvalsRequired} approvals given`}
+          >
+            {Array.from({ length: d.approvalsRequired }, (_, k) => (
+              <span key={k} className={k < d.approvalsGiven ? 'done' : undefined} />
+            ))}
+          </div>
+        </div>
+      </section>
       <div className="cols-3-1">
-        <Card title="Decision">
-          <dl className="kv">
-            <dt>Amount</dt>
-            <dd>{d.amount ? <Money kobo={d.amount} /> : '—'}</dd>
-            <dt>Approvals</dt>
-            <dd>
-              {d.approvalsGiven} of {d.approvalsRequired}
-            </dd>
-          </dl>
+        <Card title="Your decision">
           {d.actions.length === 0 ? (
             <p className="muted">Nothing for you to do here.</p>
           ) : (
-            <>
+            <div className="decision">
               {d.actions.some((a) => a.requireComment && a.allowed) && (
                 <TextAreaField
                   label="Comment"
@@ -113,7 +143,7 @@ export default function ApprovalPage({ params }: { params: Promise<{ id: string 
                   error={needs ? 'Please say why, in a few words.' : undefined}
                 />
               )}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="decision-actions">
                 {d.actions.map((a) => (
                   <span key={a.action}>
                     <Button
@@ -128,34 +158,29 @@ export default function ApprovalPage({ params }: { params: Promise<{ id: string 
                       {VERB[a.action] ?? a.action}
                     </Button>
                     {!a.allowed && a.reason && (
-                      <small
-                        id={`why-${a.action}`}
-                        className="muted"
-                        style={{ display: 'block', maxInlineSize: 260 }}
-                      >
+                      <small id={`why-${a.action}`} className="muted decision-why">
                         {a.reason}
                       </small>
                     )}
                   </span>
                 ))}
               </div>
-            </>
+            </div>
           )}
         </Card>
         <Card title="History">
-          <ol className="timeline">
-            {d.history.map((h, i) => (
+          <ol className="steplist">
+            {history.map((h, i) => (
               <li key={i}>
-                <strong>{PAST[h.action] ?? h.action}</strong> by {h.by?.name ?? 'the system'}
-                <br />
-                <span className="muted small">
-                  {new Date(h.at).toLocaleString('en-NG', {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                    timeZone: 'Africa/Lagos',
-                  })}
+                <span className={`step-icon ${STEP_TONE[h.action] ?? 'grey'}`} aria-hidden="true">
+                  <Icon name={STEP_ICON[h.action] ?? 'check-check'} />
                 </span>
-                {h.comment && <p style={{ margin: '4px 0 0' }}>“{h.comment}”</p>}
+                <div>
+                  <strong>{PAST[h.action] ?? h.action}</strong> by {h.by?.name ?? 'the system'}
+                  <br />
+                  <span className="muted small">{fmt(h.at)}</span>
+                  {h.comment && <p className="step-comment">“{h.comment}”</p>}
+                </div>
               </li>
             ))}
           </ol>

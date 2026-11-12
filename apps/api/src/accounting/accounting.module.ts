@@ -13,10 +13,17 @@ import { DocumentsService } from './documents.service.js';
 import { BankingController } from './banking.controller.js';
 import { BankingService } from './banking.service.js';
 import { ContactsService } from './contacts.service.js';
+import { ItemsService } from './items.service.js';
+import { BillingModule } from '../billing/billing.module.js';
+import { InvoicePaymentsService } from './invoice-payments.service.js';
+import {
+  InvoicePaymentsController,
+  PublicInvoicePaymentsController,
+} from './invoice-payments.controller.js';
 import { SalesService } from './sales.service.js';
 
 @Module({
-  imports: [LedgerModule, ReportsModule],
+  imports: [LedgerModule, ReportsModule, BillingModule],
   controllers: [
     AccountingController,
     PurchasesController,
@@ -24,9 +31,13 @@ import { SalesService } from './sales.service.js';
     BankingController,
     DocumentsController,
     PublicDocumentsController,
+    InvoicePaymentsController,
+    PublicInvoicePaymentsController,
   ],
   providers: [
     ContactsService,
+    ItemsService,
+    InvoicePaymentsService,
     SalesService,
     PurchasesService,
     RequisitionsService,

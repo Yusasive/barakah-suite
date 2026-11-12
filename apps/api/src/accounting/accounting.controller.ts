@@ -22,15 +22,19 @@ import {
   creditNoteSchema,
   invoiceSchema,
   receiptSchema,
+  itemSchema,
   updateContactSchema,
+  updateItemSchema,
 } from '@barakah/contracts';
 import { RequireModule, RequirePermission } from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
+import { RateLimit } from '../security/rate-limit.decorator.js';
 import { ageingDoc, statementDoc } from '../reports/adapters.js';
 import { ReportOutput, ReportsService } from '../reports/reports.service.js';
 import { ContactsService, listAccounts } from './contacts.service.js';
+import { ItemsService } from './items.service.js';
 import { DbService } from '../db/db.service.js';
 import { SalesService } from './sales.service.js';
 
@@ -40,6 +44,20 @@ const page = {
   limit: z.coerce.number().int().min(1).max(200).optional(),
   offset: z.coerce.number().int().min(0).optional(),
 };
+const importSchema = z
+  .object({
+    csv: z.string().min(1).max(400_000),
+    kind: z.enum(['customer', 'supplier']),
+    commit: z.boolean(),
+  })
+  .strict();
+const itemQuery = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    active: z.enum(['true', 'false']).optional(),
+    ...page,
+  })
+  .strict();
 const contactQuery = z
   .object({
     search: z.string().max(100).optional(),
@@ -62,10 +80,17 @@ const invoiceQuery = z
     contactId: z.string().uuid().optional(),
     from: date.optional(),
     to: date.optional(),
+    search: z.string().trim().max(100).optional(),
     ...page,
   })
   .strict();
-const receiptQuery = z.object({ contactId: z.string().uuid().optional(), ...page }).strict();
+const receiptQuery = z
+  .object({
+    contactId: z.string().uuid().optional(),
+    search: z.string().trim().max(100).optional(),
+    ...page,
+  })
+  .strict();
 const format = z.enum(['json', 'xlsx', 'pdf']).optional();
 const rangeQuery = z.object({ from: date.optional(), to: date.optional(), format }).strict();
 const asOfQuery = z.object({ asOf: date.optional(), format }).strict();
@@ -85,6 +110,7 @@ function idemKey(k?: string) {
 export class AccountingController {
   constructor(
     @Inject(ContactsService) private readonly contacts: ContactsService,
+    @Inject(ItemsService) private readonly items: ItemsService,
     @Inject(DbService) private readonly db: DbService,
     @Inject(SalesService) private readonly sales: SalesService,
     @Inject(ReportOutput) private readonly out: ReportOutput,
@@ -101,6 +127,31 @@ export class AccountingController {
     });
   }
 
+  // ---- items (the price list)
+  @Get('items')
+  @RequirePermission('accounting:item:read')
+  listItems(@Query(new ZodValidationPipe(itemQuery)) q: z.infer<typeof itemQuery>) {
+    return this.items.list(actor().tenantId, {
+      ...q,
+      active: q.active === undefined ? undefined : q.active === 'true',
+    });
+  }
+  @Post('items')
+  @RequirePermission('accounting:item:create')
+  createItem(@Body(new ZodValidationPipe(itemSchema)) b: z.infer<typeof itemSchema>) {
+    const a = actor();
+    return this.items.create(a.tenantId, a.userId, b);
+  }
+  @Patch('items/:id')
+  @HttpCode(200)
+  @RequirePermission('accounting:item:edit')
+  updateItem(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(updateItemSchema)) b: z.infer<typeof updateItemSchema>,
+  ) {
+    return this.items.update(actor().tenantId, id, b);
+  }
+
   // ---- contacts
   @Get('contacts')
   @RequirePermission('accounting:contact:read')
@@ -109,6 +160,14 @@ export class AccountingController {
       ...q,
       active: q.active === undefined ? undefined : q.active === 'true',
     });
+  }
+  @Post('contacts/import')
+  @HttpCode(200)
+  @RequirePermission('accounting:contact:create')
+  @RateLimit({ name: 'contacts-import', limit: 30, windowSeconds: 3600, by: 'ip' })
+  importContacts(@Body(new ZodValidationPipe(importSchema)) b: z.infer<typeof importSchema>) {
+    const a = actor();
+    return this.contacts.importCsv(a.tenantId, a.userId, b);
   }
   @Post('contacts')
   @RequirePermission('accounting:contact:create')

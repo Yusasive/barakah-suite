@@ -7,6 +7,7 @@ import { AuthLayout } from '@/components/auth-layout';
 import { api, ApiError } from '@/lib/api';
 import { safeNext } from '@/lib/safe-next';
 import { useSession } from '@/lib/session';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useSubmit } from '@/lib/use-submit';
 
 function LoginForm() {
@@ -19,6 +20,7 @@ function LoginForm() {
   const [code, setCode] = useState('');
   const [resent, setResent] = useState(false);
   const s = useSubmit();
+  const hydrated = useHydrated();
 
   useEffect(() => {
     if (state.status === 'ready') router.replace(next);
@@ -71,7 +73,7 @@ function LoginForm() {
       {resent && (
         <Alert tone="success">If that address has an account, a new link is on its way.</Alert>
       )}
-      <form onSubmit={submit} noValidate>
+      <form method="post" onSubmit={submit} noValidate>
         {mfaToken ? (
           <TextField
             label="Code"
@@ -110,7 +112,7 @@ function LoginForm() {
             </div>
           </>
         )}
-        <Button type="submit" loading={s.pending}>
+        <Button type="submit" loading={s.pending} disabled={!hydrated}>
           {mfaToken ? 'Verify' : 'Log in'}
         </Button>
       </form>

@@ -18,13 +18,15 @@ import {
   blankLine,
   bpToPercent,
   type FormLine,
+  addDays,
   lagosToday,
   previewTotals,
+  showDate,
 } from '@/lib/invoice-form';
 import { messageFor } from '@/lib/messages';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { Contact, Invoice } from '@/lib/types';
+import type { Contact, Invoice, Item } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
 const milliToText = (m: string) => {
@@ -62,6 +64,15 @@ export function InvoiceForm({
     active: 'true',
     limit: 200,
   });
+  // the price list, offered as suggestions on the description; typing something else is always fine
+  const catalogue = useApi<{ items: Item[] }>(
+    '/accounting/items',
+    { limit: 200 },
+    { enabled: can('accounting:item:read') },
+  );
+  const itemsByName = new Map(
+    (catalogue.data?.items ?? []).map((it) => [it.name.trim().toLowerCase(), it]),
+  );
   const [contactId, setContactId] = useState(invoice?.contact.id ?? initialContactId ?? '');
   const [issueDate, setIssueDate] = useState(invoice?.issueDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? '');
@@ -123,6 +134,12 @@ export function InvoiceForm({
     >
       {save.message && <Alert tone="danger">{save.message}</Alert>}
       <div className="card">
+        <h2 className="step-title">
+          <span className="step-num" aria-hidden="true">
+            1
+          </span>
+          Customer and dates
+        </h2>
         <div className="form-grid">
           <SelectField
             label="Customer"
@@ -157,7 +174,11 @@ export function InvoiceForm({
             type="date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
-            hint="Leave blank to use the customer’s payment terms."
+            hint={
+              customer
+                ? `Leave blank to use ${customer.paymentTermsDays} days: ${showDate(addDays(issueDate, customer.paymentTermsDays))}.`
+                : 'Leave blank to use the customer’s payment terms.'
+            }
             error={
               tried && dueBeforeIssue
                 ? 'The due date cannot be before the invoice date.'
@@ -180,7 +201,12 @@ export function InvoiceForm({
       </div>
 
       <div className="card">
-        <h2>Items</h2>
+        <h2 className="step-title">
+          <span className="step-num" aria-hidden="true">
+            2
+          </span>
+          Items
+        </h2>
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Invoice items">
           <table className="table doc-lines">
             <caption className="visually-hidden">Invoice items</caption>
@@ -208,8 +234,24 @@ export function InvoiceForm({
                       <input
                         className="input"
                         aria-label={`Description, line ${i + 1}`}
+                        placeholder="What are you selling?"
                         value={l.description}
-                        onChange={(e) => patch(l.key, { description: e.target.value })}
+                        list="catalogue-items"
+                        onChange={(e) => {
+                          const text = e.target.value;
+                          const hit = itemsByName.get(text.trim().toLowerCase());
+                          // choosing an item fills its price and VAT, but never overwrites a price already typed
+                          patch(
+                            l.key,
+                            hit && l.unitPrice.trim() === ''
+                              ? {
+                                  description: hit.name,
+                                  unitPrice: formatNaira(hit.unitPrice, { symbol: false }),
+                                  vatPercent: bpToPercent(hit.taxRateBp),
+                                }
+                              : { description: text },
+                          );
+                        }}
                         aria-invalid={bad || undefined}
                       />
                       {(bad || apiProblem) && (
@@ -287,10 +329,21 @@ export function InvoiceForm({
         >
           <Icon name="plus" size="sm" /> Add a line
         </Button>
+        <datalist id="catalogue-items">
+          {(catalogue.data?.items ?? []).map((it) => (
+            <option key={it.id} value={it.name} />
+          ))}
+        </datalist>
       </div>
 
       <div className="cols-3-1">
         <div className="card">
+          <h2 className="step-title">
+            <span className="step-num" aria-hidden="true">
+              3
+            </span>
+            Notes
+          </h2>
           <TextAreaField
             label="Notes"
             value={notes}
@@ -300,6 +353,7 @@ export function InvoiceForm({
           />
         </div>
         <div className="card totals" aria-live="polite">
+          <h2 className="totals-title">Summary</h2>
           <dl>
             <div>
               <dt>Subtotal</dt>
@@ -323,7 +377,7 @@ export function InvoiceForm({
         </div>
       </div>
 
-      <div className="actions" style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+      <div className="form-actions">
         <Link
           className="btn btn-ghost"
           href={invoice ? `/accounting/invoices/${invoice.id}` : '/accounting/invoices'}

@@ -44,7 +44,11 @@ export function configureApp(app: INestApplication, env: Env): void {
     }),
   );
   express.enableCors({
-    origin: [...new Set([env.APP_BASE_URL, env.SITE_BASE_URL].map((u) => new URL(u).origin))],
+    origin: [
+      ...new Set(
+        [env.APP_BASE_URL, env.SITE_BASE_URL, env.ADMIN_BASE_URL].map((u) => new URL(u).origin),
+      ),
+    ],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: [

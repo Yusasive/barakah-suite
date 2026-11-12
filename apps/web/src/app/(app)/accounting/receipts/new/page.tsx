@@ -129,7 +129,7 @@ function NewReceipt() {
               hint="Optional: transfer reference or cheque number."
             />
           </div>
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div className="form-actions submit-first">
             <Button type="submit" loading={s.pending}>
               Record receipt
             </Button>

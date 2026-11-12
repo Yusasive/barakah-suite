@@ -198,10 +198,11 @@ export default function BillingPage() {
           return (
             <div
               key={p.key}
-              className={`card plan${p.key === 'growth-standard' ? ' featured' : ''}`}
+              className={`card plan${p.key === 'growth-standard' ? ' featured' : ''}${dir === 'current' ? ' current' : ''}`}
             >
               <h3>{p.name}</h3>
               {p.key === 'growth-standard' && <Badge tone="success">Most popular</Badge>}
+              {dir === 'current' && <Badge tone="warning">Your plan</Badge>}
               <div className="price">
                 {formatNaira(price, { symbol: true }).replace(/\.00$/, '')}
                 <small> / {period === 'monthly' ? 'month' : 'year'}</small>

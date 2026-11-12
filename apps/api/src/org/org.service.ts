@@ -12,10 +12,12 @@ import { MailService } from '../notifications/email.service.js';
 import { EventsService } from '../workflow/events.service.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { Logger } from '../logger/logger.js';
+import { checkUpload } from '../files/upload-policy.js';
 import { assertCanGrant, actor, slug } from './org.guards.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 const INVITE_DAYS = 7;
+const LOGO_MAX_BYTES = 512 * 1024;
 const sorted = (a: Iterable<string>) => [...new Set(a)].sort();
 
 type Actor = ReturnType<typeof actor>;
@@ -39,6 +41,56 @@ export class OrgService {
     @Inject(Logger) private readonly log: Logger,
     @Inject(ENV) private readonly env: Env,
   ) {}
+
+  // =================================================================== logo
+
+  /** Stores the business's logo. The content decides what it is (PNG or JPEG), never the name or the type the browser claims. */
+  async setLogo(file: { name: string; dataBase64: string }) {
+    const a = actor();
+    const content = Buffer.from(file.dataBase64, 'base64');
+    if (content.length > LOGO_MAX_BYTES)
+      throw fail('FILE_TOO_LARGE', 422, 'The logo is too large. Keep it under 512 KB');
+    const ok = checkUpload('image', { name: file.name, size: content.length, content });
+    if (ok.mime !== 'image/png' && ok.mime !== 'image/jpeg')
+      throw fail('TYPE_NOT_ALLOWED', 422, 'Use a PNG or JPEG image for the logo');
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      await tx.query(
+        `INSERT INTO tenant_logos (tenant_id, mime, content, updated_by) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (tenant_id) DO UPDATE SET mime=EXCLUDED.mime, content=EXCLUDED.content, updated_at=now(), updated_by=EXCLUDED.updated_by`,
+        [a.tenantId, ok.mime, content, a.userId],
+      );
+      await this.audit.record(tx, {
+        module: 'org',
+        action: 'logo_changed',
+        entityType: 'tenant',
+        entityId: a.tenantId,
+        summary: 'Company logo changed',
+      });
+    });
+  }
+
+  async removeLogo() {
+    const a = actor();
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(`DELETE FROM tenant_logos WHERE tenant_id=$1`, [a.tenantId]);
+      if (r.rowCount)
+        await this.audit.record(tx, {
+          module: 'org',
+          action: 'logo_removed',
+          entityType: 'tenant',
+          entityId: a.tenantId,
+          summary: 'Company logo removed',
+        });
+    });
+  }
+
+  async getLogo(): Promise<{ mime: string; content: Buffer } | null> {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = (await tx.query(`SELECT mime, content FROM tenant_logos`)).rows[0];
+      return r ? { mime: r.mime as string, content: r.content as Buffer } : null;
+    });
+  }
 
   // =================================================================== roles
 
@@ -715,12 +767,14 @@ export class OrgService {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const t = (
         await tx.query(
-          `SELECT name, category, address, state, country, phone, email, base_currency, fiscal_year_start_month, plan_key, trial_ends_at, status FROM tenants WHERE id=$1`,
+          `SELECT name, category, address, state, country, phone, email, base_currency, fiscal_year_start_month, plan_key, trial_ends_at, status,
+                  EXISTS (SELECT 1 FROM tenant_logos WHERE tenant_id = tenants.id) AS has_logo FROM tenants WHERE id=$1`,
           [a.tenantId],
         )
       ).rows[0];
       return {
         name: t.name,
+        hasLogo: t.has_logo as boolean,
         category: t.category,
         address: t.address,
         state: t.state,

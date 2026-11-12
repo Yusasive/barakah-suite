@@ -5,6 +5,12 @@ const base = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_APP_URL: z.string().url(),
+  /** The platform (admin console) realm's connection. The staff sign-in is on only when this AND PLATFORM_JWT_SECRET are set; otherwise the admin routes answer 404. */
+  DATABASE_PLATFORM_URL: z.string().url().optional(),
+  /** Signs platform access tokens. A different key from JWT_SECRET, so a tenant token can never pass as a staff token. */
+  PLATFORM_JWT_SECRET: z.string().min(32).optional(),
+  /** The admin console's address: the only browser origin allowed to use the staff cookie endpoints. */
+  ADMIN_BASE_URL: z.string().url().default('http://localhost:3003'),
   /** The background worker's own connection (a role that sees only the outbox and e-mail queues). Without it, jobs do not run. */
   DATABASE_WORKER_URL: z.string().url().optional(),
   /** True only in the worker process (src/worker.ts). The API process never polls the queues. */
@@ -44,6 +50,12 @@ const base = z.object({
 });
 
 const schema = base.superRefine((v, ctx) => {
+  if (v.PLATFORM_JWT_SECRET && v.PLATFORM_JWT_SECRET === v.JWT_SECRET)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['PLATFORM_JWT_SECRET'],
+      message: 'must differ from JWT_SECRET: the two realms never share a key',
+    });
   if (v.EMAIL_TRANSPORT === 'file' && v.NODE_ENV === 'production')
     ctx.addIssue({
       code: 'custom',

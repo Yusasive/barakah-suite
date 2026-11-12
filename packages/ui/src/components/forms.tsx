@@ -5,6 +5,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   useId,
+  useState,
 } from 'react';
 
 interface Common {
@@ -57,9 +58,32 @@ export function TextField({
   ...rest
 }: Common & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
+  const [shown, setShown] = useState(false);
+  const secret = rest.type === 'password';
   return (
     <Wrap id={id} label={label} hint={hint} error={error} grow={grow}>
-      <input {...rest} id={id} className="input" {...described(id, { label, hint, error })} />
+      {secret ? (
+        <div className="input-reveal">
+          <input
+            {...rest}
+            id={id}
+            className="input"
+            type={shown ? 'text' : 'password'}
+            {...described(id, { label, hint, error })}
+          />
+          <button
+            type="button"
+            className="reveal"
+            aria-pressed={shown}
+            aria-controls={id}
+            onClick={() => setShown((v) => !v)}
+          >
+            {shown ? 'Hide' : 'Show'}
+          </button>
+        </div>
+      ) : (
+        <input {...rest} id={id} className="input" {...described(id, { label, hint, error })} />
+      )}
     </Wrap>
   );
 }

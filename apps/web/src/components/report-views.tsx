@@ -30,7 +30,7 @@ const Section = ({
   totalLabel: string;
 }) => (
   <>
-    <tr>
+    <tr className="report-section">
       <th colSpan={3} scope="colgroup">
         {title}
       </th>
@@ -44,7 +44,7 @@ const Section = ({
         </td>
       </tr>
     )}
-    <tr style={{ fontWeight: 600 }}>
+    <tr className="report-total">
       <td />
       <td>{totalLabel}</td>
       <td className="num-col">
@@ -101,7 +101,7 @@ export function TrialBalance({ d }: { d: Json }) {
             <td className="num-col">{l.credit !== '0' ? <Money kobo={l.credit} /> : ''}</td>
           </tr>
         ))}
-        <tr style={{ fontWeight: 600 }}>
+        <tr className="report-total">
           <td />
           <td>Total</td>
           <td className="num-col">
@@ -178,7 +178,7 @@ export function BalanceSheet({ d }: { d: Json }) {
             <Money kobo={d.equity.earningsToDate} />
           </td>
         </tr>
-        <tr style={{ fontWeight: 600 }}>
+        <tr className="report-total">
           <td />
           <td>Total equity</td>
           <td className="num-col">
@@ -279,7 +279,7 @@ export function Ageing({ d, who }: { d: Json; who: string }) {
                 ))}
               </tr>
             ))}
-            <tr style={{ fontWeight: 600 }}>
+            <tr className="report-total">
               <td>Total</td>
               {cols.map((c) => (
                 <td key={c} className="num-col">

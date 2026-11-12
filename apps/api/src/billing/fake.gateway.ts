@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
+  type Bank,
   GatewayError,
   type InitializeInput,
   type InitializeResult,
@@ -75,6 +76,30 @@ export class FakeGateway extends PaymentGateway {
       providerId: t.providerId,
       channel: 'card',
     };
+  }
+
+  readonly banks: Bank[] = [
+    { name: 'Access Bank', code: '044' },
+    { name: 'GTBank', code: '058' },
+    { name: 'Zenith Bank', code: '057' },
+  ];
+  /** Account numbers the fake bank knows: ending in 0000 are unknown, anything else belongs to "Test Account Holder". */
+  async listBanks(): Promise<Bank[]> {
+    return this.banks;
+  }
+  async resolveAccount(bankCode: string, accountNumber: string) {
+    if (!this.banks.some((b) => b.code === bankCode) || accountNumber.endsWith('0000')) return null;
+    return { accountName: 'TEST ACCOUNT HOLDER' };
+  }
+  readonly subaccounts = new Map<
+    string,
+    { businessName: string; bankCode: string; accountNumber: string }
+  >();
+  async createSubaccount(i: { businessName: string; bankCode: string; accountNumber: string }) {
+    if (this.failInitialize) throw new GatewayError('fake gateway is down');
+    const code = `ACCT_fake${this.subaccounts.size + 1}`;
+    this.subaccounts.set(code, i);
+    return { code };
   }
 
   /** Builds a webhook delivery exactly as the provider would send it. */

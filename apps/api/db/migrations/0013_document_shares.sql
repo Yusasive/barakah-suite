@@ -1,4 +1,4 @@
--- Links that let a customer see an invoice without an account (ACC-048). The link is the credential: only a hash of it is stored.
+ 
 CREATE TABLE document_shares (
   id             UUID PRIMARY KEY,
   tenant_id      UUID NOT NULL REFERENCES tenants(id),

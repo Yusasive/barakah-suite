@@ -123,3 +123,9 @@ export async function acceptInvitation(browser: Browser, email: string, name: st
   await expect(page.getByRole('heading', { name: /^Welcome,/ })).toBeVisible();
   return { ctx, page };
 }
+
+/** Open the account menu in the top bar and log out. */
+export async function logOut(page: Page) {
+  await page.locator('.user-trigger').click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+}

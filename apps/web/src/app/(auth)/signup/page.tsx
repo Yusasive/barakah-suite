@@ -3,9 +3,11 @@ import { Alert, Button, TextField } from '@barakah/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useRef, useState } from 'react';
+import { PasswordRules } from '@/components/password-rules';
 import { AuthLayout } from '@/components/auth-layout';
 import { api, ApiError, newIdempotencyKey } from '@/lib/api';
 import { passwordProblems } from '@/lib/messages';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useSubmit } from '@/lib/use-submit';
 
 function SignupForm() {
@@ -20,6 +22,7 @@ function SignupForm() {
   });
   const key = useRef(newIdempotencyKey()); // a double tap sends the same key, so one company is made, not two
   const s = useSubmit();
+  const hydrated = useHydrated();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -59,7 +62,7 @@ function SignupForm() {
       {s.message && !problems.length && !err?.errors.length && (
         <Alert tone="danger">{s.message}</Alert>
       )}
-      <form onSubmit={submit} noValidate>
+      <form method="post" onSubmit={submit} noValidate>
         <TextField
           label="Business name"
           name="businessName"
@@ -110,7 +113,8 @@ function SignupForm() {
           hint="At least 10 characters, with a letter and a number."
           error={problems.length ? problems.join(' ') : undefined}
         />
-        <Button type="submit" loading={s.pending}>
+        <PasswordRules value={f.password} />
+        <Button type="submit" loading={s.pending} disabled={!hydrated}>
           Create my account
         </Button>
       </form>

@@ -156,7 +156,7 @@ function NewCreditNote() {
           {tried && chosen.length === 0 && (
             <Alert tone="danger">Choose at least one item to credit.</Alert>
           )}
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div className="form-actions submit-first">
             <Button type="submit" loading={s.pending}>
               Save credit note
             </Button>

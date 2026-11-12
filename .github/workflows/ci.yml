@@ -56,4 +56,4 @@ jobs:
       - name: The images build
         run: |
           docker build -q -f infra/docker/api.Dockerfile -t barakah-api:ci .
-          for app in web site; do docker build -q -f infra/docker/$app.Dockerfile -t barakah-$app:ci .; done
+          for app in web site admin; do docker build -q -f infra/docker/$app.Dockerfile -t barakah-$app:ci .; done

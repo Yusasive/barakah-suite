@@ -1,10 +1,20 @@
 'use client';
-import { Alert, EmptyState, Money, PageHead, Skeleton } from '@barakah/ui';
+import {
+  Alert,
+  Badge,
+  EmptyState,
+  Icon,
+  Money,
+  PageHead,
+  Skeleton,
+  StatusBadge,
+} from '@barakah/ui';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
-import { useApi } from '@/lib/queries';
+import { docIcon } from '@/lib/approval-ui';
 import { showDate } from '@/lib/invoice-form';
+import { useApi } from '@/lib/queries';
 import type { WorkflowItem } from '@/lib/types';
 
 const waited = (s: number) =>
@@ -13,21 +23,13 @@ const waited = (s: number) =>
     : s < 86_400
       ? `${Math.round(s / 3600)} h`
       : `${Math.round(s / 86_400)} days`;
-const STATE: Record<string, string> = {
-  draft: 'Draft',
-  pending_approval: 'Waiting for approval',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  paid: 'Paid',
-  posted: 'Posted',
-  cancelled: 'Cancelled',
-};
 
 function Approvals() {
   const mine = useSearchParams().get('tab') === 'mine';
-  const inbox = useApi<{ items: WorkflowItem[] }>('/workflow/inbox', undefined, { enabled: !mine });
-  const own = useApi<{ items: WorkflowItem[] }>('/workflow/mine', undefined, { enabled: mine });
+  const inbox = useApi<{ items: WorkflowItem[] }>('/workflow/inbox');
+  const own = useApi<{ items: WorkflowItem[] }>('/workflow/mine');
   const q = mine ? own : inbox;
+  const waiting = inbox.data?.items.length ?? 0;
   return (
     <>
       <PageHead
@@ -37,6 +39,7 @@ function Approvals() {
       <nav className="tabs" aria-label="Approvals">
         <Link className="tab" href="/approvals" aria-current={mine ? undefined : 'page'}>
           Waiting for me
+          {waiting > 0 && <span className="tab-count">{waiting}</span>}
         </Link>
         <Link className="tab" href="/approvals?tab=mine" aria-current={mine ? 'page' : undefined}>
           My requests
@@ -56,51 +59,56 @@ function Approvals() {
             : 'When someone needs your approval it shows up here, and you get a notification.'}
         </EmptyState>
       ) : (
-        <div
-          className="table-wrap"
-          tabIndex={0}
-          role="region"
-          aria-label={mine ? 'My requests' : 'Waiting for my approval'}
-        >
-          <table className="table">
-            <caption className="visually-hidden">
-              {mine ? 'My requests' : 'Waiting for my approval'}
-            </caption>
-            <thead>
-              <tr>
-                <th>Request</th>
-                <th>Type</th>
-                {mine ? <th>Status</th> : <th>From</th>}
-                <th>{mine ? 'Updated' : 'Waiting'}</th>
-                <th className="num-col">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {q.data.items.map((i) => (
-                <tr key={i.id}>
-                  <td>
-                    <Link className="link" href={`/approvals/${i.id}`}>
-                      {i.title}
-                    </Link>
-                  </td>
-                  <td>{i.label}</td>
+        <ul className="approval-list" aria-label={mine ? 'My requests' : 'Waiting for my approval'}>
+          {q.data.items.map((i) => {
+            const late = !mine && (i.waitingSeconds ?? 0) >= 86_400;
+            const multi = i.approvalsRequired > 1;
+            return (
+              <li key={i.id} className="approval-row">
+                <span className="approval-icon" aria-hidden="true">
+                  <Icon name={docIcon(i.docType)} />
+                </span>
+                <div className="approval-main">
+                  <Link className="approval-title" href={`/approvals/${i.id}`}>
+                    {i.title}
+                  </Link>
+                  <span className="approval-meta">
+                    {i.label}
+                    {!mine && i.requestedBy && <> · from {i.requestedBy.name}</>}
+                    {mine && i.updatedAt && <> · updated {showDate(i.updatedAt)}</>}
+                  </span>
+                </div>
+                <div className="approval-status">
                   {mine ? (
-                    <td>
-                      {STATE[i.state ?? ''] ?? i.state}
-                      {i.approvalsRequired > 1 && i.state === 'pending_approval'
-                        ? ` (${i.approvalsGiven} of ${i.approvalsRequired})`
-                        : ''}
-                    </td>
+                    <>
+                      <StatusBadge status={i.state ?? ''} />
+                      {multi && i.state === 'pending_approval' && (
+                        <span className="approval-meta">
+                          {i.approvalsGiven} of {i.approvalsRequired} approvals
+                        </span>
+                      )}
+                    </>
                   ) : (
-                    <td>{i.requestedBy?.name}</td>
+                    <>
+                      <Badge tone={late ? 'warning' : 'neutral'}>
+                        Waiting {waited(i.waitingSeconds ?? 0)}
+                      </Badge>
+                      {multi && (
+                        <span className="approval-meta">
+                          {i.approvalsGiven} of {i.approvalsRequired} approvals
+                        </span>
+                      )}
+                    </>
                   )}
-                  <td>{mine ? showDate(i.updatedAt) : waited(i.waitingSeconds ?? 0)}</td>
-                  <td className="num-col">{i.amount ? <Money kobo={i.amount} /> : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                </div>
+                <div className="approval-amount">
+                  {i.amount ? <Money kobo={i.amount} /> : <span className="muted">—</span>}
+                </div>
+                <Icon name="chevron-right" />
+              </li>
+            );
+          })}
+        </ul>
       )}
     </>
   );

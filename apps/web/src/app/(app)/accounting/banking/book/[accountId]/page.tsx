@@ -1,5 +1,15 @@
 'use client';
-import { Alert, Button, Card, EmptyState, Money, PageHead, Skeleton, TextField } from '@barakah/ui';
+import {
+  Alert,
+  Button,
+  EmptyState,
+  Icon,
+  Money,
+  PageHead,
+  Skeleton,
+  Stat,
+  TextField,
+} from '@barakah/ui';
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { apiFile, saveFile } from '@/lib/api';
@@ -47,12 +57,14 @@ export default function CashBookPage({ params }: { params: Promise<{ accountId: 
         <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         {can('reports:report:export') && (
           <>
-            <Button variant="secondary" onClick={() => download('pdf')}>
-              Download PDF
-            </Button>
-            <Button variant="secondary" onClick={() => download('xlsx')}>
-              Download Excel
-            </Button>
+            <div className="toolbar-end">
+              <Button variant="secondary" onClick={() => download('pdf')}>
+                <Icon name="file-text" size="sm" /> Download PDF
+              </Button>
+              <Button variant="secondary" onClick={() => download('xlsx')}>
+                <Icon name="file-text" size="sm" /> Download Excel
+              </Button>
+            </div>
           </>
         )}
       </div>
@@ -64,40 +76,44 @@ export default function CashBookPage({ params }: { params: Promise<{ accountId: 
         </Alert>
       ) : (
         <>
-          <Card>
-            <dl className="kv">
-              <>
-                <dt>Opening balance</dt>
-                <dd>
-                  <Money kobo={q.data.openingBalance} />
-                </dd>
-              </>
-              <>
-                <dt>Received</dt>
-                <dd>
-                  <Money kobo={q.data.totalReceived} />
-                </dd>
-              </>
-              <>
-                <dt>Paid out</dt>
-                <dd>
-                  <Money kobo={q.data.totalPaid} />
-                </dd>
-              </>
-              <>
-                <dt>Closing balance</dt>
-                <dd data-testid="closing">
+          <div className="stats">
+            <Stat
+              label="Opening balance"
+              icon="book-open-text"
+              value={<Money kobo={q.data.openingBalance} />}
+              hint={from ? `On ${showDate(from)}` : 'At the start'}
+            />
+            <Stat
+              label="Received"
+              icon="arrow-down-right"
+              value={<Money kobo={q.data.totalReceived} />}
+              hint="Money in"
+            />
+            <Stat
+              label="Paid out"
+              icon="arrow-up-right"
+              chip="red"
+              value={<Money kobo={q.data.totalPaid} />}
+              hint="Money out"
+            />
+            <Stat
+              label="Closing balance"
+              icon="landmark"
+              chip="gold"
+              value={
+                <span data-testid="closing">
                   <Money kobo={q.data.closingBalance} />
-                </dd>
-              </>
-            </dl>
-          </Card>
+                </span>
+              }
+              hint={to ? `On ${showDate(to)}` : 'Now'}
+            />
+          </div>
           {q.data.rows.length === 0 ? (
             <EmptyState title="No movements">
               Nothing has gone in or out of this account in this period.
             </EmptyState>
           ) : (
-            <div className="table-wrap" tabIndex={0} role="region" aria-label="Cash book">
+            <div className="table-wrap stack" tabIndex={0} role="region" aria-label="Cash book">
               <table className="table">
                 <caption className="visually-hidden">Cash book</caption>
                 <thead>
@@ -117,11 +133,13 @@ export default function CashBookPage({ params }: { params: Promise<{ accountId: 
                         {r.memo ?? r.type.replace(/_/g, ' ')}
                         {r.reversal ? ' (reversed)' : ''}
                       </td>
-                      <td className="num-col">
+                      <td className="num-col in">
                         {r.received !== '0' ? <Money kobo={r.received} /> : ''}
                       </td>
-                      <td className="num-col">{r.paid !== '0' ? <Money kobo={r.paid} /> : ''}</td>
-                      <td className="num-col">
+                      <td className="num-col out">
+                        {r.paid !== '0' ? <Money kobo={r.paid} /> : ''}
+                      </td>
+                      <td className="num-col bal">
                         <Money kobo={r.balance} />
                       </td>
                     </tr>

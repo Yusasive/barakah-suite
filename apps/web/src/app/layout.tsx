@@ -7,6 +7,8 @@ import { Providers } from './providers';
 export const metadata: Metadata = {
   title: { default: 'Barakah Suite', template: '%s · Barakah Suite' },
   description: 'Run your business. Build financial credibility. Access ethical finance.',
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#1f6b45' };
 
@@ -15,9 +17,13 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
  * content-security-policy nonce onto its own scripts (a prerendered page could not carry one). Do not remove it.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  await headers();
+  // the page's script policy allows only scripts carrying this request's nonce, so the theme script needs it too
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script src="/theme-init.js" nonce={nonce} />
+      </head>
       <body>
         <a className="visually-hidden" href="#main">
           Skip to content

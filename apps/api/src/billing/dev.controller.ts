@@ -35,6 +35,7 @@ export class DevGatewayController {
       currency: t.input.currency,
       status: t.status,
       email: t.input.email,
+      callbackUrl: t.input.callbackUrl,
     };
   }
 

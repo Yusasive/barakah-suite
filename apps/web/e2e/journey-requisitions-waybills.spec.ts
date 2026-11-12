@@ -18,6 +18,7 @@ test.describe('requisitions and waybills', () => {
     const owner = await signUpAndLogIn(page, { business: 'Movers Co', owner: 'Musa Mover' });
     const approver = uniqueEmail('approver');
     await page.getByRole('link', { name: 'Users and roles' }).click();
+    await page.getByRole('button', { name: 'Invite someone' }).click();
     await page.getByLabel('Email').fill(approver);
     await page.getByLabel('Role').selectOption({ label: 'Accountant' });
     await page.getByRole('button', { name: 'Send invitation' }).click();
@@ -38,7 +39,7 @@ test.describe('requisitions and waybills', () => {
     await expect(page.getByText('Submitted').first()).toBeVisible();
     await theirs.goto('/approvals');
     await theirs.getByRole('link', { name: 'Generator fuel' }).click();
-    await theirs.getByRole('button', { name: 'Approve' }).click();
+    await theirs.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(theirs.getByText('Approved').first()).toBeVisible();
 
     await page.goto('/accounting/requisitions');

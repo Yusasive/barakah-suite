@@ -537,3 +537,73 @@ export interface Reconciliation {
   difference: string;
   balanced: boolean;
 }
+
+export interface SupplierCreditNote {
+  id: string;
+  number: string | null;
+  supplierRef: string | null;
+  status: string;
+  bill: { id: string; number: string | null };
+  contact: { id: string; name: string };
+  date: string;
+  reason: string;
+  lines: Array<{
+    lineNo: number;
+    description: string;
+    quantityMilli: string;
+    unitPrice: string;
+    net: string;
+    vat: string;
+    total: string;
+  }>;
+  totals: { net: string; vat: string; total: string };
+  applied: string;
+  unapplied: string;
+}
+
+export interface CompanyProfile {
+  name: string;
+  hasLogo: boolean;
+  category: string | null;
+  address: string | null;
+  state: string | null;
+  country: string;
+  phone: string | null;
+  email: string | null;
+  baseCurrency: string;
+  fiscalYearStartMonth: number;
+  planKey: string | null;
+  trialEndsAt: string | null;
+  status: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  createdAt: string;
+  actorType: string;
+  actorId: string | null;
+  actorRole: string | null;
+  module: string;
+  action: string;
+  category: string;
+  entityType: string | null;
+  entityId: string | null;
+  summary: string | null;
+  changes: Record<string, { from: unknown; to: unknown }> | null;
+  ip: string | null;
+  source: string;
+}
+
+/** A product or service on the price list. */
+export interface Item {
+  id: string;
+  name: string;
+  description: string | null;
+  sku: string | null;
+  unit: string | null;
+  unitPrice: string;
+  /** What it costs to buy, if known. */
+  costPrice: string | null;
+  taxRateBp: number;
+  isActive: boolean;
+}

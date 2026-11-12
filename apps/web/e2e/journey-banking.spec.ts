@@ -85,6 +85,7 @@ test.describe('banking', () => {
     await page.getByLabel('Name').fill('Savings');
     await page.getByRole('button', { name: 'Add bank account' }).last().click();
     await expect(page.getByRole('cell', { name: 'Savings' })).toBeVisible();
+    await page.getByRole('button', { name: 'Transfer between accounts' }).click();
     await page.getByLabel('From').selectOption({ index: 1 });
     const savings = await page
       .getByLabel('To', { exact: true })

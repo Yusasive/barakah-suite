@@ -26,6 +26,7 @@ test.describe('users and roles', () => {
     await expectAccessible(page);
 
     const colleague = uniqueEmail('accountant');
+    await page.getByRole('button', { name: 'Invite someone' }).click();
     await page.getByLabel('Email').fill(colleague);
     await page.getByLabel('Role').selectOption({ label: 'Accountant' });
     await page.getByRole('button', { name: 'Send invitation' }).click();
@@ -79,10 +80,101 @@ test.describe('users and roles', () => {
     await ctx.close();
   });
 
+  test('a role can be made, copied from the list, renamed, and deleted with a confirmation', async ({
+    page,
+  }) => {
+    await signUpAndLogIn(page, { business: 'Roles Two Co', owner: 'Ruth Roles' });
+    await page.goto('/settings/roles');
+    await page.getByRole('button', { name: 'New role' }).click();
+    await page.getByLabel('Name').fill('Temp role');
+    await page.getByRole('button', { name: 'Create role' }).click();
+    await expect(page.getByRole('heading', { name: 'Temp role' })).toBeVisible();
+
+    // only areas that have screens are listed; the rest are explained, not shown as empty choices
+    await expect(page.getByRole('heading', { name: 'Accounting' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payroll' })).toHaveCount(0);
+    await expect(
+      page.getByText(/Areas for modules that are not available yet are hidden/),
+    ).toBeVisible();
+
+    // rename it on its own page; the save button waits for a change
+    await expect(page.getByRole('button', { name: 'Save role' })).toBeDisabled();
+    await page.getByLabel('Name').fill('Temp role renamed');
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+    await page.getByRole('button', { name: 'Save role' }).click();
+    await expect(page.getByText('Role saved')).toBeVisible();
+
+    // copy it from the list: the new role arrives with a suggested name
+    await page.goto('/settings/roles');
+    await page
+      .getByRole('row', { name: /Temp role renamed/ })
+      .getByRole('button', { name: 'Copy' })
+      .click();
+    await expect(page.getByLabel('Name')).toHaveValue('Copy of Temp role renamed');
+    await page.getByRole('button', { name: 'Create role' }).click();
+    await expect(page.getByRole('heading', { name: 'Copy of Temp role renamed' })).toBeVisible();
+
+    // delete the copy from the list, after confirming
+    await page.goto('/settings/roles');
+    await page
+      .getByRole('row', { name: /Copy of Temp role renamed/ })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await page.getByRole('button', { name: 'Delete role' }).click();
+    await expect(page.getByText('Role deleted')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Copy of Temp role renamed' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Temp role renamed' })).toBeVisible();
+  });
+
+  test('permissions in areas that are hidden for now are kept when a role is saved', async ({
+    page,
+    request,
+  }) => {
+    const email = await signUpAndLogIn(page, { business: 'Hidden Areas Co', owner: 'Hana Hidden' });
+    const auth = await apiLogin(request, email);
+    const roleOf = async (name: string) => {
+      const list = (await (await request.get(`${API}/org/roles`, { headers: auth })).json()) as {
+        roles: Array<{ id: string; name: string }>;
+      };
+      const id = list.roles.find((r) => r.name === name)!.id;
+      return (await (await request.get(`${API}/org/roles/${id}`, { headers: auth })).json()) as {
+        permissions: string[];
+      };
+    };
+    const hrBefore = (await roleOf('HR Officer')).permissions.filter((p) => p.startsWith('hr:'));
+    expect(hrBefore.length).toBeGreaterThan(0); // the built-in role really holds HR permissions
+
+    // copy it, change something visible, and save
+    await page.goto('/settings/roles');
+    await page
+      .getByRole('row', { name: /HR Officer/ })
+      .getByRole('button', { name: 'Copy' })
+      .click();
+    await page.getByLabel('Name').fill('HR copy');
+    await page.getByRole('button', { name: 'Create role' }).click();
+    await expect(page.getByRole('heading', { name: 'HR copy' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'HR', exact: true })).toHaveCount(0); // the HR area itself is not listed
+    await expect(
+      page.getByText(
+        /permissions? are in modules not available yet|are in modules not available yet/,
+      ),
+    ).toBeVisible();
+    await page.getByLabel('Description').fill('Copied from the HR officer');
+    await page.getByRole('button', { name: 'Save role' }).click();
+    await expect(page.getByText('Role saved')).toBeVisible();
+
+    // the hidden permissions were not dropped
+    const copy = await roleOf('HR copy');
+    expect(copy.permissions.filter((p) => p.startsWith('hr:')).sort()).toEqual(
+      [...hrBefore].sort(),
+    );
+  });
+
   test('a colleague without permission does not see the settings', async ({ page, browser }) => {
     await signUpAndLogIn(page);
     const viewer = uniqueEmail('viewer');
     await page.getByRole('link', { name: 'Users and roles' }).click();
+    await page.getByRole('button', { name: 'Invite someone' }).click();
     await page.getByLabel('Email').fill(viewer);
     await page.getByLabel('Role').selectOption({ label: 'Read-only' });
     await page.getByRole('button', { name: 'Send invitation' }).click();
@@ -106,6 +198,7 @@ test.describe('approvals and notifications', () => {
     const owner = await signUpAndLogIn(page, { business: 'Approvals Co', owner: 'Omar Owner' });
     const accountant = uniqueEmail('approver');
     await page.getByRole('link', { name: 'Users and roles' }).click();
+    await page.getByRole('button', { name: 'Invite someone' }).click();
     await page.getByLabel('Email').fill(accountant);
     await page.getByLabel('Role').selectOption({ label: 'Accountant' });
     await page.getByRole('button', { name: 'Send invitation' }).click();
@@ -136,19 +229,19 @@ test.describe('approvals and notifications', () => {
     // the bell refreshes about once a minute; a reload shows the notification as soon as the worker has made it
     await expect(async () => {
       await theirs.reload();
-      await expect(theirs.getByRole('link', { name: /Notifications, \d+ unread/ })).toBeVisible({
+      await expect(theirs.getByRole('button', { name: /Notifications, \d+ unread/ })).toBeVisible({
         timeout: 2000,
       });
     }).toPass({ timeout: 30_000 });
 
     await page.goto('/approvals?tab=mine');
     await page.getByRole('link', { name: 'Generator fuel' }).click();
-    await expect(page.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
     await expect(page.getByText(/own|yourself|author|creator/i).first()).toBeVisible();
 
     await theirs.getByRole('link', { name: 'Generator fuel' }).click();
     await expectAccessible(theirs);
-    await theirs.getByRole('button', { name: 'Approve' }).click();
+    await theirs.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(theirs.getByText('Approved').first()).toBeVisible();
 
     // the author is told, and can see it approved
@@ -187,7 +280,8 @@ test.describe('profile and two-step sign-in', () => {
     browser,
   }) => {
     const email = await signUpAndLogIn(page, { business: 'Secure Co', owner: 'Sade Secure' });
-    await page.getByRole('link', { name: /Sade Secure/ }).click();
+    await page.locator('.user-trigger').click();
+    await page.getByRole('link', { name: 'Profile and security' }).click();
     await expect(page.getByRole('heading', { name: 'Profile and security' })).toBeVisible();
     await expect(page.getByText('This device')).toBeVisible();
     await page.getByLabel('Name').fill('Sade Secure-Ade');

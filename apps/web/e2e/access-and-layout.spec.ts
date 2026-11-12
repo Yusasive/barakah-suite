@@ -8,6 +8,7 @@ import {
   PASSWORD,
   signUpAndLogIn,
   uniqueEmail,
+  logOut,
 } from './helpers';
 
 /** Invites someone into the owner's company through the API, as an owner's browser would. */
@@ -66,7 +67,7 @@ test.describe('what people are offered depends on what they may do', () => {
     page,
   }) => {
     const email = await signUpAndLogIn(page);
-    await page.getByRole('button', { name: 'Log out' }).click();
+    await logOut(page);
     await page.goto('/accounting/customers');
     await expect(page).toHaveURL(/login\?next=%2Faccounting%2Fcustomers/);
     await page.getByLabel('Email').fill(email);
@@ -77,7 +78,7 @@ test.describe('what people are offered depends on what they may do', () => {
 
   test('a login link cannot send someone to another website', async ({ page }) => {
     const email = await signUpAndLogIn(page);
-    await page.getByRole('button', { name: 'Log out' }).click();
+    await logOut(page);
     await page.goto('/login?next=https%3A%2F%2Fevil.example%2Fsteal');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(PASSWORD);

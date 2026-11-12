@@ -5,6 +5,7 @@ import {
   buttonClass,
   Card,
   formatNaira,
+  Modal,
   Money,
   PageHead,
   parseNairaToKobo,
@@ -18,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, use, useRef, useState } from 'react';
+import { DeleteDraft } from '@/components/confirm';
 import { api, apiFile, newIdempotencyKey, saveFile } from '@/lib/api';
 import { bpToPercent, lagosToday, showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -103,9 +105,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
               </Button>
             )}
             {open && can('accounting:payment:create') && (
-              <Button onClick={() => setPanel(panel === 'pay' ? 'none' : 'pay')}>
-                Record payment
-              </Button>
+              <Button onClick={() => setPanel('pay')}>Record payment</Button>
             )}
             {inv.status !== 'draft' &&
               inv.status !== 'cancelled' &&
@@ -152,17 +152,18 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         </Alert>
       )}
 
-      {panel === 'pay' && (
+      <Modal open={panel === 'pay'} onClose={() => setPanel('none')} title="Record a payment" wide>
         <PaymentPanel
           inv={inv}
+          onClose={() => setPanel('none')}
           onDone={async () => {
             setPanel('none');
             await refresh();
             toast('Payment recorded');
           }}
         />
-      )}
-      {panel === 'cancel' && (
+      </Modal>
+      <Modal open={panel === 'cancel'} onClose={() => setPanel('none')} title="Cancel this invoice">
         <CancelPanel
           onCancel={() => setPanel('none')}
           onConfirm={async (reason) => {
@@ -175,7 +176,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             toast('Invoice cancelled');
           }}
         />
-      )}
+      </Modal>
       {panel === 'share' && shareUrl && (
         <Card title="Share link">
           <p className="muted small">
@@ -218,7 +219,12 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
               <dd>{showDate(inv.dueDate)}</dd>
             </>
           </dl>
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Invoice items">
+          <div
+            className="table-wrap stack lines"
+            tabIndex={0}
+            role="region"
+            aria-label="Invoice items"
+          >
             <table className="table">
               <caption className="visually-hidden">Invoice items</caption>
               <thead>
@@ -343,16 +349,16 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
                     loading={act.pending}
                     onClick={() =>
                       run(
-                        'Invoice sent',
+                        inv.status === 'overdue' ? 'Reminder sent' : 'Invoice sent',
                         async () =>
                           void (await api(`/accounting/invoices/${inv.id}/send`, {
                             method: 'POST',
-                            body: {},
+                            body: inv.status === 'overdue' ? { reminder: true } : {},
                           })),
                       )
                     }
                   >
-                    E-mail to customer
+                    {inv.status === 'overdue' ? 'Send reminder' : 'E-mail to customer'}
                   </Button>
                 )}
                 {open && can('accounting:invoice:approve') && (
@@ -364,19 +370,15 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             </Card>
           )}
           {inv.status === 'draft' && can('accounting:invoice:delete') && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                void act.run(async () => {
-                  await api(`/accounting/invoices/${inv.id}`, { method: 'DELETE' });
-                  await refresh();
-                  toast('Draft deleted');
-                  router.push('/accounting/invoices');
-                })
-              }
-            >
-              Delete draft
-            </Button>
+            <DeleteDraft
+              noun="invoice"
+              onDelete={async () => {
+                await api(`/accounting/invoices/${inv.id}`, { method: 'DELETE' });
+                await refresh();
+                toast('Draft deleted');
+                router.push('/accounting/invoices');
+              }}
+            />
           )}
         </div>
       </div>
@@ -384,7 +386,15 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
   );
 }
 
-function PaymentPanel({ inv, onDone }: { inv: Invoice; onDone: () => Promise<void> }) {
+function PaymentPanel({
+  inv,
+  onDone,
+  onClose,
+}: {
+  inv: Invoice;
+  onDone: () => Promise<void>;
+  onClose: () => void;
+}) {
   const [amount, setAmount] = useState(formatNaira(inv.outstanding, { symbol: false }));
   const [method, setMethod] = useState('bank_transfer');
   const [date, setDate] = useState(lagosToday());
@@ -413,7 +423,7 @@ function PaymentPanel({ inv, onDone }: { inv: Invoice; onDone: () => Promise<voi
     });
   };
   return (
-    <Card title="Record a payment">
+    <>
       {s.message && <Alert tone="danger">{s.message}</Alert>}
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
@@ -452,11 +462,16 @@ function PaymentPanel({ inv, onDone }: { inv: Invoice; onDone: () => Promise<voi
             hint="Optional: transfer reference or cheque number."
           />
         </div>
-        <Button type="submit" loading={s.pending}>
-          Record payment
-        </Button>
+        <div className="modal-actions">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={s.pending}>
+            Record payment
+          </Button>
+        </div>
       </form>
-    </Card>
+    </>
   );
 }
 
@@ -470,7 +485,7 @@ function CancelPanel({
   const [reason, setReason] = useState('');
   const s = useSubmit();
   return (
-    <Card title="Cancel this invoice">
+    <>
       <p className="muted small">
         The invoice is reversed in the books and stays on record. This cannot be done once a payment
         has been recorded; issue a credit note instead.
@@ -482,7 +497,10 @@ function CancelPanel({
         onChange={(e) => setReason(e.target.value)}
         required
       />
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="modal-actions">
+        <Button variant="ghost" onClick={onCancel}>
+          Keep it
+        </Button>
         <Button
           variant="danger"
           loading={s.pending}
@@ -491,10 +509,7 @@ function CancelPanel({
         >
           Cancel invoice
         </Button>
-        <Button variant="ghost" onClick={onCancel}>
-          Keep it
-        </Button>
       </div>
-    </Card>
+    </>
   );
 }

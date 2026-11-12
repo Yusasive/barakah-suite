@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use } from 'react';
+import { DeleteDraft } from '@/components/confirm';
 import { api, apiFile, saveFile } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { milliText } from '@/lib/quantity';
@@ -87,30 +88,24 @@ export default function CreditNotePage({ params }: { params: Promise<{ id: strin
         </Alert>
       )}
       <div className="cols-3-1">
-        <Card>
-          <dl className="kv">
-            <>
-              <dt>Customer</dt>
-              <dd>{c.contact.name}</dd>
-            </>
-            <>
-              <dt>Invoice</dt>
-              <dd>
-                <Link className="link" href={`/accounting/invoices/${c.invoice.id}`}>
-                  {c.invoice.number}
-                </Link>
-              </dd>
-            </>
-            <>
-              <dt>Date</dt>
-              <dd>{showDate(c.date)}</dd>
-            </>
-            <>
-              <dt>Reason</dt>
-              <dd>{c.reason}</dd>
-            </>
-          </dl>
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Credited items">
+        <Card title="Credited items">
+          <p className="muted small">
+            <strong>Customer:</strong> {c.contact.name} · <strong>Invoice:</strong>{' '}
+            <Link className="link" href={`/accounting/invoices/${c.invoice.id}`}>
+              {c.invoice.number}
+            </Link>{' '}
+            · <strong>Date:</strong> {showDate(c.date)}
+          </p>
+          <p className="credit-reason">
+            <span className="muted small">Reason</span>
+            {c.reason}
+          </p>
+          <div
+            className="table-wrap stack lines"
+            tabIndex={0}
+            role="region"
+            aria-label="Credited items"
+          >
             <table className="table">
               <caption className="visually-hidden">Credited items</caption>
               <thead>
@@ -158,19 +153,15 @@ export default function CreditNotePage({ params }: { params: Promise<{ id: strin
             </dl>
           </Card>
           {c.status === 'draft' && can('accounting:credit_note:edit') && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                void act.run(async () => {
-                  await api(`/accounting/credit-notes/${c.id}`, { method: 'DELETE' });
-                  await qc.invalidateQueries();
-                  toast('Draft deleted');
-                  router.push(`/accounting/invoices/${c.invoice.id}`);
-                })
-              }
-            >
-              Delete draft
-            </Button>
+            <DeleteDraft
+              noun="credit note"
+              onDelete={async () => {
+                await api(`/accounting/credit-notes/${c.id}`, { method: 'DELETE' });
+                await qc.invalidateQueries();
+                toast('Draft deleted');
+                router.push(`/accounting/invoices/${c.invoice.id}`);
+              }}
+            />
           )}
         </div>
       </div>

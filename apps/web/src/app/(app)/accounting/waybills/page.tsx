@@ -3,6 +3,7 @@ import { Alert, EmptyState, PageHead, SelectField, Skeleton, StatusBadge } from 
 import Link from 'next/link';
 import { useState } from 'react';
 import { showDate } from '@/lib/invoice-form';
+import { PartyCell } from '@/components/list-kit';
 import { useApi } from '@/lib/queries';
 import type { WaybillRow } from '@/lib/types';
 
@@ -42,7 +43,7 @@ export default function WaybillsPage() {
           Open an issued invoice and choose “Send goods” to make one.
         </EmptyState>
       ) : (
-        <div className="table-wrap" tabIndex={0} role="region" aria-label="Waybills">
+        <div className="table-wrap stack" tabIndex={0} role="region" aria-label="Waybills">
           <table className="table">
             <caption className="visually-hidden">Waybills</caption>
             <thead>
@@ -62,7 +63,9 @@ export default function WaybillsPage() {
                       {w.number ?? 'Draft'}
                     </Link>
                   </td>
-                  <td>{w.contact.name}</td>
+                  <td>
+                    <PartyCell name={w.contact.name} />
+                  </td>
                   <td>
                     {w.invoice ? (
                       <Link className="link" href={`/accounting/invoices/${w.invoice.id}`}>

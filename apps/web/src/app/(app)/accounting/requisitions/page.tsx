@@ -11,7 +11,8 @@ import {
 } from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
-import { showDate } from '@/lib/invoice-form';
+import { PartyCell } from '@/components/list-kit';
+import { lagosToday, showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Requisition } from '@/lib/types';
@@ -68,7 +69,7 @@ export default function RequisitionsPage() {
           Ask for money for a stated purpose, and it goes to someone for approval.
         </EmptyState>
       ) : (
-        <div className="table-wrap" tabIndex={0} role="region" aria-label="Requisitions">
+        <div className="table-wrap stack" tabIndex={0} role="region" aria-label="Requisitions">
           <table className="table">
             <caption className="visually-hidden">Requisitions</caption>
             <thead>
@@ -89,9 +90,23 @@ export default function RequisitionsPage() {
                       {r.number}
                     </Link>
                   </td>
-                  <td>{r.title}</td>
-                  <td>{r.requester.name}</td>
-                  <td>{r.neededBy ? showDate(r.neededBy) : '—'}</td>
+                  <td>
+                    <strong>{r.title}</strong>
+                  </td>
+                  <td>
+                    <PartyCell name={r.requester.name} />
+                  </td>
+                  <td
+                    className={
+                      r.neededBy &&
+                      r.neededBy < lagosToday() &&
+                      !['paid', 'cancelled', 'rejected'].includes(r.state)
+                        ? 'due-late'
+                        : undefined
+                    }
+                  >
+                    {r.neededBy ? showDate(r.neededBy) : '—'}
+                  </td>
                   <td>
                     <StatusBadge status={r.state} />
                   </td>

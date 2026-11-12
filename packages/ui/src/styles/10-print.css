@@ -1,0 +1,93 @@
+/* Print
+   What comes off the printer or a saved PDF: the document itself, on white, without the menu, top bar, buttons or toasts.
+   Used for invoices, receipts, statements, reports and the page a customer opens from an e-mailed link. */
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --ink: #111;
+    --muted: #444;
+    --white: #fff;
+    --surface: #fff;
+    --card: #fff;
+    --border: #bbb;
+    --line: #ccc;
+    --text: #111;
+    --text-muted: #444;
+    --accent-text: #17402b;
+    --shadow-1: none;
+    --shadow-2: none;
+  }
+  html {
+    font-size: 12px;
+  }
+  body {
+    background: #fff !important;
+    color: #111;
+  }
+  .sidebar,
+  .topbar,
+  .toasts,
+  .scrim,
+  .skip-link,
+  .setup,
+  .page-head .actions,
+  .toolbar,
+  .pager,
+  .no-print,
+  .row-actions,
+  dialog,
+  [role='alertdialog'],
+  .idle-banner {
+    display: none !important;
+  }
+  .shell {
+    display: block;
+  }
+  .main {
+    padding: 0;
+    max-inline-size: none;
+    gap: 12px;
+  }
+  .card,
+  .public-invoice,
+  .table-wrap {
+    box-shadow: none !important;
+    border-color: #bbb !important;
+    break-inside: avoid;
+  }
+  /* tables are real tables on paper, never cards */
+  .table-wrap.stack {
+    overflow: visible;
+  }
+  .table-wrap.stack table,
+  .table-wrap.stack thead,
+  .table-wrap.stack tbody,
+  .table-wrap.stack tr,
+  .table-wrap.stack th,
+  .table-wrap.stack td {
+    display: revert;
+  }
+  .table-wrap.stack td::before {
+    content: none !important;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .public-invoice {
+    padding-block: 0;
+    max-inline-size: none;
+  }
+  * {
+    animation: none !important;
+    transition: none !important;
+    print-color-adjust: exact;
+  }
+}

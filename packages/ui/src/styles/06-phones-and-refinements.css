@@ -1,0 +1,538 @@
+/* Phones and refinements
+   Phone layouts and the later refinements that apply across screens (card spacing, stat sizing, section pickers).
+   Order matters: files load in number order (see index.css) and later rules win. */
+
+/* ===== Phones ===== */
+@media (max-width: 720px) {
+  /* Accounting sections: one row of pills that scrolls sideways, group names kept as a quiet divider */
+  .subnav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: var(--s-4);
+    scrollbar-width: none;
+    border-inline: 0;
+  }
+  .subnav-group {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    flex: none;
+  }
+  .subnav-label {
+    display: none;
+  }
+  .subnav-group + .subnav-group {
+    padding-inline-start: var(--s-4);
+    border-inline-start: 1px solid var(--border);
+  }
+  .subnav-items {
+    flex-wrap: nowrap;
+  }
+  .subnav-item {
+    min-block-size: 40px;
+  }
+  /* Filters: two to a row, search and selects full width */
+  .main .toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-3);
+    padding: var(--s-3);
+  }
+  .main .toolbar .field {
+    min-inline-size: 0;
+  }
+  .main .toolbar .field.grow,
+  .main .toolbar > .btn,
+  .main .toolbar .toolbar-end,
+  .main .toolbar .check {
+    grid-column: 1 / -1;
+  }
+  .main .toolbar .toolbar-end .btn {
+    flex: 1;
+  }
+  /* Page head: title, then actions across the full width */
+  .page-head .actions {
+    inline-size: 100%;
+  }
+  .page-head .actions .btn {
+    flex: 1 1 auto;
+  }
+  /* Stat cards: two across, compact */
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-3);
+  }
+  .stat.card {
+    padding: var(--s-4);
+  }
+  .stat .chip {
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: 10px;
+  }
+  .stat .label {
+    font-size: var(--text-xs);
+  }
+  .stat .value {
+    margin-block: var(--s-2) 2px;
+  }
+  .stat .small {
+    font-size: var(--text-xs);
+    line-height: 1.35;
+  }
+  .stat.card.lift:hover {
+    transform: none;
+  }
+  /* Trial banner: icon beside the words, button full width */
+  .trial {
+    padding: var(--s-4);
+    gap: var(--s-3);
+  }
+  .trial-icon {
+    inline-size: 36px;
+    block-size: 36px;
+  }
+  .trial-body {
+    flex: 1 1 0;
+  }
+  .trial > .btn {
+    inline-size: 100%;
+  }
+  /* Who owes you: legend in two columns */
+  .ageing-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-3);
+  }
+  .ageing-legend .muted {
+    font-size: var(--text-xs);
+  }
+  /* Cards a little tighter */
+  .card {
+    padding: var(--s-4);
+  }
+  .main {
+    gap: var(--s-4);
+  }
+  /* List tables become cards: one per row, label on the left, value on the right */
+  .table-wrap.stack {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+    border-radius: 0;
+  }
+  .stack table.table,
+  .stack .table tbody,
+  .stack .table tr,
+  .stack .table td {
+    display: block;
+    inline-size: 100%;
+  }
+  .stack .table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack .table tbody tr {
+    margin-block-end: var(--s-3);
+    padding: var(--s-2) var(--s-4);
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-1);
+  }
+  .stack .table tbody tr:nth-child(even) td,
+  .stack .table tbody tr:hover td {
+    background: none;
+  }
+  .stack .table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-4);
+    padding: var(--s-2) 0;
+    border: 0;
+    block-size: auto;
+    text-align: end;
+    font-size: var(--text-sm);
+  }
+  .stack .table td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: start;
+  }
+  .stack .table td:first-child {
+    justify-content: flex-start;
+    padding-block-end: var(--s-2);
+    margin-block-end: var(--s-1);
+    border-block-end: 1px solid var(--line);
+    font-size: var(--text-md);
+  }
+  .stack .table td:first-child::before,
+  .stack .table td:empty,
+  .stack .table td[data-label='']::before {
+    display: none;
+  }
+  .stack .table td.row-actions {
+    justify-content: flex-end;
+  }
+  .stack .table td.row-actions::before {
+    display: none;
+  }
+  /* Invoice, bill and quick-sale lines: each line is a small card, the fields two to a row */
+  .doc-lines {
+    display: block;
+  }
+  .doc-lines thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .doc-lines tbody {
+    display: grid;
+    gap: var(--s-3);
+  }
+  .doc-lines tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-2) var(--s-3);
+    padding: var(--s-3);
+    background: var(--surface);
+    border-radius: var(--r-md);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .doc-lines td {
+    display: grid;
+    gap: 2px;
+    padding: 0 !important;
+    border: 0;
+    min-inline-size: 0 !important;
+    background: none !important;
+    text-align: start !important;
+  }
+  .doc-lines td::before {
+    content: attr(data-label);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .doc-lines td:first-child {
+    grid-column: 1 / -1;
+  }
+  .doc-lines td:first-child::before,
+  .doc-lines td:last-child::before,
+  .doc-lines td[data-label='']::before {
+    display: none;
+  }
+  .doc-lines td .input {
+    inline-size: 100% !important;
+    text-align: start !important;
+  }
+  .doc-lines td.num-col {
+    grid-column: 1 / 2;
+    align-self: end;
+    padding-block-start: 0 !important;
+  }
+  .doc-lines td:last-child {
+    justify-self: end;
+    align-self: end;
+  }
+  .doc-lines td:last-child .btn {
+    min-block-size: 40px;
+  }
+  /* Form action bar: one tidy row */
+  .form-actions {
+    flex-wrap: nowrap;
+    gap: var(--s-2);
+    padding-inline: var(--s-3);
+  }
+  .form-actions .btn {
+    padding-inline: var(--s-3);
+    min-block-size: 46px;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .form-actions > .btn:last-child {
+    flex: 1;
+  }
+}
+/* Inputs never push a page wider than the screen (date fields have a stubborn natural width) */
+.input,
+.select,
+.textarea {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.field {
+  min-inline-size: 0;
+}
+input[type='date'].input {
+  inline-size: 100%;
+}
+/* Cards space their contents, and sibling cards in a column are spaced too */
+.card {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+}
+.cols-3-1 > div:not(.card),
+.cols-2 > div:not(.card) {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+}
+@media (max-width: 720px) {
+  /* an odd last stat spans the row instead of sitting alone */
+  .stats > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* item tables: the line number is dropped and the description leads the card */
+  .stack.lines .table td:first-child {
+    display: none;
+  }
+  .stack.lines .table td:nth-child(2) {
+    justify-content: flex-start;
+    padding-block-end: var(--s-2);
+    margin-block-end: var(--s-1);
+    border-block-end: 1px solid var(--line);
+    font-size: var(--text-md);
+    font-weight: 600;
+    text-align: start;
+  }
+  .stack.lines .table td:nth-child(2)::before {
+    display: none;
+  }
+  /* table footers (totals) as a plain row */
+  .stack .table tfoot,
+  .stack .table tfoot tr {
+    display: block;
+  }
+  .stack .table tfoot tr {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4);
+    background: var(--green-50);
+    border-radius: var(--r-md);
+    font-weight: 600;
+  }
+  .stack .table tfoot th {
+    display: block;
+    padding: 0;
+    background: none;
+    border: 0;
+    inline-size: auto;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: var(--text-md);
+  }
+  .stack .table tfoot th:empty {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .main .toolbar input[type='date'].input {
+    font-size: 0.875rem;
+    padding-inline: var(--s-3) var(--s-2);
+  }
+}
+@media (max-width: 720px) {
+  .stack .table td:first-child {
+    text-align: start;
+  }
+  .empty {
+    padding: var(--s-6) var(--s-3);
+  }
+  .cols-3-1,
+  .cols-2 {
+    gap: var(--s-4);
+  }
+}
+@media (max-width: 720px) {
+  .card .toolbar {
+    padding: 0;
+  }
+}
+@media (max-width: 720px) {
+  /* Plans: swipe through them instead of ten tall cards in a column */
+  .plans {
+    display: flex;
+    gap: var(--s-3);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: calc(var(--s-4) * -1);
+    padding: var(--s-2) var(--s-4) var(--s-4);
+    scrollbar-width: none;
+  }
+  .plans::-webkit-scrollbar {
+    display: none;
+  }
+  .plans > .plan {
+    flex: 0 0 82%;
+    scroll-snap-align: center;
+  }
+  /* Profile header: the badge drops under the name when there is no room */
+  .profile-hero > div {
+    flex: 1 1 150px;
+    min-inline-size: 150px;
+  }
+}
+/* Stat cards: the figure is sized from the card's own width, so a long naira amount never spills out of it.
+   The card measures itself (a container); the number is about a ninth of that width, between a floor and a ceiling. */
+.stats .stat {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.stats .stat .value {
+  font-size: clamp(0.95rem, calc(100cqi / 9), 1.75rem);
+  line-height: 1.15;
+  min-inline-size: 0;
+}
+/* if it ever still cannot fit, it wraps inside the card instead of escaping it */
+.stats .stat .value .money,
+.stats .stat .value.money {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.stat .top {
+  gap: var(--s-2);
+  min-inline-size: 0;
+}
+.stat .label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.stat .chip {
+  flex: none;
+}
+.stat .small {
+  overflow-wrap: anywhere;
+}
+.stat-link {
+  min-inline-size: 0;
+}
+/* Small phones: one stat per row, so a long amount can be set large and still fit */
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats .stat.card {
+    padding: var(--s-4) var(--s-5);
+    gap: 0;
+  }
+  .stats .stat .label {
+    font-size: var(--text-sm);
+  }
+  .stats .stat .value {
+    margin-block: var(--s-1);
+  }
+}
+/* Section pickers: a dropdown on phones, the row of links elsewhere */
+.section-select {
+  display: none;
+}
+@media (max-width: 720px) {
+  .subnav {
+    display: block;
+    overflow: visible;
+    margin-inline: 0;
+    border-radius: var(--r-lg);
+    scroll-snap-type: none;
+  }
+  .subnav > .subnav-group,
+  .subnav > .subnav-items {
+    display: none;
+  }
+  .section-select {
+    display: block;
+  }
+  .section-select .select {
+    inline-size: 100%;
+    min-block-size: 48px;
+    font-weight: 600;
+    color: var(--primary);
+    border-color: transparent;
+  }
+  .report-nav .subnav-items {
+    display: none;
+  }
+  /* the export buttons share the row evenly and never run off it */
+  .toolbar-end {
+    inline-size: 100%;
+    margin-inline-start: 0;
+  }
+  .toolbar-end .btn {
+    flex: 1 1 130px;
+  }
+}
+@media (max-width: 720px) {
+  /* section picker: one clean control, no box inside a box */
+  .subnav {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .section-select .select {
+    background-color: var(--white);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-1);
+  }
+  /* summary strips: two facts per row, the amount across the top */
+  .approval-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-4) var(--s-4);
+    padding: var(--s-4);
+  }
+  .approval-summary > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .approval-summary > div {
+    overflow-wrap: anywhere;
+  }
+  /* step trails: a plain list, top to bottom */
+  .trail {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s-3);
+  }
+  .trail li::after {
+    display: none !important;
+  }
+  /* short forms: the main action fills the row, Cancel stays small */
+  .form-actions.submit-first > :first-child {
+    flex: 1;
+  }
+  .form-actions.submit-first > .btn:last-child {
+    flex: 0 0 auto;
+  }
+}
+/* A card's one column may shrink below its widest content, so nothing inside can push past the card edge */
+.card {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 720px) {
+  .card-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .card-head > :first-child {
+    flex: 1 1 200px;
+    min-inline-size: 0;
+  }
+  .card-head > .btn {
+    flex: 1 1 100%;
+  }
+}
+.role-name {
+  justify-items: start;
+}

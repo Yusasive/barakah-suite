@@ -94,3 +94,12 @@ export async function costAccount(
     throw fail('INVALID_COST_ACCOUNT', 422, `Account ${a.code} is not an expense or asset account`);
   return { id: a.id, code: a.code };
 }
+
+/**
+ * A pattern for ILIKE from words a person typed: what they typed is looked for as it is, anywhere in the text. The characters
+ * that mean something to LIKE (percent, underscore, backslash) are escaped, so typing them cannot widen the search.
+ */
+export const likePattern = (text: string | undefined): string | null => {
+  const t = text?.trim();
+  return t ? `%${t.replace(/[\\%_]/g, '\\$&')}%` : null;
+};

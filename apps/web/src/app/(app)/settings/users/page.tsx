@@ -5,9 +5,11 @@ import {
   Button,
   Card,
   EmptyState,
+  Modal,
   PageHead,
   SelectField,
   Skeleton,
+  Stat,
   StatusBadge,
   TextField,
   useToast,
@@ -15,6 +17,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm';
 import { api, ApiError } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { messageFor } from '@/lib/messages';
@@ -37,12 +40,21 @@ export default function UsersPage() {
   });
   const [email, setEmail] = useState('');
   const [roleId, setRoleId] = useState('');
+  const [inviting, setInviting] = useState(false);
+  const [search, setSearch] = useState('');
+  const [show, setShow] = useState<'all' | 'active' | 'deactivated'>('all');
   const [confirm, setConfirm] = useState<string | null>(null);
   const act = useSubmit();
   const invite = useSubmit();
   if (state.status !== 'ready') return null;
   const me = state.me;
   const refresh = () => qc.invalidateQueries();
+  const q = search.trim().toLowerCase();
+  const visible = (members.data?.members ?? []).filter(
+    (m) =>
+      (show === 'all' || m.status === show) &&
+      (!q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q)),
+  );
 
   const sendInvite = (e: FormEvent) => {
     e.preventDefault();
@@ -50,6 +62,7 @@ export default function UsersPage() {
     void invite.run(async () => {
       await api('/org/invitations', { method: 'POST', body: { email: email.trim(), roleId } });
       setEmail('');
+      setInviting(false);
       await refresh();
       toast(`Invitation sent to ${email.trim()}`);
     });
@@ -65,15 +78,78 @@ export default function UsersPage() {
             ? `${sub.data.usage.users} of ${sub.data.usage.userLimit ?? 'unlimited'} seats in use on ${sub.data.plan.name}.`
             : 'People who can use this business.'
         }
+        actions={
+          can('org:user:create') && (
+            <Button onClick={() => setInviting(true)}>Invite someone</Button>
+          )
+        }
       />
+      {members.data && (
+        <div className="stats">
+          <Stat
+            label="People"
+            icon="users"
+            value={members.data.members.filter((m) => m.status === 'active').length}
+            hint="Active in this business"
+          />
+          <Stat
+            label="Waiting to join"
+            icon="inbox"
+            chip="gold"
+            value={invites.data ? invites.data.invitations.length : '…'}
+            hint="Invited, not yet accepted"
+          />
+          {sub.data && sub.data.usage.userLimit !== null && (
+            <Stat
+              label="Seats free"
+              icon="user-cog"
+              chip={sub.data.usage.userLimit - sub.data.usage.users <= 0 ? 'red' : 'blue'}
+              value={Math.max(0, sub.data.usage.userLimit - sub.data.usage.users)}
+              hint={`${sub.data.usage.users} of ${sub.data.usage.userLimit} in use`}
+            />
+          )}
+        </div>
+      )}
       {act.message && <Alert tone="danger">{act.message}</Alert>}
+      <div className="toolbar">
+        <TextField
+          grow
+          label="Search"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Name or e-mail"
+        />
+        <div className="segmented" role="group" aria-label="Show people">
+          {(
+            [
+              ['all', 'All'],
+              ['active', 'Active'],
+              ['deactivated', 'Not active'],
+            ] as const
+          ).map(([v, label]) => (
+            <button key={v} type="button" aria-pressed={show === v} onClick={() => setShow(v)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       {members.isPending ? (
         <Skeleton lines={4} />
       ) : members.isError ? (
         <Alert tone="danger">{members.error.message}</Alert>
+      ) : visible.length === 0 ? (
+        <EmptyState icon="users" title="No one matches">
+          Try another name, or show everyone.
+        </EmptyState>
       ) : (
-        <div className="table-wrap" tabIndex={0} role="region" aria-label="People in this business">
-          <table className="table">
+        <div
+          className="table-wrap stack"
+          tabIndex={0}
+          role="region"
+          aria-label="People in this business"
+        >
+          <table className="table compact">
             <caption className="visually-hidden">People in this business</caption>
             <thead>
               <tr>
@@ -88,35 +164,43 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody>
-              {members.data.members.map((m) => {
+              {visible.map((m) => {
                 const self = m.userId === me.id;
                 return (
                   <tr key={m.id}>
                     <td>
-                      {m.name}
-                      {self && <Badge>You</Badge>}
-                      <br />
-                      <span className="muted small">{m.email}</span>
+                      <span className="party">
+                        <span className="party-badge" aria-hidden="true">
+                          {(m.name.trim()[0] ?? '?').toUpperCase()}
+                        </span>
+                        <span>
+                          {m.name} {self && <Badge>You</Badge>}
+                          <br />
+                          <span className="muted small">{m.email}</span>
+                        </span>
+                      </span>
                     </td>
                     <td>
                       {can('org:user:edit') && !self && m.status === 'active' && roles.data ? (
                         <select
                           className="select"
-                          style={{ minWidth: 140 }}
+                          style={{ minWidth: 120 }}
                           aria-label={`Role for ${m.name}`}
                           value={m.role.id}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            // Read the choice now: once the save starts, the (controlled) dropdown can snap back to the old role
+                            // until the list refreshes, so reading it afterwards names the wrong role.
+                            const chosen = e.target.value;
+                            const chosenName = roles.data!.roles.find((r) => r.id === chosen)?.name;
                             void act.run(async () => {
                               await api(`/org/users/${m.id}`, {
                                 method: 'PATCH',
-                                body: { roleId: e.target.value },
+                                body: { roleId: chosen },
                               });
                               await refresh();
-                              toast(
-                                `${m.name} is now ${roles.data!.roles.find((r) => r.id === e.target.value)?.name}`,
-                              );
-                            })
-                          }
+                              toast(`${m.name} is now ${chosenName}`);
+                            });
+                          }}
                         >
                           {roles.data.roles.map((r) => (
                             <option key={r.id} value={r.id}>
@@ -131,41 +215,21 @@ export default function UsersPage() {
                     <td>
                       <StatusBadge status={m.status === 'deactivated' ? 'cancelled' : m.status} />
                     </td>
-                    <td>{m.twoFactorEnabled ? 'On' : <span className="muted">Off</span>}</td>
+                    <td>
+                      {m.twoFactorEnabled ? (
+                        <Badge tone="success">On</Badge>
+                      ) : (
+                        <span className="muted">Off</span>
+                      )}
+                    </td>
                     <td>{showDate(m.lastUsedAt)}</td>
                     <td>
                       {can('org:user:edit') &&
                         !self &&
                         (m.status === 'active' ? (
-                          confirm === m.id ? (
-                            <span style={{ display: 'inline-flex', gap: 6 }}>
-                              <Button
-                                small
-                                variant="danger"
-                                loading={act.pending}
-                                onClick={() =>
-                                  void act.run(async () => {
-                                    await api(`/org/users/${m.id}/deactivate`, {
-                                      method: 'POST',
-                                      body: {},
-                                    });
-                                    setConfirm(null);
-                                    await refresh();
-                                    toast(`${m.name} was deactivated`);
-                                  })
-                                }
-                              >
-                                Deactivate {m.name.split(' ')[0]}
-                              </Button>
-                              <Button small variant="ghost" onClick={() => setConfirm(null)}>
-                                Keep
-                              </Button>
-                            </span>
-                          ) : (
-                            <Button small variant="ghost" onClick={() => setConfirm(m.id)}>
-                              Deactivate
-                            </Button>
-                          )
+                          <Button small variant="ghost" onClick={() => setConfirm(m.id)}>
+                            Deactivate
+                          </Button>
                         ) : m.status === 'deactivated' ? (
                           <Button
                             small
@@ -194,8 +258,36 @@ export default function UsersPage() {
         </div>
       )}
 
+      {(() => {
+        const target = members.data?.members.find((x) => x.id === confirm);
+        return (
+          <ConfirmDialog
+            open={Boolean(target)}
+            title={`Deactivate ${target?.name ?? 'this person'}?`}
+            confirmLabel={`Deactivate ${(target?.name ?? '').split(' ')[0]}`}
+            pending={act.pending}
+            onClose={() => setConfirm(null)}
+            onConfirm={() =>
+              void act.run(async () => {
+                await api(`/org/users/${confirm}/deactivate`, { method: 'POST', body: {} });
+                setConfirm(null);
+                await refresh();
+                toast(`${target?.name} was deactivated`);
+              })
+            }
+          >
+            They lose access to this business straight away, and cannot use it again until you
+            reactivate them. Everything they did stays on record.
+          </ConfirmDialog>
+        );
+      })()}
       {can('org:user:create') && (
-        <Card title="Invite someone">
+        <Modal
+          open={inviting}
+          onClose={() => setInviting(false)}
+          title="Invite someone"
+          sub="They get an e-mail with a link to join."
+        >
           {Boolean(invite.error) && !limit && (
             <Alert tone="danger">{messageFor(invite.error)}</Alert>
           )}
@@ -232,11 +324,16 @@ export default function UsersPage() {
                 ))}
               </SelectField>
             </div>
-            <Button type="submit" loading={invite.pending} disabled={!email.trim() || !roleId}>
-              Send invitation
-            </Button>
+            <div className="modal-actions">
+              <Button type="button" variant="ghost" onClick={() => setInviting(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={invite.pending} disabled={!email.trim() || !roleId}>
+                Send invitation
+              </Button>
+            </div>
           </form>
-        </Card>
+        </Modal>
       )}
 
       <Card title="Waiting to join">
@@ -247,7 +344,12 @@ export default function UsersPage() {
             People you invite appear here until they accept.
           </EmptyState>
         ) : invites.data ? (
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Pending invitations">
+          <div
+            className="table-wrap stack"
+            tabIndex={0}
+            role="region"
+            aria-label="Pending invitations"
+          >
             <table className="table">
               <caption className="visually-hidden">Pending invitations</caption>
               <thead>

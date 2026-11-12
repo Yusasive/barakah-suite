@@ -1,0 +1,99 @@
+/* Dark theme
+   Switched on by data-theme="dark" on <html>, which the business app sets from the person's choice (Light, Dark, or follow the device).
+   It only re-points the tokens, then fixes the few places that use a brand green as text. Contrast was checked with design/tools/contrast.py rules:
+   4.5:1 for text, 3:1 for input outlines. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #e8f0eb;
+  --muted: #a7b9ae;
+  --border: #2d3b33;
+  --border-strong: #7d9285;
+  --surface: #0f1512;
+  --white: #18211c;
+  --green-100: #1d3629;
+  --green-50: #151e19;
+  --green-300: #3d6a52;
+  --yellow-100: #3a3210;
+  --success-text: #7fd1a1;
+  --success-bg: #1b3326;
+  --warning-text: #ecd36a;
+  --warning-bg: #3a3210;
+  --danger: #ef7d74;
+  --danger-text: #f4a29b;
+  --danger-bg: #40201e;
+  --info-text: #8cc4f0;
+  --info-bg: #1b2e3f;
+  --text: var(--ink);
+  --text-muted: var(--muted);
+  --focus: #7fd1a1;
+  --accent-text: #7fd1a1;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.45), 0 12px 28px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --ring: 0 0 0 4px rgba(127, 209, 161, 0.25);
+  --line: rgba(255, 255, 255, 0.09);
+}
+:root {
+  --accent-text: var(--green-700);
+}
+:root[data-theme='dark'] body {
+  background:
+    radial-gradient(900px 380px at 85% -80px, rgba(93, 203, 63, 0.07), transparent 70%), var(--bg);
+}
+/* places that use a brand green as text */
+:root[data-theme='dark']
+  :is(
+    .auth-foot a,
+    a.link,
+    .crumbs a,
+    .plan ul li::before,
+    .co-name,
+    .notif-icon,
+    .bell-foot,
+    .approval-icon,
+    .step-icon,
+    .party-badge,
+    .totals .grand,
+    .pay-total strong,
+    .takings strong,
+    .sale-done-icon,
+    .how-num,
+    .contact-list .ico,
+    .table tr.report-section th,
+    .reveal,
+    .public-due strong,
+    .auth-icon,
+    .section-select .select,
+    .check.perm.on,
+    .steps-dots li.done > span,
+    .btn-secondary,
+    .btn-ghost,
+    .stat .chip,
+    .empty .art,
+    .tab[aria-selected='true'],
+    .tab[aria-current='page']
+  ) {
+  color: var(--accent-text);
+}
+:root[data-theme='dark'] .btn-light {
+  background: var(--green-100);
+  color: var(--accent-text);
+}
+:root[data-theme='dark'] .search:focus-within {
+  background: var(--white);
+}
+:root[data-theme='dark'] .empty .art {
+  background: linear-gradient(145deg, var(--green-100), var(--white));
+}
+:root[data-theme='dark'] img.logo-on-light {
+  background: #fff;
+  border-radius: var(--r-sm);
+}
+:root[data-theme='dark'] .topbar {
+  background: rgba(15, 21, 18, 0.85);
+}
+:root[data-theme='dark'] .form-actions,
+:root[data-theme='dark'] .glass {
+  background: rgba(24, 33, 28, 0.9);
+  border-color: var(--line);
+}

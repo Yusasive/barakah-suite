@@ -1,3 +1,13 @@
+/* The design system's styles, in cascade order. tokens and components first, then the screens that use them. */
 @import './tokens.css';
 @import './components.css';
-@import './app.css';
+@import './01-foundation.css';
+@import './02-dashboard-and-menus.css';
+@import './03-approvals.css';
+@import './04-accounting.css';
+@import './05-public-invoice.css';
+@import './06-phones-and-refinements.css';
+@import './07-roles.css';
+@import './08-admin-console.css';
+@import './09-dark.css';
+@import './10-print.css';

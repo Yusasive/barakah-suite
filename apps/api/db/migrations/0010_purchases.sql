@@ -1,6 +1,4 @@
--- Bills, supplier payments, supplier credit notes and requisitions (PRD ACC-060 to ACC-065, ACC-080).
--- Mirrors the sales side (0009): drafts have no number, posted documents are frozen, allocations are append-only.
-
+ 
 CREATE TABLE bills (
   id            UUID PRIMARY KEY,
   tenant_id     UUID NOT NULL REFERENCES tenants(id),

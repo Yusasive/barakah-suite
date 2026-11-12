@@ -110,3 +110,10 @@ export function showDate(iso: string | null | undefined): string {
   ];
   return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
+
+/** A date plus a number of days, as YYYY-MM-DD, without any time-zone drift. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

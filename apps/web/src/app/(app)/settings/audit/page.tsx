@@ -1,0 +1,268 @@
+'use client';
+import {
+  Alert,
+  Badge,
+  Button,
+  EmptyState,
+  Icon,
+  PageHead,
+  SelectField,
+  Skeleton,
+  TextField,
+} from '@barakah/ui';
+import { useQuery } from '@tanstack/react-query';
+import { Fragment, useEffect, useState } from 'react';
+import { api, apiFile, saveFile } from '@/lib/api';
+import { useApi } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+import type { AuditEntry, Member } from '@/lib/types';
+import { useSubmit } from '@/lib/use-submit';
+
+const MODULES: Array<[string, string]> = [
+  ['accounting', 'Accounting'],
+  ['org', 'People and company'],
+  ['auth', 'Sign-in and security'],
+  ['billing', 'Plan and billing'],
+  ['workflow', 'Approvals'],
+  ['reports', 'Reports'],
+];
+const LABEL = Object.fromEntries(MODULES);
+const PAGE = 50;
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-NG', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+    timeZone: 'Africa/Lagos',
+  });
+const show = (v: unknown) =>
+  v === null || v === undefined || v === ''
+    ? '—'
+    : typeof v === 'object'
+      ? JSON.stringify(v)
+      : String(v);
+const words = (key: string) => key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+/** Everything done in the business, newest first: who, what and when, with what changed. Append-only: nothing here can be edited. */
+export default function AuditPage() {
+  const { can, state } = useSession();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [module, setModule] = useState('');
+  const [rows, setRows] = useState<AuditEntry[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const exp = useSubmit();
+  const more = useSubmit();
+  const members = useApi<{ members: Member[] }>('/org/users', undefined, {
+    enabled: can('org:user:read'),
+  });
+  const name = (e: AuditEntry): string => {
+    const m = members.data?.members.find((x) => x.userId === e.actorId);
+    if (m) return state.status === 'ready' && m.userId === state.me.id ? `${m.name} (you)` : m.name;
+    if (e.actorType === 'system') return 'The system';
+    if (e.actorType === 'platform_user') return 'Barakah staff';
+    return e.actorRole ?? 'Someone';
+  };
+
+  const first = useQuery({
+    queryKey: ['audit', from, to, module],
+    enabled: can('org:audit_log:read'),
+    queryFn: () =>
+      api<{ data: AuditEntry[]; nextCursor: string | null }>('/org/audit-log', {
+        query: { from, to, module, limit: PAGE },
+      }),
+  });
+  useEffect(() => {
+    if (first.data) {
+      setRows(first.data.data);
+      setCursor(first.data.nextCursor);
+      setOpen(null);
+    }
+  }, [first.data]);
+
+  if (!can('org:audit_log:read'))
+    return (
+      <Alert tone="warning">You do not have permission to see the audit log. Ask the owner.</Alert>
+    );
+
+  const filtered = Boolean(from || to || module);
+  const rangeOk = Boolean(
+    from && to && from <= to && (Date.parse(to) - Date.parse(from)) / 86_400_000 <= 366,
+  );
+
+  return (
+    <>
+      <PageHead
+        title="Audit log"
+        sub="Everything done in this business: who, what and when. Entries can never be changed or deleted."
+      />
+      <div className="toolbar">
+        <SelectField label="Area" value={module} onChange={(e) => setModule(e.target.value)}>
+          <option value="">Everything</option>
+          {MODULES.map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </SelectField>
+        <TextField
+          label="From"
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+        />
+        <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        {filtered && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFrom('');
+              setTo('');
+              setModule('');
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
+        {can('org:audit_log:export') && (
+          <div className="toolbar-end">
+            <Button
+              variant="secondary"
+              disabled={!rangeOk}
+              loading={exp.pending}
+              title={rangeOk ? undefined : 'Choose a From and To date, up to a year apart'}
+              onClick={() =>
+                void exp.run(async () => {
+                  const f = await apiFile('/org/audit-log/export', { query: { from, to, module } });
+                  saveFile(f.blob, f.fileName);
+                })
+              }
+            >
+              <Icon name="file-text" size="sm" /> Export CSV
+            </Button>
+          </div>
+        )}
+      </div>
+      {exp.message && <Alert tone="danger">{exp.message}</Alert>}
+      {first.isPending ? (
+        <Skeleton lines={6} />
+      ) : first.isError ? (
+        <Alert tone="danger">{first.error.message}</Alert>
+      ) : rows.length === 0 ? (
+        <EmptyState icon="file-check" title={filtered ? 'Nothing matches' : 'Nothing recorded yet'}>
+          {filtered
+            ? 'Try a wider range of dates, or another area.'
+            : 'Actions in the business appear here as they happen.'}
+        </EmptyState>
+      ) : (
+        <>
+          <div className="table-wrap stack" tabIndex={0} role="region" aria-label="Audit log">
+            <table className="table">
+              <caption className="visually-hidden">Audit log</caption>
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Who</th>
+                  <th>What happened</th>
+                  <th>Area</th>
+                  <th>
+                    <span className="visually-hidden">Details</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((e) => {
+                  const changed = e.changes ? Object.entries(e.changes) : [];
+                  const expanded = open === e.id;
+                  return (
+                    <Fragment key={e.id}>
+                      <tr>
+                        <td>
+                          <time dateTime={e.createdAt}>{when(e.createdAt)}</time>
+                        </td>
+                        <td>{name(e)}</td>
+                        <td>
+                          {e.summary ??
+                            `${words(e.action)}${e.entityType ? ` (${words(e.entityType)})` : ''}`}
+                        </td>
+                        <td>
+                          <Badge tone={e.category === 'security' ? 'warning' : 'neutral'}>
+                            {LABEL[e.module] ?? words(e.module)}
+                          </Badge>
+                        </td>
+                        <td className="row-actions">
+                          {(changed.length > 0 || e.ip) && (
+                            <Button
+                              small
+                              variant="ghost"
+                              aria-expanded={expanded}
+                              onClick={() => setOpen(expanded ? null : e.id)}
+                            >
+                              {expanded ? 'Hide' : 'Details'}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                      {expanded && (
+                        <tr className="audit-detail">
+                          <td colSpan={5}>
+                            {changed.length > 0 && (
+                              <ul className="audit-changes">
+                                {changed.map(([k, v]) => (
+                                  <li key={k}>
+                                    <strong>{words(k)}</strong>
+                                    <span className="muted">{show(v.from)}</span>
+                                    <Icon name="arrow-up-right" size="sm" />
+                                    <span>{show(v.to)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            <p className="muted small">
+                              {e.source === 'web'
+                                ? 'From the web app'
+                                : e.source === 'system'
+                                  ? 'By the system'
+                                  : `Via ${e.source}`}
+                              {e.ip ? ` · address ${e.ip}` : ''}
+                            </p>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="pager">
+            <span>Showing the latest {rows.length}</span>
+            {cursor && (
+              <Button
+                small
+                variant="secondary"
+                loading={more.pending}
+                onClick={() =>
+                  void more.run(async () => {
+                    const next = await api<{ data: AuditEntry[]; nextCursor: string | null }>(
+                      '/org/audit-log',
+                      {
+                        query: { from, to, module, limit: PAGE, cursor },
+                      },
+                    );
+                    setRows((r) => [...r, ...next.data]);
+                    setCursor(next.nextCursor);
+                  })
+                }
+              >
+                Load more
+              </Button>
+            )}
+          </div>
+          {more.message && <Alert tone="danger">{more.message}</Alert>}
+        </>
+      )}
+    </>
+  );
+}

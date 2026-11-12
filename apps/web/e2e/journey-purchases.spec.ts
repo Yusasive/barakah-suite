@@ -15,6 +15,7 @@ test.describe('buying: supplier, bill, payment with approval', () => {
     await signUpAndLogIn(page, { business: 'Buyers Co', owner: 'Bola Buyer' });
     const approver = uniqueEmail('approver');
     await page.getByRole('link', { name: 'Users and roles' }).click();
+    await page.getByRole('button', { name: 'Invite someone' }).click();
     await page.getByLabel('Email').fill(approver);
     await page.getByLabel('Role').selectOption({ label: 'Accountant' });
     await page.getByRole('button', { name: 'Send invitation' }).click();
@@ -59,7 +60,7 @@ test.describe('buying: supplier, bill, payment with approval', () => {
 
     await theirs.goto('/approvals');
     await theirs.getByRole('link', { name: /Payment to Dangote Supplies/ }).click();
-    await theirs.getByRole('button', { name: 'Approve' }).click();
+    await theirs.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(theirs.getByText('Approved').first()).toBeVisible();
 
     await page.goto('/accounting/supplier-payments');
@@ -73,6 +74,39 @@ test.describe('buying: supplier, bill, payment with approval', () => {
     await expect(page.getByTestId('unpaid')).toHaveText('₦0.00');
     await expect(page.getByText('Payments and credits')).toBeVisible();
     await ctx.close();
+  });
+
+  test('a supplier credit note is drafted, recorded and lowers what is owed on the bill', async ({
+    page,
+  }) => {
+    await signUpAndLogIn(page, { business: 'Credit Co', owner: 'Chika Credit' });
+    await page.goto('/accounting/suppliers');
+    await page.getByRole('button', { name: 'Add supplier' }).click();
+    await page.getByLabel('Name').fill('Returns Supplies');
+    await page.getByRole('button', { name: 'Add supplier' }).last().click();
+    await expect(page.getByRole('cell', { name: 'Returns Supplies' })).toBeVisible();
+
+    await page.goto('/accounting/bills/new');
+    await page.getByLabel('Supplier', { exact: true }).selectOption({ label: 'Returns Supplies' });
+    await page.getByLabel('Description, line 1').fill('Cement, 50 bags');
+    await page.getByLabel('Price, line 1').fill('100000');
+    await page.getByLabel('Cost account, line 1').selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Save and record' }).click();
+    await expect(page.getByTestId('unpaid')).toHaveText('₦107,500.00');
+
+    // the supplier takes the goods back: the whole line is credited
+    await page.getByRole('link', { name: 'Supplier credit note' }).click();
+    await expect(page.getByRole('heading', { name: 'Supplier credit note' })).toBeVisible();
+    await page.getByLabel('Reason').fill('Damaged on delivery');
+    await page.getByRole('button', { name: 'Save credit note' }).click();
+    await expect(page.getByRole('heading', { name: 'Draft supplier credit note' })).toBeVisible();
+    await page.getByRole('button', { name: 'Record credit note' }).click();
+    await expect(page.getByRole('heading', { name: /^Supplier credit note SCN-/ })).toBeVisible();
+
+    // back on the bill, nothing is owed and the credit is listed
+    await page.getByRole('link', { name: 'Back to the bill' }).click();
+    await expect(page.getByTestId('unpaid')).toHaveText('₦0.00');
+    await expect(page.getByRole('link', { name: 'Credit note', exact: true })).toBeVisible();
   });
 
   test('the new screens fit a phone', async ({ page }) => {

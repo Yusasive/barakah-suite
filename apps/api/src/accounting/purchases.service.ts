@@ -23,6 +23,7 @@ import {
   lockContact,
   nextNumber,
   resolveBranch,
+  likePattern,
 } from './shared.js';
 import {
   ageingBucket,
@@ -438,6 +439,7 @@ export class PurchasesService {
       contactId?: string;
       from?: string;
       to?: string;
+      search?: string;
       limit?: number;
       offset?: number;
     },
@@ -448,6 +450,7 @@ export class PurchasesService {
         `SELECT b.id, b.number, b.supplier_ref, b.contact_id, c.name AS contact_name, b.bill_date::text AS bill_d, b.due_date::text AS due_d, b.total, b.status AS stored, ${OUTSTANDING} AS outstanding, ${status} AS status
            FROM bills b JOIN contacts c ON c.id=b.contact_id AND c.tenant_id=b.tenant_id
           WHERE ($1::text IS NULL OR ${status} = $1) AND ($2::uuid IS NULL OR b.contact_id=$2) AND ($3::date IS NULL OR b.bill_date >= $3) AND ($4::date IS NULL OR b.bill_date <= $4)
+            AND ($8::text IS NULL OR b.number ILIKE $8 OR b.supplier_ref ILIKE $8 OR c.name ILIKE $8)
           ORDER BY b.bill_date DESC, b.created_at DESC, b.id LIMIT $5 OFFSET $6`,
         [
           q.status ?? null,
@@ -457,6 +460,7 @@ export class PurchasesService {
           Math.min(q.limit ?? 50, 200),
           q.offset ?? 0,
           this.today(),
+          likePattern(q.search),
         ],
       );
       return {
@@ -692,14 +696,20 @@ export class PurchasesService {
   }
   async listPayments(
     tenantId: string,
-    q: { contactId?: string; status?: string; limit?: number; offset?: number },
+    q: { contactId?: string; status?: string; search?: string; limit?: number; offset?: number },
   ) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
         `SELECT p.id, p.number, p.status, p.payment_date::text AS d, p.method, p.amount, p.contact_id, c.name AS contact_name, w.state AS wf_state
            FROM supplier_payments p JOIN contacts c ON c.id=p.contact_id AND c.tenant_id=p.tenant_id LEFT JOIN workflow_instances w ON w.id=p.workflow_id
-          WHERE ($1::uuid IS NULL OR p.contact_id=$1) AND ($2::text IS NULL OR p.status=$2) ORDER BY p.payment_date DESC, p.created_at DESC LIMIT $3 OFFSET $4`,
-        [q.contactId ?? null, q.status ?? null, Math.min(q.limit ?? 50, 200), q.offset ?? 0],
+          WHERE ($1::uuid IS NULL OR p.contact_id=$1) AND ($2::text IS NULL OR p.status=$2) AND ($5::text IS NULL OR p.number ILIKE $5 OR c.name ILIKE $5) ORDER BY p.payment_date DESC, p.created_at DESC LIMIT $3 OFFSET $4`,
+        [
+          q.contactId ?? null,
+          q.status ?? null,
+          Math.min(q.limit ?? 50, 200),
+          q.offset ?? 0,
+          likePattern(q.search),
+        ],
       );
       return {
         payments: r.rows.map((x) => ({

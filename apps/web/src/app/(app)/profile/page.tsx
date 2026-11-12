@@ -97,6 +97,23 @@ export default function ProfilePage() {
   return (
     <>
       <PageHead title="Profile and security" sub={me.email} />
+      <section className="profile-hero" aria-label="You">
+        <span className="avatar profile-avatar" aria-hidden="true">
+          {me.name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0]!.toUpperCase())
+            .join('')}
+        </span>
+        <div>
+          <strong>{me.name}</strong>
+          <span className="muted small">{me.tenant?.name}</span>
+        </div>
+        <Badge tone={me.twoFactorEnabled ? 'success' : 'warning'}>
+          {me.twoFactorEnabled ? 'Two-step check on' : 'Two-step check off'}
+        </Badge>
+      </section>
       <Card title="Your details">
         {profile.message && <Alert tone="danger">{profile.message}</Alert>}
         <form onSubmit={saveProfile} noValidate>
@@ -115,13 +132,15 @@ export default function ProfilePage() {
               autoComplete="tel"
             />
           </div>
-          <Button
-            type="submit"
-            loading={profile.pending}
-            disabled={name === null && phone === null}
-          >
-            Save
-          </Button>
+          <div className="modal-actions">
+            <Button
+              type="submit"
+              loading={profile.pending}
+              disabled={name === null && phone === null}
+            >
+              Save
+            </Button>
+          </div>
         </form>
       </Card>
 

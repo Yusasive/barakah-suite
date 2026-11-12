@@ -1,4 +1,4 @@
--- Contacts, sales invoices, receipts, credit notes and the allocations that tie them together (PRD ACC-020 to ACC-045, ACC-080, ACC-081).
+
 
 CREATE TABLE contacts (
   id                UUID PRIMARY KEY,

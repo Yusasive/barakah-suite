@@ -24,7 +24,7 @@ import {
 import { messageFor } from '@/lib/messages';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { Account, Bill, Contact } from '@/lib/types';
+import type { Account, Bill, Contact, Item } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
 type Line = FormLine & { accountId: string };
@@ -41,6 +41,15 @@ export function BillForm({ bill }: { bill?: Bill }) {
   const toast = useToast();
   const qc = useQueryClient();
   const { state, can } = useSession();
+  // the price list, offered as suggestions on the description. A bill is filled from the item's cost price, never its selling price.
+  const catalogue = useApi<{ items: Item[] }>(
+    '/accounting/items',
+    { limit: 200 },
+    { enabled: can('accounting:item:read') },
+  );
+  const itemsByName = new Map(
+    (catalogue.data?.items ?? []).map((it) => [it.name.trim().toLowerCase(), it]),
+  );
   const suppliers = useApi<{ contacts: Contact[] }>('/accounting/contacts', {
     kind: 'supplier',
     active: 'true',
@@ -125,6 +134,12 @@ export function BillForm({ bill }: { bill?: Bill }) {
         </Alert>
       )}
       <div className="card">
+        <h2 className="step-title">
+          <span className="step-num" aria-hidden="true">
+            1
+          </span>
+          Supplier and dates
+        </h2>
         <div className="form-grid">
           <SelectField
             label="Supplier"
@@ -181,7 +196,12 @@ export function BillForm({ bill }: { bill?: Bill }) {
       </div>
 
       <div className="card">
-        <h2>Items</h2>
+        <h2 className="step-title">
+          <span className="step-num" aria-hidden="true">
+            2
+          </span>
+          Items
+        </h2>
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Bill items">
           <table className="table doc-lines">
             <caption className="visually-hidden">Bill items</caption>
@@ -211,8 +231,24 @@ export function BillForm({ bill }: { bill?: Bill }) {
                       <input
                         className="input"
                         aria-label={`Description, line ${i + 1}`}
+                        placeholder="What are you buying?"
                         value={l.description}
-                        onChange={(e) => patch(l.key, { description: e.target.value })}
+                        list="catalogue-items-bill"
+                        onChange={(e) => {
+                          const text = e.target.value;
+                          const hit = itemsByName.get(text.trim().toLowerCase());
+                          // with a known cost the price and VAT are filled in (never over a price already typed); without one, only the name is
+                          patch(
+                            l.key,
+                            hit && hit.costPrice && l.unitPrice.trim() === ''
+                              ? {
+                                  description: hit.name,
+                                  unitPrice: formatNaira(hit.costPrice, { symbol: false }),
+                                  vatPercent: bpToPercent(hit.taxRateBp),
+                                }
+                              : { description: text },
+                          );
+                        }}
                         aria-invalid={bad || undefined}
                       />
                       {(bad || apiProblem) && (
@@ -290,10 +326,21 @@ export function BillForm({ bill }: { bill?: Bill }) {
         >
           <Icon name="plus" size="sm" /> Add a line
         </Button>
+        <datalist id="catalogue-items-bill">
+          {(catalogue.data?.items ?? []).map((it) => (
+            <option key={it.id} value={it.name} />
+          ))}
+        </datalist>
       </div>
 
       <div className="cols-3-1">
         <div className="card">
+          <h2 className="step-title">
+            <span className="step-num" aria-hidden="true">
+              3
+            </span>
+            Notes
+          </h2>
           <TextAreaField
             label="Notes"
             value={notes}
@@ -302,6 +349,7 @@ export function BillForm({ bill }: { bill?: Bill }) {
           />
         </div>
         <div className="card totals" aria-live="polite">
+          <h2 className="totals-title">Summary</h2>
           <dl>
             <div>
               <dt>Subtotal</dt>
@@ -325,7 +373,7 @@ export function BillForm({ bill }: { bill?: Bill }) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+      <div className="form-actions">
         <Link
           className="btn btn-ghost"
           href={bill ? `/accounting/bills/${bill.id}` : '/accounting/bills'}

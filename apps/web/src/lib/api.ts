@@ -35,6 +35,8 @@ let accessToken: string | null = null;
 let onSessionLost: (() => void) | null = null;
 let inflight: Promise<string | null> | null = null;
 let lastRefresh: { at: number; token: string | null } | null = null;
+/** True when the last attempt to renew the session failed because the network was down, not because the session ended. */
+let refreshWasOffline = false;
 
 export const setAccessToken = (t: string | null) => {
   accessToken = t;
@@ -75,6 +77,7 @@ export function refreshSession(): Promise<string | null> {
   if (inflight) return inflight;
   if (lastRefresh && Date.now() - lastRefresh.at < 3000) return Promise.resolve(lastRefresh.token);
   inflight = (async () => {
+    refreshWasOffline = false;
     try {
       // 409 "just renewed, retry": another tab renewed the session a moment ago and its new cookie is in the shared jar.
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -100,7 +103,8 @@ export function refreshSession(): Promise<string | null> {
       }
       return null;
     } catch {
-      return null; // offline: keep what we have; the caller sees the failure of its own request
+      refreshWasOffline = true; // offline: the session has not ended, so the caller must not sign the person out
+      return null;
     } finally {
       inflight = null;
     }
@@ -159,6 +163,8 @@ async function execute(path: string, o: RequestOptions): Promise<Response> {
   let res = await send(path, o, accessToken);
   if (res.status === 401 && !o.anonymous && (await isSessionProblem(res))) {
     const fresh = await refreshSession();
+    // The connection dropped while renewing: that is a network problem to report, not the end of the session.
+    if (!fresh && refreshWasOffline) throw new TypeError('offline');
     if (fresh) res = await send(path, o, fresh);
     if (res.status === 401 && (await isSessionProblem(res))) {
       accessToken = null;
@@ -206,3 +212,6 @@ export function __resetForTests() {
   lastRefresh = null;
   onSessionLost = null;
 }
+
+/** True when a request failed because the device could not reach the server at all (no signal, no route), as opposed to the server answering no. */
+export const isNetworkFailure = (e: unknown): boolean => e instanceof TypeError;

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { type Env, ENV } from '../config/env.js';
 import {
+  type Bank,
   GatewayError,
   type InitializeInput,
   type InitializeResult,
@@ -55,6 +56,8 @@ export class PaystackGateway extends PaymentGateway {
         reference: i.reference,
         callback_url: i.callbackUrl,
         metadata: i.metadata,
+        // paid out to the business's own account; the business bears the card fee, and the platform keeps nothing
+        ...(i.subaccount ? { subaccount: i.subaccount, bearer: 'subaccount' } : {}),
       }),
     });
     if (status >= 400 || !body?.status || !body.data?.authorization_url)
@@ -85,6 +88,39 @@ export class PaystackGateway extends PaymentGateway {
       providerId: String(d.id),
       channel: d.channel,
     };
+  }
+
+  async listBanks(): Promise<Bank[]> {
+    const { status, body } = await this.call('/bank?country=nigeria&currency=NGN&perPage=200');
+    if (status >= 400 || !Array.isArray(body?.data))
+      throw new GatewayError(body?.message ?? 'Could not load the banks');
+    return (body.data as Array<{ name: string; code: string; active?: boolean }>)
+      .filter((b) => b.active !== false)
+      .map((b) => ({ name: b.name, code: b.code }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async resolveAccount(bankCode: string, accountNumber: string) {
+    const { status, body } = await this.call(
+      `/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`,
+    );
+    if (status >= 400 || !body?.data?.account_name) return null;
+    return { accountName: String(body.data.account_name) };
+  }
+
+  async createSubaccount(i: { businessName: string; bankCode: string; accountNumber: string }) {
+    const { status, body } = await this.call('/subaccount', {
+      method: 'POST',
+      body: JSON.stringify({
+        business_name: i.businessName,
+        settlement_bank: i.bankCode,
+        account_number: i.accountNumber,
+        percentage_charge: 0,
+      }),
+    });
+    if (status >= 400 || !body?.data?.subaccount_code)
+      throw new GatewayError(body?.message ?? 'Paystack refused the account', false);
+    return { code: String(body.data.subaccount_code) };
   }
 
   verifyWebhookSignature(rawBody: Buffer, signature: string | undefined): boolean {

@@ -1,0 +1,199 @@
+'use client';
+import {
+  Alert,
+  Button,
+  Card,
+  PageHead,
+  SelectField,
+  Skeleton,
+  TextField,
+  useToast,
+} from '@barakah/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, useEffect, useState } from 'react';
+import { LogoCard } from '@/components/logo-card';
+import { OnlinePaymentsCard } from '@/components/online-payments-card';
+import { api } from '@/lib/api';
+import { BUSINESS_CATEGORIES, NG_STATES } from '@/lib/ng-states';
+import { useApi } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+import type { CompanyProfile } from '@/lib/types';
+import { useSubmit } from '@/lib/use-submit';
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** The business's own details, as customers see them on invoices, receipts and statements. */
+export default function CompanyPage() {
+  const { can, reload } = useSession();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useApi<CompanyProfile>('/org/profile', undefined, {
+    enabled: can('org:settings:read'),
+  });
+  const [f, setF] = useState({
+    name: '',
+    category: '',
+    address: '',
+    state: '',
+    phone: '',
+    email: '',
+  });
+  const [loaded, setLoaded] = useState(false);
+  const s = useSubmit();
+  useEffect(() => {
+    if (q.data && !loaded) {
+      setF({
+        name: q.data.name,
+        category: q.data.category ?? '',
+        address: q.data.address ?? '',
+        state: q.data.state ?? '',
+        phone: q.data.phone ?? '',
+        email: q.data.email ?? '',
+      });
+      setLoaded(true);
+    }
+  }, [q.data, loaded]);
+  if (!can('org:settings:read'))
+    return (
+      <Alert tone="warning">
+        You do not have permission to see company details. Ask the owner.
+      </Alert>
+    );
+  const edit = can('org:settings:edit');
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
+    setF((x) => ({ ...x, [k]: e.target.value }));
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void s.run(async () => {
+      await api('/org/profile', {
+        method: 'PATCH',
+        body: {
+          name: f.name.trim(),
+          category: f.category.trim() || null,
+          address: f.address.trim() || null,
+          state: f.state || null,
+          phone: f.phone.trim() || null,
+          email: f.email.trim() || null,
+        },
+      });
+      await qc.invalidateQueries();
+      await reload(); // the top bar shows the business name
+      toast('Company details saved');
+    });
+  };
+
+  return (
+    <>
+      <PageHead
+        title="Company"
+        sub="Your business details, as customers see them on invoices, receipts and statements."
+      />
+      {q.isPending ? (
+        <Skeleton lines={5} />
+      ) : q.isError ? (
+        <Alert tone="danger">{q.error.message}</Alert>
+      ) : (
+        <>
+          <Card title="Business details">
+            {s.message && <Alert tone="danger">{s.message}</Alert>}
+            <form onSubmit={save} noValidate>
+              <div className="form-grid">
+                <TextField
+                  label="Business name"
+                  value={f.name}
+                  onChange={set('name')}
+                  required
+                  disabled={!edit}
+                />
+                <TextField
+                  label="Kind of business"
+                  list="business-kinds"
+                  value={f.category}
+                  onChange={set('category')}
+                  disabled={!edit}
+                  hint="Pick one or type your own."
+                />
+                <TextField
+                  label="Address"
+                  value={f.address}
+                  onChange={set('address')}
+                  disabled={!edit}
+                />
+                <SelectField label="State" value={f.state} onChange={set('state')} disabled={!edit}>
+                  <option value="">Choose a state…</option>
+                  {NG_STATES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </SelectField>
+                <TextField
+                  label="Phone"
+                  type="tel"
+                  value={f.phone}
+                  onChange={set('phone')}
+                  disabled={!edit}
+                  hint="Any format: +234 803… and 0803… are the same number."
+                />
+                <TextField
+                  label="Business e-mail"
+                  type="email"
+                  value={f.email}
+                  onChange={set('email')}
+                  disabled={!edit}
+                />
+              </div>
+              <datalist id="business-kinds">
+                {BUSINESS_CATEGORIES.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              {edit && (
+                <div className="modal-actions">
+                  <Button type="submit" loading={s.pending} disabled={f.name.trim().length < 2}>
+                    Save changes
+                  </Button>
+                </div>
+              )}
+            </form>
+          </Card>
+          <LogoCard hasLogo={q.data.hasLogo} canEdit={edit} />
+          {can('accounting:invoice:read') && <OnlinePaymentsCard canEdit={edit} />}
+          <Card title="Set when the business was created">
+            <dl className="kv">
+              <>
+                <dt>Country</dt>
+                <dd>{q.data.country === 'NG' ? 'Nigeria' : q.data.country}</dd>
+              </>
+              <>
+                <dt>Currency</dt>
+                <dd>{q.data.baseCurrency}</dd>
+              </>
+              <>
+                <dt>Financial year starts</dt>
+                <dd>{MONTHS[q.data.fiscalYearStartMonth - 1]}</dd>
+              </>
+            </dl>
+            <p className="muted small" style={{ margin: 0 }}>
+              These three are fixed once books have started, because every report depends on them.
+            </p>
+          </Card>
+        </>
+      )}
+    </>
+  );
+}

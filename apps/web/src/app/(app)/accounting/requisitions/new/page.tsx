@@ -122,7 +122,7 @@ export default function NewRequisitionPage() {
             maxLength={1000}
             hint="Optional: why it is needed."
           />
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div className="form-actions submit-first">
             <Button type="submit" loading={s.pending}>
               Save requisition
             </Button>

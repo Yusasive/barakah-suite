@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Card,
+  Modal,
   EmptyState,
   Money,
   PageHead,
@@ -12,6 +13,8 @@ import {
   parseNairaToKobo,
   formatNaira,
   useToast,
+  Badge,
+  Stat,
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -39,6 +42,7 @@ export default function BankingPage() {
     { enabled: can('accounting:payment:read') },
   );
   const [adding, setAdding] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [f, setF] = useState({ name: '', bankName: '', accountNumber: '' });
   const [t, setT] = useState({ from: '', to: '', amount: '', date: lagosToday(), reference: '' });
   const [tried, setTried] = useState(false);
@@ -85,6 +89,7 @@ export default function BankingPage() {
       });
       key.current = newIdempotencyKey();
       setT({ from: '', to: '', amount: '', date: lagosToday(), reference: '' });
+      setMoving(false);
       setTried(false);
       await qc.invalidateQueries();
       toast(`Transfer ${r.number} recorded`);
@@ -100,15 +105,20 @@ export default function BankingPage() {
         title="Cash and bank"
         sub="Where your money is, straight from the books."
         actions={
-          can('accounting:account:create') && (
-            <Button onClick={() => setAdding((a) => !a)}>
-              {adding ? 'Close' : 'Add bank account'}
-            </Button>
-          )
+          <>
+            {can('accounting:payment:create') && accounts.length >= 2 && (
+              <Button variant="secondary" onClick={() => setMoving(true)}>
+                Transfer between accounts
+              </Button>
+            )}
+            {can('accounting:account:create') && (
+              <Button onClick={() => setAdding(true)}>Add bank account</Button>
+            )}
+          </>
         }
       />
-      {adding && (
-        <Card title="New bank account">
+      <Modal open={adding} onClose={() => setAdding(false)} title="New bank account" wide>
+        <>
           {addS.message && <Alert tone="danger">{addS.message}</Alert>}
           <form onSubmit={addBank} noValidate>
             <div className="form-grid">
@@ -132,12 +142,17 @@ export default function BankingPage() {
                 hint="Digits only. Only the last four digits are shown afterwards."
               />
             </div>
-            <Button type="submit" loading={addS.pending} disabled={f.name.trim().length < 2}>
-              Add bank account
-            </Button>
+            <div className="modal-actions">
+              <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={addS.pending} disabled={f.name.trim().length < 2}>
+                Add bank account
+              </Button>
+            </div>
           </form>
-        </Card>
-      )}
+        </>
+      </Modal>
       {cash.isPending ? (
         <Skeleton lines={4} />
       ) : cash.isError ? (
@@ -146,8 +161,30 @@ export default function BankingPage() {
         <EmptyState title="No cash or bank accounts">Add a bank account to start.</EmptyState>
       ) : (
         <>
+          <div className="stats">
+            <Stat
+              label="Total in the books"
+              icon="landmark"
+              value={<Money kobo={cash.data.total} />}
+              hint={`${accounts.length} account${accounts.length === 1 ? '' : 's'}`}
+            />
+            <Stat
+              label="Bank"
+              icon="building-2"
+              chip="blue"
+              value={accounts.filter((a) => a.kind === 'bank').length}
+              hint="Bank accounts"
+            />
+            <Stat
+              label="Cash"
+              icon="coins"
+              chip="gold"
+              value={accounts.filter((a) => a.kind !== 'bank').length}
+              hint="Cash accounts"
+            />
+          </div>
           <div
-            className="table-wrap"
+            className="table-wrap stack"
             tabIndex={0}
             role="region"
             aria-label="Cash and bank accounts"
@@ -182,11 +219,21 @@ export default function BankingPage() {
                           a.name
                         )}
                       </td>
-                      <td>{a.kind === 'bank' ? 'Bank' : 'Cash'}</td>
                       <td>
-                        {b
-                          ? `${b.unmatchedStatementLines} statement, ${b.unclearedLedgerLines} books`
-                          : '—'}
+                        <Badge tone={a.kind === 'bank' ? 'info' : 'warning'}>
+                          {a.kind === 'bank' ? 'Bank' : 'Cash'}
+                        </Badge>
+                      </td>
+                      <td>
+                        {b ? (
+                          b.unmatchedStatementLines + b.unclearedLedgerLines === 0 ? (
+                            <Badge tone="success">All matched</Badge>
+                          ) : (
+                            `${b.unmatchedStatementLines} statement, ${b.unclearedLedgerLines} books`
+                          )
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="num-col">
                         <Money kobo={a.balance} />
@@ -223,7 +270,12 @@ export default function BankingPage() {
         </>
       )}
       {can('accounting:payment:create') && accounts.length >= 2 && (
-        <Card title="Move money between accounts">
+        <Modal
+          open={moving}
+          onClose={() => setMoving(false)}
+          title="Move money between accounts"
+          wide
+        >
           {trS.message && <Alert tone="danger">{trS.message}</Alert>}
           <form onSubmit={transfer} noValidate>
             <div className="form-grid">
@@ -286,11 +338,16 @@ export default function BankingPage() {
                 onChange={(e) => setT({ ...t, reference: e.target.value })}
               />
             </div>
-            <Button type="submit" loading={trS.pending}>
-              Move money
-            </Button>
+            <div className="modal-actions">
+              <Button type="button" variant="ghost" onClick={() => setMoving(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={trS.pending}>
+                Move money
+              </Button>
+            </div>
           </form>
-        </Card>
+        </Modal>
       )}
       {transfers.data && transfers.data.transfers.length > 0 && (
         <Card title="Recent transfers">

@@ -1,7 +1,6 @@
 /* Barakah Suite design tokens, v0.1 (Milestone 2).
    Source: Visual Guidelines v1.2. Contrast ratios checked by design/tools/contrast.py.
    Layout uses logical properties (inline/block) so right-to-left Arabic can be added later. */
-
 @font-face {
   font-family: 'Poppins';
   font-weight: 300;
@@ -32,28 +31,28 @@
   src: url('fonts/Poppins-Bold.ttf') format('truetype');
   font-display: swap;
 }
-
 :root {
   /* Brand */
   --green-900: #17402b;
   --green-800: #185637;
-  --green-700: #1f6b45; /* Barakah Green (primary) */
+  --green-700: #1f6b45;
+  /* Barakah Green (primary) */
   --green-500: #4a8a68;
   --green-300: #9fc2ad;
   --green-100: #e3f3ea;
   --green-50: #f4f7f5;
-  --yellow-500: #d5b523; /* Barakah Yellow: fill and accent only, never text on white */
+  --yellow-500: #d5b523;
+  /* Barakah Yellow: fill and accent only, never text on white */
   --yellow-100: #fbf3cf;
   --gradient-brand: linear-gradient(160deg, #5dcb3f 0%, #1f6b45 100%);
-
   /* Neutrals */
   --ink: #14241b;
   --muted: #52645a;
   --border: #dbe4de;
-  --border-strong: #7c8f84; /* 3:1 on white for input outlines */
+  --border-strong: #7c8f84;
+  /* 3:1 on white for input outlines */
   --surface: #f4f7f5;
   --white: #ffffff;
-
   /* Semantic */
   --success-text: #17603a;
   --success-bg: #e3f3ea;
@@ -64,7 +63,6 @@
   --danger-bg: #fce8e6;
   --info-text: #1f5c8f;
   --info-bg: #e4eff8;
-
   /* Roles */
   --bg: var(--surface);
   --card: var(--white);
@@ -77,17 +75,22 @@
   --focus: var(--green-700);
   --sidebar-bg: var(--green-900);
   --sidebar-text: #e6efea;
-
   /* Type (Poppins). Scale 1.200, base 15px for dense finance screens, 16px on inputs for mobile. */
   --font: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --text-xs: 0.75rem; /* 12 */
-  --text-sm: 0.8125rem; /* 13 */
-  --text-md: 0.9375rem; /* 15 */
-  --text-lg: 1.125rem; /* 18 */
-  --text-xl: 1.375rem; /* 22 */
-  --text-2xl: 1.75rem; /* 28 */
-  --text-3xl: 2.25rem; /* 36 */
-
+  --text-xs: 0.75rem;
+  /* 12 */
+  --text-sm: 0.8125rem;
+  /* 13 */
+  --text-md: 0.9375rem;
+  /* 15 */
+  --text-lg: 1.125rem;
+  /* 18 */
+  --text-xl: 1.375rem;
+  /* 22 */
+  --text-2xl: 1.75rem;
+  /* 28 */
+  --text-3xl: 2.25rem;
+  /* 36 */
   /* Spacing (4px grid), radius, shadow, motion */
   --s-1: 4px;
   --s-2: 8px;
@@ -110,14 +113,12 @@
   --dur-fast: 120ms;
   --dur: 200ms;
 }
-
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
     --dur: 0ms;
   }
 }
-
 *,
 *::before,
 *::after {
@@ -158,7 +159,6 @@ p {
   outline-offset: 2px;
   border-radius: var(--r-sm);
 }
-
 /* Money and numbers: tabular figures, right aligned in tables. Amounts always show the currency symbol. */
 .money,
 .num {
@@ -168,8 +168,4 @@ p {
 }
 .money.neg {
   color: var(--danger-text);
-}
-.hijri {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
 }

@@ -2,36 +2,53 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { SectionSelect } from '@/components/list-kit';
 import { useSession } from '@/lib/session';
 
-const TABS = [
-  { href: '/accounting/invoices', label: 'Invoices', permission: 'accounting:invoice:read' },
-  { href: '/accounting/receipts', label: 'Receipts', permission: 'accounting:payment:read' },
-  { href: '/accounting/customers', label: 'Customers', permission: 'accounting:contact:read' },
+const GROUPS = [
   {
-    href: '/accounting/quick-sale',
-    label: 'Quick sale',
-    permission: 'accounting:quick_sale:create',
+    label: 'Sales',
+    tabs: [
+      { href: '/accounting/invoices', label: 'Invoices', permission: 'accounting:invoice:read' },
+      { href: '/accounting/receipts', label: 'Receipts', permission: 'accounting:payment:read' },
+      { href: '/accounting/customers', label: 'Customers', permission: 'accounting:contact:read' },
+      { href: '/accounting/items', label: 'Items', permission: 'accounting:item:read' },
+      {
+        href: '/accounting/quick-sale',
+        label: 'Quick sale',
+        permission: 'accounting:quick_sale:create',
+      },
+      { href: '/accounting/waybills', label: 'Waybills', permission: 'accounting:waybill:read' },
+    ],
   },
-  { href: '/accounting/bills', label: 'Bills', permission: 'accounting:bill:read' },
-  { href: '/accounting/suppliers', label: 'Suppliers', permission: 'accounting:contact:read' },
   {
-    href: '/accounting/supplier-payments',
-    label: 'Payments out',
-    permission: 'accounting:payment:read',
+    label: 'Purchases',
+    tabs: [
+      { href: '/accounting/bills', label: 'Bills', permission: 'accounting:bill:read' },
+      { href: '/accounting/suppliers', label: 'Suppliers', permission: 'accounting:contact:read' },
+      {
+        href: '/accounting/supplier-payments',
+        label: 'Payments out',
+        permission: 'accounting:payment:read',
+      },
+      {
+        href: '/accounting/requisitions',
+        label: 'Requisitions',
+        permission: 'accounting:requisition:read',
+      },
+    ],
   },
   {
-    href: '/accounting/requisitions',
-    label: 'Requisitions',
-    permission: 'accounting:requisition:read',
+    label: 'Money and reports',
+    tabs: [
+      {
+        href: '/accounting/banking',
+        label: 'Banking',
+        permission: 'accounting:bank_reconciliation:read',
+      },
+      { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
+    ],
   },
-  { href: '/accounting/waybills', label: 'Waybills', permission: 'accounting:waybill:read' },
-  {
-    href: '/accounting/banking',
-    label: 'Banking',
-    permission: 'accounting:bank_reconciliation:read',
-  },
-  { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
 ];
 
 export default function AccountingLayout({ children }: { children: ReactNode }) {
@@ -40,17 +57,42 @@ export default function AccountingLayout({ children }: { children: ReactNode }) 
   if (!hasModule('accounting')) return null;
   return (
     <>
-      <nav className="tabs" aria-label="Accounting sections">
-        {TABS.filter((t) => can(t.permission)).map((t) => (
-          <Link
-            key={t.href}
-            className="tab"
-            href={t.href}
-            aria-current={path === t.href || path.startsWith(`${t.href}/`) ? 'page' : undefined}
-          >
-            {t.label}
-          </Link>
-        ))}
+      <nav className="subnav" aria-label="Accounting sections">
+        <SectionSelect
+          label="Accounting section"
+          current={
+            GROUPS.flatMap((g) => g.tabs).find(
+              (t) => path === t.href || path.startsWith(`${t.href}/`),
+            )?.href ?? ''
+          }
+          groups={GROUPS.map((g) => ({
+            label: g.label,
+            items: g.tabs.filter((t) => can(t.permission)),
+          })).filter((g) => g.items.length > 0)}
+        />
+        {GROUPS.map((g) => {
+          const shown = g.tabs.filter((t) => can(t.permission));
+          if (shown.length === 0) return null;
+          return (
+            <div key={g.label} className="subnav-group">
+              <span className="subnav-label">{g.label}</span>
+              <div className="subnav-items">
+                {shown.map((t) => (
+                  <Link
+                    key={t.href}
+                    className="subnav-item"
+                    href={t.href}
+                    aria-current={
+                      path === t.href || path.startsWith(`${t.href}/`) ? 'page' : undefined
+                    }
+                  >
+                    {t.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </nav>
       {children}
     </>

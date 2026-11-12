@@ -10,6 +10,7 @@ import {
   TrialBalance,
   VatSummary,
 } from '@/components/report-views';
+import { SectionSelect } from '@/components/list-kit';
 import { apiFile, saveFile } from '@/lib/api';
 import { lagosToday } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -87,22 +88,34 @@ function Reports() {
         title="Reports"
         sub="Every figure comes straight from the books. Export any report to Excel or PDF."
       />
-      <nav className="tabs" aria-label="Reports">
-        {REPORTS.map((r) => (
-          <Link
-            key={r.key}
-            className="tab"
-            href={`/accounting/reports?r=${r.key}`}
-            aria-current={r.key === rep.key ? 'page' : undefined}
-          >
-            {r.label}
-          </Link>
-        ))}
+      <nav className="subnav report-nav" aria-label="Reports">
+        <SectionSelect
+          label="Report"
+          current={`/accounting/reports?r=${rep.key}`}
+          groups={[
+            {
+              items: REPORTS.map((r) => ({
+                href: `/accounting/reports?r=${r.key}`,
+                label: r.label,
+              })),
+            },
+          ]}
+        />
+        <div className="subnav-items">
+          {REPORTS.map((r) => (
+            <Link
+              key={r.key}
+              className="subnav-item"
+              href={`/accounting/reports?r=${r.key}`}
+              aria-current={r.key === rep.key ? 'page' : undefined}
+            >
+              {r.label}
+            </Link>
+          ))}
+        </div>
       </nav>
       <Card>
-        <p className="muted small" style={{ marginTop: 0 }}>
-          {rep.blurb}
-        </p>
+        <p className="report-blurb">{rep.blurb}</p>
         <div className="toolbar">
           {rep.kind === 'range' ? (
             <>
@@ -131,7 +144,7 @@ function Reports() {
             />
           )}
           {can('reports:report:export') && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+            <div className="toolbar-end">
               <Button variant="secondary" loading={exp.pending} onClick={() => download('xlsx')}>
                 Export Excel
               </Button>

@@ -1,0 +1,180 @@
+/* Roles
+   The roles list and the role editor.
+   Order matters: files load in number order (see index.css) and later rules win. */
+
+/* Role editor */
+.perm-bulk {
+  display: flex;
+  gap: var(--s-2);
+}
+.perm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+}
+.check.perm {
+  min-block-size: 36px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+  text-transform: capitalize;
+  font-size: var(--text-sm);
+}
+.check.perm.on {
+  background: var(--green-100);
+  box-shadow: inset 0 0 0 1px var(--green-300);
+  color: var(--green-800);
+  font-weight: 500;
+}
+.role-actions {
+  align-items: center;
+}
+.role-actions-left {
+  margin-inline-end: auto;
+}
+.role-actions .role-actions-left .btn {
+  color: var(--danger-text);
+}
+@media (max-width: 720px) {
+  .role-actions {
+    flex-wrap: wrap;
+  }
+  .role-actions-left {
+    inline-size: 100%;
+    margin-inline-end: 0;
+  }
+  .role-actions > .btn:last-child {
+    flex: 1;
+  }
+  .stack .perm-actions {
+    justify-content: flex-start;
+  }
+}
+/* Compact tables: for lists with many columns and an action at the end */
+.table.compact th,
+.table.compact td {
+  padding-inline: var(--s-3);
+}
+.table.compact th:first-child,
+.table.compact td:first-child {
+  padding-inline-start: var(--s-4);
+}
+.table.compact td:last-child {
+  white-space: nowrap;
+}
+/* Role names: the badge beside the name, the description underneath */
+.role-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+.role-name .muted {
+  flex-basis: 100%;
+}
+/* Role editor: each area folds away */
+.perm-card {
+  padding: 0;
+}
+.perm-details > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: var(--s-4) var(--s-5);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.perm-details > summary::-webkit-details-marker {
+  display: none;
+}
+.perm-chevron {
+  transition: transform var(--dur) var(--ease);
+  color: var(--text-muted);
+}
+.perm-details[open] > summary .perm-chevron {
+  transform: rotate(90deg);
+}
+.perm-body {
+  display: grid;
+  gap: var(--s-3);
+  padding: 0 var(--s-5) var(--s-5);
+}
+.perm-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+.perm-tools:empty {
+  display: none;
+}
+
+.modules-note {
+  margin: 0;
+  padding-inline: var(--s-2);
+}
+
+/* Audit log */
+.audit-detail > td {
+  background: var(--green-50);
+}
+.audit-changes {
+  list-style: none;
+  margin: 0 0 var(--s-2);
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+  font-size: var(--text-sm);
+}
+.audit-changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.audit-changes li > strong {
+  min-inline-size: 140px;
+}
+
+/* The logo card in company settings */
+.logo-row {
+  display: flex;
+  gap: var(--s-5);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.logo-preview {
+  inline-size: 180px;
+  block-size: 96px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  background: #fff;
+  padding: var(--s-2);
+}
+.logo-preview img {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+}
+.logo-preview .muted {
+  color: #52645a;
+}
+.logo-actions {
+  flex: 1 1 260px;
+  display: grid;
+  gap: var(--s-3);
+}
+
+.payout-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}

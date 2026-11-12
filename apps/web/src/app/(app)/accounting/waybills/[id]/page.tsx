@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Card,
+  Modal,
   PageHead,
   Skeleton,
   StatusBadge,
@@ -13,6 +14,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
+import { StepTrail } from '@/components/list-kit';
+import { DeleteDraft } from '@/components/confirm';
 import { api, apiFile, saveFile } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { milliText, toMilliExact } from '@/lib/quantity';
@@ -108,8 +111,13 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
         </Alert>
       )}
 
-      {panel === 'deliver' && (
-        <Card title="Confirm delivery">
+      <Modal
+        open={panel === 'deliver'}
+        onClose={() => setPanel('none')}
+        title="Confirm delivery"
+        wide
+      >
+        <>
           <p className="muted small">
             Say who received the goods and how much of each item arrived. If less arrived than was
             sent, the rest stays open to send again.
@@ -128,7 +136,12 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
               onChange={(e) => setPhone(e.target.value)}
             />
           </div>
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Quantities received">
+          <div
+            className="table-wrap stack"
+            tabIndex={0}
+            role="region"
+            aria-label="Quantities received"
+          >
             <table className="table">
               <caption className="visually-hidden">Quantities received</caption>
               <thead>
@@ -167,7 +180,10 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
               </tbody>
             </table>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="modal-actions">
+            <Button variant="ghost" onClick={() => setPanel('none')}>
+              Not yet
+            </Button>
             <Button
               loading={act.pending}
               disabled={!canConfirm}
@@ -190,14 +206,11 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
             >
               Confirm delivery
             </Button>
-            <Button variant="ghost" onClick={() => setPanel('none')}>
-              Not yet
-            </Button>
           </div>
-        </Card>
-      )}
-      {panel === 'cancel' && (
-        <Card title="Cancel this waybill">
+        </>
+      </Modal>
+      <Modal open={panel === 'cancel'} onClose={() => setPanel('none')} title="Cancel this waybill">
+        <>
           <p className="muted small">
             The goods count as not sent, so they can go out on another waybill.
           </p>
@@ -207,7 +220,10 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
             onChange={(e) => setReason(e.target.value)}
             required
           />
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="modal-actions">
+            <Button variant="ghost" onClick={() => setPanel('none')}>
+              Keep it
+            </Button>
             <Button
               variant="danger"
               loading={act.pending}
@@ -224,64 +240,73 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
             >
               Cancel waybill
             </Button>
-            <Button variant="ghost" onClick={() => setPanel('none')}>
-              Keep it
-            </Button>
           </div>
+        </>
+      </Modal>
+
+      <section className="approval-summary" aria-label="Summary">
+        <div>
+          <span className="muted small">Customer</span>
+          <strong>{w.contact.name}</strong>
+        </div>
+        {w.invoice && (
+          <div>
+            <span className="muted small">Invoice</span>
+            <Link className="link" href={`/accounting/invoices/${w.invoice.id}`}>
+              {w.invoice.number}
+            </Link>
+          </div>
+        )}
+        {w.dispatchDate && (
+          <div>
+            <span className="muted small">Sent</span>
+            <strong>{showDate(w.dispatchDate)}</strong>
+          </div>
+        )}
+        {w.deliveryAddress && (
+          <div>
+            <span className="muted small">Deliver to</span>
+            <strong>{w.deliveryAddress}</strong>
+          </div>
+        )}
+        {w.vehicle && (
+          <div>
+            <span className="muted small">Vehicle</span>
+            <strong>{w.vehicle}</strong>
+          </div>
+        )}
+        {w.driver && (
+          <div>
+            <span className="muted small">Driver</span>
+            <strong>{w.driver}</strong>
+          </div>
+        )}
+        {w.receiver && (
+          <div>
+            <span className="muted small">Received by</span>
+            <strong>
+              {w.receiver.name}
+              {w.receiver.phone ? `, ${w.receiver.phone}` : ''}
+            </strong>
+          </div>
+        )}
+      </section>
+      {w.status !== 'cancelled' && (
+        <Card>
+          <StepTrail
+            label="Where this waybill stands"
+            steps={['Draft', 'On the way', 'Delivered']}
+            at={w.status === 'draft' ? 0 : w.status === 'delivered' ? 2 : 1}
+          />
         </Card>
       )}
-
-      <Card>
-        <dl className="kv">
-          <>
-            <dt>Customer</dt>
-            <dd>{w.contact.name}</dd>
-          </>
-          {w.invoice && (
-            <>
-              <dt>Invoice</dt>
-              <dd>
-                <Link className="link" href={`/accounting/invoices/${w.invoice.id}`}>
-                  {w.invoice.number}
-                </Link>
-              </dd>
-            </>
-          )}
-          {w.dispatchDate && (
-            <>
-              <dt>Sent</dt>
-              <dd>{showDate(w.dispatchDate)}</dd>
-            </>
-          )}
-          {w.deliveryAddress && (
-            <>
-              <dt>Deliver to</dt>
-              <dd>{w.deliveryAddress}</dd>
-            </>
-          )}
-          {w.vehicle && (
-            <>
-              <dt>Vehicle</dt>
-              <dd>{w.vehicle}</dd>
-            </>
-          )}
-          {w.driver && (
-            <>
-              <dt>Driver</dt>
-              <dd>{w.driver}</dd>
-            </>
-          )}
-          {w.receiver && (
-            <>
-              <dt>Received by</dt>
-              <dd>
-                {w.receiver.name}
-                {w.receiver.phone ? `, ${w.receiver.phone}` : ''}
-              </dd>
-            </>
-          )}
-        </dl>
-        <div className="table-wrap" tabIndex={0} role="region" aria-label="Waybill items">
+      <Card title="Items">
+        <div
+          className="table-wrap stack lines"
+          tabIndex={0}
+          role="region"
+          aria-label="Waybill items"
+        >
           <table className="table">
             <caption className="visually-hidden">Waybill items</caption>
             <thead>
@@ -322,19 +347,15 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
           </Button>
         )}
       {w.status === 'draft' && can('accounting:waybill:delete') && (
-        <Button
-          variant="ghost"
-          onClick={() =>
-            void act.run(async () => {
-              await api(`/accounting/waybills/${w.id}`, { method: 'DELETE' });
-              await qc.invalidateQueries();
-              toast('Draft deleted');
-              router.push('/accounting/waybills');
-            })
-          }
-        >
-          Delete draft
-        </Button>
+        <DeleteDraft
+          noun="waybill"
+          onDelete={async () => {
+            await api(`/accounting/waybills/${w.id}`, { method: 'DELETE' });
+            await qc.invalidateQueries();
+            toast('Draft deleted');
+            router.push('/accounting/waybills');
+          }}
+        />
       )}
     </>
   );

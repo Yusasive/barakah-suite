@@ -13,12 +13,12 @@ function FakePay() {
   const ref = useSearchParams().get('reference') ?? '';
   const router = useRouter();
   const [info, setInfo] = useState<
-    { amount: string; currency: string; status: string } | null | 'none'
+    { amount: string; currency: string; status: string; callbackUrl?: string } | null | 'none'
   >(null);
   const s = useSubmit();
 
   useEffect(() => {
-    api<{ amount: string; currency: string; status: string }>(
+    api<{ amount: string; currency: string; status: string; callbackUrl?: string }>(
       `/dev/fake-gateway/${encodeURIComponent(ref)}`,
       { anonymous: true },
     )
@@ -49,7 +49,16 @@ function FakePay() {
                   body: {},
                   anonymous: true,
                 });
-                router.push('/billing/callback');
+                // an invoice payment returns to the invoice page; a plan payment to billing
+                const back =
+                  info.callbackUrl && !info.callbackUrl.endsWith('/billing/callback')
+                    ? info.callbackUrl
+                    : null;
+                if (back)
+                  window.location.assign(
+                    `${back}${back.includes('?') ? '&' : '?'}reference=${encodeURIComponent(ref)}`,
+                  );
+                else router.push('/billing/callback');
               })
             }
           >

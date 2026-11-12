@@ -5,6 +5,7 @@ import {
   buttonClass,
   Card,
   formatNaira,
+  Modal,
   Money,
   PageHead,
   Skeleton,
@@ -16,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
+import { DeleteDraft } from '@/components/confirm';
 import { api } from '@/lib/api';
 import { bpToPercent, showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -86,6 +88,14 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
                 Record bill
               </Button>
             )}
+            {b.status !== 'draft' && b.status !== 'cancelled' && can('accounting:bill:create') && (
+              <Link
+                className={buttonClass('secondary')}
+                href={`/accounting/supplier-credit-notes/new?billId=${b.id}`}
+              >
+                Supplier credit note
+              </Link>
+            )}
             {owing && can('accounting:payment:create') && (
               <Link className={buttonClass('primary')} href={payHref}>
                 Pay this bill
@@ -100,8 +110,8 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
           This bill was cancelled{b.cancelReason ? `: ${b.cancelReason}` : ''}. It stays on record.
         </Alert>
       )}
-      {cancelling && (
-        <Card title="Cancel this bill">
+      <Modal open={cancelling} onClose={() => setCancelling(false)} title="Cancel this bill">
+        <>
           <p className="muted small">
             The bill is reversed in the books and stays on record. This cannot be done once a
             payment has been applied to it.
@@ -112,7 +122,10 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             onChange={(e) => setReason(e.target.value)}
             required
           />
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="modal-actions">
+            <Button variant="ghost" onClick={() => setCancelling(false)}>
+              Keep it
+            </Button>
             <Button
               variant="danger"
               loading={act.pending}
@@ -129,12 +142,9 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             >
               Cancel bill
             </Button>
-            <Button variant="ghost" onClick={() => setCancelling(false)}>
-              Keep it
-            </Button>
           </div>
-        </Card>
-      )}
+        </>
+      </Modal>
 
       <div className="cols-3-1">
         <Card>
@@ -152,7 +162,12 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
               <dd>{showDate(b.dueDate)}</dd>
             </>
           </dl>
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Bill items">
+          <div
+            className="table-wrap stack lines"
+            tabIndex={0}
+            role="region"
+            aria-label="Bill items"
+          >
             <table className="table">
               <caption className="visually-hidden">Bill items</caption>
               <thead>
@@ -236,7 +251,14 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
                 {b.payments.map((p) => (
                   <li key={`${p.type}-${p.id}-${p.at}`}>
                     <span>
-                      {p.type === 'payment' ? 'Payment' : 'Credit note'} · {showDate(p.at)}
+                      {p.type === 'payment' ? (
+                        'Payment'
+                      ) : (
+                        <Link className="link" href={`/accounting/supplier-credit-notes/${p.id}`}>
+                          Credit note
+                        </Link>
+                      )}{' '}
+                      · {showDate(p.at)}
                     </span>
                     <Money kobo={p.amount} />
                   </li>
@@ -250,19 +272,15 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             </Button>
           )}
           {b.status === 'draft' && can('accounting:bill:delete') && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                void act.run(async () => {
-                  await api(`/accounting/bills/${b.id}`, { method: 'DELETE' });
-                  await qc.invalidateQueries();
-                  toast('Draft deleted');
-                  router.push('/accounting/bills');
-                })
-              }
-            >
-              Delete draft
-            </Button>
+            <DeleteDraft
+              noun="bill"
+              onDelete={async () => {
+                await api(`/accounting/bills/${b.id}`, { method: 'DELETE' });
+                await qc.invalidateQueries();
+                toast('Draft deleted');
+                router.push('/accounting/bills');
+              }}
+            />
           )}
         </div>
       </div>

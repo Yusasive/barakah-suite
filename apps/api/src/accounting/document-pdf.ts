@@ -9,7 +9,8 @@ export interface DocColumn {
   weight: number;
 }
 export interface DocLayout {
-  company: { name: string; lines: string[] };
+  /** The logo, PNG or JPEG, drawn at the top left when the business has one. */
+  company: { name: string; lines: string[]; logo?: Buffer };
   kind: string; // INVOICE, RECEIPT, CREDIT NOTE, WAYBILL
   number: string | null;
   status?: string;
@@ -55,16 +56,25 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
   const L = 40;
   const W = doc.page.width - 80;
 
-  // header
+  // header: the logo (if any) sits to the left, and the name and address move across to make room
+  let textX = L;
+  if (d.company.logo) {
+    try {
+      doc.image(d.company.logo, L, 40, { fit: [64, 48] });
+      textX = L + 76;
+    } catch {
+      /* a logo that cannot be drawn must never stop an invoice being produced */
+    }
+  }
   doc
     .font('b')
     .fontSize(15)
     .fillColor(BRAND)
-    .text(d.company.name, L, 40, { width: W * 0.6, lineBreak: false });
+    .text(d.company.name, textX, 40, { width: W * 0.6 - (textX - L), lineBreak: false });
   doc.font('r').fontSize(8.5).fillColor(MUTED);
   let y = 60;
   for (const l of d.company.lines) {
-    doc.text(l, L, y, { width: W * 0.6, lineBreak: false });
+    doc.text(l, textX, y, { width: W * 0.6 - (textX - L), lineBreak: false });
     y += 11;
   }
   doc

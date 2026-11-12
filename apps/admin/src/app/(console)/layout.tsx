@@ -1,0 +1,143 @@
+'use client';
+import { Button, Icon, LogoMark } from '@barakah/ui';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { StaffMenu } from '@/components/staff-menu';
+import { visibleSections } from '@/lib/nav';
+import { useSession } from '@/lib/session';
+
+/** The console frame: a dark sidebar grouped as designed, a top bar showing where you are and who is signed in, and the idle warning. */
+export default function ConsoleLayout({ children }: { children: ReactNode }) {
+  const { state, logout, idleWarning, stay } = useSession();
+  const path = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  // On a phone, tables become cards (.stack): each cell is given its column's name, and table roles are restated for screen readers.
+  useEffect(() => {
+    const root = document.getElementById('main');
+    if (!root) return;
+    const label = () =>
+      root.querySelectorAll<HTMLTableElement>('.table-wrap.stack table').forEach((t) => {
+        const heads = [...t.querySelectorAll('thead th')].map((h) =>
+          h.querySelector('.visually-hidden') ? '' : (h.textContent?.trim() ?? ''),
+        );
+        t.setAttribute('role', 'table');
+        t.querySelectorAll('thead, tbody').forEach((g) => g.setAttribute('role', 'rowgroup'));
+        t.querySelectorAll('tr').forEach((tr) => tr.setAttribute('role', 'row'));
+        t.querySelectorAll('th').forEach((h) => h.setAttribute('role', 'columnheader'));
+        t.querySelectorAll('tbody tr').forEach((tr) =>
+          [...tr.children].forEach((td, i) => {
+            td.setAttribute('role', 'cell');
+            if (!td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i] ?? '');
+          }),
+        );
+      });
+    label();
+    const mo = new MutationObserver(label);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [state.status, path]);
+  useEffect(() => {
+    if (state.status === 'anonymous') router.replace('/login');
+  }, [state.status, router]);
+
+  if (state.status !== 'ready')
+    return (
+      <div className="main" aria-busy="true">
+        <span className="visually-hidden">Loading</span>
+      </div>
+    );
+  const { staff } = state;
+  const sections = visibleSections();
+  const here = sections.find((s) => path === `/${s.key}`);
+
+  return (
+    <div className={`shell${open ? ' open' : ''}`}>
+      <aside className="sidebar admin" aria-label="Console navigation">
+        <div className="brand">
+          <LogoMark id="admin-side" />
+          <span>
+            Barakah <span style={{ fontWeight: 400, opacity: 0.7 }}>Admin</span>
+          </span>
+        </div>
+        {sections.map((s, i) => (
+          <Fragment key={s.key}>
+            {s.group && s.group !== sections[i - 1]?.group && (
+              <div className="nav-label">{s.group}</div>
+            )}
+            <Link
+              className={`nav-item${s.built ? '' : ' soon'}`}
+              href={`/${s.key}`}
+              aria-current={path === `/${s.key}` ? 'page' : undefined}
+            >
+              <Icon name={s.icon} />
+              <span>{s.short ?? s.label}</span>
+              {!s.built && (
+                <>
+                  <span className="soon-tag" aria-hidden="true">
+                    Soon
+                  </span>
+                  <span className="visually-hidden"> (arrives in Milestone 5)</span>
+                </>
+              )}
+            </Link>
+          </Fragment>
+        ))}
+        <div className="side-card">
+          <b>Staff session</b>
+          <span>Ends after 15 minutes of inactivity.</span>
+        </div>
+      </aside>
+      {open && (
+        <button
+          type="button"
+          className="scrim"
+          aria-label="Close menu"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <div style={{ minInlineSize: 0 }}>
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              className="btn btn-ghost btn-sm menu-btn"
+              aria-label="Open menu"
+              aria-expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            >
+              <Icon name="menu" />
+            </button>
+            <nav className="crumbs-bar" aria-label="You are here">
+              <span className="crumb-root">Console</span>
+              <Icon name="chevron-right" size="sm" />
+              <strong>{here?.label ?? 'Not found'}</strong>
+            </nav>
+          </div>
+          <div className="topbar-right">
+            <span className="env-tag">Staff only</span>
+            <StaffMenu
+              staff={staff}
+              onSignOut={() => void logout().then(() => router.replace('/login'))}
+            />
+          </div>
+        </header>
+        <div className="main" id="main">
+          {idleWarning !== null && (
+            <div className="alert alert-warning" role="alert">
+              <span>
+                You will be signed out in {idleWarning} second{idleWarning === 1 ? '' : 's'} because
+                there has been no activity.
+              </span>
+              <Button small variant="secondary" onClick={stay}>
+                Stay signed in
+              </Button>
+            </div>
+          )}
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}

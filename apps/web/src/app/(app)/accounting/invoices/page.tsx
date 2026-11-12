@@ -12,8 +12,11 @@ import {
   TextField,
 } from '@barakah/ui';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { showDate } from '@/lib/invoice-form';
+import { Pager, PartyCell, SearchBox } from '@/components/list-kit';
+import { useDebounced } from '@/lib/use-debounced';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { InvoiceRow } from '@/lib/types';
@@ -30,21 +33,34 @@ const LABEL: Record<string, string> = {
 };
 
 export default function InvoicesPage() {
+  return (
+    <Suspense fallback={null}>
+      <InvoicesView />
+    </Suspense>
+  );
+}
+
+function InvoicesView() {
   const { can } = useSession();
-  const [status, setStatus] = useState('');
+  // Links such as the dashboard's overdue card arrive with ?status=overdue.
+  const wanted = useSearchParams().get('status') ?? '';
+  const [status, setStatus] = useState(STATUSES.includes(wanted) ? wanted : '');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [search, setSearch] = useState('');
+  const term = useDebounced(search.trim());
   const [offset, setOffset] = useState(0);
   const q = useApi<{ invoices: InvoiceRow[] }>('/accounting/invoices', {
     status,
     from,
     to,
+    search: term,
     limit: PAGE + 1,
     offset,
   });
   const rows = q.data?.invoices.slice(0, PAGE) ?? [];
   const more = (q.data?.invoices.length ?? 0) > PAGE;
-  const filtered = Boolean(status || from || to);
+  const filtered = Boolean(term || status || from || to);
   const reset = (fn: () => void) => () => {
     fn();
     setOffset(0);
@@ -64,6 +80,14 @@ export default function InvoicesPage() {
         }
       />
       <div className="toolbar">
+        <SearchBox
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setOffset(0);
+          }}
+          placeholder="Number or customer"
+        />
         <SelectField
           label="Status"
           value={status}
@@ -92,6 +116,7 @@ export default function InvoicesPage() {
           <Button
             variant="ghost"
             onClick={reset(() => {
+              setSearch('');
               setStatus('');
               setFrom('');
               setTo('');
@@ -117,12 +142,12 @@ export default function InvoicesPage() {
           }
         >
           {filtered
-            ? 'Try different dates or another status.'
+            ? 'Try different words or dates, or another status.'
             : 'Create one to see it here with what is owed.'}
         </EmptyState>
       ) : (
         <>
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Sales invoices">
+          <div className="table-wrap stack" tabIndex={0} role="region" aria-label="Sales invoices">
             <table className="table">
               <caption className="visually-hidden">Sales invoices</caption>
               <thead>
@@ -144,9 +169,13 @@ export default function InvoicesPage() {
                         {i.number ?? 'Draft'}
                       </Link>
                     </td>
-                    <td>{i.contact.name}</td>
+                    <td>
+                      <PartyCell name={i.contact.name} />
+                    </td>
                     <td>{showDate(i.issueDate)}</td>
-                    <td>{showDate(i.dueDate)}</td>
+                    <td className={i.status === 'overdue' ? 'due-late' : undefined}>
+                      {showDate(i.dueDate)}
+                    </td>
                     <td>
                       <StatusBadge status={i.status} />
                     </td>
@@ -161,32 +190,7 @@ export default function InvoicesPage() {
               </tbody>
             </table>
           </div>
-          <div
-            className="muted small"
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <span>
-              Showing {offset + 1} to {offset + rows.length}
-            </span>
-            <span>
-              <Button
-                small
-                variant="ghost"
-                disabled={offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - PAGE))}
-              >
-                Previous
-              </Button>{' '}
-              <Button
-                small
-                variant="ghost"
-                disabled={!more}
-                onClick={() => setOffset(offset + PAGE)}
-              >
-                Next
-              </Button>
-            </span>
-          </div>
+          <Pager offset={offset} shown={rows.length} size={PAGE} more={more} onChange={setOffset} />
         </>
       )}
     </>

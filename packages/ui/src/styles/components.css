@@ -1,5 +1,4 @@
 /* Barakah Suite components v0.2. Depends on tokens.css. */
-
 /* Icons */
 .ico {
   inline-size: 20px;
@@ -20,7 +19,6 @@
   flex: none;
   filter: drop-shadow(0 4px 10px rgba(31, 107, 69, 0.35));
 }
-
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -114,7 +112,6 @@
   transform: none;
   box-shadow: none;
 }
-
 /* Form fields */
 .field {
   display: grid;
@@ -127,11 +124,6 @@
 .field .hint {
   font-size: var(--text-xs);
   color: var(--text-muted);
-}
-.field .error-msg {
-  font-size: var(--text-xs);
-  color: var(--danger-text);
-  font-weight: 500;
 }
 .input,
 .select,
@@ -184,18 +176,6 @@
 .input-group {
   display: flex;
 }
-.input-group .affix {
-  display: grid;
-  place-items: center;
-  padding-inline: var(--s-4);
-  background: var(--surface);
-  border: 1.5px solid var(--border-strong);
-  border-inline-end: 0;
-  border-start-start-radius: var(--r-md);
-  border-end-start-radius: var(--r-md);
-  color: var(--text-muted);
-  font-weight: 500;
-}
 .input-group .input {
   border-start-start-radius: 0;
   border-end-start-radius: 0;
@@ -211,7 +191,6 @@
   block-size: 20px;
   accent-color: var(--primary);
 }
-
 /* Badges */
 .badge {
   display: inline-flex;
@@ -251,7 +230,6 @@
   color: var(--muted);
   box-shadow: inset 0 0 0 1px var(--border);
 }
-
 /* Cards and stats */
 .card {
   background: var(--card);
@@ -318,26 +296,11 @@ a.card {
   margin-block: var(--s-2) var(--s-1);
   line-height: 1.15;
 }
-.stat .delta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--success-text);
-}
-.stat .delta.down {
-  color: var(--danger-text);
-}
-.stat .delta.flat {
-  color: var(--text-muted);
-}
 .stat .spark {
   inline-size: 100%;
   block-size: 40px;
   margin-block-start: var(--s-3);
 }
-
 /* Tables */
 .table-wrap {
   overflow-x: auto;
@@ -389,7 +352,6 @@ table.table {
 .table a.link:hover {
   text-decoration: underline;
 }
-
 /* Tabs */
 .tabs {
   display: flex;
@@ -428,7 +390,6 @@ table.table {
 .tab:hover {
   color: var(--ink);
 }
-
 /* Modal (native dialog) */
 dialog.modal {
   inline-size: min(540px, calc(100vw - 32px));
@@ -448,20 +409,6 @@ dialog.modal::backdrop {
     transform: translateY(8px) scale(0.98);
   }
 }
-.modal-head,
-.modal-foot {
-  padding: var(--s-5) var(--s-6);
-}
-.modal-body {
-  padding-inline: var(--s-6);
-  color: var(--text-muted);
-}
-.modal-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--s-2);
-}
-
 /* Toasts */
 .toasts {
   position: fixed;
@@ -487,7 +434,6 @@ dialog.modal::backdrop {
 .toast strong {
   display: block;
 }
-
 /* Empty state, loaders */
 .empty {
   text-align: center;
@@ -541,7 +487,6 @@ dialog.modal::backdrop {
     background-position: -200% 0;
   }
 }
-
 /* Alerts */
 .alert {
   padding: var(--s-3) var(--s-4);
@@ -572,7 +517,6 @@ dialog.modal::backdrop {
   color: inherit;
   text-decoration: underline;
 }
-
 /* App shell */
 .shell {
   display: grid;
@@ -711,22 +655,18 @@ dialog.modal::backdrop {
     padding-inline: var(--s-4);
   }
 }
-
 /* Entrance motion: first few blocks of every page rise gently. */
 @media (prefers-reduced-motion: no-preference) {
   .main > *,
-  .auth-card > *,
-  .wizard > * {
+  .auth-card > * {
     animation: rise 0.5s var(--ease) both;
   }
   .main > *:nth-child(2),
-  .auth-card > *:nth-child(2),
-  .wizard > *:nth-child(2) {
+  .auth-card > *:nth-child(2) {
     animation-delay: 0.05s;
   }
   .main > *:nth-child(3),
-  .auth-card > *:nth-child(3),
-  .wizard > *:nth-child(3) {
+  .auth-card > *:nth-child(3) {
     animation-delay: 0.1s;
   }
   .main > *:nth-child(4) {
@@ -748,7 +688,6 @@ dialog.modal::backdrop {
     animation: none;
   }
 }
-
 /* Islamic geometric texture: used lightly on hero and auth backgrounds, never behind data. */
 .pattern {
   background-color: var(--green-900);
@@ -769,7 +708,6 @@ dialog.modal::backdrop {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-
 /* Narrow screens: tighter table cells so key columns stay visible; invoice and document numbers never wrap. */
 @media (max-width: 600px) {
   .table th,

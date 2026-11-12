@@ -7,9 +7,14 @@ import {
   Inject,
   Param,
   ParseUUIDPipe,
+  NotFoundException,
   Patch,
   Post,
+  Put,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   acceptInvitationSchema,
   branchSchema,
@@ -21,12 +26,16 @@ import {
   updateMemberSchema,
   updateRoleSchema,
 } from '@barakah/contracts';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { RequirePermission } from '../access/require.decorators.js';
 import { Public } from '../common/public.decorator.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { RateLimit } from '../security/rate-limit.decorator.js';
 import { OrgService } from './org.service.js';
+
+const logoSchema = z
+  .object({ name: z.string().trim().min(1).max(200), dataBase64: z.string().min(1).max(740_000) })
+  .strict();
 
 const uuid = new ParseUUIDPipe();
 
@@ -173,6 +182,31 @@ export class OrgController {
     @Body(new ZodValidationPipe(companyProfileSchema)) b: z.infer<typeof companyProfileSchema>,
   ) {
     await this.org.updateProfile(b);
+  }
+
+  @Put('logo')
+  @HttpCode(204)
+  @RequirePermission('org:settings:edit')
+  async setLogo(@Body(new ZodValidationPipe(logoSchema)) b: z.infer<typeof logoSchema>) {
+    await this.org.setLogo(b);
+  }
+
+  @Delete('logo')
+  @HttpCode(204)
+  @RequirePermission('org:settings:edit')
+  async removeLogo() {
+    await this.org.removeLogo();
+  }
+
+  @Get('logo')
+  @RequirePermission('org:settings:read')
+  async logo(@Res({ passthrough: true }) res: Response) {
+    const l = await this.org.getLogo();
+    if (!l) throw new NotFoundException('No logo');
+    res.setHeader('Content-Type', l.mime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-cache');
+    return new StreamableFile(l.content);
   }
 
   @Get('settings')

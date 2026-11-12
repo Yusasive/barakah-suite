@@ -79,39 +79,37 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
         }
       />
       {act.message && <Alert tone="danger">{act.message}</Alert>}
-      <Card>
-        <dl className="kv">
-          <>
-            <dt>Customer</dt>
-            <dd>{r.contact.name}</dd>
-          </>
-          <>
-            <dt>Date</dt>
-            <dd>{showDate(r.date)}</dd>
-          </>
-          <>
-            <dt>Method</dt>
-            <dd>{METHOD_LABEL[r.method] ?? r.method}</dd>
-          </>
-          <>
-            <dt>Amount</dt>
-            <dd>
-              <Money kobo={r.amount} />
-            </dd>
-          </>
-          {r.reference && (
-            <>
-              <dt>Reference</dt>
-              <dd>{r.reference}</dd>
-            </>
-          )}
-          <>
-            <dt>Not yet applied to an invoice</dt>
-            <dd data-testid="unapplied">
-              <Money kobo={r.unallocated} />
-            </dd>
-          </>
-        </dl>
+      <section className="approval-summary" aria-label="Summary">
+        <div>
+          <span className="muted small">Amount received</span>
+          <strong className="approval-big">
+            <Money kobo={r.amount} />
+          </strong>
+        </div>
+        <div>
+          <span className="muted small">Customer</span>
+          <strong>{r.contact.name}</strong>
+        </div>
+        <div>
+          <span className="muted small">Date</span>
+          <strong>{showDate(r.date)}</strong>
+        </div>
+        <div>
+          <span className="muted small">Paid by</span>
+          <strong>{METHOD_LABEL[r.method] ?? r.method}</strong>
+          {r.reference && <span className="muted small">{r.reference}</span>}
+        </div>
+        <div>
+          <span className="muted small">Not yet applied to an invoice</span>
+          <strong data-testid="unapplied">
+            <Money kobo={r.unallocated} />
+          </strong>
+        </div>
+      </section>
+      <Card title="Applied to">
+        {r.allocations.length === 0 && (
+          <p className="muted small">Not applied to any invoice yet.</p>
+        )}
         {r.allocations.length > 0 && (
           <ul className="list">
             {r.allocations.map((a) => (

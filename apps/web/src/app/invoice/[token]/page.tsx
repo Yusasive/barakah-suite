@@ -1,5 +1,7 @@
 import { Alert, formatNaira, Money, StatusBadge } from '@barakah/ui';
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { PayOnline } from '@/components/pay-online';
 import { API_URL } from '@/lib/api';
 import { bpToPercent, showDate } from '@/lib/invoice-form';
 
@@ -7,7 +9,14 @@ export const metadata: Metadata = { title: 'Invoice', robots: { index: false, fo
 export const dynamic = 'force-dynamic';
 
 interface PublicInvoice {
-  company: { name: string; address: string | null; phone: string | null; email: string | null };
+  payOnline: boolean;
+  company: {
+    name: string;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    hasLogo: boolean;
+  };
   number: string;
   status: string;
   billTo: string;
@@ -43,17 +52,27 @@ export default async function PublicInvoicePage({
 }) {
   const { token } = await params;
   let inv: PublicInvoice | null = null;
+  let logo: string | null = null;
   try {
     const res = await fetch(`${API_URL}/public/invoices/${encodeURIComponent(token)}`, {
       cache: 'no-store',
     });
     if (res.ok) inv = (await res.json()) as PublicInvoice;
+    // the logo is small, so it travels inside the page (the page's image policy allows inline images, not the API's address)
+    if (inv?.company.hasLogo) {
+      const l = await fetch(`${API_URL}/public/invoices/${encodeURIComponent(token)}/logo`, {
+        cache: 'no-store',
+      });
+      const type = l.headers.get('content-type') ?? '';
+      if (l.ok && /^image\/(png|jpeg)$/.test(type))
+        logo = `data:${type};base64,${Buffer.from(await l.arrayBuffer()).toString('base64')}`;
+    }
   } catch {
     /* the API is unreachable: same page as an invalid link, with a gentler line below */
   }
   if (!inv)
     return (
-      <main id="main" className="main" style={{ maxInlineSize: 640, marginInline: 'auto' }}>
+      <main id="main" className="main public-invoice">
         <h1>This link is not valid</h1>
         <Alert tone="warning">
           The link may have expired or been withdrawn. Ask the business that sent it for a new one.
@@ -62,40 +81,67 @@ export default async function PublicInvoicePage({
     );
   const pdf = `${API_URL}/public/invoices/${encodeURIComponent(token)}/pdf`;
 
+  const settled = inv.balanceDue === '0';
+  const late = !settled && inv.dueDate < new Date().toISOString().slice(0, 10);
+
   return (
-    <main id="main" className="main" style={{ maxInlineSize: 880, marginInline: 'auto' }}>
-      <div className="page-head">
+    <main id="main" className="main public-invoice">
+      <header className="public-brand">
+        {logo ? (
+          <img className="public-logo" src={logo} alt="" />
+        ) : (
+          <span className="party-badge" aria-hidden="true">
+            {(inv.company.name.trim()[0] ?? '?').toUpperCase()}
+          </span>
+        )}
+        <strong>{inv.company.name}</strong>
+      </header>
+
+      <section className={`public-hero${settled ? ' paid' : late ? ' late' : ''}`}>
         <div>
-          <p className="muted small">{inv.company.name}</p>
           <h1>Invoice {inv.number}</h1>
           <p className="sub">For {inv.billTo}</p>
+          <div className="public-status">
+            <StatusBadge status={inv.status} />
+            <span className="small">
+              {settled
+                ? 'Nothing more to pay. Thank you.'
+                : late
+                  ? `Was due on ${showDate(inv.dueDate)}`
+                  : `Due on ${showDate(inv.dueDate)}`}
+            </span>
+          </div>
         </div>
-        <div className="actions">
-          <StatusBadge status={inv.status} />
+        <div className="public-due">
+          <span className="small">{settled ? 'Amount due' : 'Amount to pay'}</span>
+          <strong data-testid="public-balance">
+            <Money kobo={inv.balanceDue} />
+          </strong>
           <a className="btn btn-primary" href={pdf} target="_blank" rel="noopener noreferrer">
             Download PDF
           </a>
         </div>
-      </div>
+      </section>
+
+      <Suspense>
+        <PayOnline token={token} balance={inv.balanceDue} canPay={inv.payOnline} />
+      </Suspense>
+
       <section className="card">
-        <dl className="kv">
-          <>
-            <dt>Invoice date</dt>
-            <dd>{showDate(inv.issueDate)}</dd>
-          </>
-          <>
-            <dt>Due date</dt>
-            <dd>{showDate(inv.dueDate)}</dd>
-          </>
-          <>
-            <dt>Amount due</dt>
-            <dd>
-              <strong data-testid="public-balance">
-                <Money kobo={inv.balanceDue} />
-              </strong>
-            </dd>
-          </>
-        </dl>
+        <div className="public-dates">
+          <div>
+            <span className="muted small">Billed to</span>
+            <strong>{inv.billTo}</strong>
+          </div>
+          <div>
+            <span className="muted small">Invoice date</span>
+            <strong>{showDate(inv.issueDate)}</strong>
+          </div>
+          <div>
+            <span className="muted small">Due date</span>
+            <strong>{showDate(inv.dueDate)}</strong>
+          </div>
+        </div>
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Invoice items">
           <table className="table">
             <caption className="visually-hidden">Invoice items</caption>
@@ -125,7 +171,7 @@ export default async function PublicInvoicePage({
             </tbody>
           </table>
         </div>
-        <div className="totals">
+        <div className="totals public-totals">
           <dl>
             <div>
               <dt>Subtotal</dt>
@@ -154,14 +200,14 @@ export default async function PublicInvoicePage({
           </dl>
         </div>
       </section>
-      {inv.payment.length > 0 && inv.balanceDue !== '0' && (
-        <section className="card">
+      {inv.payment.length > 0 && !settled && (
+        <section className="card public-pay">
           <h2>How to pay</h2>
-          {inv.payment.map((l) => (
-            <p key={l} style={{ margin: 0 }}>
-              {l}
-            </p>
-          ))}
+          <div className="public-pay-lines">
+            {inv.payment.map((l) => (
+              <p key={l}>{l}</p>
+            ))}
+          </div>
           <p className="muted small">Please quote {inv.number} as the payment reference.</p>
         </section>
       )}
@@ -171,9 +217,9 @@ export default async function PublicInvoicePage({
           <p style={{ whiteSpace: 'pre-wrap' }}>{inv.notes}</p>
         </section>
       )}
-      <p className="muted small">
+      <footer className="muted small public-foot">
         {[inv.company.address, inv.company.phone, inv.company.email].filter(Boolean).join(' · ')}
-      </p>
+      </footer>
     </main>
   );
 }

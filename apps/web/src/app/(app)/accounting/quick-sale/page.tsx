@@ -13,7 +13,8 @@ import {
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
-import { api, apiFile, newIdempotencyKey, saveFile } from '@/lib/api';
+import { api, apiFile, isNetworkFailure, newIdempotencyKey, saveFile } from '@/lib/api';
+import { useOffline } from '@/lib/offline';
 import { blankLine, type FormLine, previewTotals } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -40,7 +41,11 @@ export default function QuickSalePage() {
   const [contactId, setContactId] = useState('');
   const [tendered, setTendered] = useState('');
   const [reference, setReference] = useState('');
+  const offline = useOffline();
   const [done, setDone] = useState<QuickSaleResult | null>(null);
+  const [savedHere, setSavedHere] = useState<{ total: bigint; method: string; ok: boolean } | null>(
+    null,
+  );
   const [tried, setTried] = useState(false);
   const key = useRef(newIdempotencyKey()); // one key per sale: a double tap records one sale
   const s = useSubmit();
@@ -75,26 +80,44 @@ export default function QuickSalePage() {
     setTried(true);
     if (!allValid || totals.total <= 0n || short || (tendered.trim() && tenderKobo === null))
       return;
-    void s.run(async () => {
-      const r = await api<QuickSaleResult>('/accounting/quick-sales', {
-        method: 'POST',
-        idempotencyKey: key.current,
-        body: {
-          lines: checks.map((c) => c.payload!),
-          method,
-          ...(contactId ? { contactId } : {}),
-          ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
-          ...(tenderKobo !== null ? { amountTendered: tenderKobo.toString() } : {}),
-          ...(reference.trim() ? { reference: reference.trim() } : {}),
-        },
+    const body = {
+      lines: checks.map((c) => c.payload!),
+      method,
+      ...(contactId ? { contactId } : {}),
+      ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
+      ...(tenderKobo !== null ? { amountTendered: tenderKobo.toString() } : {}),
+      ...(reference.trim() ? { reference: reference.trim() } : {}),
+    };
+    // No connection, or it dropped while sending: keep the sale on this device. It is sent later with the same key, so it can never be recorded twice.
+    const keepHere = async () => {
+      const ok = await offline.save({
+        key: key.current,
+        body,
+        total: totals.total.toString(),
+        method,
       });
-      setDone(r);
-      await qc.invalidateQueries();
-      toast(`Sale ${r.invoice.number} recorded`);
+      setSavedHere({ total: totals.total, method, ok });
+    };
+    if (!offline.online) return void keepHere();
+    void s.run(async () => {
+      try {
+        const r = await api<QuickSaleResult>('/accounting/quick-sales', {
+          method: 'POST',
+          idempotencyKey: key.current,
+          body,
+        });
+        setDone(r);
+        await qc.invalidateQueries();
+        toast(`Sale ${r.invoice.number} recorded`);
+      } catch (e) {
+        if (isNetworkFailure(e)) return keepHere();
+        throw e;
+      }
     });
   };
   const again = () => {
     setDone(null);
+    setSavedHere(null);
     setLines([{ ...blankLine(), unitPrice: '' }]);
     setTendered('');
     setReference('');
@@ -102,11 +125,40 @@ export default function QuickSalePage() {
     key.current = newIdempotencyKey();
   };
 
+  if (savedHere)
+    return (
+      <>
+        <PageHead title={savedHere.ok ? 'Sale saved on this device' : 'Sale could not be saved'} />
+        <Card className="sale-done">
+          {savedHere.ok ? (
+            <Alert tone="success">
+              There is no connection, so this sale of{' '}
+              <strong>{formatNaira(savedHere.total)}</strong> (
+              {METHOD_LABEL[savedHere.method] ?? savedHere.method}) is saved on this device. It will
+              be sent automatically when you are back online, and then it gets its receipt number.
+              Do not make it again.
+            </Alert>
+          ) : (
+            <Alert tone="danger">
+              There is no connection and this device could not keep the sale (private browsing
+              blocks it). Write it down and record it when you are online.
+            </Alert>
+          )}
+          <div className="actions" style={{ display: 'flex', gap: 12 }}>
+            <Button onClick={again}>New sale</Button>
+          </div>
+        </Card>
+      </>
+    );
+
   if (done)
     return (
       <>
         <PageHead title="Sale recorded" />
-        <Card>
+        <Card className="sale-done">
+          <span className="sale-done-icon" aria-hidden="true">
+            <Icon name="circle-check" />
+          </span>
           <Alert tone="success">
             Receipt <strong>{done.receipt.number}</strong> · invoice {done.invoice.number} ·{' '}
             {METHOD_LABEL[done.receipt.method] ?? done.receipt.method}
@@ -155,6 +207,38 @@ export default function QuickSalePage() {
     <>
       <PageHead title="Quick sale" sub="Add what was sold, take payment, give a receipt." />
       {s.message && <Alert tone="danger">{s.message}</Alert>}
+      {offline.waiting.length > 0 && (
+        <Card title="Saved on this device">
+          <ul className="list" aria-label="Sales saved on this device">
+            {offline.waiting.map((w) => (
+              <li key={w.key} className="saved-sale">
+                <span>
+                  <strong>{formatNaira(w.total)}</strong> · {METHOD_LABEL[w.method] ?? w.method} ·{' '}
+                  {new Date(w.createdAt).toLocaleTimeString('en-NG', {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
+                  {w.refused ? (
+                    <>
+                      <br />
+                      <span className="small" style={{ color: 'var(--danger-text)' }}>
+                        Not accepted: {w.refused}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="muted small"> · waiting to be sent</span>
+                  )}
+                </span>
+                {w.refused && (
+                  <Button small variant="ghost" onClick={() => void offline.discard(w.key)}>
+                    Discard
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <div className="cols-3-1">
         <Card title="Items">
           <div className="table-wrap" tabIndex={0} role="region" aria-label="Items sold">
@@ -180,6 +264,7 @@ export default function QuickSalePage() {
                         <input
                           className="input"
                           aria-label={`Item, line ${i + 1}`}
+                          placeholder="What was sold?"
                           value={l.description}
                           onChange={(e) => patch(l.key, { description: e.target.value })}
                           aria-invalid={(tried && !c.ok) || undefined}
@@ -247,14 +332,12 @@ export default function QuickSalePage() {
 
         <div>
           <Card title="Payment">
-            <dl className="totals">
-              <div className="grand">
-                <dt>To pay</dt>
-                <dd className="money" data-testid="to-pay">
-                  {formatNaira(totals.total)}
-                </dd>
-              </div>
-            </dl>
+            <div className="pay-total">
+              <span>To pay</span>
+              <strong className="money" data-testid="to-pay">
+                {formatNaira(totals.total)}
+              </strong>
+            </div>
             <SelectField label="Paid by" value={method} onChange={(e) => setMethod(e.target.value)}>
               {METHODS.map(([v, l]) => (
                 <option key={v} value={v}>
@@ -324,15 +407,19 @@ export default function QuickSalePage() {
                 hint="Optional: card slip or transfer reference."
               />
             )}
-            <Button loading={s.pending} onClick={submit} disabled={totals.total <= 0n}>
-              Take payment {totals.total > 0n ? formatNaira(totals.total) : ''}
-            </Button>
+            <div className="pay-action">
+              <Button loading={s.pending} onClick={submit} disabled={totals.total <= 0n}>
+                Take payment {totals.total > 0n ? formatNaira(totals.total) : ''}
+              </Button>
+            </div>
           </Card>
           {summary.data && (
             <Card title="Today’s takings">
-              <p style={{ margin: 0 }}>
-                <strong data-testid="day-total">{formatNaira(summary.data.total)}</strong> from{' '}
-                {summary.data.sales} sale{summary.data.sales === 1 ? '' : 's'}
+              <p className="takings">
+                <strong data-testid="day-total">{formatNaira(summary.data.total)}</strong>
+                <span className="muted small">
+                  from {summary.data.sales} sale{summary.data.sales === 1 ? '' : 's'}
+                </span>
               </p>
               <ul className="list">
                 {summary.data.byMethod.map((m) => (

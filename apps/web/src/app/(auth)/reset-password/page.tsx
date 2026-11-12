@@ -3,9 +3,11 @@ import { Alert, Button, TextField } from '@barakah/ui';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
+import { PasswordRules } from '@/components/password-rules';
 import { AuthLayout } from '@/components/auth-layout';
 import { api, ApiError } from '@/lib/api';
 import { passwordProblems } from '@/lib/messages';
+import { useHydrated } from '@/lib/use-hydrated';
 import { useSubmit } from '@/lib/use-submit';
 
 function Reset() {
@@ -13,6 +15,7 @@ function Reset() {
   const [password, setPassword] = useState('');
   const [done, setDone] = useState(false);
   const s = useSubmit();
+  const hydrated = useHydrated();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void s.run(async () => {
@@ -58,7 +61,7 @@ function Reset() {
               </Link>
             </Alert>
           )}
-          <form onSubmit={submit} noValidate>
+          <form method="post" onSubmit={submit} noValidate>
             <TextField
               label="New password"
               name="password"
@@ -70,7 +73,8 @@ function Reset() {
               hint="At least 10 characters, with a letter and a number."
               error={problems.length ? problems.join(' ') : undefined}
             />
-            <Button type="submit" loading={s.pending}>
+            <PasswordRules value={password} />
+            <Button type="submit" loading={s.pending} disabled={!hydrated}>
               Change password
             </Button>
           </form>
