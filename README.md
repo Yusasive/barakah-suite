@@ -39,44 +39,100 @@ python3 design/tools/gen/build.py auth business_core accounting operations islam
 
 `design/screens/` is generated from `design/tools/gen/`. To change a screen, edit the generator and rebuild.
 
-### 2. The platform foundation (M3 start)
+### 2. The platform (API, web app, public site)
 
-Requirements: Node 24 (`nvm use`), pnpm 9, Docker.
+Requirements: Node 24 (`nvm use`), pnpm 9 (`corepack enable`), Docker Desktop running.
+
+**First time only**
 
 ```bash
 pnpm install
-cp .env.example .env               # first time only
-pnpm db:up                         # Postgres on :5440, Redis on :6390
-pnpm --filter @barakah/api migrate # apply database migrations
-pnpm test                          # unit, tenant-isolation and real-server smoke tests
-pnpm --filter @barakah/api dev     # run the API on http://localhost:3000 (try /health/ready)
-pnpm --filter @barakah/api worker  # run the background worker (notifications and e-mail queues)
-pnpm --filter @barakah/web dev     # the web app on http://localhost:3001 (needs the API running)
-pnpm --filter @barakah/site dev    # the public site on http://localhost:3002 (pricing needs the API running)
+cp .env.example .env                  # development settings; no real secrets in it
+pnpm db:up                            # Postgres on :5440 and Redis on :6390 (creates the database roles)
+pnpm build                            # the shared packages are used from their built output
+pnpm --filter @barakah/api migrate    # create the tables
+pnpm --filter @barakah/api seed:plans # the plans. Example prices, development only
+pnpm --filter @barakah/api seed:demo  # optional: a demo business with three logins and sample books
 ```
 
-Sign-up e-mails are written to the API's log in development: copy the link from there.
+After pulling new code, run `pnpm install`, `pnpm build` and `pnpm --filter @barakah/api migrate` again.
 
-Browser tests (a real browser against the real API and a throwaway `barakah_e2e` database):
+**Every time** (one terminal each)
 
 ```bash
-pnpm --filter @barakah/web exec playwright install chromium   # first time only
-pnpm --filter @barakah/web e2e
-SHOTS=1 pnpm --filter @barakah/web e2e                        # also saves screenshots to apps/web/e2e/.tmp/shots
+pnpm db:up                            # if Docker was restarted
+pnpm --filter @barakah/api dev        # API         http://localhost:3000   (check /health/ready)
+pnpm --filter @barakah/api worker     # background jobs: notifications and e-mail (needed for notifications to appear)
+pnpm --filter @barakah/web dev        # business app http://localhost:3001
+pnpm --filter @barakah/site dev       # public site  http://localhost:3002   (its pricing page needs the API)
 ```
 
-Other commands:
+**Demo logins** (after `seed:demo`; development only, and it refuses to run on anything but this machine). Everyone's password is `Harmattan-wind-2026`. Sign in at http://localhost:3001/login.
 
-```bash
-pnpm typecheck     # TypeScript, all packages
-pnpm build         # build all packages
-pnpm format        # Prettier
-pnpm db:down       # stop the database and Redis
-```
+| Person     | E-mail                       | Can                                                                  |
+| ---------- | ---------------------------- | -------------------------------------------------------------------- |
+| Owner      | `owner@demo.example.ng`      | Everything in the business, including users and roles                |
+| Accountant | `accountant@demo.example.ng` | Work with the books and approve payments; cannot manage users        |
+| Read-only  | `readonly@demo.example.ng`   | Look at everything allowed to them; cannot create or change anything |
+
+The demo business, Demo Traders Ltd, has customers and suppliers, six invoices (paid, part-paid, overdue, awaiting payment and a draft), a till sale and a supplier bill. Run `seed:demo` again and it changes nothing. To start over, erase the local database (see "Other commands") and repeat the first-time steps.
+
+There is no platform admin login yet: the staff console is planned for M5. The Owner is the administrator of their own business.
+
+**Or make your own:** open http://localhost:3001/signup, create a business, then confirm your e-mail. E-mail is not sent in development: the API prints it in its terminal, so copy the link from there. After logging in you have a 14-day trial of the default plan. Paying for a plan uses a stand-in payment page (`/dev/fake-pay`) that exists only in development.
+
+| What             | Where                                                            |
+| ---------------- | ---------------------------------------------------------------- |
+| Business app     | http://localhost:3001                                            |
+| Public site      | http://localhost:3002                                            |
+| API              | http://localhost:3000                                            |
+| Postgres / Redis | `localhost:5440` / `localhost:6390` (`infra/docker/compose.yml`) |
 
 Ports 5440 and 6390 are used so they do not clash with other local projects. Change them in `infra/docker/compose.yml` and `.env` if needed.
 
-The tests create a separate `barakah_test` database, so they never touch your development data.
+**Tests**
+
+```bash
+pnpm test                             # unit, tenant-isolation and API tests (they use their own barakah_test database)
+pnpm --filter @barakah/web exec playwright install chromium   # first time only
+pnpm --filter @barakah/web e2e        # browser tests: real API, real database (barakah_e2e), real browser, the site too
+SHOTS=1 pnpm --filter @barakah/web e2e   # also saves screenshots to apps/web/e2e/.tmp/shots
+pnpm typecheck                        # TypeScript, all packages
+pnpm format                           # Prettier (CI runs format:check)
+```
+
+The browser tests start their own servers on ports 3100 to 3102, so you can leave your development servers running. They never touch your development data.
+
+**Other commands**
+
+```bash
+pnpm db:down                          # stop Postgres and Redis (data is kept)
+docker compose -f infra/docker/compose.yml down -v   # stop AND erase the local database, then repeat "First time only"
+```
+
+**If something does not start**
+
+| Symptom                                                       | Fix                                                                                                        |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `ECONNREFUSED ... 5440` or `/health/ready` answers 503        | Docker is not running, or `pnpm db:up` was not run. Then run `pnpm --filter @barakah/api migrate`          |
+| `relation "..." does not exist`                               | Migrations are behind: `pnpm --filter @barakah/api migrate`                                                |
+| `Cannot find module '@barakah/contracts'` or a missing export | `pnpm build` (the shared packages must be built)                                                           |
+| Sign-in works but pages show "Something went wrong"           | The API is not running, or is on another port than `NEXT_PUBLIC_API_URL` (default `http://localhost:3000`) |
+| No confirmation e-mail                                        | Read the API terminal; development only logs e-mail                                                        |
+| Notifications never appear                                    | Start the worker                                                                                           |
+
+### 3. The production images and a deployment rehearsal
+
+Needs Docker. This builds the same images that staging will run and proves the deployment order (database roles, migrations, plans, services) on a clean database. It does not need AWS.
+
+```bash
+docker build -f infra/docker/api.Dockerfile  -t barakah-api:local .
+docker build -f infra/docker/web.Dockerfile  -t barakah-web:local  --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000 --build-arg NEXT_PUBLIC_APP_URL=http://localhost:4001 --build-arg NEXT_PUBLIC_SITE_URL=http://localhost:4002 .
+docker build -f infra/docker/site.Dockerfile -t barakah-site:local --build-arg NEXT_PUBLIC_API_URL=http://localhost:4000 --build-arg NEXT_PUBLIC_APP_URL=http://localhost:4001 --build-arg NEXT_PUBLIC_SITE_URL=http://localhost:4002 .
+infra/scripts/rehearse.sh             # ends with REHEARSAL PASSED
+```
+
+Putting it on AWS is a separate job that needs an AWS account and a domain: see [docs/runbooks/first-deployment.md](docs/runbooks/first-deployment.md) and [ADR 0018](docs/adr/0018-staging-on-aws.md). It has not been run yet.
 
 ## Layout
 
