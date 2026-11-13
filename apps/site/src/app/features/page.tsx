@@ -1,7 +1,18 @@
 import { buttonClass, Icon } from '@barakah/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
+import {
+  AccountingArt,
+  BankingArt,
+  ControlArt,
+  CustomersArt,
+  IslamicArt,
+  PeopleArt,
+  StockArt,
+} from '@/components/illustrations';
+import { PageHero } from '@/components/page-hero';
 import { APP_URL } from '@/lib/config';
 
 export const metadata: Metadata = {
@@ -10,88 +21,200 @@ export const metadata: Metadata = {
     'Accounting, stock, staff, payroll, customers and zakah in one system for Nigerian businesses.',
 };
 
-const AREAS = [
+interface Area {
+  id: string;
+  icon: string;
+  label: string;
+  title: string;
+  text: string;
+  points: string[];
+  art: ReactNode;
+}
+
+const AREAS: Area[] = [
   {
     id: 'accounting',
     icon: 'receipt',
-    title: 'Accounting',
-    text: 'Invoices and receipts, bills and supplier payments with approval, credit notes, quick sale at the till, customer statements, and the trial balance, profit and loss, balance sheet and VAT summary with Excel and PDF export.',
+    label: 'Accounting',
+    title: 'Books that keep themselves',
+    text: 'Raise an invoice or record a bill and the ledger updates as you go, so nothing is typed twice and every figure traces back to its transaction.',
+    points: [
+      'Invoices, receipts, bills and supplier payments with approval',
+      'Credit notes and customer statements',
+      'Quick sale at the till',
+      'Trial balance, profit and loss, balance sheet and VAT summary, with Excel and PDF export',
+    ],
+    art: (
+      <img
+        src="/images/feature-accounting.jpg"
+        alt="A ledger book with charts, an invoice, a receipt and a calculator"
+        width={1024}
+        height={1024}
+        loading="lazy"
+      />
+    ),
   },
   {
     id: 'banking',
     icon: 'landmark',
-    title: 'Cash and bank',
-    text: 'Import your bank statement, match it to your books, record charges, and reconcile, so you know the money in the bank is the money in your records.',
+    label: 'Cash and bank',
+    title: 'Know the bank matches the books',
+    text: 'Bring in your bank statement, match it to your records and reconcile, so the money in the bank is the money in your accounts.',
+    points: [
+      'Import your bank statement',
+      'Match lines to invoices, bills and payments',
+      'Record bank charges as you find them',
+      'Reconcile each account to the closing balance',
+    ],
+    art: <BankingArt />,
   },
   {
     id: 'operations',
     icon: 'truck',
-    title: 'Stock and delivery',
-    text: 'Waybills for goods you send, with partial delivery, and a guard against sending more than you sold. Stock records and inventory follow the same approach.',
+    label: 'Stock and delivery',
+    title: 'Send only what you sold',
+    text: 'Waybills for the goods you send, with partial delivery, and a guard against sending more than you sold. Stock records follow the same approach.',
+    points: [
+      'Waybills with partial delivery',
+      'A guard against over-delivering',
+      'Item list with cost and selling prices',
+      'Stock that moves with each sale and purchase',
+    ],
+    art: <StockArt />,
   },
   {
     id: 'people',
     icon: 'users',
-    title: 'Staff and payroll',
-    text: 'Employees, leave, attendance and payroll for your team.',
+    label: 'Staff and payroll',
+    title: 'Look after the team',
+    text: 'Keep employees, leave, attendance and payroll in the same place as the rest of your business.',
+    points: ['Employee records', 'Leave and attendance', 'Payroll for your team'],
+    art: <PeopleArt />,
   },
   {
     id: 'customers',
     icon: 'handshake',
-    title: 'Customers and projects',
-    text: 'Know who owes you what, keep track of leads, and follow projects through to payment.',
+    label: 'Customers and projects',
+    title: 'Know who owes you what',
+    text: 'See every customer balance at a glance, keep track of leads, and follow projects through to payment.',
+    points: ['Customer and supplier records', 'Who owes you, and how late', 'Leads and projects'],
+    art: <CustomersArt />,
   },
   {
     id: 'islamic',
+    label: 'Zakah and ethical finance',
     icon: 'moon',
-    title: 'Zakah and ethical finance',
-    text: 'Zakah assessment from your own records, donations and funds, and readiness to apply to participating finance providers.',
+    title: 'Do the right thing with your money',
+    text: 'Zakah, donations and halal financing sit beside your accounts, so giving and ethical finance are part of the same routine.',
+    points: [
+      'Zakah assessment from your own records',
+      'Donations and funds',
+      'Readiness to apply to participating finance providers',
+    ],
+    art: (
+      <img
+        src="/images/feature-ethical-finance.jpg"
+        alt="A crescent over a handshake, a shield with a tick and stacks of gold coins"
+        width={1024}
+        height={1024}
+        loading="lazy"
+      />
+    ),
   },
   {
     id: 'control',
     icon: 'lock',
-    title: 'Control and trust',
-    text: 'Roles for each person, approvals for payments, an audit log of who did what, and every figure traceable to its transactions.',
+    label: 'Control and trust',
+    title: 'Everyone sees what they should',
+    text: 'Give each person a role, have bigger payments approved by a second person, and keep a record of who did what.',
+    points: [
+      'Roles and permissions for each person',
+      'Approval for payments',
+      'An audit log of every change',
+      'Every figure traceable to its transactions',
+    ],
+    art: <ControlArt />,
   },
 ];
 
 export default function Features() {
   return (
     <>
-      <section className="section">
+      <PageHero
+        kicker="Everything in one place"
+        title={
+          <>
+            What it does, <em>end to end</em>
+          </>
+        }
+        lead="Accounting, cash and bank, stock, staff, customers and zakah, in one system built for how Nigerian businesses work."
+        art={<AccountingArt />}
+      >
+        <div className="cta">
+          <a className={buttonClass('accent')} href={`${APP_URL}/signup`}>
+            Start your free trial
+          </a>
+          <Link className={buttonClass('light')} href="/contact">
+            Ask for a demo
+          </Link>
+        </div>
+      </PageHero>
+
+      <nav className="jump-nav" aria-label="On this page">
         <div className="wrap">
-          <h1 style={{ fontSize: 'var(--text-3xl)', margin: '0 0 var(--s-2)' }}>What it does</h1>
-
-          <div className="grid">
+          <ul>
             {AREAS.map((a) => (
-              <article className="tile" key={a.id} id={a.id}>
-                <Icon name={a.icon} size="lg" className="icon" />
-                <h2 style={{ fontSize: 'var(--text-lg)', margin: 'var(--s-3) 0 var(--s-2)' }}>
-                  {a.title}
-                </h2>
-                <p>{a.text}</p>
-              </article>
+              <li key={a.id}>
+                <a href={`#${a.id}`}>
+                  <Icon name={a.icon} size="sm" />
+                  <span>{a.label}</span>
+                </a>
+              </li>
             ))}
-          </div>
+          </ul>
+        </div>
+      </nav>
 
-          <div className="feature-cta-banner">
-            <div className="feature-cta-body">
-              <span className="feature-cta-badge">
-                <Icon name="sparkles" size="sm" />
-                <span>Ready to modernize your operations?</span>
-              </span>
-              <h2>Start with Barakah Suite today</h2>
-              <p>
-                Get full access to invoices, bank reconciliation, inventory, and halal finance
-                tools. Create your business in under two minutes with 14 days completely free.
-              </p>
+      <section className="section">
+        <div className="wrap feature-rows">
+          {AREAS.map((a, i) => (
+            <div className="feature-row" data-flip={i % 2 === 1} key={a.id} id={a.id}>
+              <div className="feature-art">{a.art}</div>
+              <div className="feature-copy">
+                <span className="feature-label">
+                  <Icon name={a.icon} size="sm" />
+                  <span>{a.label}</span>
+                </span>
+                <h2>{a.title}</h2>
+                <p>{a.text}</p>
+                <ul className="check-list">
+                  {a.points.map((pt) => (
+                    <li key={pt}>
+                      <Icon name="circle-check" size="sm" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-            <div className="feature-cta-actions">
-              <a className={buttonClass('primary')} href={`${APP_URL}/signup`}>
+          ))}
+        </div>
+      </section>
+
+      <section className="section tint">
+        <div className="wrap">
+          <div className="cta-banner">
+            <h2>Start with Barakah Suite today</h2>
+            <p>
+              Get full access to invoices, bank reconciliation, stock and halal finance tools.
+              Create your business in under two minutes, with 14 days completely free.
+            </p>
+            <div className="cta-buttons">
+              <a className={buttonClass('accent')} href={`${APP_URL}/signup`}>
                 Start your free trial
               </a>
-              <Link className={buttonClass('secondary')} href="/contact">
-                Request a demo
+              <Link className={buttonClass('light')} href="/pricing">
+                See pricing
               </Link>
             </div>
           </div>
