@@ -1,5 +1,5 @@
 # Render Blueprint for Barakah Suite: API, business app, admin console, worker, Postgres and Redis.
-# The public marketing site is deployed on Netlify (see docs/runbooks/netlify.md).
+# The public marketing site runs here too (barakah-site). It can instead go on Netlify: docs/runbooks/netlify.md.
 # Read docs/runbooks/render.md first. Values marked `sync: false` are asked for once, in the Render dashboard, when the Blueprint is created;
 # secrets never live in this file. Replace `region` if you prefer another.
 #
@@ -155,6 +155,28 @@ services:
       - key: PORT
         value: '3001'
       # Render exposes these values as Docker build args as well as runtime env vars; Next.js embeds the public URLs at build time.
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+
+  # ---- the public marketing site (home, features, pricing, contact). Netlify also works: docs/runbooks/netlify.md
+  - type: web
+    name: barakah-site
+    runtime: docker
+    dockerfilePath: ./infra/docker/site.Dockerfile
+    dockerContext: .
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3002'
+      # Baked into the build, like the business app's: changing one needs a rebuild (Manual Deploy > Clear build cache & deploy)
       - key: NEXT_PUBLIC_API_URL
         sync: false
       - key: NEXT_PUBLIC_APP_URL

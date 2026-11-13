@@ -13,11 +13,18 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose -f infra/docker/compose.yml up -d",
-    "db:down": "docker compose -f infra/docker/compose.yml down"
+    "db:down": "docker compose -f infra/docker/compose.yml down",
+    "prepare": "husky || true",
+    "check": "pnpm format:check && pnpm typecheck"
   },
   "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
     "prettier": "3.6.2",
     "turbo": "2.5.8",
     "typescript": "5.9.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs,json,css,md,yml,yaml}": "prettier --write"
   }
 }

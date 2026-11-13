@@ -1,0 +1,3 @@
+# The same format and type checks CI runs first. Stops a push that CI would reject (about 30 to 60 seconds).
+# The full tests and browser tests stay in CI: they need Postgres and Redis. Skip once in an emergency with: git push --no-verify
+pnpm check

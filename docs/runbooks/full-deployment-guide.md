@@ -1,6 +1,6 @@
 # Full deployment guide
 
-The one document to follow from "I have a repository" to "customers can sign up". It covers the **recommended production setup** (Render for the API, apps and database; Netlify for the public site), the **free demo variant**, **Google sign-in**, going live checks, releases, and troubleshooting.
+The one document to follow from "I have a repository" to "customers can sign up". It covers the **recommended production setup** (**everything on Render**; Netlify is an optional alternative for the public site), the **free demo variant**, **Google sign-in**, going live checks, releases, and troubleshooting.
 
 > **What this was checked against.** Every command, file name and setting below was read from this repository (`render.yaml`, `render.free.yaml`, `apps/*/netlify.toml`, `infra/docker/*`, `apps/api/src/config/env.ts`). The platform dashboards (Render, Netlify, Google Cloud, Paystack) change their wording from time to time, so treat button names as approximate. **Nothing here has been run on live Render, Netlify or Paystack yet**: expect to correct a step on the first real run, and fix this file when you do. The AWS alternative is in [first-deployment.md](first-deployment.md).
 
@@ -14,7 +14,7 @@ The one document to follow from "I have a repository" to "customers can sign up"
 6. [Make your secrets](#6-make-your-secrets)
 7. [Set up e-mail, payments and Google](#7-set-up-e-mail-payments-and-google)
 8. [Deploy the back end and apps on Render](#8-deploy-the-back-end-and-apps-on-render)
-9. [Deploy the public site on Netlify](#9-deploy-the-public-site-on-netlify)
+9. [The public site](#9-the-public-site)
 10. [Connect the domains](#10-connect-the-domains)
 11. [Go-live checklist](#11-go-live-checklist)
 12. [Releasing, rolling back, backups](#12-releasing-rolling-back-backups)
@@ -32,12 +32,12 @@ The one document to follow from "I have a repository" to "customers can sign up"
 | **Worker** | Same image, different command: sends e-mail and notifications, renews subscriptions | Render (worker) | none (not public) |
 | **Business app** | `apps/web`: where customers work | Render (web service) | `app.example.com` |
 | **Admin console** | `apps/admin`: platform staff only | Render (web service) | `admin.example.com` |
-| **Public site** | `apps/site`: home, features, pricing, contact | Netlify | `example.com` |
+| **Public site** | `apps/site`: home, features, pricing, contact | Render (web service); Netlify also works | `example.com` |
 | **Postgres 16** | The database | Render | private |
 | **Redis (Key Value)** | Rate-limit counters | Render | private |
 
 ```
- browser ──► example.com        (Netlify: public site) ──┐
+ browser ──► example.com        (Render: public site) ──┐
  browser ──► app.example.com    (Render: business app) ──┼──► api.example.com ──► Postgres
  browser ──► admin.example.com  (Render: admin console) ─┘            │               Redis
                                                        worker ────────┘ (e-mail, jobs)
@@ -49,7 +49,7 @@ The API and the worker are built from the **same Docker image** (`infra/docker/a
 
 | Path | Use it for | Blueprint file | Cost | Caveats |
 | --- | --- | --- | --- | --- |
-| **A. Production on Render + Netlify** (recommended) | Real customers | `render.yaml` | Paid instances | Follow sections 3 to 12 |
+| **A. Production, all on Render** (recommended) | Real customers | `render.yaml` | Paid instances | Follow sections 3 to 12 |
 | **B. Free demo on Render** | Trying it out, showing it to someone | `render.free.yaml` | Free | Sleeps when idle; the **free database is deleted after 30 days**; no Shell, no worker, no pre-deploy step. See [section 14](#14-the-free-demo-variant) |
 | **C. AWS (Terraform)** | If you must be on AWS | `infra/terraform` | AWS bill | [first-deployment.md](first-deployment.md). Not yet run |
 
@@ -61,7 +61,7 @@ Start with **B** if you only want to see it live, then redo it as **A** for real
 
 - [ ] GitHub (or GitLab) with this repository pushed
 - [ ] [Render](https://render.com)
-- [ ] [Netlify](https://netlify.com)
+- [ ] [Netlify](https://netlify.com) (only if you would rather host the public site there; it is optional)
 - [ ] A **domain name** you control, with access to its DNS settings
 - [ ] E-mail sending: [Resend](https://resend.com) **or** Amazon SES (section 7)
 - [ ] [Paystack](https://paystack.com) (card and bank payments)
@@ -77,7 +77,7 @@ The sign-in cookie is `SameSite=Strict`. Browsers treat `*.onrender.com` and `*.
 
 | Address | Serves | Set up on |
 | --- | --- | --- |
-| `example.com` (and `www`) | Public site | Netlify |
+| `example.com` (and `www`) | Public site | Render (or Netlify) |
 | `app.example.com` | Business app | Render |
 | `admin.example.com` | Admin console | Render |
 | `api.example.com` | API | Render |
@@ -159,7 +159,7 @@ Three settings turn it on, all on the **API only**: `GOOGLE_CLIENT_ID`, `GOOGLE_
 
 ### 8.1 Create the Blueprint
 
-Render dashboard → **New → Blueprint** → pick the repository (the file is `render.yaml` at the root). Render creates the database, Redis, API, worker, business app and admin console, then asks for each value marked `sync: false`. Enter the **final custom-domain URLs now**: the `NEXT_PUBLIC_*` values are baked into the app images at build time, so changing one later needs a rebuild.
+Render dashboard → **New → Blueprint** → pick the repository (the file is `render.yaml` at the root). Render creates the database, Redis, API, worker, business app, public site and admin console, then asks for each value marked `sync: false`. Enter the **final custom-domain URLs now**: the `NEXT_PUBLIC_*` values are baked into the app images at build time, so changing one later needs a rebuild.
 
 | Value | Service(s) | What to enter |
 | --- | --- | --- |
@@ -173,9 +173,9 @@ Render dashboard → **New → Blueprint** → pick the repository (the file is 
 | `EMAIL_FROM` and the e-mail keys | api, worker | section 7 |
 | `PAYSTACK_SECRET_KEY` | api, worker | your Paystack **test** key to start |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | api | section 7, or leave empty |
-| `NEXT_PUBLIC_API_URL` | app, admin | `https://api.example.com` |
-| `NEXT_PUBLIC_APP_URL` | app | `https://app.example.com` |
-| `NEXT_PUBLIC_SITE_URL` | app | `https://example.com` |
+| `NEXT_PUBLIC_API_URL` | app, admin, site | `https://api.example.com` |
+| `NEXT_PUBLIC_APP_URL` | app, site | `https://app.example.com` |
+| `NEXT_PUBLIC_SITE_URL` | app, site | `https://example.com` |
 
 Values you do **not** type: `REDIS_URL` is wired automatically from the Redis instance; `NODE_ENV`, `TRUST_PROXY_HOPS` (`1`, Render's proxy is one hop) and the payment provider are preset in the file.
 
@@ -212,7 +212,7 @@ It prints `Roles created: ...`. The variable names must be exactly as shown (eac
 
 ### 8.4 Deploy, then seed and create the first staff account
 
-Redeploy the API. Its **pre-deploy command** (`node dist/db/migrate-cli.js`) applies every migration before the new version takes traffic, including `0021_google_sign_in.sql`; if a migration fails, the release is not switched over. Wait until `https://<api service>.onrender.com/health/ready` is green, and confirm the worker, app and admin services also deployed.
+Redeploy the API. Its **pre-deploy command** (`node dist/db/migrate-cli.js`) applies every migration before the new version takes traffic, including `0021_google_sign_in.sql`; if a migration fails, the release is not switched over. Wait until `https://<api service>.onrender.com/health/ready` is green, and confirm the worker, app, site and admin services also deployed.
 
 Then open the API service's **Shell** tab:
 
@@ -224,23 +224,17 @@ node dist/platform/admin/create-staff-cli.js --email you@example.com --name "You
 - The second command prints a **password and an authenticator secret once**. Add the secret to an authenticator app and the password to your password manager. That is your admin console login.
 - ⚠️ **Plan prices.** `seed-cli.js` inserts the **example** plans and prices from `apps/api/src/billing/plans.ts` (the Pricing page shows these exactly). The admin console does **not** yet have a plans screen (its working screens are milestone M5), and re-running the seed never changes plans that already exist. **Edit the prices in `plans.ts` and redeploy _before_ the first seed.** Changing them after real customers subscribe needs a new plan version in the database, so set them properly first.
 
-## 9. Deploy the public site on Netlify
+## 9. The public site
 
-The public site is `apps/site` and deploys separately (the Blueprint does not include it). Full details: [netlify.md](netlify.md).
+**On Render (default).** Nothing more to do: the Blueprint already created the `barakah-site` service from `infra/docker/site.Dockerfile`, and you gave it its three `NEXT_PUBLIC_*` values in section 8. After its first deploy, `https://<site service>.onrender.com/` should show the home page.
+
+The Pricing page asks the API for live plans at request time. If the API is unreachable it shows "Prices are not available right now" instead of a wrong price.
+
+**On Netlify instead (optional).** Use this only if you prefer it for the public site; then delete the `barakah-site` service from the Blueprint (or suspend it). Full details: [netlify.md](netlify.md).
 
 1. Netlify → **Add new site → Import an existing project** → choose the repository.
 2. **Base directory:** `apps/site`. Leave build command and publish directory blank (read from `apps/site/netlify.toml`).
-3. **Environment variables** (set **before** the first build; they are baked into the build):
-
-| Variable | Value |
-| --- | --- |
-| `NEXT_PUBLIC_API_URL` | `https://api.example.com` |
-| `NEXT_PUBLIC_APP_URL` | `https://app.example.com` |
-| `NEXT_PUBLIC_SITE_URL` | `https://example.com` |
-
-4. Deploy. Changing a variable later needs **Deploys → Trigger deploy → Clear cache and deploy site**.
-
-The Pricing page asks the API for live plans at request time (`API_URL` is read on the server, falling back to `NEXT_PUBLIC_API_URL`). If the API is unreachable it shows "Prices are not available right now" instead of a wrong price.
+3. Set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_SITE_URL` (same values as above) **before** the first build; they are baked in. Changing one later needs **Deploys → Trigger deploy → Clear cache and deploy site**.
 
 ## 10. Connect the domains
 
@@ -251,8 +245,9 @@ For each Render web service open **Settings → Custom Domains → Add**, then c
 | `barakah-api` | `api.example.com` |
 | `barakah-app` | `app.example.com` |
 | `barakah-admin` | `admin.example.com` |
+| `barakah-site` | `example.com` and `www.example.com` |
 
-On Netlify: **Domain management → Add a domain** `example.com`, then follow its DNS instructions. For a root (apex) domain use Netlify DNS or an `ALIAS`/`ANAME` record, since a plain `CNAME` is not allowed at the root. Add `www` as well and let it redirect.
+For the root domain (`example.com`) a plain `CNAME` is not allowed, so use the `A`/`ALIAS`/`ANAME` record Render shows (some DNS providers call this "CNAME flattening"). Add `www` as well; Render redirects one to the other. If you chose Netlify for the site, add the domain there instead (**Domain management → Add a domain**).
 
 TLS certificates are issued automatically (allow a few minutes after DNS is correct). Then go back to Google (if used) and confirm the redirect URI is exactly `https://api.example.com/auth/google/callback`.
 
@@ -284,7 +279,7 @@ Work through these in order. Do not announce anything until every line passes.
 
 ## 12. Releasing, rolling back, backups
 
-**Release.** Turn on **Auto-Deploy** for the branch you linked (or deploy by hand). Every push redeploys the API and worker; the pre-deploy command runs migrations first. Netlify redeploys the site on each push. After changing any `NEXT_PUBLIC_*` value, use **Manual Deploy → Clear build cache & deploy** on the app and admin services.
+**Release.** Turn on **Auto-Deploy** for the branch you linked (or deploy by hand). Every push redeploys the API and worker; the pre-deploy command runs migrations first. After changing any `NEXT_PUBLIC_*` value, use **Manual Deploy → Clear build cache & deploy** on the app, site and admin services.
 
 **Migrations must be safe to run before the new code** (expand, then contract): add columns/tables in one release, use them in the next, remove old ones later. Never rename or drop something the running version still reads. See [deploy.md](deploy.md).
 
@@ -306,7 +301,7 @@ Work through these in order. Do not announce anything until every line passes.
 | `relation "..." does not exist` | Migrations did not run. Check the pre-deploy log, and that `DATABASE_MIGRATOR_URL` is set |
 | No e-mail arrives | Worker not running, or `EMAIL_FROM` is not on a verified domain, or SES is still in the sandbox. Read the worker's log |
 | Browser: "blocked by CORS" | `APP_BASE_URL`, `ADMIN_BASE_URL` or `SITE_BASE_URL` on the API does not **exactly** match the page's address (scheme, subdomain, no trailing path) |
-| Pricing says "Prices are not available" | The Netlify site cannot reach the API: check `NEXT_PUBLIC_API_URL`, that the API is up, and that the plans were seeded |
+| Pricing says "Prices are not available" | The site cannot reach the API: check `NEXT_PUBLIC_API_URL`, that the API is up, and that the plans were seeded |
 | App talks to the wrong API / `localhost` | A `NEXT_PUBLIC_*` value was set after the build. Fix it and redeploy with **Clear build cache** |
 | **Google button is missing** | The API does not have both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or was not redeployed. Check `https://api.example.com/auth/providers` returns `{"google":true}` |
 | Google error `redirect_uri_mismatch` | The URI in Google Cloud is not **exactly** `${API_BASE_URL}/auth/google/callback` |
@@ -318,9 +313,9 @@ Work through these in order. Do not announce anything until every line passes.
 
 ## 14. The free demo variant
 
-Use `render.free.yaml` (when creating the Blueprint, set its file path to `render.free.yaml`). It creates the API, business app and admin console with free Postgres and Redis. Differences you must know:
+Use `render.free.yaml` (when creating the Blueprint, set its file path to `render.free.yaml`). It creates the API, business app, public site and admin console with free Postgres and Redis. Differences you must know:
 
-- **Services sleep when idle**; the first request after a pause is slow.
+- **Four web services sleep when idle** (API, app, site, admin); the first request after a pause is slow.
 - **The free database is deleted after 30 days.** Export anything you want to keep.
 - **No Shell**: the API applies migrations itself at start (`node dist/db/migrate-cli.js && node dist/main.js`). Plans and the first staff account therefore cannot be created from a Render shell: run the seed and `create-staff` **from your own computer** against the database's External URL (add your IP in Access Control, set `DATABASE_MIGRATOR_URL` / `DATABASE_PLATFORM_URL`, run `pnpm --filter @barakah/api seed:plans` and `pnpm --filter @barakah/api platform:create-staff ...`, then remove your IP).
 - **No worker**: the API runs the background jobs itself (`JOBS_ENABLED=true`) while it is awake, so e-mail may be delayed until someone wakes it.

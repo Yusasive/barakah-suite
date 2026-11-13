@@ -1,4 +1,4 @@
-# Render Blueprint, FREE plan: the API, the business app and the admin console, with free Postgres and Redis.
+# Render Blueprint, FREE plan: the API, the business app, the public site and the admin console, with free Postgres and Redis.
 # Read docs/runbooks/render-free.md first: the free plan sleeps when idle, has no Shell, no workers and no pre-deploy step, and the free
 # database is deleted after 30 days. Good for trying it out and demos, not for real customers' data.
 # (The paid layout, with a separate worker and pre-deploy migrations, is render.yaml. When creating the Blueprint in Render, set its file path to render.free.yaml.)
@@ -109,6 +109,27 @@ services:
         sync: false # https://app.example.com
       - key: NEXT_PUBLIC_SITE_URL
         sync: false # https://example.com (the public site; used for links back to it)
+
+  # ---- the public marketing site (home, features, pricing, contact)
+  - type: web
+    name: barakah-site
+    runtime: docker
+    dockerfilePath: ./infra/docker/site.Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3002'
+      - key: NEXT_PUBLIC_API_URL
+        sync: false # https://api.example.com
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false # https://app.example.com
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false # https://example.com
 
   # ---- the admin console (platform staff)
   - type: web
