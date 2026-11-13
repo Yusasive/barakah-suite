@@ -26,7 +26,7 @@ There is **no worker service**: the API runs the background jobs (e-mail queue, 
 - [ ] **A domain you own** (a few dollars a year). Custom domains are free on Render. **This is not optional.** The sign-in cookie is `SameSite=Strict`, and every `*.onrender.com` address counts as a different site, so on those addresses **everyone is signed out on every page reload**. You need four names under one domain: `example.com`, `api.example.com`, `app.example.com`, `admin.example.com`.
 - [ ] **GitHub** with this repository pushed.
 - [ ] **Render** account, connected to GitHub.
-- [ ] **Resend** account (free: 100 e-mails a day). Render's free plan blocks SMTP, so the API sends through Resend's web API. Add and verify your domain in Resend (it shows DNS records to add), and create an **API key**.
+- [ ] **ZeptoMail** account (Zoho's transactional e-mail; it has a free trial allowance, so check its current pricing). Render's free plan blocks SMTP, so the API sends through ZeptoMail's web API, not SMTP. In ZeptoMail: create a **Mail Agent**, **add and verify your sending domain** (it shows DNS records to add), and copy the agent's **Send Mail Token** (Mail Agents → your agent → **SMTP/API** tab → **API**). Note the web address you sign in at (`zeptomail.zoho.com`, `.eu`, `.in`, ...): it tells you your data centre (Step 2). Prefer Resend? It also works: use `EMAIL_TRANSPORT=resend` and `RESEND_API_KEY` instead.
 - [ ] **Paystack** test keys (free). Production refuses the fake payment provider, so use the **test secret key**.
 - [ ] *(Optional)* a **Google Cloud** project, for "Continue with Google" (free). Skip it and the button stays hidden.
 - [ ] On your computer: **Node 24** (`nvm use`), **pnpm 9** (`corepack enable`), and `openssl`. Run `pnpm install` once in the repository (the one-off database commands below run from your computer).
@@ -62,8 +62,9 @@ Render creates the six resources and asks for each value marked `sync: false`. F
 | `SITE_BASE_URL` | api | `https://example.com` |
 | `API_BASE_URL` | api | `https://api.example.com` |
 | `JWT_SECRET`, `PLATFORM_JWT_SECRET`, `TOTP_ENC_KEY` | api | from Step 1 |
-| `EMAIL_FROM` | api | `Barakah Suite <no-reply@example.com>` (on your verified Resend domain) |
-| `RESEND_API_KEY` | api | your Resend key |
+| `EMAIL_FROM` | api | `Barakah Suite <no-reply@example.com>` (on your verified ZeptoMail domain) |
+| `ZEPTOMAIL_API_KEY` | api | the Mail Agent's Send Mail Token (paste it with or without its `Zoho-enczapikey ` prefix) |
+| `ZEPTOMAIL_API_URL` | api | leave **empty** for the default US/global data centre. Otherwise your region's address: EU `https://api.zeptomail.eu/v1.1/email`, India `https://api.zeptomail.in/v1.1/email`, Australia `https://api.zeptomail.com.au/v1.1/email`, Japan `https://api.zeptomail.jp/v1.1/email`, Saudi `https://api.zeptomail.sa/v1.1/email`, Canada `https://api.zeptomail.ca/v1.1/email` |
 | `PAYSTACK_SECRET_KEY` | api | your Paystack **test** key |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | api | from Step 7, or **leave empty** to keep Google off |
 | `DATABASE_MIGRATOR_URL`, `DATABASE_APP_URL`, `DATABASE_WORKER_URL`, `DATABASE_PLATFORM_URL` | api | **a placeholder for now** (type `fill-in-later`). The real values need the database's address, which does not exist until the Blueprint creates it. You set them in Step 3 |
@@ -145,7 +146,7 @@ For each service open **Settings → Custom Domains → Add** and then create th
 
 For the root domain (`example.com`) a plain `CNAME` is not allowed, so use the `A`/`ALIAS`/`ANAME` record Render shows. Certificates are issued automatically (allow a few minutes after DNS is right).
 
-Also add the **Resend DNS records** (SPF/DKIM) at your DNS provider if you have not, and wait until Resend shows the domain as verified. Without that, sign-up e-mails will not be delivered.
+Also add the **ZeptoMail DNS records** (SPF and DKIM) at your DNS provider if you have not, and wait until ZeptoMail shows the domain as verified. Without that, sign-up e-mails will not be delivered.
 
 ## Step 7. Google sign-in (optional)
 
@@ -166,7 +167,7 @@ Open all four addresses first so every service is awake (each wakes separately, 
 
 - [ ] `https://api.example.com/health/ready` returns `{"status":"ok"}`
 - [ ] `https://example.com` loads, **Pricing** shows the plans, the **Contact** form sends
-- [ ] At `https://app.example.com` sign up, and the confirmation e-mail **arrives** (proves Resend and the in-process jobs). Click it, sign in, then **reload several times**: you must stay signed in. If you are signed out, the four addresses are not on one domain
+- [ ] At `https://app.example.com` sign up, and the confirmation e-mail **arrives** (proves ZeptoMail and the in-process jobs). Click it, sign in, then **reload several times**: you must stay signed in. If you are signed out, the four addresses are not on one domain
 - [ ] `https://admin.example.com` accepts the staff login with an authenticator code
 - [ ] *(If enabled)* "Continue with Google" works for a new and an existing account
 - [ ] Make a test invoice and open its shared link
@@ -203,13 +204,14 @@ Push to the branch you linked (turn on **Auto-Deploy**). The API applies any new
 
 | Symptom | Likely cause and fix |
 | --- | --- |
+| Deploy log says `sh: 1: node dist/...: not found` and `Exited with status 127` | An old `render.yaml` with `sh -c "..."` as the start command. The API's start command must be exactly `node dist/start.js` (**`barakah-api` → Settings → Docker Command**). Pull the latest `render.yaml`, or fix the command by hand and redeploy |
 | Signed out on every reload | You are on `*.onrender.com`, or the four addresses are not under one domain (Step 0 and Step 6) |
 | API exits with `Invalid environment: ...` | The message names the setting. Common: a database URL is still the placeholder; `PLATFORM_JWT_SECRET` equals `JWT_SECRET`; `TOTP_ENC_KEY` is not 32 bytes base64; only one of the two `GOOGLE_*` values is set |
 | API fails with `password authentication failed` or `role ... does not exist` | Step 4 was not done, or a role password in Step 3 does not match Step 4 |
 | `bootstrap` says a password is missing or too short | The variable names must be `BARAKAH_<ROLE>_PASSWORD`, and at least 16 characters |
 | `relation "..." does not exist` | Migrations did not run: read the API's deploy log; check `DATABASE_MIGRATOR_URL` |
 | Cannot connect from your computer | Your IP is not in the database's Access Control, or the URL lacks `?sslmode=require` |
-| No sign-up e-mail | Resend domain not verified yet, `EMAIL_FROM` not on that domain, or the API is asleep: open it and wait |
+| No sign-up e-mail | ZeptoMail domain not verified yet, `EMAIL_FROM` not on that domain, the token or `ZEPTOMAIL_API_URL` (data centre) is wrong, or the API is asleep: open it and wait. The API's log shows `ZeptoMail refused the message (HTTP ...)`: 401 or 403 usually means the token or the data centre address is wrong |
 | Browser says "blocked by CORS" | `APP_BASE_URL` / `ADMIN_BASE_URL` / `SITE_BASE_URL` on the API do not **exactly** match the page's address |
 | Site or app talks to `localhost` | A `NEXT_PUBLIC_*` value was changed after the build: redeploy with **Clear build cache** |
 | First page takes about a minute | The service was asleep (normal on the free plan) |

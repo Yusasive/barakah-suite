@@ -33,7 +33,7 @@ services:
     runtime: docker
     dockerfilePath: ./infra/docker/api.Dockerfile
     dockerContext: .
-    dockerCommand: sh -c "node dist/db/migrate-cli.js && node dist/main.js"
+    dockerCommand: node dist/start.js # applies new migrations, then starts the API. One plain command: Render passed the quotes of an `sh -c "a && b"` through literally
     plan: free
     region: frankfurt
     healthCheckPath: /health/ready
@@ -43,7 +43,7 @@ services:
       - key: PAYMENT_PROVIDER
         value: paystack
       - key: EMAIL_TRANSPORT
-        value: resend
+        value: zeptomail # an HTTPS API: Render's free plan blocks SMTP. Resend also works: set this to resend and add a RESEND_API_KEY entry
       - key: JOBS_ENABLED
         value: 'true'
       - key: TRUST_PROXY_HOPS
@@ -75,8 +75,10 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
-      - key: RESEND_API_KEY
-        sync: false
+      - key: ZEPTOMAIL_API_KEY
+        sync: false # the Mail Agent's Send Mail Token
+      - key: ZEPTOMAIL_API_URL
+        sync: false # leave empty for api.zeptomail.com; set it if your ZeptoMail account is in the EU, India, etc. (see the runbook)
       - key: PAYSTACK_SECRET_KEY
         sync: false
       # Sign in with Google (optional). Leave GOOGLE_* empty to keep the button hidden. API_BASE_URL is this API's public address,

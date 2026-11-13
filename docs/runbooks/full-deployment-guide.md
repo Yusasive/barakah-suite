@@ -63,7 +63,7 @@ Start with **B** if you only want to see it live, then redo it as **A** for real
 - [ ] [Render](https://render.com)
 - [ ] [Netlify](https://netlify.com) (only if you would rather host the public site there; it is optional)
 - [ ] A **domain name** you control, with access to its DNS settings
-- [ ] E-mail sending: [Resend](https://resend.com) **or** Amazon SES (section 7)
+- [ ] E-mail sending: [ZeptoMail](https://www.zoho.com/zeptomail/), [Resend](https://resend.com) **or** Amazon SES (section 7)
 - [ ] [Paystack](https://paystack.com) (card and bank payments)
 - [ ] [Google Cloud](https://console.cloud.google.com) (only if you want "Continue with Google")
 
@@ -125,14 +125,15 @@ The four database roles are `barakah_migrator`, `barakah_app`, `barakah_worker` 
 
 ### E-mail (required: sign-up cannot work without it)
 
-Production refuses the "log only" transport. Pick one:
+Production refuses the "log only" transport. Pick one (the API supports `ses`, `resend` and `zeptomail`):
 
 | Option | Set these on the **API and worker** | Notes |
 | --- | --- | --- |
 | **Resend** (simpler; works where SMTP is blocked) | `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY`, `EMAIL_FROM` | Verify your sending domain in Resend and add the DNS records it shows |
+| **ZeptoMail** (the free `render.yaml` default; an HTTPS API) | `EMAIL_TRANSPORT=zeptomail`, `ZEPTOMAIL_API_KEY` (the Mail Agent's Send Mail Token), `EMAIL_FROM`, and `ZEPTOMAIL_API_URL` only if your account is not in the default data centre | Create a Mail Agent, verify your sending domain, and use the data centre address that matches where you sign in (`api.zeptomail.eu`, `.in`, `.com.au`, ...). Details: [render-free.md](render-free.md) |
 | **Amazon SES** (the `render.paid.yaml` default) | `EMAIL_TRANSPORT=ses`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `EMAIL_FROM` | Verify the domain, request production access (out of the sandbox), and create an IAM user allowed only `ses:SendEmail` |
 
-`EMAIL_FROM` looks like `Barakah Suite <no-reply@example.com>` and must be on the domain you verified. To use Resend with the paid layout, change `EMAIL_TRANSPORT` to `resend` in `render.paid.yaml` and add a `RESEND_API_KEY` entry (copy the pattern from `render.yaml`, which already uses Resend).
+`EMAIL_FROM` looks like `Barakah Suite <no-reply@example.com>` and must be on the domain you verified. To use ZeptoMail or Resend with the paid layout, change `EMAIL_TRANSPORT` in `render.paid.yaml` and add the matching key entry (copy the pattern from `render.yaml`, which uses ZeptoMail).
 
 ### Paystack (required for paid plans)
 
@@ -319,9 +320,9 @@ Work through these in order. Do not announce anything until every line passes.
 
 - **Four web services sleep when idle** (API, app, site, admin); the first request after a pause is slow.
 - **The free database is deleted after 30 days.** Export anything you want to keep.
-- **No Shell**: the API applies migrations itself at start (`node dist/db/migrate-cli.js && node dist/main.js`). Plans and the first staff account therefore cannot be created from a Render shell: run the seed and `create-staff` **from your own computer** against the database's External URL (add your IP in Access Control, set `DATABASE_MIGRATOR_URL` / `DATABASE_PLATFORM_URL`, run `pnpm --filter @barakah/api seed:plans` and `pnpm --filter @barakah/api platform:create-staff ...`, then remove your IP).
+- **No Shell**: the API applies migrations itself at start (its start command is `node dist/start.js`, which applies new migrations and then starts the API). Plans and the first staff account therefore cannot be created from a Render shell: run the seed and `create-staff` **from your own computer** against the database's External URL (add your IP in Access Control, set `DATABASE_MIGRATOR_URL` / `DATABASE_PLATFORM_URL`, run `pnpm --filter @barakah/api seed:plans` and `pnpm --filter @barakah/api platform:create-staff ...`, then remove your IP).
 - **No worker**: the API runs the background jobs itself (`JOBS_ENABLED=true`) while it is awake, so e-mail may be delayed until someone wakes it.
-- E-mail uses **Resend** in this file (`RESEND_API_KEY`).
+- E-mail uses **ZeptoMail** in this file (`ZEPTOMAIL_API_KEY`).
 - The custom-domain rule (section 4) still applies, and custom domains are free on Render.
 
 **The complete step-by-step for this variant is [render-free.md](render-free.md).**

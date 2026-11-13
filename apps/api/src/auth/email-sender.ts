@@ -127,3 +127,52 @@ export class ResendEmailSender extends EmailSender {
     return { messageId: body.id };
   }
 }
+
+/** Splits `Barakah Suite <no-reply@example.com>` into a name and an address; a bare address has no name. */
+export function parseSender(from: string): { address: string; name?: string } {
+  const m = /^\s*(?:"?([^"<]*?)"?\s*)?<([^<>\s]+)>\s*$/.exec(from);
+  if (m) return m[1]?.trim() ? { address: m[2]!, name: m[1].trim() } : { address: m[2]! };
+  return { address: from.trim() };
+}
+
+/**
+ * Sends through ZeptoMail's HTTPS API (plain text). Like Resend it needs no SMTP port, which some hosts (Render's free plan) block.
+ * The token is the Mail Agent's "Send Mail Token" and may be given with or without its `Zoho-enczapikey ` prefix. The sending
+ * domain must be verified in ZeptoMail, and `base` must be the address for the data centre the account is in (.com, .eu, .in, ...).
+ * A refusal throws, so the caller records the failure and the person can ask again.
+ */
+export class ZeptoMailEmailSender extends EmailSender {
+  private readonly auth: string;
+  constructor(
+    token: string,
+    private readonly from: string,
+    private readonly http: FetchLike = (url, init) => fetch(url, init),
+    private readonly base = 'https://api.zeptomail.com/v1.1/email',
+  ) {
+    super();
+    this.auth = /^zoho-enczapikey\s/i.test(token.trim())
+      ? token.trim()
+      : `Zoho-enczapikey ${token.trim()}`;
+  }
+  async send(msg: EmailMessage): Promise<{ messageId?: string }> {
+    const res = await this.http(this.base, {
+      method: 'POST',
+      headers: {
+        authorization: this.auth,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        from: parseSender(this.from),
+        to: [{ email_address: { address: msg.to } }],
+        subject: msg.subject,
+        textbody: msg.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = (await res.json().catch(() => ({}))) as { request_id?: string };
+    // never put the provider's words or the message in the error: they can carry the recipient and the secret link
+    if (!res.ok) throw new Error(`ZeptoMail refused the message (HTTP ${res.status})`);
+    return { messageId: body.request_id };
+  }
+}
