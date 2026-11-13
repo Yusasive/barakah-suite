@@ -1,3 +1,4 @@
+import { Icon } from '@barakah/ui';
 import type { Metadata } from 'next';
 import { EnquiryForm } from './enquiry-form';
 
@@ -10,20 +11,114 @@ export default function Contact() {
   return (
     <section className="section">
       <div className="wrap">
-        <h1 style={{ fontSize: 'var(--text-3xl)', margin: '0 0 var(--s-2)' }}>Contact and demo</h1>
+        <div className="contact-header">
+          <span className="section-kicker">Direct Support & Demo</span>
+          <h1 style={{ fontSize: 'var(--text-3xl)', margin: 'var(--s-1) 0 var(--s-2)' }}>
+            Contact and demo
+          </h1>
+         
+        </div>
+
         <div className="contact-grid">
           <div>
-            <p className="lead">Tell us a little about your business and we will reply by email.</p>
-            <EnquiryForm />
+            {/* Modernized prompt banner */}
+            <div className="contact-prompt-banner">
+              <div className="prompt-header">
+                <span className="prompt-icon-badge" aria-hidden="true">
+                  <Icon name="sparkles" size="lg" />
+                </span>
+                <div>
+                  <h2 className="prompt-title">Tell us a little about your business</h2>
+                  <p className="prompt-subtitle">
+                    Share your workflow or questions below. A product specialist will reply directly
+                    by email within 4 business hours.
+                  </p>
+                </div>
+              </div>
+               
+            </div>
+
+            <div className="contact-form-card">
+              <EnquiryForm />
+            </div>
           </div>
-          <aside className="tile" aria-labelledby="what-next">
-            <h2 id="what-next" style={{ marginTop: 0, fontSize: 'var(--text-lg)' }}>
-              What happens next
+
+          <aside className="contact-aside-card" aria-labelledby="what-next">
+            <div className="aside-badge">
+              <Icon name="check-check" size="sm" />
+              <span>What happens next</span>
+            </div>
+            <h2 id="what-next" className="aside-title">
+              Our response process
             </h2>
-            <p>
+            <p className="aside-intro">
               Someone from our team reads every message and replies to the email you give. Your
               details are used only to answer you.
             </p>
+
+            <div className="contact-steps">
+              <div className="contact-step-item">
+                <div className="contact-step-number" aria-hidden="true">
+                  1
+                </div>
+                <div>
+                  <h3 className="contact-step-heading">Personal Review</h3>
+                  <p className="contact-step-text">
+                    A dedicated specialist in Nigeria assesses your specific business operations.
+                  </p>
+                </div>
+              </div>
+
+              <div className="contact-step-item">
+                <div className="contact-step-number" aria-hidden="true">
+                  2
+                </div>
+                <div>
+                  <h3 className="contact-step-heading">Tailored Response</h3>
+                  <p className="contact-step-text">
+                    We reply with clear answers, guided walkthroughs, or schedule a 1-on-1 demo.
+                  </p>
+                </div>
+              </div>
+
+              <div className="contact-step-item">
+                <div className="contact-step-number" aria-hidden="true">
+                  3
+                </div>
+                <div>
+                  <h3 className="contact-step-heading">14 Days Free to Explore</h3>
+                  <p className="contact-step-text">
+                    Test every feature risk-free with your own workflows. No bank card required.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="contact-trust-card">
+              <div className="contact-trust-header">
+                <Icon name="lock" size="sm" />
+                <span>Confidentiality Guarantee</span>
+              </div>
+              <p>
+                We respect your business confidentiality. Your details will never be shared or sold
+                to third parties.
+              </p>
+            </div>
+
+            <div className="contact-channels">
+              <div className="channel-item">
+                <span className="channel-label">Direct email:</span>
+                <span className="channel-val">support@barakahsuite.com</span>
+              </div>
+              <div className="channel-item">
+                <span className="channel-label">Headquarters:</span>
+                <span className="channel-val">Lagos, Nigeria</span>
+              </div>
+              <div className="channel-item">
+                <span className="channel-label">Working hours:</span>
+                <span className="channel-val">Mon – Fri: 8:00 AM – 6:00 PM WAT</span>
+              </div>
+            </div>
           </aside>
         </div>
       </div>

@@ -7,7 +7,7 @@ test('items are added once, picked on an invoice with price and VAT filled in, e
   await signUpAndLogIn(page, { business: 'Catalogue Co', owner: 'Chika Catalogue' });
   await page.getByRole('link', { name: 'Accounting' }).click();
   await page.getByRole('link', { name: 'Items' }).click();
-  await expect(page.getByRole('heading', { name: 'Items' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Items', exact: true })).toBeVisible();
   await expect(page.getByText('No items yet')).toBeVisible();
   await expectAccessible(page);
 

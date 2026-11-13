@@ -13,18 +13,25 @@
     "incremental": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./src/*"] },
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./src/*"]
+    },
     "types": ["vitest/globals", "@testing-library/jest-dom"]
   },
   "include": [
-    "next-env.d.ts",
-    "src",
     ".next/types/**/*.ts",
     "e2e",
+    "next-env.d.ts",
     "playwright.config.ts",
+    "src",
     "vitest.config.ts",
-    "vitest.setup.ts"
+    "vitest.setup.ts",
+    ".next-e2e/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

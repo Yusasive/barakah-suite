@@ -3,6 +3,7 @@ private
 pnpm-lock.yaml
 dist
 .next
+.next*
 design
 test-results
 playwright-report

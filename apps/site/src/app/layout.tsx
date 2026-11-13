@@ -8,14 +8,24 @@ import { SiteHeader } from '@/components/site-header';
 import { SITE_URL } from '@/lib/config';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
+  metadataBase: new URL(SITE_URL || 'http://localhost:3002'),
   title: {
     default: 'Barakah Suite: run your business, build financial credibility',
     template: '%s · Barakah Suite',
   },
   description:
     'Accounting, stock, staff and zakah for Nigerian small businesses, with records good enough to take to a finance provider.',
-  openGraph: { siteName: 'Barakah Suite', type: 'website', locale: 'en_NG' },
+  icons: {
+    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
+    apple: '/icon-192.png',
+  },
+  openGraph: {
+    siteName: 'Barakah Suite',
+    type: 'website',
+    locale: 'en_NG',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Barakah Suite' }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/opengraph-image'] },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#1f6b45' };
 

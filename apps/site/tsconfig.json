@@ -13,10 +13,22 @@
     "incremental": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./src/*"] },
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./src/*"]
+    },
     "types": ["vitest/globals"]
   },
-  "include": ["next-env.d.ts", "src", ".next/types/**/*.ts", "vitest.config.ts"],
+  "include": [
+    ".next-e2e/types/**/*.ts",
+    ".next/types/**/*.ts",
+    "next-env.d.ts",
+    "src",
+    "vitest.config.ts"
+  ],
   "exclude": ["node_modules"]
 }

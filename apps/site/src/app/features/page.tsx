@@ -1,7 +1,7 @@
 import { buttonClass, Icon } from '@barakah/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Disclosure } from '@/components/disclosure';
+
 import { APP_URL } from '@/lib/config';
 
 export const metadata: Metadata = {
@@ -61,10 +61,7 @@ export default function Features() {
       <section className="section">
         <div className="wrap">
           <h1 style={{ fontSize: 'var(--text-3xl)', margin: '0 0 var(--s-2)' }}>What it does</h1>
-          <p className="lead">
-            The modules available to you depend on your plan. Every plan includes the dashboard,
-            reports, users and billing.
-          </p>
+         
           <div className="grid">
             {AREAS.map((a) => (
               <article className="tile" key={a.id} id={a.id}>
@@ -76,14 +73,27 @@ export default function Features() {
               </article>
             ))}
           </div>
-          <Disclosure />
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <a className={buttonClass('primary')} href={`${APP_URL}/signup`}>
-              Start your free trial
-            </a>
-            <Link className={buttonClass('secondary')} href="/pricing">
-              See pricing
-            </Link>
+
+          <div className="feature-cta-banner">
+            <div className="feature-cta-body">
+              <span className="feature-cta-badge">
+                <Icon name="sparkles" size="sm" />
+                <span>Ready to modernize your operations?</span>
+              </span>
+              <h2>Start with Barakah Suite today</h2>
+              <p>
+                Get full access to invoices, bank reconciliation, inventory, and halal finance
+                tools. Create your business in under two minutes with 14 days completely free.
+              </p>
+            </div>
+            <div className="feature-cta-actions">
+              <a className={buttonClass('primary')} href={`${APP_URL}/signup`}>
+                Start your free trial
+              </a>
+              <Link className={buttonClass('secondary')} href="/contact">
+                Request a demo
+              </Link>
+            </div>
           </div>
         </div>
       </section>
