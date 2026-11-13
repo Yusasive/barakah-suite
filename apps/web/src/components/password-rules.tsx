@@ -1,5 +1,5 @@
+'use client';
 import { Icon } from '@barakah/ui';
-('use client');
 
 const RULES: Array<[string, (v: string) => boolean]> = [
   ['At least 10 characters', (v) => v.length >= 10],
