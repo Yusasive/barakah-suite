@@ -24,6 +24,18 @@ export class MailService {
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
+  /** The company this message is sent for, named in its footer. The logo in the header is always Barakah Suite's own. */
+  private async brandOf(tenantId: string): Promise<EmailMessage['brand'] | undefined> {
+    try {
+      return await this.db.forTenant(tenantId, async (tx) => {
+        const r = (await tx.query(`SELECT name FROM tenants WHERE id=$1`, [tenantId])).rows[0];
+        return r ? { name: r.name as string } : undefined;
+      });
+    } catch {
+      return undefined; // branding is decoration: never stop a message for it
+    }
+  }
+
   async send(
     msg: EmailMessage,
     scope: { tenantId?: string | null; userId?: string | null } = {},
@@ -32,7 +44,8 @@ export class MailService {
     let messageId: string | undefined;
     let error: string | undefined;
     try {
-      messageId = (await this.sender.send(msg))?.messageId;
+      const brand = msg.brand ?? (scope.tenantId ? await this.brandOf(scope.tenantId) : undefined);
+      messageId = (await this.sender.send(brand ? { ...msg, brand } : msg))?.messageId;
     } catch (e) {
       status = 'failed';
       error = clip(e instanceof Error ? e.message : String(e));

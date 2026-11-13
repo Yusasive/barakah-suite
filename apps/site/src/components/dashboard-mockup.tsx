@@ -15,7 +15,9 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
           <span className="dot dot-green" />
         </div>
         <div className="dash-window-url">
-          <span className="lock-icon">🔒</span>
+          <span className="lock-icon">
+            <Icon name="lock" size="sm" />
+          </span>
           <span>app.barakahsuite.ng/dashboard</span>
         </div>
         <div className="dash-window-actions">
@@ -160,7 +162,9 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
           <div className="dash-card ageing-preview">
             <div className="dash-card-header">
               <span className="dash-card-title">Who owes you, and how late</span>
-              <span className="dash-card-link">Full report →</span>
+              <span className="dash-card-link">
+                Full report <Icon name="chevron-right" size="sm" />
+              </span>
             </div>
             <div className="dash-ageing-bar">
               <span
@@ -194,7 +198,9 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
           <div className="dash-card">
             <div className="dash-card-header">
               <span className="dash-card-title">Recent invoices</span>
-              <span className="dash-card-link">View all invoices →</span>
+              <span className="dash-card-link">
+                View all invoices <Icon name="chevron-right" size="sm" />
+              </span>
             </div>
             <div className="dash-table-wrap">
               <table className="dash-table">

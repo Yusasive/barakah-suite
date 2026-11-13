@@ -1,5 +1,5 @@
 'use client';
-import { Button, TextField } from '@barakah/ui';
+import { Button, Icon, TextField } from '@barakah/ui';
 import { useRouter } from 'next/navigation';
 import { useId } from 'react';
 
@@ -62,7 +62,7 @@ export function StepTrail({ steps, at, label }: { steps: string[]; at: number; l
       {steps.map((s, i) => (
         <li key={s} className={i < at ? 'done' : i === at ? 'now' : undefined}>
           <span className="flow-dot" aria-hidden="true">
-            {i < at ? '✓' : i + 1}
+            {i < at ? <Icon name="check" size="sm" /> : i + 1}
           </span>
           {s}
         </li>

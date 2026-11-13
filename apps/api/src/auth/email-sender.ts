@@ -2,12 +2,18 @@ import { Inject, Injectable } from '@nestjs/common';
 import { type Env, ENV } from '../config/env.js';
 import { Logger } from '../logger/logger.js';
 
+import { renderEmailHtml } from './email-html.js';
+
 export interface EmailMessage {
   to: string;
   subject: string;
   text: string;
   /** Machine-readable purpose, used by tests and delivery logs. */
   kind: 'verify_email' | 'reset_password' | 'invitation' | 'notification' | 'document_share';
+  /** The company this message is sent for, named in the footer. */
+  brand?: { name: string };
+  /** The finished HTML version. Set by HtmlEmailSender; a provider falls back to rendering it itself. */
+  html?: string;
   /** The secret link token. Never logged in production. */
   token: string;
 }
@@ -86,7 +92,10 @@ export class SesEmailSender extends EmailSender {
         Content: {
           Simple: {
             Subject: { Data: msg.subject, Charset: 'UTF-8' },
-            Body: { Text: { Data: msg.text, Charset: 'UTF-8' } },
+            Body: {
+              Text: { Data: msg.text, Charset: 'UTF-8' },
+              Html: { Data: msg.html ?? renderEmailHtml(msg), Charset: 'UTF-8' },
+            },
           },
         },
       }),
@@ -118,7 +127,13 @@ export class ResendEmailSender extends EmailSender {
     const res = await this.http(`${this.base}/emails`, {
       method: 'POST',
       headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text }),
+      body: JSON.stringify({
+        from: this.from,
+        to: [msg.to],
+        subject: msg.subject,
+        text: msg.text,
+        html: msg.html ?? renderEmailHtml(msg),
+      }),
       signal: AbortSignal.timeout(10_000),
     });
     const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
@@ -167,6 +182,7 @@ export class ZeptoMailEmailSender extends EmailSender {
         to: [{ email_address: { address: msg.to } }],
         subject: msg.subject,
         textbody: msg.text,
+        htmlbody: msg.html ?? renderEmailHtml(msg),
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -174,5 +190,18 @@ export class ZeptoMailEmailSender extends EmailSender {
     // never put the provider's words or the message in the error: they can carry the recipient and the secret link
     if (!res.ok) throw new Error(`ZeptoMail refused the message (HTTP ${res.status})`);
     return { messageId: body.request_id };
+  }
+}
+
+/** Adds the branded HTML version to every message, whichever provider then sends it. The header logo and icons are Barakah Suite's own, served from the web app. */
+export class HtmlEmailSender extends EmailSender {
+  constructor(
+    private readonly inner: EmailSender,
+    private readonly appUrl: string,
+  ) {
+    super();
+  }
+  send(msg: EmailMessage) {
+    return this.inner.send({ ...msg, html: renderEmailHtml(msg, this.appUrl) });
   }
 }

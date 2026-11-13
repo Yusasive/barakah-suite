@@ -225,7 +225,7 @@ node dist/platform/admin/create-staff-cli.js --email you@example.com --name "You
 ```
 
 - The second command prints a **password and an authenticator secret once**. Add the secret to an authenticator app and the password to your password manager. That is your admin console login.
-- ⚠️ **Plan prices.** `seed-cli.js` inserts the **example** plans and prices from `apps/api/src/billing/plans.ts` (the Pricing page shows these exactly). The admin console does **not** yet have a plans screen (its working screens are milestone M5), and re-running the seed never changes plans that already exist. **Edit the prices in `plans.ts` and redeploy _before_ the first seed.** Changing them after real customers subscribe needs a new plan version in the database, so set them properly first.
+- **Important: plan prices.** `seed-cli.js` inserts the **example** plans and prices from `apps/api/src/billing/plans.ts` (the Pricing page shows these exactly). The admin console does **not** yet have a plans screen (its working screens are milestone M5), and re-running the seed never changes plans that already exist. **Edit the prices in `plans.ts` and redeploy _before_ the first seed.** Changing them after real customers subscribe needs a new plan version in the database, so set them properly first.
 
 ## 9. The public site
 

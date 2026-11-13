@@ -46,6 +46,8 @@ export const ICONS: Record<string, string> = {
   plus: '<path d="M5 12h14" /> <path d="M12 5v14" />',
   search: '<circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" />',
   'chevron-right': '<path d="m9 18 6-6-6-6" />',
+  check: '<path d="M20 6 9 17l-5-5" />',
+  circle: '<circle cx="12" cy="12" r="10" />',
   menu: '<line x1="4" x2="20" y1="12" y2="12" /> <line x1="4" x2="20" y1="6" y2="6" /> <line x1="4" x2="20" y1="18" y2="18" />',
   'arrow-up-right': '<path d="M7 7h10v10" /> <path d="M7 17 17 7" />',
   'arrow-down-right': '<path d="m7 7 10 10" /> <path d="M17 7v10H7" />',

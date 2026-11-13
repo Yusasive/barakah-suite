@@ -357,11 +357,16 @@ a.link {
   padding-inline-start: 22px;
 }
 .plan ul li::before {
-  content: '✓';
+  content: '';
   position: absolute;
   inset-inline-start: 0;
+  inset-block-start: 0.3em;
+  inline-size: 14px;
+  block-size: 14px;
   color: var(--primary);
-  font-weight: 700;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 .plan .price {
   font-size: var(--text-2xl);
@@ -800,4 +805,71 @@ a.who small {
   content: '';
   flex: 1;
   border-block-start: 1px solid var(--border);
+}
+
+/* Profile: two-step check */
+.mfa-status {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.mfa-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+  background: var(--gold-50, #fdf5e1);
+  color: var(--gold-700, #8a6410);
+  flex: none;
+}
+.mfa-icon.on {
+  background: var(--green-50);
+  color: var(--green-800);
+}
+.mfa-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 220px;
+  min-inline-size: 0;
+}
+.mfa-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  margin-block-end: var(--s-3);
+  border-radius: var(--r-lg, 16px);
+  background: var(--green-50);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.mfa-qr img {
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px;
+}
+
+/* "Back" link above a detail, new or edit page */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  align-self: flex-start;
+  min-block-size: 36px;
+  padding-inline: var(--s-3) var(--s-4);
+  border-radius: var(--r-pill);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+.back-link:hover {
+  color: var(--ink);
+  background: var(--green-50);
+}
+.back-link svg {
+  transform: rotate(180deg);
 }

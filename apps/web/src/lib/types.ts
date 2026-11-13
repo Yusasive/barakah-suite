@@ -186,6 +186,8 @@ export interface Member {
   role: { id: string; key: string; name: string };
   branchIds: string[] | null;
   twoFactorEnabled: boolean;
+  /** Changes whenever their picture does; null when they have none. */
+  avatarVersion: number | null;
   lastUsedAt: string | null;
 }
 export interface Invitation {

@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { Icon } from '@barakah/ui';
 import { SectionSelect } from '@/components/list-kit';
 import { useSession } from '@/lib/session';
 
@@ -51,10 +52,24 @@ const GROUPS = [
   },
 ];
 
+/**
+ * Where "Back" goes from a page below a section's list: a new/detail page returns to the list, and an edit page returns to its
+ * document. A fixed parent (not the browser history) so it never leaves the app or loops through an edit flow.
+ */
+function backTarget(path: string): { href: string; label: string } | null {
+  const tab = GROUPS.flatMap((g) => g.tabs).find((t) => path.startsWith(`${t.href}/`));
+  if (!tab) return null;
+  const rest = path.slice(tab.href.length + 1).split('/');
+  if (rest.length >= 2 && rest.at(-1) === 'edit' && rest[0] !== 'book')
+    return { href: `${tab.href}/${rest[0]}`, label: 'Back' };
+  return { href: tab.href, label: `Back to ${tab.label}` };
+}
+
 export default function AccountingLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { can, hasModule } = useSession();
   if (!hasModule('accounting')) return null;
+  const back = backTarget(path);
   return (
     <>
       <nav className="subnav" aria-label="Accounting sections">
@@ -94,6 +109,12 @@ export default function AccountingLayout({ children }: { children: ReactNode }) 
           );
         })}
       </nav>
+      {back && (
+        <Link className="back-link" href={back.href}>
+          <Icon name="chevron-right" size="sm" />
+          {back.label}
+        </Link>
+      )}
       {children}
     </>
   );

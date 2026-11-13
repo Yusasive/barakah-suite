@@ -29,6 +29,11 @@ Short rules so every screen behaves the same way. If you are about to break one,
 - Empty states say why it is empty and what to do.
 - On a phone, tables become cards (`.table-wrap.stack`).
 
+## Symbols
+
+- **No emoji, and no text characters standing in for icons** (a tick as `✓`, a padlock as an emoji, `→`, `○`) anywhere in the interface. Use `<Icon name="..." />`; the set is `packages/ui/src/icons.ts` (Lucide, one line each to add another). Inside a stylesheet, draw the shape as a CSS `mask` so it still takes the text colour and follows dark mode.
+- Icons are decorative (`aria-hidden`); the words next to them carry the meaning. An icon on its own needs an accessible name.
+
 ## Access and keyboard
 
 - Every control is reachable and usable by keyboard; a dialog traps focus, closes on Escape and returns focus to what opened it.
@@ -63,6 +68,7 @@ One shared module, `packages/ui/src/theme.ts` (logic) and `packages/ui/src/compo
 
 | Feature | Built | Deliberately not |
 | --- | --- | --- |
+| Profile picture | Any photo, chosen on the Profile page: the browser crops the middle to a square and shrinks it to 256 pixels (JPEG), the server keeps at most 256 KB and checks the type and pixel size from the file itself. Shown in the top bar, on the profile and in the team list. One per person, across all their companies; colleagues in the same company can see it. | Dragging or zooming to choose the crop; a picture for the staff console accounts. |
 | Dark mode | Light, Dark or follow the device. A toggle button in the business app's top bar, the public site's header and both sign-in pages; the three-way choice (Light / Dark / Device) in the account menus. One remembered setting per browser and per app, kept in step across tabs. The business app, the public invoice page, the public site and the admin console. | A choice is not saved to the person's account, so it does not follow them to another browser. |
 | Printing | Invoices, receipts, statements, reports and the customer's invoice page print on white without menus or buttons. | Page-by-page print layouts per report. |
 | Logo | PNG or JPEG up to 512 KB, checked by content, kept in the database. Shown on PDFs and the customer's invoice page. | Other files (attachments, ID documents) wait for object storage. |

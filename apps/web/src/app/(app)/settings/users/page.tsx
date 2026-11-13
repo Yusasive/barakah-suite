@@ -14,6 +14,7 @@ import {
   TextField,
   useToast,
 } from '@barakah/ui';
+import { MemberAvatar } from '@/components/avatar';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
@@ -170,9 +171,7 @@ export default function UsersPage() {
                   <tr key={m.id}>
                     <td>
                       <span className="party">
-                        <span className="party-badge" aria-hidden="true">
-                          {(m.name.trim()[0] ?? '?').toUpperCase()}
-                        </span>
+                        <MemberAvatar userId={m.userId} name={m.name} version={m.avatarVersion} />
                         <span>
                           {m.name} {self && <Badge>You</Badge>}
                           <br />

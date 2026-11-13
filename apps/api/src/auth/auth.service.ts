@@ -993,8 +993,12 @@ export class AuthService {
       userId,
       async (tx) =>
         (
-          await tx.query<UserRow & { phone: string | null; has_password: boolean }>(
-            'SELECT id, email, name, phone, totp_enabled_at, email_verified_at, (password_hash IS NOT NULL) AS has_password FROM users WHERE id=$1',
+          await tx.query<
+            UserRow & { phone: string | null; has_password: boolean; avatar_version: string | null }
+          >(
+            `SELECT id, email, name, phone, totp_enabled_at, email_verified_at, (password_hash IS NOT NULL) AS has_password,
+                    (SELECT (extract(epoch from a.updated_at) * 1000)::bigint FROM user_avatars a WHERE a.user_id = users.id) AS avatar_version
+               FROM users WHERE id=$1`,
             [userId],
           )
         ).rows[0],
@@ -1013,6 +1017,9 @@ export class AuthService {
       twoFactorEnabled: !!u.totp_enabled_at,
       /** False for someone who signs in with Google only. */
       localLogin: u.has_password,
+      /** The profile picture: whether there is one, and a number that changes whenever it does (for caching). */
+      hasAvatar: u.avatar_version !== null,
+      avatarVersion: u.avatar_version === null ? null : Number(u.avatar_version),
       tenant: tenants.find((t) => t.id === tenantId) ?? null,
       tenants,
     };

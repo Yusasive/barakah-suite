@@ -751,6 +751,45 @@ dialog.modal.wide {
   block-size: 56px;
   font-size: var(--text-lg);
 }
+/* A profile picture: the photo fills the circle; without one the initials show on green. */
+.avatar {
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.avatar img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.avatar.has-photo {
+  background: var(--surface);
+  box-shadow:
+    0 0 0 2px var(--white),
+    0 2px 8px rgba(16, 40, 28, 0.2);
+}
+.avatar-xl {
+  inline-size: 96px;
+  block-size: 96px;
+  font-size: var(--text-2xl);
+}
+.avatar-card {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  flex-wrap: wrap;
+}
+.avatar-card-body {
+  display: grid;
+  gap: var(--s-3);
+  flex: 1;
+  min-inline-size: 220px;
+}
+/* the file picker is a visually hidden input inside a button-looking label: show keyboard focus on the label */
+.avatar-card label.btn:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 /* Password field with a show / hide switch */
 .input-reveal {
   position: relative;

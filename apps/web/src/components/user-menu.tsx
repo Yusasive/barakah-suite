@@ -1,16 +1,9 @@
 'use client';
 import { Icon, ThemePicker } from '@barakah/ui';
+import { MyAvatar } from './avatar';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
 
 /** The account control in the top bar: looks like a button, opens a small panel with profile and log out. */
 export function UserMenu({
@@ -56,9 +49,7 @@ export function UserMenu({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="visually-hidden">Account menu: </span>
-        <span className="avatar" aria-hidden="true">
-          {initials(name)}
-        </span>
+        <MyAvatar />
         <span className="who-name">
           {name}
           {role && <small>{role}</small>}

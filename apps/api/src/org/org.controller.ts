@@ -11,10 +11,11 @@ import {
   Patch,
   Post,
   Put,
+  Req,
   Res,
   StreamableFile,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import {
   acceptInvitationSchema,
   branchSchema,
@@ -89,6 +90,27 @@ export class OrgController {
   }
 
   // ---- members
+  @Get('users/:userId/avatar')
+  @RequirePermission('org:user:read')
+  async memberAvatar(
+    @Param('userId', uuid) userId: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = await this.org.getMemberAvatar(userId);
+    if (!a) throw new NotFoundException('No picture');
+    const etag = `"avatar-${a.version}"`;
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (req.header('if-none-match') === etag) {
+      res.status(304);
+      return;
+    }
+    res.setHeader('Content-Type', a.mime);
+    return new StreamableFile(a.content);
+  }
+
   @Get('users')
   @RequirePermission('org:user:read')
   members() {

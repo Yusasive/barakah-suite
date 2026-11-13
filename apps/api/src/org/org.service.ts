@@ -306,7 +306,8 @@ export class OrgService {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const r = await tx.query(
         `SELECT tu.id AS membership_id, u.id AS user_id, u.name, u.email, tu.status, tu.branch_ids, tu.last_used_at, tu.created_at,
-                r.id AS role_id, r.key AS role_key, r.name AS role_name, (u.totp_enabled_at IS NOT NULL) AS two_factor
+                r.id AS role_id, r.key AS role_key, r.name AS role_name, (u.totp_enabled_at IS NOT NULL) AS two_factor,
+                (SELECT (extract(epoch from a.updated_at) * 1000)::bigint FROM user_avatars a WHERE a.user_id = u.id) AS avatar_version
            FROM tenant_users tu JOIN users u ON u.id = tu.user_id
            JOIN roles r ON r.tenant_id = tu.tenant_id AND r.id = tu.role_id ORDER BY tu.created_at`,
       );
@@ -321,8 +322,27 @@ export class OrgService {
           branchIds: x.branch_ids ?? null,
           twoFactorEnabled: x.two_factor,
           lastUsedAt: x.last_used_at,
+          avatarVersion: x.avatar_version === null ? null : Number(x.avatar_version),
         })),
       };
+    });
+  }
+
+  /** A colleague's picture. Row-level security lets a company see only the pictures of its own people, so anyone else is simply not found. */
+  async getMemberAvatar(
+    userId: string,
+  ): Promise<{ mime: string; content: Buffer; version: number } | null> {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = (
+        await tx.query(
+          `SELECT mime, content, (extract(epoch from updated_at) * 1000)::bigint AS v FROM user_avatars WHERE user_id=$1`,
+          [userId],
+        )
+      ).rows[0];
+      return r
+        ? { mime: r.mime as string, content: r.content as Buffer, version: Number(r.v) }
+        : null;
     });
   }
 

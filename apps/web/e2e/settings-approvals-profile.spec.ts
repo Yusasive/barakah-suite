@@ -283,11 +283,14 @@ test.describe('profile and two-step sign-in', () => {
     await page.locator('.user-trigger').click();
     await page.getByRole('link', { name: 'Profile and security' }).click();
     await expect(page.getByRole('heading', { name: 'Profile and security' })).toBeVisible();
+    await page.getByRole('button', { name: 'Devices' }).click();
     await expect(page.getByText('This device')).toBeVisible();
+    await page.getByRole('button', { name: 'Details' }).click();
     await page.getByLabel('Name').fill('Sade Secure-Ade');
     await page.getByRole('button', { name: 'Save' }).first().click();
     await expect(page.getByText('Profile saved')).toBeVisible();
 
+    await page.getByRole('button', { name: 'Security' }).click();
     await page.getByRole('button', { name: 'Set up two-step check' }).click();
     await expect(page.getByAltText('QR code for your authenticator app')).toBeVisible();
     const secret = (await page.getByTestId('mfa-secret').textContent())!;
@@ -316,9 +319,11 @@ test.describe('profile and two-step sign-in', () => {
 
     // two sessions are listed; the other can be signed out from here
     await page.reload();
+    await page.getByRole('button', { name: 'Devices' }).click();
     await expect(page.getByText('This device')).toBeVisible();
-    await page.getByRole('button', { name: 'Sign out' }).first().click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
     await expect(page.getByText('Signed out of that device')).toBeVisible();
+    await page.getByRole('button', { name: 'Security' }).click();
 
     // turn it off again
     await page.getByRole('button', { name: 'Turn off' }).first().click();

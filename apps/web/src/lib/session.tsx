@@ -18,6 +18,9 @@ export interface Me {
   phone: string | null;
   twoFactorEnabled: boolean;
   localLogin: boolean;
+  /** The profile picture: whether there is one, and a number that changes with it (the cache key). */
+  hasAvatar: boolean;
+  avatarVersion: number | null;
   tenant: { id: string; name: string; role: string } | null;
   tenants: Array<{ id: string; name: string; role: string }>;
 }

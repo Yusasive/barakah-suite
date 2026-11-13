@@ -45,7 +45,7 @@ export function OnlinePaymentsCard({ canEdit }: { canEdit: boolean }) {
   };
   const lookup = (e: FormEvent) => {
     e.preventDefault();
-    if (!bankCode || !numberOk) return;
+    if (!bankCode || !numberOk || found) return; // Enter while a name is shown must not look it up again
     void check.run(async () => {
       const r = await api<{ accountName: string }>('/accounting/online-payments/lookup', {
         method: 'POST',
@@ -119,7 +119,7 @@ export function OnlinePaymentsCard({ canEdit }: { canEdit: boolean }) {
           {form &&
             (canEdit ? (
               <form onSubmit={lookup} noValidate>
-                {check.message && (
+                {check.message && !found && (
                   <Alert tone="warning">
                     {check.error instanceof ApiError && check.error.code === 'ACCOUNT_NOT_FOUND'
                       ? 'The bank could not find that account. Check the bank and the 10-digit number.'

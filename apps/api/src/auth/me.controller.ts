@@ -5,11 +5,18 @@ import {
   Get,
   HttpCode,
   Inject,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
+  Req,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { z } from 'zod';
 import {
   mfaConfirmSchema,
   mfaDisableSchema,
@@ -20,7 +27,12 @@ import { AuthenticatedOnly } from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
+import { RateLimit } from '../security/rate-limit.decorator.js';
 import { AuthService } from './auth.service.js';
+import { AvatarService } from './avatar.service.js';
+
+// 400,000 characters of base64 is about 300 KB: a little over the 256 KB the server keeps, so the exact limit is checked on the bytes
+const avatarSchema = z.object({ dataBase64: z.string().min(1).max(400_000) }).strict();
 
 function who() {
   const c = currentContext();
@@ -32,7 +44,10 @@ function who() {
 @AuthenticatedOnly()
 @Controller('me')
 export class MeController {
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(AvatarService) private readonly avatars: AvatarService,
+  ) {}
 
   @Get() me() {
     const w = who();
@@ -95,5 +110,37 @@ export class MeController {
     @Body(new ZodValidationPipe(mfaDisableSchema)) body: { code: string; password?: string },
   ) {
     await this.auth.disableTotp(who().userId, body.password ?? '', body.code);
+  }
+
+  /** Replaces the profile picture. The app crops it to a square and shrinks it first; the server still checks what it receives. */
+  @RateLimit({ name: 'avatar', limit: 30, windowSeconds: 3600, by: 'ip' })
+  @Put('avatar')
+  @HttpCode(200)
+  async setAvatar(@Body(new ZodValidationPipe(avatarSchema)) body: z.infer<typeof avatarSchema>) {
+    const { version } = await this.avatars.set(who().userId, body.dataBase64);
+    return { avatarVersion: version };
+  }
+
+  @Delete('avatar')
+  @HttpCode(204)
+  async removeAvatar() {
+    await this.avatars.remove(who().userId);
+  }
+
+  /** The picture itself. A "no change" answer when the browser already has this version, so it is cheap to ask again. */
+  @Get('avatar')
+  async avatar(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const a = await this.avatars.get(who().userId);
+    if (!a) throw new NotFoundException('No picture');
+    const etag = `"avatar-${a.version}"`;
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (req.header('if-none-match') === etag) {
+      res.status(304);
+      return;
+    }
+    res.setHeader('Content-Type', a.mime);
+    return new StreamableFile(a.content);
   }
 }

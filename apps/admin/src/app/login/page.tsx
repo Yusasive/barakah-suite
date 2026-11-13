@@ -84,7 +84,8 @@ export default function LoginPage() {
           </div>
           <ol className="steps-dots" aria-label="Sign-in steps">
             <li className={pass ? 'done' : 'now'} aria-current={pass ? undefined : 'step'}>
-              <span aria-hidden="true">{pass ? '✓' : '1'}</span> E-mail and password
+              <span aria-hidden="true">{pass ? <Icon name="check" size="sm" /> : '1'}</span> E-mail
+              and password
             </li>
             <li className={pass ? 'now' : undefined} aria-current={pass ? 'step' : undefined}>
               <span aria-hidden="true">2</span> Code

@@ -125,9 +125,18 @@ export default function Home() {
               </Link>
             </div>
             <div className="hero-perks">
-              <span className="hero-perk-item">✓ 14-day free trial</span>
-              <span className="hero-perk-item">✓ No credit card required</span>
-              <span className="hero-perk-item">✓ Setup in 2 minutes</span>
+              <span className="hero-perk-item">
+                <Icon name="check" size="sm" />
+                14-day free trial
+              </span>
+              <span className="hero-perk-item">
+                <Icon name="check" size="sm" />
+                No credit card required
+              </span>
+              <span className="hero-perk-item">
+                <Icon name="check" size="sm" />
+                Setup in 2 minutes
+              </span>
             </div>
           </div>
 
