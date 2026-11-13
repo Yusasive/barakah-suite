@@ -79,6 +79,14 @@ services:
         sync: false
       - key: PAYSTACK_SECRET_KEY
         sync: false
+      # Sign in with Google (optional). Leave GOOGLE_* empty to keep the button hidden. API_BASE_URL is this API's public address,
+      # for example https://api.example.com; Google's redirect URI is API_BASE_URL + /auth/google/callback (docs/runbooks/full-deployment-guide.md).
+      - key: API_BASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
 
   # ---- the background worker: sends e-mail, notifications and renews/expires subscriptions. Without it nothing is ever e-mailed.
   - type: worker

@@ -119,7 +119,11 @@ export type Env = z.infer<typeof schema>;
 
 /** Parses and validates the environment once at start-up. Fails fast with a readable message. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = schema.safeParse(source);
+  // Hosting dashboards often leave an unfilled optional setting as an empty string. For these, empty means "not set", not "invalid".
+  const env = { ...source };
+  for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'API_BASE_URL'])
+    if (env[k] === '') delete env[k];
+  const parsed = schema.safeParse(env);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new Error(`Invalid environment: ${issues}`);
