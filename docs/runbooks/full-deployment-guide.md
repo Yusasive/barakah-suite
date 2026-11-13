@@ -2,7 +2,7 @@
 
 The one document to follow from "I have a repository" to "customers can sign up". It covers the **recommended production setup** (**everything on Render**; Netlify is an optional alternative for the public site), the **free demo variant**, **Google sign-in**, going live checks, releases, and troubleshooting.
 
-> **What this was checked against.** Every command, file name and setting below was read from this repository (`render.yaml`, `render.free.yaml`, `apps/*/netlify.toml`, `infra/docker/*`, `apps/api/src/config/env.ts`). The platform dashboards (Render, Netlify, Google Cloud, Paystack) change their wording from time to time, so treat button names as approximate. **Nothing here has been run on live Render, Netlify or Paystack yet**: expect to correct a step on the first real run, and fix this file when you do. The AWS alternative is in [first-deployment.md](first-deployment.md).
+> **What this was checked against.** Every command, file name and setting below was read from this repository (`render.yaml`, `render.paid.yaml`, `apps/*/netlify.toml`, `infra/docker/*`, `apps/api/src/config/env.ts`). The platform dashboards (Render, Netlify, Google Cloud, Paystack) change their wording from time to time, so treat button names as approximate. **Nothing here has been run on live Render, Netlify or Paystack yet**: expect to correct a step on the first real run, and fix this file when you do. The AWS alternative is in [first-deployment.md](first-deployment.md).
 
 ## Contents
 
@@ -49,8 +49,8 @@ The API and the worker are built from the **same Docker image** (`infra/docker/a
 
 | Path | Use it for | Blueprint file | Cost | Caveats |
 | --- | --- | --- | --- | --- |
-| **A. Production, all on Render** (recommended) | Real customers | `render.yaml` | Paid instances | Follow sections 3 to 12 |
-| **B. Free demo on Render** | Trying it out, showing it to someone | `render.free.yaml` | Free | Sleeps when idle; the **free database is deleted after 30 days**; no Shell, no worker, no pre-deploy step. See [section 14](#14-the-free-demo-variant) |
+| **A. Production, all on Render** (recommended) | Real customers | `render.paid.yaml`, copied over `render.yaml` | Paid instances | Follow sections 3 to 12 |
+| **B. Free demo on Render** | Trying it out, showing it to someone | `render.yaml` (the default) | Free | Sleeps when idle; the **free database is deleted after 30 days**; no Shell, no worker, no pre-deploy step. See [section 14](#14-the-free-demo-variant) |
 | **C. AWS (Terraform)** | If you must be on AWS | `infra/terraform` | AWS bill | [first-deployment.md](first-deployment.md). Not yet run |
 
 Start with **B** if you only want to see it live, then redo it as **A** for real use. Never put real customers' data on B.
@@ -130,9 +130,9 @@ Production refuses the "log only" transport. Pick one:
 | Option | Set these on the **API and worker** | Notes |
 | --- | --- | --- |
 | **Resend** (simpler; works where SMTP is blocked) | `EMAIL_TRANSPORT=resend`, `RESEND_API_KEY`, `EMAIL_FROM` | Verify your sending domain in Resend and add the DNS records it shows |
-| **Amazon SES** (the `render.yaml` default) | `EMAIL_TRANSPORT=ses`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `EMAIL_FROM` | Verify the domain, request production access (out of the sandbox), and create an IAM user allowed only `ses:SendEmail` |
+| **Amazon SES** (the `render.paid.yaml` default) | `EMAIL_TRANSPORT=ses`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `EMAIL_FROM` | Verify the domain, request production access (out of the sandbox), and create an IAM user allowed only `ses:SendEmail` |
 
-`EMAIL_FROM` looks like `Barakah Suite <no-reply@example.com>` and must be on the domain you verified. To use Resend with `render.yaml`, change `EMAIL_TRANSPORT` to `resend` and add a `RESEND_API_KEY` entry (copy the pattern from `render.free.yaml`).
+`EMAIL_FROM` looks like `Barakah Suite <no-reply@example.com>` and must be on the domain you verified. To use Resend with the paid layout, change `EMAIL_TRANSPORT` to `resend` in `render.paid.yaml` and add a `RESEND_API_KEY` entry (copy the pattern from `render.yaml`, which already uses Resend).
 
 ### Paystack (required for paid plans)
 
@@ -159,7 +159,9 @@ Three settings turn it on, all on the **API only**: `GOOGLE_CLIENT_ID`, `GOOGLE_
 
 ### 8.1 Create the Blueprint
 
-Render dashboard → **New → Blueprint** → pick the repository (the file is `render.yaml` at the root). Render creates the database, Redis, API, worker, business app, public site and admin console, then asks for each value marked `sync: false`. Enter the **final custom-domain URLs now**: the `NEXT_PUBLIC_*` values are baked into the app images at build time, so changing one later needs a rebuild.
+**First, make `render.yaml` the paid layout.** Render only reads a file named `render.yaml`, and in this repository that file is the free layout. Copy the contents of `render.paid.yaml` over `render.yaml`, commit, and push.
+
+Then Render dashboard → **New → Blueprint** → pick the repository. Render creates the database, Redis, API, worker, business app, public site and admin console, then asks for each value marked `sync: false`. Enter the **final custom-domain URLs now**: the `NEXT_PUBLIC_*` values are baked into the app images at build time, so changing one later needs a rebuild.
 
 | Value | Service(s) | What to enter |
 | --- | --- | --- |
@@ -313,7 +315,7 @@ Work through these in order. Do not announce anything until every line passes.
 
 ## 14. The free demo variant
 
-Use `render.free.yaml` (when creating the Blueprint, set its file path to `render.free.yaml`). It creates the API, business app, public site and admin console with free Postgres and Redis. Differences you must know:
+`render.yaml` is the free layout, so just create the Blueprint as normal. It creates the API, business app, public site and admin console with free Postgres and Redis. Differences you must know:
 
 - **Four web services sleep when idle** (API, app, site, admin); the first request after a pause is slow.
 - **The free database is deleted after 30 days.** Export anything you want to keep.

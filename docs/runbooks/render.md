@@ -1,6 +1,6 @@
 # Deploying Barakah Suite to Render
 
-Render runs the **API**, the **business app**, the **admin console**, the **background worker**, Postgres and Redis. The Blueprint is [render.yaml](../../render.yaml) at the repository root. The public marketing site (`apps/site`) remains on Netlify; see [netlify.md](netlify.md).
+Render runs the **API**, the **business app**, the **admin console**, the **background worker**, Postgres and Redis. The Blueprint is [render.paid.yaml](../../render.paid.yaml). **Render only reads a file named `render.yaml`, and `render.yaml` in this repository is the free layout**, so before step 2 copy the contents of `render.paid.yaml` over `render.yaml` and commit it (the free layout stays available in git history and in [render-free.md](render-free.md)). The public marketing site (`apps/site`) remains on Netlify; see [netlify.md](netlify.md).
 
 ## Before you start
 
@@ -22,7 +22,7 @@ openssl rand -hex 24      # four times: the passwords of the four database roles
 
 ## 2. Create the Blueprint
 
-Render dashboard → **New → Blueprint** → pick the repository. Render reads `render.yaml` and creates the database, Redis, API, worker, business app and admin console. It asks for each value marked `sync: false`. Enter the final custom-domain URLs now: Next.js embeds the frontend `NEXT_PUBLIC_*` URLs into the image during its build. Render makes service env vars available as Docker build arguments.
+Render dashboard → **New → Blueprint** → pick the repository. Render reads `render.yaml` (now the paid layout) and creates the database, Redis, API, worker, business app and admin console. It asks for each value marked `sync: false`. Enter the final custom-domain URLs now: Next.js embeds the frontend `NEXT_PUBLIC_*` URLs into the image during its build. Render makes service env vars available as Docker build arguments.
 
 | Value | What to enter |
 | --- | --- |

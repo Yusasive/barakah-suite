@@ -1,6 +1,6 @@
 # Deploy everything on Render's free plan
 
-Step by step, from nothing to a working demo. You get **four free web services** (API, business app, public site, admin console) plus **free Postgres and free Redis**, all from one Blueprint: [render.free.yaml](../../render.free.yaml).
+Step by step, from nothing to a working demo. You get **four free web services** (API, business app, public site, admin console) plus **free Postgres and free Redis**, all from one Blueprint: [render.yaml](../../render.yaml).
 
 > **This is for trying the product and demos. Do not put real customers' data on it.** The free database is **deleted after 30 days**, services **sleep when idle**, and there is no background worker. Read [What the free plan does to you](#what-the-free-plan-does-to-you) before you start. For real customers use the paid layout: [full-deployment-guide.md](full-deployment-guide.md).
 >
@@ -48,7 +48,7 @@ Name the four passwords so you can tell them apart: **PW1** migrator, **PW2** ap
 
 ## Step 2. Create the Blueprint
 
-Render dashboard → **New → Blueprint** → choose the repository → set the **Blueprint file path** to **`render.free.yaml`** → continue.
+Render dashboard → **New → Blueprint** → choose the repository (and the branch that has this file) → continue. Render reads `render.yaml` at the root of the repository, and in this repository **`render.yaml` is the free layout**, so there is no file to choose.
 
 Render creates the six resources and asks for each value marked `sync: false`. Fill them in like this (the addresses are the **final** ones: the `NEXT_PUBLIC_*` values are baked into the app images at build time, so changing one later means a rebuild):
 
@@ -218,4 +218,4 @@ Push to the branch you linked (turn on **Auto-Deploy**). The API applies any new
 
 ## Going further
 
-When you have real customers, move to the paid layout ([render.yaml](../../render.yaml)): the same services on paid instances, with a separate worker, pre-deploy migrations and a database that is kept. Guide: [full-deployment-guide.md](full-deployment-guide.md).
+When you have real customers, move to the paid layout ([render.paid.yaml](../../render.paid.yaml)): the same services on paid instances, with a separate worker, pre-deploy migrations and a database that is kept. Guide: [full-deployment-guide.md](full-deployment-guide.md).
