@@ -16,7 +16,6 @@ export default function Contact() {
           <h1 style={{ fontSize: 'var(--text-3xl)', margin: 'var(--s-1) 0 var(--s-2)' }}>
             Contact and demo
           </h1>
-         
         </div>
 
         <div className="contact-grid">
@@ -35,7 +34,6 @@ export default function Contact() {
                   </p>
                 </div>
               </div>
-               
             </div>
 
             <div className="contact-form-card">

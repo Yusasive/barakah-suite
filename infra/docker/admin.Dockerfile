@@ -6,7 +6,8 @@ WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages packages
 COPY apps/admin apps/admin
-RUN pnpm install --frozen-lockfile --filter @barakah/admin...
+RUN pnpm install --frozen-lockfile --filter @barakah/contracts... \
+ && pnpm install --frozen-lockfile --filter @barakah/admin...
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @barakah/contracts build && pnpm --filter @barakah/admin build

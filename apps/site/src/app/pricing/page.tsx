@@ -15,7 +15,7 @@ export default async function Pricing() {
     <section className="section">
       <div className="wrap">
         <h1 style={{ fontSize: 'var(--text-3xl)', margin: '0 0 var(--s-2)' }}>Pricing</h1>
-        
+
         {plans === null ? (
           <div className="tile" role="status">
             <h2 style={{ marginTop: 0 }}>Prices are not available right now</h2>

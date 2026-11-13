@@ -61,7 +61,7 @@ export default function Features() {
       <section className="section">
         <div className="wrap">
           <h1 style={{ fontSize: 'var(--text-3xl)', margin: '0 0 var(--s-2)' }}>What it does</h1>
-         
+
           <div className="grid">
             {AREAS.map((a) => (
               <article className="tile" key={a.id} id={a.id}>
