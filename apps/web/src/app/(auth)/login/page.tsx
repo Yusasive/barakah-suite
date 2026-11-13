@@ -74,7 +74,7 @@ function LoginForm() {
     >
       {googleError && <Alert tone="danger">{googleError}</Alert>}
       {googleLost && !googleError && (
-        <Alert tone="danger">{googleErrorMessage('GOOGLE_FAILED')}</Alert>
+        <Alert tone="danger">{googleErrorMessage('GOOGLE_SESSION')}</Alert>
       )}
       {s.message && <Alert tone="danger">{s.message}</Alert>}
       {unverified && (

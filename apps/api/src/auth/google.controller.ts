@@ -6,6 +6,7 @@ import { DomainError } from '../common/domain-error.js';
 import { Public } from '../common/public.decorator.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { type Env, ENV } from '../config/env.js';
+import { Logger } from '../logger/logger.js';
 import { RateLimit } from '../security/rate-limit.decorator.js';
 import { AuthService, type GoogleOutcome, type RequestMeta } from './auth.service.js';
 import { assertAllowedOrigin, readCookie, setRefreshCookie } from './cookies.js';
@@ -22,8 +23,15 @@ export function safeNext(raw: unknown): string {
     : '/dashboard';
 }
 
-/** The error codes the web app knows how to explain. Anything else is shown as a general failure. */
+/**
+ * The error codes the web app knows how to explain. Anything else is shown as a general failure. The first block are things a person
+ * did or can fix; the second say WHICH step of the round trip broke, so a failure on one device can be told apart from another.
+ */
 const SHOWN = new Set([
+  'GOOGLE_NO_COOKIE',
+  'GOOGLE_EXPIRED',
+  'GOOGLE_STATE',
+  'GOOGLE_EXCHANGE',
   'GOOGLE_CANCELLED',
   'GOOGLE_EMAIL_UNVERIFIED',
   'GOOGLE_MISMATCH',
@@ -38,6 +46,7 @@ export class GoogleController {
     @Inject(GoogleService) private readonly google: GoogleService,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(Logger) private readonly log: Logger,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -91,12 +100,40 @@ export class GoogleController {
     const raw = readCookie(req, STATE_COOKIE);
     this.clearState(res);
     const fail = (c: string) => res.redirect(302, this.web('/login', `google_error=${c}`));
+    // Say what broke, in the server log (never the code, the cookie or anyone's details), and in the code the web app shows.
+    const why = (reason: string, c: string) => {
+      this.log.warn(
+        { reason, shownAs: c, userAgent: (req.header('user-agent') ?? '').slice(0, 160) },
+        'google sign-in did not complete',
+      );
+      return fail(c);
+    };
+    const codeOf = (e: unknown) => (e as { code?: string }).code ?? '';
     if (error) return fail('GOOGLE_CANCELLED');
-    if (!raw || !code || !state) return fail('GOOGLE_FAILED');
+    if (!code || !state) return why('google sent no code or state', 'GOOGLE_FAILED');
+    // The browser that finishes the sign-in must be the one that started it. A phone often is not: a link opened inside another app's
+    // built-in browser, or the sign-in handed to a different browser or app part way, leaves this cookie behind.
+    if (!raw)
+      return why('the sign-in cookie did not come back with the browser', 'GOOGLE_NO_COOKIE');
+    let saved: Awaited<ReturnType<TokenService['verifyOauthState']>>;
     try {
-      const saved = await this.tokens.verifyOauthState(raw);
-      if (saved.state !== state) return fail('GOOGLE_FAILED');
-      const profile = await this.google.profileFromCode(code, saved.verifier, saved.nonce);
+      saved = await this.tokens.verifyOauthState(raw);
+    } catch {
+      return why('the sign-in cookie was invalid or had expired', 'GOOGLE_EXPIRED');
+    }
+    if (saved.state !== state)
+      return why('the state did not match the one that was started', 'GOOGLE_STATE');
+    let profile: Awaited<ReturnType<GoogleService['profileFromCode']>>;
+    try {
+      profile = await this.google.profileFromCode(code, saved.verifier, saved.nonce);
+    } catch (e) {
+      const c = codeOf(e);
+      return why(
+        `google would not accept the code (${c || 'error'})`,
+        SHOWN.has(c) ? c : 'GOOGLE_EXCHANGE',
+      );
+    }
+    try {
       const out = await this.auth.googleSignIn(profile, meta(req));
       const next = encodeURIComponent(saved.next);
       if (out.kind === 'session') {
@@ -113,8 +150,11 @@ export class GoogleController {
       });
       return res.redirect(302, this.web(`/signup/google?next=${next}`, q.toString()));
     } catch (e) {
-      const c = (e as { code?: string }).code ?? '';
-      return fail(SHOWN.has(c) ? c : 'GOOGLE_FAILED');
+      const c = codeOf(e);
+      return why(
+        `signing in failed after google answered (${c || 'error'})`,
+        SHOWN.has(c) ? c : 'GOOGLE_FAILED',
+      );
     }
   }
 

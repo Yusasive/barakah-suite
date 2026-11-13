@@ -31,7 +31,11 @@ describe('e-mail through SES', () => {
       Content: {
         Simple: {
           Subject: { Data: 'Hello', Charset: 'UTF-8' },
-          Body: { Text: { Data: 'Body', Charset: 'UTF-8' } },
+          Body: {
+            Text: { Data: 'Body', Charset: 'UTF-8' },
+            // the same message as a branded page, for mail programs that show one
+            Html: { Data: expect.stringMatching(/^<!doctype html>.*Body/s), Charset: 'UTF-8' },
+          },
         },
       },
     });
@@ -75,6 +79,7 @@ describe('e-mail through Resend', () => {
       to: ['a@example.ng'],
       subject: 'Hello',
       text: 'A link',
+      html: expect.stringMatching(/^<!doctype html>.*A link/s),
     });
     expect(seen[0]!.init.body).not.toContain('secret-token'); // the token is only ever inside the link text, never a separate field
   });
@@ -119,6 +124,7 @@ describe('e-mail through ZeptoMail', () => {
       to: [{ email_address: { address: 'a@example.ng' } }],
       subject: 'Hello',
       textbody: 'A link',
+      htmlbody: expect.stringMatching(/^<!doctype html>.*A link/s),
     });
     expect(seen[0]!.init.body).not.toContain('secret-token'); // the token is only ever inside the link text
   });

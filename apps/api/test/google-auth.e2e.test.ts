@@ -137,17 +137,38 @@ describe('Google sign-in: starting', () => {
 });
 
 describe('Google sign-in: coming back', () => {
-  it('refuses a callback with no matching cookie, a wrong state, or a Google error', async () => {
+  it('says WHICH step failed, so a phone that fails can be told apart from a computer that works', async () => {
+    // the browser did not bring the sign-in cookie back (another browser or app finished the sign-in, or cookies are blocked)
     const noCookie = await http.get('/auth/google/callback').query({ code: 'c', state: 's' });
-    expect(where(noCookie).hash).toBe('#google_error=GOOGLE_FAILED');
+    expect(where(noCookie).hash).toBe('#google_error=GOOGLE_NO_COOKIE');
 
+    // a cookie that is not ours, or has expired
+    const junk = await http
+      .get('/auth/google/callback')
+      .query({ code: 'c', state: 's' })
+      .set('cookie', 'google_oauth=not-a-real-token');
+    expect(where(junk).hash).toBe('#google_error=GOOGLE_EXPIRED');
+
+    // the cookie is fine but this is not the sign-in it belongs to
     const start = await http.get('/auth/google/start').expect(302);
     const wrong = await http
       .get('/auth/google/callback')
       .query({ code: 'c', state: 'not-the-state' })
       .set('cookie', cookieOf(start, 'google_oauth')!);
-    expect(where(wrong).hash).toBe('#google_error=GOOGLE_FAILED');
+    expect(where(wrong).hash).toBe('#google_error=GOOGLE_STATE');
     expect(cookieOf(wrong, 'refresh_token')).toBeUndefined();
+
+    // Google answered with nothing to use
+    const empty = await http
+      .get('/auth/google/callback')
+      .set('cookie', cookieOf(start, 'google_oauth')!);
+    expect(where(empty).hash).toBe('#google_error=GOOGLE_FAILED');
+
+    // Google itself refused the code (used twice, or the redirect address is not the registered one)
+    const refused = await signInAs(
+      new DomainError('GOOGLE_FAILED', 502, 'Google did not accept the sign-in'),
+    );
+    expect(where(refused).hash).toBe('#google_error=GOOGLE_EXCHANGE');
 
     const denied = await http.get('/auth/google/callback').query({ error: 'access_denied' });
     expect(where(denied).hash).toBe('#google_error=GOOGLE_CANCELLED');

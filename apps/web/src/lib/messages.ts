@@ -25,6 +25,17 @@ const GOOGLE_SAY: Record<string, string> = {
     'A different Google account is already linked to this e-mail address. Sign in with that one, or use your password.',
   GOOGLE_IN_USE: 'That Google account is already linked to another person.',
   ACCOUNT_DISABLED: 'This account is disabled. Contact support.',
+  // Which step of the round trip broke. The first one is the usual reason it works on a computer but not on a phone.
+  GOOGLE_NO_COOKIE:
+    'Your browser did not keep the sign-in that was started. This usually happens when the page was opened inside another app (WhatsApp, Facebook, Gmail) or when cookies are blocked. Open this site in Chrome or Safari, allow cookies, and try again.',
+  GOOGLE_EXPIRED: 'That sign-in took too long or has expired. Please try again.',
+  GOOGLE_STATE:
+    'That sign-in did not match the one started from this page. Please try again from here.',
+  GOOGLE_EXCHANGE:
+    'Google would not complete the sign-in. Please try again, and tell us if it keeps happening.',
+  // Google said yes, but this browser did not stay signed in afterwards.
+  GOOGLE_SESSION:
+    'You signed in with Google, but your browser did not stay signed in. Check that cookies are allowed for this site, open it in Chrome or Safari rather than inside another app, and try again.',
 };
 export const googleErrorMessage = (code: string): string =>
   GOOGLE_SAY[code] ?? 'We could not sign you in with Google. Please try again.';
