@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useState } from 'react';
 import { AuthLayout } from '@/components/auth-layout';
+import { GoogleSignIn } from '@/components/google-button';
 import { api, ApiError } from '@/lib/api';
+import { googleErrorMessage } from '@/lib/messages';
 import { safeNext } from '@/lib/safe-next';
 import { useSession } from '@/lib/session';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -13,7 +15,10 @@ import { useSubmit } from '@/lib/use-submit';
 function LoginForm() {
   const { login, completeMfa, state } = useSession();
   const router = useRouter();
-  const next = safeNext(useSearchParams().get('next'));
+  const params = useSearchParams();
+  const next = safeNext(params.get('next'));
+  const cameBackFromGoogle = params.get('google') === 'ok';
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mfaToken, setMfaToken] = useState<string | null>(null);
@@ -25,6 +30,19 @@ function LoginForm() {
   useEffect(() => {
     if (state.status === 'ready') router.replace(next);
   }, [state.status, next, router]);
+
+  // Google sends people back with its result in the address fragment, which never reaches any server. Read it once, then clear it.
+  useEffect(() => {
+    const h = new URLSearchParams(window.location.hash.slice(1));
+    const err = h.get('google_error');
+    const mfa = h.get('google_mfa');
+    if (err) setGoogleError(googleErrorMessage(err));
+    if (mfa) setMfaToken(mfa);
+    if (err || mfa)
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, []);
+  // Back from Google with a session that did not arrive (cookies blocked, say): say so instead of showing a blank form.
+  const googleLost = cameBackFromGoogle && state.status === 'anonymous' && !mfaToken;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -54,6 +72,10 @@ function LoginForm() {
         </>
       }
     >
+      {googleError && <Alert tone="danger">{googleError}</Alert>}
+      {googleLost && !googleError && (
+        <Alert tone="danger">{googleErrorMessage('GOOGLE_FAILED')}</Alert>
+      )}
       {s.message && <Alert tone="danger">{s.message}</Alert>}
       {unverified && (
         <Button
@@ -73,6 +95,7 @@ function LoginForm() {
       {resent && (
         <Alert tone="success">If that address has an account, a new link is on its way.</Alert>
       )}
+      {!mfaToken && <GoogleSignIn label="Continue with Google" next={next} />}
       <form method="post" onSubmit={submit} noValidate>
         {mfaToken ? (
           <TextField

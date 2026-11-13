@@ -39,6 +39,11 @@ const base = z.object({
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
   /** Where the web app lives. Used for e-mail links and as the only allowed browser origin for cookie endpoints. */
   APP_BASE_URL: z.string().url().default('http://localhost:3001'),
+  /** Sign in with Google. On only when both the client id and secret are set; otherwise the Google routes answer 404 and the buttons stay hidden. */
+  GOOGLE_CLIENT_ID: z.string().min(10).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(10).optional(),
+  /** This API's public address. Google sends people back to `${API_BASE_URL}/auth/google/callback`, which must be registered with Google. */
+  API_BASE_URL: z.string().url().default('http://localhost:3000'),
   /** How e-mail leaves: only written to the log (development), or also appended to a file the end-to-end tests read. Never the file in production. */
   /** The public marketing site. Its pages may send contact and demo requests to the API from the browser. */
   SITE_BASE_URL: z.string().url().default('http://localhost:3002'),
@@ -57,6 +62,12 @@ const schema = base.superRefine((v, ctx) => {
       code: 'custom',
       path: ['PLATFORM_JWT_SECRET'],
       message: 'must differ from JWT_SECRET: the two realms never share a key',
+    });
+  if (Boolean(v.GOOGLE_CLIENT_ID) !== Boolean(v.GOOGLE_CLIENT_SECRET))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['GOOGLE_CLIENT_SECRET'],
+      message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together',
     });
   if (v.EMAIL_TRANSPORT === 'file' && v.NODE_ENV === 'production')
     ctx.addIssue({

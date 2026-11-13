@@ -84,7 +84,7 @@ export default function ProfilePage() {
     void mfa.run(async () => {
       await api('/me/2fa/disable', {
         method: 'POST',
-        body: { code: offCode.trim(), password: offPassword },
+        body: { code: offCode.trim(), ...(me.localLogin ? { password: offPassword } : {}) },
       });
       setDisabling(false);
       setOffCode('');
@@ -237,16 +237,22 @@ export default function ProfilePage() {
         ) : me.twoFactorEnabled ? (
           disabling ? (
             <form onSubmit={turnOff} noValidate>
-              <p className="muted small">Enter your password and a current code to turn it off.</p>
+              <p className="muted small">
+                {me.localLogin
+                  ? 'Enter your password and a current code to turn it off.'
+                  : 'Enter a current code from your authenticator app to turn it off.'}
+              </p>
               <div className="form-grid">
-                <TextField
-                  label="Password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={offPassword}
-                  onChange={(e) => setOffPassword(e.target.value)}
-                  required
-                />
+                {me.localLogin && (
+                  <TextField
+                    label="Password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={offPassword}
+                    onChange={(e) => setOffPassword(e.target.value)}
+                    required
+                  />
+                )}
                 <TextField
                   label="6-digit code"
                   inputMode="numeric"
@@ -259,7 +265,7 @@ export default function ProfilePage() {
                 type="submit"
                 variant="danger"
                 loading={mfa.pending}
-                disabled={!offPassword || !/^\d{6}$/.test(offCode.trim())}
+                disabled={(me.localLogin && !offPassword) || !/^\d{6}$/.test(offCode.trim())}
               >
                 Turn off
               </Button>{' '}

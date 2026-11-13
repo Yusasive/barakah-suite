@@ -4,15 +4,18 @@ import type { Env } from '../config/env.js';
 
 export const REFRESH_COOKIE = 'refresh_token';
 
-export function readRefreshCookie(req: Request): string | undefined {
+export function readCookie(req: Request, name: string): string | undefined {
   const raw = req.header('cookie');
   if (!raw) return undefined;
   for (const part of raw.split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === REFRESH_COOKIE) return decodeURIComponent(v.join('='));
+    if (k === name) return decodeURIComponent(v.join('='));
   }
   return undefined;
 }
+
+export const readRefreshCookie = (req: Request): string | undefined =>
+  readCookie(req, REFRESH_COOKIE);
 
 /** HttpOnly so scripts cannot read it, Strict so other sites cannot send it, and scoped to the auth endpoints only. */
 export function setRefreshCookie(res: Response, token: string, env: Env): void {
