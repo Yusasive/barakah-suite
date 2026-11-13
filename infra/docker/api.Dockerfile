@@ -6,7 +6,8 @@ WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages/contracts packages/contracts
 COPY apps/api apps/api
-RUN pnpm install --frozen-lockfile --filter @barakah/api...
+# Install dependencies for contracts and API
+RUN pnpm install --frozen-lockfile --filter @barakah/contracts... && pnpm install --frozen-lockfile --filter @barakah/api...
 RUN pnpm --filter @barakah/contracts build && pnpm --filter @barakah/api build
 # Only what runs: production dependencies, the compiled code, the migrations and the fonts the PDFs use.
 RUN pnpm --filter @barakah/api deploy --prod /out \

@@ -10,18 +10,18 @@
 databases:
   - name: barakah-db
     databaseName: barakah
-    user: barakah_admin       # the administrator; the application never uses it (see bootstrap in the runbook)
-    plan: basic-256mb         # the free plan is deleted after 30 days; never use it for real data
+    user: barakah_admin # the administrator; the application never uses it (see bootstrap in the runbook)
+    plan: basic-256mb # the free plan is deleted after 30 days; never use it for real data
     region: frankfurt
-    postgresMajorVersion: "16"
-    ipAllowList: []           # private network only. Add your own address in the dashboard just while running the one-time bootstrap
+    postgresMajorVersion: '16'
+    ipAllowList: [] # private network only. Add your own address in the dashboard just while running the one-time bootstrap
 
 services:
   - type: keyvalue
     name: barakah-redis
     plan: starter
     region: frankfurt
-    maxmemoryPolicy: noeviction   # rate-limit counters must never be evicted
+    maxmemoryPolicy: noeviction # rate-limit counters must never be evicted
     ipAllowList: []
 
   # ---- the API
@@ -43,7 +43,7 @@ services:
       - key: EMAIL_TRANSPORT
         value: ses
       - key: TRUST_PROXY_HOPS
-        value: "1"   # Render's proxy is one hop in front of the app
+        value: '1' # Render's proxy is one hop in front of the app
       - key: REDIS_URL
         fromService:
           type: keyvalue
@@ -97,7 +97,7 @@ services:
       - key: EMAIL_TRANSPORT
         value: ses
       - key: TRUST_PROXY_HOPS
-        value: "1"   # Render's proxy is one hop in front of the app
+        value: '1' # Render's proxy is one hop in front of the app
       - key: REDIS_URL
         fromService:
           type: keyvalue

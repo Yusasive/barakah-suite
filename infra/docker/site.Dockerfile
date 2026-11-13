@@ -6,11 +6,13 @@ WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages packages
 COPY apps/site apps/site
-RUN pnpm install --frozen-lockfile --filter @barakah/site...
+# Install dependencies for contracts and site
+RUN pnpm install --frozen-lockfile --filter @barakah/contracts... && pnpm install --frozen-lockfile --filter @barakah/site...
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_APP_URL
 ARG NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_TELEMETRY_DISABLED=1
+# Build contracts then site
 RUN pnpm --filter @barakah/contracts build && pnpm --filter @barakah/site build
 
 FROM node:24-slim

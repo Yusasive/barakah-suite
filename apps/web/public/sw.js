@@ -7,7 +7,12 @@ const STATIC = `static-${VERSION}`;
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(STATIC).then((c) => c.add(OFFLINE)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches
+      .open(STATIC)
+      .then((c) => c.add(OFFLINE))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -19,7 +24,8 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-const isStatic = (url) => url.pathname.startsWith('/_next/static/') || /\.(?:woff2?|ttf|png|svg|ico)$/.test(url.pathname);
+const isStatic = (url) =>
+  url.pathname.startsWith('/_next/static/') || /\.(?:woff2?|ttf|png|svg|ico)$/.test(url.pathname);
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;

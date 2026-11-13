@@ -154,15 +154,13 @@ describe('the record of what staff do', () => {
 describe('the companies list', () => {
   const register = async (name: string) => {
     const email = `owner.${Date.now()}${++n}@dir.test`;
-    const r = await http
-      .post('/auth/register')
-      .send({
-        businessName: name,
-        ownerName: 'Owner One',
-        email,
-        phone: '+234 803 000 0000',
-        password: 'Harmattan-wind-2026',
-      });
+    const r = await http.post('/auth/register').send({
+      businessName: name,
+      ownerName: 'Owner One',
+      email,
+      phone: '+234 803 000 0000',
+      password: 'Harmattan-wind-2026',
+    });
     expect(r.status).toBe(201);
     return { email, tenantId: r.body.tenantId as string };
   };
@@ -222,16 +220,14 @@ describe('the companies list', () => {
 
 describe('requests from the public site', () => {
   const send = async (name: string, kind = 'demo') => {
-    const r = await http
-      .post('/public/enquiries')
-      .send({
-        kind,
-        name,
-        email: `${name.replace(/\W/g, '').toLowerCase()}@lead.test`,
-        business: `${name} Stores`,
-        phone: '0803 123 4567',
-        message: `Hello from ${name}`,
-      });
+    const r = await http.post('/public/enquiries').send({
+      kind,
+      name,
+      email: `${name.replace(/\W/g, '').toLowerCase()}@lead.test`,
+      business: `${name} Stores`,
+      phone: '0803 123 4567',
+      message: `Hello from ${name}`,
+    });
     expect(r.status).toBe(202);
   };
 

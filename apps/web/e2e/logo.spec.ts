@@ -16,13 +16,11 @@ test('a logo is uploaded, shown to the customer on the invoice page, and removed
   await expect(page.getByText('No logo yet')).toBeVisible();
 
   // a file that is not an image is refused in words, and nothing is stored
-  await page
-    .getByLabel('Upload logo')
-    .setInputFiles({
-      name: 'notes.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from('%PDF-1.4'),
-    });
+  await page.getByLabel('Upload logo').setInputFiles({
+    name: 'notes.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4'),
+  });
   await expect(page.getByText('Use a PNG or JPEG image.')).toBeVisible();
 
   await page
