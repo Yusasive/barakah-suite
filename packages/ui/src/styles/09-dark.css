@@ -97,3 +97,77 @@
   background: rgba(24, 33, 28, 0.9);
   border-color: var(--line);
 }
+
+/* The light/dark toggle button (ThemeToggle). One button; the icon follows the page through CSS so it is right from the first paint:
+   a moon in light mode ("go dark"), a sun in dark mode ("go light"). */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 40px;
+  block-size: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background var(--dur),
+    border-color var(--dur),
+    transform var(--dur-fast);
+}
+@media (hover: hover) {
+  .theme-toggle:hover {
+    background: var(--surface);
+    border-color: var(--border-strong);
+  }
+}
+.theme-toggle:active {
+  transform: scale(0.94);
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.theme-toggle .theme-icon-sun,
+:root[data-theme='dark'] .theme-toggle .theme-icon-moon {
+  display: none;
+}
+:root[data-theme='dark'] .theme-toggle .theme-icon-sun {
+  display: block;
+}
+/* on the dark green brand panels */
+.auth-side .theme-toggle,
+.page-hero .theme-toggle {
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 30%);
+  color: #fff;
+}
+@media (hover: hover) {
+  .auth-side .theme-toggle:hover {
+    background: rgb(255 255 255 / 22%);
+    border-color: rgb(255 255 255 / 55%);
+  }
+}
+.auth-side .theme-toggle:focus-visible {
+  outline-color: var(--yellow-500);
+}
+/* the sign-in brand panel: top right on wide screens, in the slim bar on phones */
+.auth-theme {
+  position: absolute;
+  inset-block-start: var(--s-5);
+  inset-inline-end: var(--s-5);
+  z-index: 1;
+}
+@media (max-width: 860px) {
+  .auth-theme {
+    position: static;
+    margin-inline-start: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle {
+    transition: none;
+  }
+}

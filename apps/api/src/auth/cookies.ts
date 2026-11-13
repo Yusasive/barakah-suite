@@ -22,7 +22,7 @@ export function setRefreshCookie(res: Response, token: string, env: Env): void {
   res.cookie(REFRESH_COOKIE, token, {
     httpOnly: true,
     secure: env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    sameSite: env.COOKIE_SAMESITE, // 'none' only when the web app and API sit on different sites (e.g. both on .onrender.com)
     path: '/auth',
     maxAge: 30 * 24 * 3600 * 1000,
   });

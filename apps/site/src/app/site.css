@@ -58,11 +58,25 @@ body {
 .site-header .menu-toggle {
   display: none;
 }
+/* The light/dark toggle: after the links on a wide screen; on a phone, just left of the menu button. */
+.site-header .site-theme {
+  order: 3;
+}
+.site-header nav {
+  order: 2;
+}
 @media (max-width: 720px) {
   .site-header .bar {
     position: relative;
     flex-wrap: nowrap;
     justify-content: space-between;
+  }
+  .site-header .site-theme {
+    order: 0;
+    margin-inline-start: auto;
+  }
+  .site-header nav {
+    order: 0;
   }
   .site-header .menu-toggle {
     display: inline-flex;
@@ -2045,4 +2059,43 @@ body {
 .plan .price small {
   display: inline-block;
   white-space: nowrap;
+}
+
+/* ---------- Dark theme ----------
+   Dark mode (data-theme="dark", packages/ui/src/styles/09-dark.css) re-points the shared colour tokens, which covers most of this
+   site. What it cannot know is where THIS site uses a brand green as text on a tinted background: those drop below 4.5:1 on a dark
+   page, so in dark mode they use the readable accent token instead. The site e2e test "passes the accessibility scan in dark mode"
+   fails if a new one is added without joining this list.
+   Rule for new styles here: use tokens (var(--ink), var(--white), var(--accent-text) ...), never a raw colour, unless the thing sits
+   on an always-green or always-light surface (the hero, the call-to-action banners, the illustration cards). */
+:root[data-theme='dark']
+  :is(
+    .metric-val,
+    .pillar-category,
+    .section-kicker,
+    .audience-badge,
+    .feature-label,
+    .step-footer-tag,
+    .pricing-custom-badge,
+    .aside-badge,
+    .contact-trust-header,
+    .plan-group-head h2,
+    .dash-badge-trial,
+    .dash-company-pill,
+    .dash-card-link,
+    .doc-num
+  ) {
+  color: var(--accent-text);
+}
+/* a gold-tinted pill: the green token is wrong here, use the warning text colour */
+:root[data-theme='dark'] .segmented-hint {
+  color: var(--warning-text);
+}
+/* the dashboard picture on the home page: its sidebar labels sit on always-dark green */
+:root[data-theme='dark'] :is(.dash-nav-label, .dash-user-role) {
+  color: #9fc2ad;
+}
+/* the green banners keep their light text in both modes (var(--white) is dark in dark mode) */
+.cta-banner h2 {
+  color: #fff;
 }

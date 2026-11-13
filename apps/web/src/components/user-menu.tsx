@@ -1,9 +1,8 @@
 'use client';
-import { Icon } from '@barakah/ui';
+import { Icon, ThemePicker } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { applyTheme, readTheme, type ThemeChoice } from '@/lib/theme';
 
 const initials = (name: string) =>
   name
@@ -28,9 +27,6 @@ export function UserMenu({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const path = usePathname();
-  const [theme, setTheme] = useState<ThemeChoice>('system');
-  useEffect(() => setTheme(readTheme()), []);
-
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     if (!open) return;
@@ -75,30 +71,7 @@ export function UserMenu({
             <strong>{name}</strong>
             {email && <span className="muted small">{email}</span>}
           </div>
-          <div className="theme-pick" role="group" aria-label="Appearance">
-            <span className="muted small">Appearance</span>
-            <div className="segmented">
-              {(
-                [
-                  ['light', 'Light'],
-                  ['dark', 'Dark'],
-                  ['system', 'Device'],
-                ] as const
-              ).map(([v, label]) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={theme === v}
-                  onClick={() => {
-                    applyTheme(v);
-                    setTheme(v);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <ThemePicker />
           <Link className="user-item" href="/profile">
             <Icon name="circle-user-round" />
             Profile and security

@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Icon, LogoMark, TextField } from '@barakah/ui';
+import { Alert, Button, Icon, LogoMark, TextField, ThemeToggle } from '@barakah/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/api';
@@ -49,6 +49,7 @@ export default function LoginPage() {
             Barakah <span>Admin</span>
           </span>
         </div>
+        <ThemeToggle className="auth-theme" />
         <div>
           <blockquote>
             Run the platform with care. <b>Every action</b> is recorded.
@@ -153,6 +154,7 @@ export default function LoginPage() {
             A business account cannot sign in here, and staff accounts cannot sign in to the
             business app.
           </p>
+          <small className="auth-legal">© 2026 MTECH Noble Hub International Ltd.</small>
         </div>
       </main>
     </div>

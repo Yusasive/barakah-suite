@@ -17,6 +17,8 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3003 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build /repo/apps/admin/.next/standalone ./
 COPY --from=build /repo/apps/admin/.next/static ./apps/admin/.next/static
+# Next's standalone output leaves public/ behind: the favicon and app icons live there.
+COPY --from=build /repo/apps/admin/public ./apps/admin/public
 USER node
 EXPOSE 3003
 CMD ["node", "apps/admin/server.js"]

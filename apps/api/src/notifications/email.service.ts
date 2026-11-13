@@ -36,7 +36,7 @@ export class MailService {
     } catch (e) {
       status = 'failed';
       error = clip(e instanceof Error ? e.message : String(e));
-      this.log.error({ kind: msg.kind, to: msg.to }, 'e-mail could not be sent');
+      this.log.error({ kind: msg.kind, to: msg.to, err: error }, 'e-mail could not be sent');
     }
     try {
       const now = this.clock.now().toISOString();
@@ -163,7 +163,10 @@ export class EmailDispatcher {
             ],
           ),
         );
-        this.log.warn({ id: m.id, attempts: m.attempts }, 'e-mail delivery failed');
+        this.log.warn(
+          { id: m.id, attempts: m.attempts, err: e instanceof Error ? e.message : String(e) },
+          'e-mail delivery failed',
+        );
         dead ? out.dead++ : out.failed++;
       }
     }

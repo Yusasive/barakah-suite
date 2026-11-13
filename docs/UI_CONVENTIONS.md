@@ -35,11 +35,35 @@ Short rules so every screen behaves the same way. If you are about to break one,
 - Each page has a title, one `h1`, and passes the automated accessibility scan in the end-to-end suite.
 - Colour is never the only signal: statuses carry words.
 
+## Dark mode
+
+One shared module, `packages/ui/src/theme.ts` (logic) and `packages/ui/src/components/theme*.tsx` (what apps use). No app has its own copy.
+
+**How it works.** Dark is `data-theme="dark"` on `<html>`; light is no attribute. The attribute re-points the colour tokens in `packages/ui/src/styles/09-dark.css`. The choice (`light`, `dark`, or nothing = follow the device) is kept in `localStorage` under `theme`. A tiny script in `<head>` (`<ThemeScript nonce>`) applies it before the first paint, so there is no flash of light.
+
+**What each app does.**
+
+| Piece | Use it for |
+| --- | --- |
+| `<ThemeScript nonce={nonce} />` | Once, in `<head>` of the app's root layout, with the request's CSP nonce |
+| `<ThemeToggle />` | A round light/dark button (icon follows the page through CSS; name "Dark mode", state in `aria-pressed`) |
+| `<ThemePicker />` | The Light / Dark / Device choice inside an account menu |
+| `useTheme()` | Anything custom: `{ choice, dark, setChoice, toggle }` |
+
+**Rules for new styles (this is what keeps it maintainable).**
+
+1. Use tokens (`var(--ink)`, `var(--white)`, `var(--surface)`, `var(--border)`, `var(--accent-text)` ...), never a raw colour. A colour that is fine on white can be unreadable on the dark page.
+2. Raw colours are only for things that are the same in both modes by design: the green hero and banners, the sign-in brand panel, and the light "paper" cards behind illustrations.
+3. Brand green used as **text** on a tinted background drops below 4.5:1 in dark mode. Add the class to the dark list: `packages/ui/src/styles/09-dark.css` for shared components, the "Dark theme" block at the end of `apps/site/src/app/site.css` for the site.
+4. Never write a second copy of the logic. Change `theme.ts`: the inline script, toggle, picker and tests all use it.
+
+**What guards it.** `packages/ui/src/theme.test.tsx` (logic, the toggle, cross-tab and device changes, and a drift check that the before-paint script agrees with `applyTheme`). In the end-to-end suite, `site.spec.ts` scans every public page in light **and** dark mode for accessibility (including colour contrast), and `appearance.spec.ts` covers the in-app and staff toggles. A new low-contrast colour fails the build.
+
 ## What these features cover, and where they stop
 
 | Feature | Built | Deliberately not |
 | --- | --- | --- |
-| Dark mode | Light, Dark or follow the device, chosen in the account menu; remembered per browser. The business app and the public invoice page. | The public site and admin console stay light. |
+| Dark mode | Light, Dark or follow the device. A toggle button in the business app's top bar, the public site's header and both sign-in pages; the three-way choice (Light / Dark / Device) in the account menus. One remembered setting per browser and per app, kept in step across tabs. The business app, the public invoice page, the public site and the admin console. | A choice is not saved to the person's account, so it does not follow them to another browser. |
 | Printing | Invoices, receipts, statements, reports and the customer's invoice page print on white without menus or buttons. | Page-by-page print layouts per report. |
 | Logo | PNG or JPEG up to 512 KB, checked by content, kept in the database. Shown on PDFs and the customer's invoice page. | Other files (attachments, ID documents) wait for object storage. |
 | Customer and supplier import | CSV, previewed before saving; duplicates and bad rows are skipped and named. Up to 500 rows. | Excel files (save as CSV); updating existing people. |

@@ -524,7 +524,28 @@ dialog.modal::backdrop {
   min-block-size: 100vh;
 }
 .sidebar {
-  background: linear-gradient(180deg, #17402b 0%, #0f3322 100%);
+  /* Soft glows and Islamic geometric shapes behind the menu, in the corners where there are no links: rings at the top right,
+     a square-and-star motif peeking up at the bottom right. Drawn as background layers, so no markup and nothing to maintain. */
+  background-color: #0f3322;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.12' stroke-width='1.4'%3E%3Crect x='60' y='60' width='200' height='200'/%3E%3Crect x='60' y='60' width='200' height='200' transform='rotate(45 160 160)'/%3E%3Ccircle cx='160' cy='160' r='100'/%3E%3Ccircle cx='160' cy='160' r='62'/%3E%3Ccircle cx='160' cy='160' r='24'/%3E%3C/g%3E%3Cpath fill='%23d5b523' fill-opacity='.12' d='M160 98l21 41 45 21-45 21-21 41-21-41-45-21 45-21z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.10' stroke-width='1.2'%3E%3Ccircle cx='100' cy='100' r='92'/%3E%3Ccircle cx='100' cy='100' r='66'/%3E%3Ccircle cx='100' cy='100' r='40'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(260px 220px at 100% 0%, rgba(93, 203, 63, 0.24), transparent 70%),
+    radial-gradient(300px 260px at 0% 100%, rgba(213, 181, 35, 0.16), transparent 70%),
+    linear-gradient(180deg, #17402b 0%, #0f3322 100%);
+  background-repeat: no-repeat;
+  background-position:
+    right -140px bottom -135px,
+    right -95px top -75px,
+    0 0,
+    0 0,
+    0 0;
+  background-size:
+    320px 320px,
+    200px 200px,
+    auto,
+    auto,
+    auto;
   color: var(--sidebar-text);
   padding: var(--s-5) var(--s-3) var(--s-4);
   display: flex;

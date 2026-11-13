@@ -1,6 +1,7 @@
 import '@barakah/ui/styles.css';
 import './site.css';
 import type { Metadata, Viewport } from 'next';
+import { ThemeScript } from '@barakah/ui';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site-footer';
@@ -16,8 +17,11 @@ export const metadata: Metadata = {
   description:
     'Accounting, stock, staff and zakah for Nigerian small businesses, with records good enough to take to a finance provider.',
   icons: {
-    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
-    apple: '/icon-192.png',
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-touch-icon.png',
   },
   openGraph: {
     siteName: 'Barakah Suite',
@@ -31,9 +35,13 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 
 /** Reading the headers makes each page render per request, which lets Next stamp this request's CSP nonce on its scripts. */
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  await headers();
+  // the theme script must carry this request's nonce, or the content-security-policy would block it
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <ThemeScript nonce={nonce} />
+      </head>
       <body>
         <a className="visually-hidden" href="#main">
           Skip to content

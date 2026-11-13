@@ -4,3 +4,13 @@ export * from './components/basics';
 export * from './components/forms';
 export { ToastProvider, useToast } from './components/toast';
 export { Modal } from './components/modal';
+export { ThemePicker, ThemeToggle, useTheme } from './components/theme';
+export { ThemeScript } from './components/theme-script';
+export {
+  applyTheme,
+  readTheme,
+  resolveTheme,
+  THEME_INIT_SCRIPT,
+  THEME_STORAGE_KEY,
+  type ThemeChoice,
+} from './theme';

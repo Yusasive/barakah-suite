@@ -38,6 +38,7 @@ const base = z.object({
     .string()
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
   /** Where the web app lives. Used for e-mail links and as the only allowed browser origin for cookie endpoints. */
+  COOKIE_SAMESITE: z.enum(['strict', 'lax', 'none']).default('strict'),
   APP_BASE_URL: z.string().url().default('http://localhost:3001'),
   /** Sign in with Google. On only when both the client id and secret are set; otherwise the Google routes answer 404 and the buttons stay hidden. */
   GOOGLE_CLIENT_ID: z.string().min(10).optional(),

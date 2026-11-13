@@ -132,7 +132,9 @@ export default function Home() {
           </div>
 
           {/* Centered Elevated Showcase */}
-          <div className="hero-showcase">
+          {/* A picture of the product with sample data, not content: hidden from screen readers and out of the tab order (inert), so the
+              table inside it that scrolls sideways on a phone is not a keyboard trap, and its <main> is not a second page landmark. */}
+          <div className="hero-showcase" aria-hidden="true" inert>
             <DashboardMockup />
           </div>
         </div>

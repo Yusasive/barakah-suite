@@ -1,10 +1,12 @@
 'use client';
-import { Alert, Icon, LogoMark } from '@barakah/ui';
+import { Alert, Icon, LogoMark, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { isCurrent, type NavItem, visibleNav } from '@/lib/nav';
+import { apiFile } from '@/lib/api';
 import { useApi } from '@/lib/queries';
+import { useBlobUrl } from '@/lib/use-blob-url';
 import { OfflineBanner } from './offline-banner';
 import { useSession } from '@/lib/session';
 import { NotificationBell } from './notification-bell';
@@ -19,6 +21,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const unread = useApi<{ unreadCount: number }>('/notifications/unread-count', undefined, {
     refetchMs: 60_000,
   });
+
+  const profile = useApi<{ hasLogo: boolean }>('/org/profile', undefined, {
+    enabled: can('org:settings:read'),
+  });
+  const hasLogo = Boolean(profile.data?.hasLogo);
+  const logoUrl = useBlobUrl(
+    hasLogo ? async () => (await apiFile('/org/logo')).blob : null,
+    hasLogo,
+  );
 
   useEffect(() => setOpen(false), [path]);
   // On a phone, list tables become cards (see .stack in the stylesheet). Each cell needs its column's name and table roles
@@ -120,11 +131,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Icon name="menu" />
             </button>
             <span className="co-name">
-              <Icon name="building-2" />
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="co-logo" src={logoUrl} alt="" />
+              ) : (
+                <Icon name="building-2" />
+              )}
               <strong>{access?.company.name ?? me.tenant?.name ?? 'Barakah Suite'}</strong>
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <ThemeToggle />
             <NotificationBell unread={unread.data?.unreadCount ?? 0} />
             <UserMenu
               name={me.name}

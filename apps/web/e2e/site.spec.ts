@@ -95,3 +95,78 @@ test.describe('the public site', () => {
     expect((await page.request.get(`${SITE}/nothing-here`)).status()).toBe(404);
   });
 });
+
+test.describe('light and dark mode on the public site', () => {
+  const PAGES = ['', '/features', '/pricing', '/contact', '/nothing-here'];
+  const dataTheme = (page: import('@playwright/test').Page) =>
+    page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+
+  test('the toggle flips light and dark, is remembered, and is applied before the page first paints', async ({
+    browser,
+  }) => {
+    const ctx = await browser.newContext({ colorScheme: 'light' });
+    const page = await ctx.newPage();
+    await page.goto(SITE);
+    const toggle = page.getByRole('button', { name: 'Dark mode' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(await dataTheme(page)).toBeNull();
+
+    await toggle.click();
+    expect(await dataTheme(page)).toBe('dark');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    // another page, and the moment the document is parsed (before React runs): already dark, so there is no flash of light
+    await page.goto(`${SITE}/pricing`, { waitUntil: 'domcontentloaded' });
+    expect(await dataTheme(page)).toBe('dark');
+    await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await page.getByRole('button', { name: 'Dark mode' }).click();
+    expect(await dataTheme(page)).toBeNull();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    expect(await dataTheme(page)).toBeNull(); // and light is remembered too
+    await ctx.close();
+  });
+
+  test('follows the device until a side is chosen, then keeps that side', async ({ browser }) => {
+    const ctx = await browser.newContext({ colorScheme: 'dark' });
+    const page = await ctx.newPage();
+    await page.goto(SITE);
+    await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await dataTheme(page)).toBe('dark');
+
+    await page.emulateMedia({ colorScheme: 'light' }); // the device changes while the page is open
+    await expect.poll(() => dataTheme(page)).toBeNull();
+
+    await page.getByRole('button', { name: 'Dark mode' }).click(); // choose dark on purpose
+    expect(await dataTheme(page)).toBe('dark');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.emulateMedia({ colorScheme: 'light' });
+    expect(await dataTheme(page)).toBe('dark'); // the device no longer decides
+    await ctx.close();
+  });
+
+  for (const mode of ['light', 'dark'] as const) {
+    test(`every page passes the accessibility scan in ${mode} mode, and fits a phone`, async ({
+      browser,
+    }) => {
+      // New styles must work in both modes: a colour that is fine on white can be unreadable on the dark page.
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+      const page = await ctx.newPage();
+      await page.addInitScript((m) => localStorage.setItem('theme', m), mode);
+      for (const p of PAGES) {
+        await page.goto(`${SITE}${p}`);
+        await expect(page.getByRole('button', { name: 'Dark mode' })).toBeVisible();
+        expect(await dataTheme(page)).toBe(mode === 'dark' ? 'dark' : null);
+        await expectAccessible(page);
+        await expectNoHorizontalScroll(page);
+      }
+      await ctx.close();
+    });
+  }
+});

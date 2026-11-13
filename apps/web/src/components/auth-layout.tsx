@@ -1,4 +1,4 @@
-import { Icon, LogoMark } from '@barakah/ui';
+import { Icon, LogoMark, ThemeToggle } from '@barakah/ui';
 import type { ReactNode } from 'react';
 
 /** The split sign-in layout from the M2 designs: a pattern panel beside the form. */
@@ -24,6 +24,7 @@ export function AuthLayout({
             Barakah <span>Suite</span>
           </span>
         </div>
+        <ThemeToggle className="auth-theme" />
         <div>
           <blockquote>
             Run your business. Build <b>financial credibility.</b> Access ethical finance.
@@ -58,6 +59,7 @@ export function AuthLayout({
           </div>
           {children}
           {foot && <p className="auth-foot">{foot}</p>}
+          <small className="auth-legal">© 2026 MTECH Noble Hub International Ltd.</small>
         </div>
       </main>
     </div>

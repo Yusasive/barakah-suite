@@ -105,19 +105,51 @@ a.link {
   color: var(--primary);
   font-weight: 500;
 }
+/* The legal line under the form: shown only where the brand panel (which carries it on wide screens) is reduced to a bar. */
+.auth-legal {
+  display: none;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
 @media (max-width: 860px) {
   .auth {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
+  /* A slim brand bar instead of a tall hero: on a phone the form is what has to be on screen first. The notch is respected. */
   .auth-side {
-    padding: var(--s-5);
-    gap: var(--s-4);
+    flex-direction: row;
+    align-items: center;
+    padding: max(var(--s-3), env(safe-area-inset-top)) max(var(--s-4), env(safe-area-inset-right))
+      var(--s-3) max(var(--s-4), env(safe-area-inset-left));
+    gap: var(--s-3);
   }
-  .auth-side blockquote {
-    font-size: var(--text-xl);
+  .auth-side .logo {
+    font-size: var(--text-lg);
+    gap: var(--s-2);
   }
-  .auth-points {
+  .auth-side .logo .logo-mark {
+    inline-size: 32px;
+    block-size: 32px;
+  }
+  .auth-side > :not(.logo, .auth-theme) {
     display: none;
+  }
+  /* The card sits right under the bar (not centred in leftover space, which jumps when the keyboard opens). */
+  .auth-main {
+    align-items: start;
+    padding: var(--s-5) var(--s-4) var(--s-6);
+    gap: var(--s-5);
+  }
+  .auth-legal {
+    display: block;
+  }
+  /* 16px stops iOS zooming the page when a field is tapped. */
+  .auth-card input,
+  .auth-card select,
+  .auth-card textarea {
+    font-size: 16px;
   }
 }
 .otp {
@@ -512,6 +544,13 @@ a.link {
   font-size: var(--text-sm);
   color: var(--green-800);
 }
+.co-logo {
+  block-size: 24px;
+  inline-size: 24px;
+  object-fit: contain;
+  border-radius: 6px;
+  flex: none;
+}
 @media (max-width: 860px) {
   .search,
   .who-name {
@@ -609,7 +648,26 @@ a.link {
 }
 /* Admin (staff) theme: charcoal sidebar and hero with a gold accent, so staff always know which app they are in. */
 .sidebar.admin {
-  background: linear-gradient(180deg, #1c2120 0%, #0c0f0e 100%);
+  background-color: #0c0f0e;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke='%23d5b523' stroke-opacity='.20' stroke-width='1.4'%3E%3Crect x='60' y='60' width='200' height='200'/%3E%3Crect x='60' y='60' width='200' height='200' transform='rotate(45 160 160)'/%3E%3Ccircle cx='160' cy='160' r='100'/%3E%3Ccircle cx='160' cy='160' r='62'/%3E%3Ccircle cx='160' cy='160' r='24'/%3E%3C/g%3E%3Cpath fill='%23d5b523' fill-opacity='.13' d='M160 98l21 41 45 21-45 21-21 41-21-41-45-21 45-21z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.08' stroke-width='1.2'%3E%3Ccircle cx='100' cy='100' r='92'/%3E%3Ccircle cx='100' cy='100' r='66'/%3E%3Ccircle cx='100' cy='100' r='40'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(260px 220px at 100% 0%, rgba(213, 181, 35, 0.22), transparent 70%),
+    radial-gradient(300px 260px at 0% 100%, rgba(93, 203, 63, 0.1), transparent 70%),
+    linear-gradient(180deg, #1c2120 0%, #0c0f0e 100%);
+  background-repeat: no-repeat;
+  background-position:
+    right -140px bottom -135px,
+    right -95px top -75px,
+    0 0,
+    0 0,
+    0 0;
+  background-size:
+    320px 320px,
+    200px 200px,
+    auto,
+    auto,
+    auto;
 }
 [data-app='admin'] .sidebar .brand .logo-mark {
   filter: drop-shadow(0 4px 12px rgba(213, 181, 35, 0.35));

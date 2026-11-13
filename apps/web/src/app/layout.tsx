@@ -1,14 +1,23 @@
 import '@barakah/ui/styles.css';
 import type { Metadata, Viewport } from 'next';
+import { ThemeScript } from '@barakah/ui';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'),
   title: { default: 'Barakah Suite', template: '%s · Barakah Suite' },
   description: 'Run your business. Build financial credibility. Access ethical finance.',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
+  twitter: { card: 'summary_large_image' },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#1f6b45' };
 
@@ -22,7 +31,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script src="/theme-init.js" nonce={nonce} />
+        <ThemeScript nonce={nonce} />
       </head>
       <body>
         <a className="visually-hidden" href="#main">

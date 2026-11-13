@@ -48,7 +48,17 @@ export function SetupChecklist() {
     profileOk && {
       key: 'company',
       title: 'Add your business details',
-      text: 'Your address and state appear on every invoice and receipt.',
+      text: profile.data
+        ? `Your address and state appear on every invoice and receipt.${
+            !profile.data.address && !profile.data.state
+              ? ' Still missing: address and state.'
+              : !profile.data.address
+                ? ' Still missing: address.'
+                : !profile.data.state
+                  ? ' Still missing: state.'
+                  : ''
+          }`
+        : 'Your address and state appear on every invoice and receipt.',
       href: '/settings/company',
       action: 'Add details',
       ready: profile.isSuccess,

@@ -1,5 +1,5 @@
 'use client';
-import { buttonClass, Icon, LogoMark } from '@barakah/ui';
+import { buttonClass, Icon, LogoMark, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -21,6 +21,7 @@ export function SiteHeader() {
           <LogoMark id="site" />
           Barakah Suite
         </Link>
+        <ThemeToggle className="site-theme" />
         <button
           className="menu-toggle"
           type="button"

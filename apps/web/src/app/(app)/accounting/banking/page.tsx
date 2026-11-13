@@ -211,8 +211,11 @@ export default function BankingPage() {
                         {b ? (
                           <>
                             {a.name}
-                            {b.accountNumber ? (
-                              <span className="muted small"> · {b.accountNumber}</span>
+                            {b.bankName || b.accountNumber ? (
+                              <span className="muted small">
+                                {' · '}
+                                {[b.bankName, b.accountNumber].filter(Boolean).join(' · ')}
+                              </span>
                             ) : null}
                           </>
                         ) : (

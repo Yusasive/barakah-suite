@@ -1,5 +1,5 @@
 'use client';
-import { Button, Icon, LogoMark } from '@barakah/ui';
+import { Button, Icon, LogoMark, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, type ReactNode, useEffect, useState } from 'react';
@@ -117,6 +117,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
           </div>
           <div className="topbar-right">
             <span className="env-tag">Staff only</span>
+            <ThemeToggle />
             <StaffMenu
               staff={staff}
               onSignOut={() => void logout().then(() => router.replace('/login'))}

@@ -46,6 +46,8 @@ services:
         value: zeptomail # an HTTPS API: Render's free plan blocks SMTP. Resend also works: set this to resend and add a RESEND_API_KEY entry
       - key: JOBS_ENABLED
         value: 'true'
+      - key: COOKIE_SAMESITE
+        value: none # demo on *.onrender.com only (web and API are different sites). Remove once all services share your own domain
       - key: TRUST_PROXY_HOPS
         value: '1' # Render's proxy is one hop in front of the app
       - key: REDIS_URL
