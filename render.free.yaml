@@ -11,18 +11,18 @@
 databases:
   - name: barakah-db
     databaseName: barakah
-    user: barakah_admin       # the administrator; the application never uses it (see the one-time bootstrap in the runbook)
-    plan: free                # deleted after 30 days: export what you want to keep, or move to a paid plan
+    user: barakah_admin # the administrator; the application never uses it (see the one-time bootstrap in the runbook)
+    plan: free # deleted after 30 days: export what you want to keep, or move to a paid plan
     region: frankfurt
-    postgresMajorVersion: "16"
-    ipAllowList: []           # private network only; add your own address in the dashboard just while running the one-time commands
+    postgresMajorVersion: '16'
+    ipAllowList: [] # private network only; add your own address in the dashboard just while running the one-time commands
 
 services:
   - type: keyvalue
     name: barakah-redis
     plan: free
     region: frankfurt
-    maxmemoryPolicy: noeviction   # rate-limit counters must never be evicted
+    maxmemoryPolicy: noeviction # rate-limit counters must never be evicted
     ipAllowList: []
 
   # ---- the API. With no pre-deploy step on the free plan, it applies any new database migrations itself each time it starts.
@@ -44,9 +44,9 @@ services:
       - key: EMAIL_TRANSPORT
         value: resend
       - key: JOBS_ENABLED
-        value: "true"
+        value: 'true'
       - key: TRUST_PROXY_HOPS
-        value: "1"   # Render's proxy is one hop in front of the app
+        value: '1' # Render's proxy is one hop in front of the app
       - key: REDIS_URL
         fromService:
           type: keyvalue
@@ -78,6 +78,14 @@ services:
         sync: false
       - key: PAYSTACK_SECRET_KEY
         sync: false
+      # Sign in with Google (optional). Leave GOOGLE_* empty to keep the button hidden. API_BASE_URL is this API's public address,
+      # for example https://api.example.com; Google's redirect URI is API_BASE_URL + /auth/google/callback (docs/runbooks/full-deployment-guide.md).
+      - key: API_BASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
 
   # ---- the business app (customers and their teams)
   - type: web
@@ -96,11 +104,11 @@ services:
       # Render exposes these values as Docker build args as well as runtime env vars; Next.js embeds the public URLs at build time.
       # these three are part of the build: changing one needs a rebuild (Manual Deploy > Clear build cache & deploy)
       - key: NEXT_PUBLIC_API_URL
-        sync: false     # https://api.example.com
+        sync: false # https://api.example.com
       - key: NEXT_PUBLIC_APP_URL
-        sync: false     # https://app.example.com
+        sync: false # https://app.example.com
       - key: NEXT_PUBLIC_SITE_URL
-        sync: false     # https://example.com (the public site; used for links back to it)
+        sync: false # https://example.com (the public site; used for links back to it)
 
   # ---- the admin console (platform staff)
   - type: web
@@ -117,4 +125,4 @@ services:
       - key: PORT
         value: '3003'
       - key: NEXT_PUBLIC_API_URL
-        sync: false     # https://api.example.com
+        sync: false # https://api.example.com
