@@ -1,0 +1,2 @@
+# Formats what you are committing, so a formatting slip never reaches CI. Only staged files, so it takes a second or two.
+pnpm exec lint-staged

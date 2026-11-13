@@ -165,3 +165,4 @@ The structure follows TRD section 4 (`apps/web`, `apps/admin`, `apps/site`, `pac
 - Every table with a `tenant_id` has forced row-level security and a `tenant_isolation` policy (`apps/api/test/rls.test.ts`). A new table without them fails the build.
 - Money is integer minor units (`Money` in `@barakah/contracts`), never floating point.
 - Formatting, types and tests must pass before merge (`.github/workflows/ci.yml`).
+- Git hooks (Husky, installed by `pnpm install`) catch the common ones before CI does: `pre-commit` formats the files you are committing, and `pre-push` runs `pnpm check` (format and types). Run `pnpm check` yourself any time. The full tests stay in CI.

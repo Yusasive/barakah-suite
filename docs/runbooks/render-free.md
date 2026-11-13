@@ -1,44 +1,82 @@
-# Deploying all three to Render's free plan
+# Deploy everything on Render's free plan
 
-The API, the business app and the admin console, each as a free Render web service, with free Postgres and Redis. The blueprint is [render.free.yaml](../../render.free.yaml). It is for **trying the product and demos**. Do not put real customers' data on it: see "What the free plan does to you" below.
+Step by step, from nothing to a working demo. You get **four free web services** (API, business app, public site, admin console) plus **free Postgres and free Redis**, all from one Blueprint: [render.free.yaml](../../render.free.yaml).
 
-## Before you start
+> **This is for trying the product and demos. Do not put real customers' data on it.** The free database is **deleted after 30 days**, services **sleep when idle**, and there is no background worker. Read [What the free plan does to you](#what-the-free-plan-does-to-you) before you start. For real customers use the paid layout: [full-deployment-guide.md](full-deployment-guide.md).
+>
+> **Honesty note.** Every command and setting here was read from this repository. The steps have **not been run on live Render yet**, and Render's dashboard wording and free-plan rules change, so check [Render's pricing page](https://render.com/pricing) and expect to correct a step on your first run.
 
-1. **A domain you own** (a few dollars a year). Custom domains are free on Render. You need `api.example.com`, `app.example.com` and `admin.example.com`. This is not optional: the sign-in cookie is `SameSite=Strict`, and every `*.onrender.com` address counts as a different site, so on those addresses everyone is signed out on every reload.
-2. **Resend** (free: 100 e-mails a day). Create an account, add and verify your domain, and create an API key. Render's free plan blocks SMTP, which is why the API sends through Resend's web API.
-3. **Paystack test keys** (free). Production refuses the fake payment provider. Use the test secret key. The Paystack adapter has not been run against the live service, so this also tests it.
-4. The repository on GitHub.
+## What you will end up with
 
-## 1. Make the secrets
+| Render service | Type | Address | What it is |
+| --- | --- | --- | --- |
+| `barakah-api` | Web (free) | `api.example.com` | The back end. Runs migrations and background jobs itself |
+| `barakah-web` | Web (free) | `app.example.com` | The business app |
+| `barakah-site` | Web (free) | `example.com` | The public site (home, features, pricing, contact) |
+| `barakah-admin` | Web (free) | `admin.example.com` | Staff console |
+| `barakah-db` | Postgres (free) | private | The database |
+| `barakah-redis` | Key Value (free) | private | Rate-limit counters |
 
-Run on your own computer. Keep the output in a password manager; do not commit it.
+There is **no worker service**: the API runs the background jobs (e-mail queue, notifications, subscription renewals) while it is awake (`JOBS_ENABLED=true`).
+
+---
+
+## Step 0. What you need first
+
+- [ ] **A domain you own** (a few dollars a year). Custom domains are free on Render. **This is not optional.** The sign-in cookie is `SameSite=Strict`, and every `*.onrender.com` address counts as a different site, so on those addresses **everyone is signed out on every page reload**. You need four names under one domain: `example.com`, `api.example.com`, `app.example.com`, `admin.example.com`.
+- [ ] **GitHub** with this repository pushed.
+- [ ] **Render** account, connected to GitHub.
+- [ ] **Resend** account (free: 100 e-mails a day). Render's free plan blocks SMTP, so the API sends through Resend's web API. Add and verify your domain in Resend (it shows DNS records to add), and create an **API key**.
+- [ ] **Paystack** test keys (free). Production refuses the fake payment provider, so use the **test secret key**.
+- [ ] *(Optional)* a **Google Cloud** project, for "Continue with Google" (free). Skip it and the button stays hidden.
+- [ ] On your computer: **Node 24** (`nvm use`), **pnpm 9** (`corepack enable`), and `openssl`. Run `pnpm install` once in the repository (the one-off database commands below run from your computer).
+
+Replace `example.com` with your real domain everywhere below.
+
+## Step 1. Make your secrets
+
+Run these on your computer. Save every output in a password manager. **Do not commit them.**
 
 ```bash
 openssl rand -base64 48   # JWT_SECRET
-openssl rand -base64 48   # PLATFORM_JWT_SECRET (must differ from JWT_SECRET)
-openssl rand -base64 32   # TOTP_ENC_KEY (exactly 32 bytes; losing it locks everyone out of two-step sign-in)
-openssl rand -hex 24      # four times: the passwords of the four database roles
+openssl rand -base64 48   # PLATFORM_JWT_SECRET  (must differ from JWT_SECRET)
+openssl rand -base64 32   # TOTP_ENC_KEY         (exactly 32 bytes)
+openssl rand -hex 24      # run FOUR times: PW1, PW2, PW3, PW4 (database role passwords)
 ```
 
-## 2. Create the Blueprint
+Name the four passwords so you can tell them apart: **PW1** migrator, **PW2** app, **PW3** worker, **PW4** platform.
 
-Render dashboard → **New → Blueprint** → pick the repository, and set the **Blueprint file path** to `render.free.yaml`. Fill in the values it asks for:
+## Step 2. Create the Blueprint
 
-| Value | What to enter |
-| --- | --- |
-| `NEXT_PUBLIC_API_URL` (web, admin) | `https://api.example.com` |
-| `NEXT_PUBLIC_APP_URL` (web) | `https://app.example.com` |
-| `NEXT_PUBLIC_SITE_URL` (web) | your marketing site, for example `https://example.com` |
-| `APP_BASE_URL` (api) | `https://app.example.com` |
-| `ADMIN_BASE_URL` (api) | `https://admin.example.com` |
-| `SITE_BASE_URL` (api) | the same marketing site address |
-| `JWT_SECRET`, `PLATFORM_JWT_SECRET`, `TOTP_ENC_KEY` | from step 1 |
-| `DATABASE_MIGRATOR_URL`, `DATABASE_APP_URL`, `DATABASE_WORKER_URL`, `DATABASE_PLATFORM_URL` | see below |
-| `EMAIL_FROM` | for example `Barakah Suite <no-reply@example.com>` (a verified Resend domain) |
-| `RESEND_API_KEY` | your Resend key |
-| `PAYSTACK_SECRET_KEY` | your Paystack test key |
+Render dashboard → **New → Blueprint** → choose the repository → set the **Blueprint file path** to **`render.free.yaml`** → continue.
 
-**The four database URLs.** Open the database in Render and copy its **Internal Database URL**, which looks like `postgresql://barakah_admin:ADMINPW@dpg-abc123-a/barakah`. Keep the host and database name; change the user and password to each role and the matching password from step 1:
+Render creates the six resources and asks for each value marked `sync: false`. Fill them in like this (the addresses are the **final** ones: the `NEXT_PUBLIC_*` values are baked into the app images at build time, so changing one later means a rebuild):
+
+| Value | Service | What to enter |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | web, site, admin | `https://api.example.com` |
+| `NEXT_PUBLIC_APP_URL` | web, site | `https://app.example.com` |
+| `NEXT_PUBLIC_SITE_URL` | web, site | `https://example.com` |
+| `APP_BASE_URL` | api | `https://app.example.com` |
+| `ADMIN_BASE_URL` | api | `https://admin.example.com` |
+| `SITE_BASE_URL` | api | `https://example.com` |
+| `API_BASE_URL` | api | `https://api.example.com` |
+| `JWT_SECRET`, `PLATFORM_JWT_SECRET`, `TOTP_ENC_KEY` | api | from Step 1 |
+| `EMAIL_FROM` | api | `Barakah Suite <no-reply@example.com>` (on your verified Resend domain) |
+| `RESEND_API_KEY` | api | your Resend key |
+| `PAYSTACK_SECRET_KEY` | api | your Paystack **test** key |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | api | from Step 7, or **leave empty** to keep Google off |
+| `DATABASE_MIGRATOR_URL`, `DATABASE_APP_URL`, `DATABASE_WORKER_URL`, `DATABASE_PLATFORM_URL` | api | **a placeholder for now** (type `fill-in-later`). The real values need the database's address, which does not exist until the Blueprint creates it. You set them in Step 3 |
+
+Finish creating the Blueprint. **Expect the API's first deploy to fail.** That is normal: it has no database URLs and the database roles do not exist yet.
+
+## Step 3. Point the API at the database
+
+1. Wait until `barakah-db` shows **Available**.
+2. Open it and copy two addresses:
+   - the **Internal Database URL**, like `postgresql://barakah_admin:ADMINPW@dpg-abc123-a/barakah`
+   - the **External Database URL** (host ends in `.render.com`), used in Step 4 only.
+3. Open **`barakah-api` → Environment** and replace the four placeholders. Keep the host and database name from the Internal URL; change only the user and password:
 
 ```
 DATABASE_MIGRATOR_URL=postgresql://barakah_migrator:PW1@dpg-abc123-a/barakah
@@ -47,15 +85,15 @@ DATABASE_WORKER_URL=postgresql://barakah_worker:PW3@dpg-abc123-a/barakah
 DATABASE_PLATFORM_URL=postgresql://barakah_platform:PW4@dpg-abc123-a/barakah
 ```
 
-The API's first start will fail at its migration step. That is expected: the roles do not exist yet.
+4. **Save** (Render offers to redeploy; let it, it will still fail until Step 4).
 
-## 3. Create the database roles (once)
+## Step 4. Create the database roles (once, from your computer)
 
-The free plan has no Shell, so this and the next step run from your computer against the database's public address.
+The free plan has no Shell, so this runs from your computer against the database's public address. The application never connects as the administrator; this one-time command creates the four roles.
 
-1. In the database's **Access Control**, add your own public IP address.
-2. Copy the **External Database URL** and add `?sslmode=require` to the end.
-3. From the repository:
+1. On the database's **Access Control** page, **add your own public IP address** (search "what is my IP").
+2. Take the **External Database URL** and add `?sslmode=require` to the end.
+3. From the repository on your computer:
 
 ```bash
 cd apps/api
@@ -65,50 +103,119 @@ BARAKAH_WORKER_PASSWORD=PW3 BARAKAH_PLATFORM_PASSWORD=PW4 \
 pnpm bootstrap
 ```
 
-Then redeploy the API (**Manual Deploy → Deploy latest commit**). It applies all migrations as it starts, then `/health/ready` turns green.
+It prints `Roles created: ...`. The variable names must be exactly as shown, and each password at least 16 characters (the `openssl rand -hex 24` ones are 48).
 
-## 4. Seed the plans and create the first staff account (once, from your computer)
+4. **Keep your IP in Access Control for Step 5**, then remove it.
 
-Use the same external address, with the **role** users (not the administrator):
+## Step 5. Start the API, then seed plans and create the first admin
+
+1. In Render open **`barakah-api` → Manual Deploy → Deploy latest commit**. As it starts it applies every database migration, then listens. Wait for `https://<api service>.onrender.com/health/ready` to answer `{"status":"ok"}`.
+2. **Seed the plans** (still from `apps/api`, using the external address and the **migrator** role):
 
 ```bash
-cd apps/api
-# example plans; set real prices from the admin console later
 DATABASE_MIGRATOR_URL='postgresql://barakah_migrator:PW1@dpg-abc123-a.frankfurt-postgres.render.com/barakah?sslmode=require' \
 pnpm seed:plans
+```
 
-# the first admin console login. It prints a password and an authenticator secret ONCE.
+These are **example** plans and prices (they are what the Pricing page shows). That is fine for a demo. To change them, edit `apps/api/src/billing/plans.ts` and commit **before** this step: re-running the seed never changes plans that already exist.
+
+3. **Create your admin console login** (prints a password and an authenticator secret **once**):
+
+```bash
 DATABASE_APP_URL='postgresql://barakah_app:PW2@dpg-abc123-a.frankfurt-postgres.render.com/barakah?sslmode=require' \
 DATABASE_PLATFORM_URL='postgresql://barakah_platform:PW4@dpg-abc123-a.frankfurt-postgres.render.com/barakah?sslmode=require' \
 JWT_SECRET='(the same JWT_SECRET)' TOTP_ENC_KEY='(the same TOTP_ENC_KEY)' \
 pnpm platform:create-staff --email you@example.com --name "Your Name"
 ```
 
-Put the authenticator secret in an authenticator app and the password in your password manager. Then **remove your IP from the database's Access Control**.
+Put the authenticator secret in an authenticator app and the password in your password manager.
 
-## 5. Domains
+4. **Now remove your IP** from the database's Access Control. Nothing outside Render needs the database.
 
-For each of the three services: **Settings → Custom Domains → Add** (`api.`, `app.`, `admin.`), then create the CNAME record Render shows at your DNS provider. Certificates are issued automatically. If you set the `NEXT_PUBLIC_*` values before the domains existed, they are already right: they are the final addresses.
+## Step 6. Attach your domains
 
-## 6. Paystack
+For each service open **Settings → Custom Domains → Add** and then create the DNS record Render shows at your DNS provider:
 
-Set the Paystack webhook to `https://api.example.com/webhooks/paystack`. Make one test plan payment and one test invoice payment (connect a test bank account under **Settings → Company → Get paid online**).
+| Service | Domain |
+| --- | --- |
+| `barakah-api` | `api.example.com` |
+| `barakah-web` | `app.example.com` |
+| `barakah-admin` | `admin.example.com` |
+| `barakah-site` | `example.com` and `www.example.com` |
 
-## 7. Check it works
+For the root domain (`example.com`) a plain `CNAME` is not allowed, so use the `A`/`ALIAS`/`ANAME` record Render shows. Certificates are issued automatically (allow a few minutes after DNS is right).
 
-- `https://api.example.com/health/ready` returns `{"status":"ok"}`.
-- Sign up at the business app and confirm the e-mail arrives (this proves Resend and the in-process jobs). Sign in and reload several times: you must stay signed in. If you are signed out on reload, the three addresses are not on one domain.
-- Sign in to the admin console with the staff account and the authenticator code.
+Also add the **Resend DNS records** (SPF/DKIM) at your DNS provider if you have not, and wait until Resend shows the domain as verified. Without that, sign-up e-mails will not be delivered.
+
+## Step 7. Google sign-in (optional)
+
+Skip this and the button stays hidden. To turn it on (free):
+
+1. Google Cloud Console → **APIs & Services → OAuth consent screen** → User type **External**. Fill in the app name and e-mails, add `example.com` under **Authorized domains**, keep scopes to the basic `openid`, `email`, `profile`, and **Publish** the app (while it is in "Testing" only listed test users can sign in).
+2. **Credentials → Create credentials → OAuth client ID → Web application**. Under **Authorized redirect URIs** add exactly `https://api.example.com/auth/google/callback`.
+3. Copy the client ID and secret into **`barakah-api` → Environment** as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (and make sure `API_BASE_URL` is `https://api.example.com`). Save; the API redeploys.
+4. Check `https://api.example.com/auth/providers` returns `{"google":true}`, then reload the login page: the button appears.
+
+## Step 8. Paystack (test mode)
+
+In the Paystack dashboard set the webhook URL to `https://api.example.com/webhooks/paystack`. Make one **test plan payment** and one **test invoice payment** (connect a test bank account under **Settings → Company → Get paid online**). Because the API sleeps, Paystack may need to retry a webhook that arrives while it is waking: that is normal.
+
+## Step 9. Check everything works
+
+Open all four addresses first so every service is awake (each wakes separately, up to a minute).
+
+- [ ] `https://api.example.com/health/ready` returns `{"status":"ok"}`
+- [ ] `https://example.com` loads, **Pricing** shows the plans, the **Contact** form sends
+- [ ] At `https://app.example.com` sign up, and the confirmation e-mail **arrives** (proves Resend and the in-process jobs). Click it, sign in, then **reload several times**: you must stay signed in. If you are signed out, the four addresses are not on one domain
+- [ ] `https://admin.example.com` accepts the staff login with an authenticator code
+- [ ] *(If enabled)* "Continue with Google" works for a new and an existing account
+- [ ] Make a test invoice and open its shared link
+- [ ] **Write the database expiry date in your calendar** (30 days from the day it was created)
+
+---
 
 ## What the free plan does to you
 
-These are Render's free-plan rules as I know them; check Render's current pricing page, because they change.
+These are Render's free-plan rules **as I know them**; check Render's current pricing page, because they change.
 
-- **Sleeping.** A free service stops after about 15 minutes without traffic and takes up to a minute to wake. The first page after a quiet spell is slow, and the API and both apps each wake separately.
-- **A shared monthly allowance.** Free services share about 750 instance-hours a month. One service running all month uses about 720, so three cannot all stay awake all month. Heavy use will run the allowance out and the services stop until the next month.
-- **E-mail waits for the API to be awake.** There is no separate worker, so the API runs the background jobs itself (`JOBS_ENABLED=true`). While it sleeps, queued e-mails (invitations, notifications) wait. Sign-up and password-reset e-mails are sent when you ask for them, while the API is awake.
-- **The database is deleted after 30 days** and the free Redis is small and not durable. Export what matters, or move the database to a paid plan before the 30 days end.
-- **No Shell, no pre-deploy command.** Migrations run as the API starts, and the one-off steps above run from your computer.
-- **Small servers** (512 MB). Fine for a handful of people; not for load.
+- **Sleeping.** A free service stops after about 15 minutes without traffic and takes up to a minute to wake. The first page after a quiet spell is slow, and each of the four services wakes separately.
+- **A shared monthly allowance.** Free web services share roughly **750 instance-hours a month** across your workspace. One service awake all month uses about 720, so **four cannot all stay awake all month**. Do not run an "uptime pinger" to keep them awake: it will use the allowance up and the services stop until next month. Before a demo, just open the four addresses a minute early.
+- **Background jobs only run while the API is awake.** There is no worker, so queued e-mails (invitations, notifications) wait while it sleeps. Sign-up and password-reset e-mails are sent at the moment you ask, while the API is awake.
+- **The database is deleted after 30 days**, and the free Redis is small and not durable. Export what matters (below), or move the database to a paid plan before the 30 days end.
+- **No Shell, no pre-deploy step.** Migrations run as the API starts, and the one-off commands run from your computer.
+- **Small servers** (512 MB). Fine for a handful of people, not for load.
 
-To go further, the paid layout is [render.yaml](../../render.yaml) (guide: [render.md](render.md)): the same services on paid instances, with a worker and pre-deploy migrations.
+## Before the 30 days end
+
+Either **upgrade** the database to a paid plan in Render (before it expires), or **export** it. To export, add your IP in Access Control, then from your computer:
+
+```bash
+pg_dump 'postgresql://barakah_admin:ADMINPW@dpg-abc123-a.frankfurt-postgres.render.com/barakah?sslmode=require' -Fc -f barakah-backup.dump
+```
+
+Then remove your IP. Keep the dump somewhere safe: it contains everyone's data.
+
+## Releasing changes
+
+Push to the branch you linked (turn on **Auto-Deploy**). The API applies any new migrations as it starts. After changing any `NEXT_PUBLIC_*` value, use **Manual Deploy → Clear build cache & deploy** on `barakah-web`, `barakah-site` and `barakah-admin`.
+
+## Troubleshooting
+
+| Symptom | Likely cause and fix |
+| --- | --- |
+| Signed out on every reload | You are on `*.onrender.com`, or the four addresses are not under one domain (Step 0 and Step 6) |
+| API exits with `Invalid environment: ...` | The message names the setting. Common: a database URL is still the placeholder; `PLATFORM_JWT_SECRET` equals `JWT_SECRET`; `TOTP_ENC_KEY` is not 32 bytes base64; only one of the two `GOOGLE_*` values is set |
+| API fails with `password authentication failed` or `role ... does not exist` | Step 4 was not done, or a role password in Step 3 does not match Step 4 |
+| `bootstrap` says a password is missing or too short | The variable names must be `BARAKAH_<ROLE>_PASSWORD`, and at least 16 characters |
+| `relation "..." does not exist` | Migrations did not run: read the API's deploy log; check `DATABASE_MIGRATOR_URL` |
+| Cannot connect from your computer | Your IP is not in the database's Access Control, or the URL lacks `?sslmode=require` |
+| No sign-up e-mail | Resend domain not verified yet, `EMAIL_FROM` not on that domain, or the API is asleep: open it and wait |
+| Browser says "blocked by CORS" | `APP_BASE_URL` / `ADMIN_BASE_URL` / `SITE_BASE_URL` on the API do not **exactly** match the page's address |
+| Site or app talks to `localhost` | A `NEXT_PUBLIC_*` value was changed after the build: redeploy with **Clear build cache** |
+| First page takes about a minute | The service was asleep (normal on the free plan) |
+| Google button missing | The API lacks one of the two `GOOGLE_*` values: check `/auth/providers` |
+| Google `redirect_uri_mismatch` | The URI in Google Cloud is not exactly `https://api.example.com/auth/google/callback` |
+
+## Going further
+
+When you have real customers, move to the paid layout ([render.yaml](../../render.yaml)): the same services on paid instances, with a separate worker, pre-deploy migrations and a database that is kept. Guide: [full-deployment-guide.md](full-deployment-guide.md).

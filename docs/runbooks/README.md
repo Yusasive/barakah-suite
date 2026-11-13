@@ -5,6 +5,7 @@ Short, step-by-step documents for operating Barakah Suite on AWS. Each says what
 | Runbook | Use it when |
 |---|---|
 | [full-deployment-guide.md](full-deployment-guide.md) | **Start here.** Going live end to end on Render and Netlify, including Google sign-in |
+| [render-free.md](render-free.md) | A free demo on Render, all four services, step by step |
 | [first-deployment.md](first-deployment.md) | Creating an environment from nothing on AWS |
 | [deploy.md](deploy.md) | Releasing a version, or rolling one back |
 | [restore-database.md](restore-database.md) | Data was lost or damaged |
