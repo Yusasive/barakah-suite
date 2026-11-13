@@ -322,7 +322,7 @@ Use `render.free.yaml` (when creating the Blueprint, set its file path to `rende
 - E-mail uses **Resend** in this file (`RESEND_API_KEY`).
 - The custom-domain rule (section 4) still applies, and custom domains are free on Render.
 
-Details: [render-free.md](render-free.md).
+**The complete step-by-step for this variant is [render-free.md](render-free.md).**
 
 ## 15. Before real customers
 
