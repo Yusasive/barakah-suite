@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ResendEmailSender, SesEmailSender } from '../src/auth/email-sender.js';
+import {
+  parseSender,
+  ResendEmailSender,
+  SesEmailSender,
+  ZeptoMailEmailSender,
+} from '../src/auth/email-sender.js';
 import { loadEnv } from '../src/config/env.js';
 import { bootstrap, ROLES } from '../src/db/bootstrap.js';
 import { testEnv } from './helpers.js';
@@ -84,6 +89,76 @@ describe('e-mail through Resend', () => {
   });
 });
 
+describe('e-mail through ZeptoMail', () => {
+  const msg = {
+    to: 'a@example.ng',
+    subject: 'Hello',
+    text: 'A link',
+    kind: 'notification' as const,
+    token: 'secret-token',
+  };
+  const ok =
+    (seen: Array<{ url: string; init: { headers: Record<string, string>; body: string } }>) =>
+    async (url: string, init: { headers: Record<string, string>; body: string }) => (
+      seen.push({ url, init }),
+      { ok: true, status: 201, json: async () => ({ request_id: 'zm-1', message: 'OK' }) }
+    );
+  it('posts plain text to the HTTPS API with the Zoho token, and returns the request id', async () => {
+    const seen: Array<{ url: string; init: { headers: Record<string, string>; body: string } }> =
+      [];
+    const sender = new ZeptoMailEmailSender(
+      'PHtE6r-testtoken',
+      'Barakah Suite <no-reply@example.ng>',
+      ok(seen),
+    );
+    expect(await sender.send(msg)).toEqual({ messageId: 'zm-1' });
+    expect(seen[0]!.url).toBe('https://api.zeptomail.com/v1.1/email');
+    expect(seen[0]!.init.headers.authorization).toBe('Zoho-enczapikey PHtE6r-testtoken');
+    expect(JSON.parse(seen[0]!.init.body)).toEqual({
+      from: { address: 'no-reply@example.ng', name: 'Barakah Suite' },
+      to: [{ email_address: { address: 'a@example.ng' } }],
+      subject: 'Hello',
+      textbody: 'A link',
+    });
+    expect(seen[0]!.init.body).not.toContain('secret-token'); // the token is only ever inside the link text
+  });
+  it('accepts the token pasted with its prefix, and posts to the data centre the account is in', async () => {
+    const seen: Array<{ url: string; init: { headers: Record<string, string>; body: string } }> =
+      [];
+    const sender = new ZeptoMailEmailSender(
+      'Zoho-enczapikey PHtE6r-testtoken',
+      'no-reply@example.ng',
+      ok(seen),
+      'https://api.zeptomail.eu/v1.1/email',
+    );
+    await sender.send(msg);
+    expect(seen[0]!.url).toBe('https://api.zeptomail.eu/v1.1/email');
+    expect(seen[0]!.init.headers.authorization).toBe('Zoho-enczapikey PHtE6r-testtoken');
+    expect(JSON.parse(seen[0]!.init.body).from).toEqual({ address: 'no-reply@example.ng' });
+  });
+  it('lets a refusal reach the caller without leaking the recipient or the link', async () => {
+    const sender = new ZeptoMailEmailSender('PHtE6r-testtoken', 'x@example.ng', async () => ({
+      ok: false,
+      status: 422,
+      json: async () => ({ error: { message: 'invalid to a@example.ng' } }),
+    }));
+    const err = (await sender.send(msg).catch((e: unknown) => e)) as Error;
+    expect(err.message).toBe('ZeptoMail refused the message (HTTP 422)');
+  });
+  it('reads a sender with or without a display name', () => {
+    expect(parseSender('Barakah Suite <no-reply@example.ng>')).toEqual({
+      address: 'no-reply@example.ng',
+      name: 'Barakah Suite',
+    });
+    expect(parseSender('"Barakah, Suite" <no-reply@example.ng>')).toEqual({
+      address: 'no-reply@example.ng',
+      name: 'Barakah, Suite',
+    });
+    expect(parseSender('<no-reply@example.ng>')).toEqual({ address: 'no-reply@example.ng' });
+    expect(parseSender('no-reply@example.ng')).toEqual({ address: 'no-reply@example.ng' });
+  });
+});
+
 describe('the production environment check', () => {
   const prod = (over: Record<string, string>) =>
     testEnv({
@@ -106,6 +181,22 @@ describe('the production environment check', () => {
     expect(loadEnv(prod(r)).EMAIL_TRANSPORT).toBe('resend');
     expect(() => loadEnv(prod({ ...r, RESEND_API_KEY: '' }))).toThrow(/RESEND_API_KEY/);
     expect(() => loadEnv(prod({ ...r, EMAIL_FROM: '' }))).toThrow(/EMAIL_FROM/);
+  });
+  it('accepts ZeptoMail in production, but only with its token and a sender', () => {
+    const z = { EMAIL_TRANSPORT: 'zeptomail', ZEPTOMAIL_API_KEY: 'PHtE6r-testtoken' };
+    const ok = loadEnv(prod(z));
+    expect(ok.EMAIL_TRANSPORT).toBe('zeptomail');
+    expect(ok.ZEPTOMAIL_API_URL).toBe('https://api.zeptomail.com/v1.1/email');
+    expect(() => loadEnv(prod({ ...z, ZEPTOMAIL_API_KEY: '' }))).toThrow(/ZEPTOMAIL_API_KEY/);
+    expect(() => loadEnv(prod({ ...z, EMAIL_FROM: '' }))).toThrow(/EMAIL_FROM/);
+    // a dashboard that leaves the optional address blank means "use the default"
+    expect(loadEnv(prod({ ...z, ZEPTOMAIL_API_URL: '' })).ZEPTOMAIL_API_URL).toContain(
+      'zeptomail.com',
+    );
+    expect(
+      loadEnv(prod({ ...z, ZEPTOMAIL_API_URL: 'https://api.zeptomail.eu/v1.1/email' }))
+        .ZEPTOMAIL_API_URL,
+    ).toContain('.eu');
   });
   it('still lets development use the log', () => {
     expect(loadEnv(testEnv()).EMAIL_TRANSPORT).toBe('log');

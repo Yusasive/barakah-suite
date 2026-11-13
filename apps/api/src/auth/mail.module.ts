@@ -7,6 +7,7 @@ import {
   LogEmailSender,
   ResendEmailSender,
   SesEmailSender,
+  ZeptoMailEmailSender,
 } from './email-sender.js';
 import { Logger } from '../logger/logger.js';
 
@@ -22,13 +23,20 @@ import { Logger } from '../logger/logger.js';
           ? new FileEmailSender(env.EMAIL_FILE!)
           : env.EMAIL_TRANSPORT === 'resend'
             ? new ResendEmailSender(env.RESEND_API_KEY!, env.EMAIL_FROM!)
-            : env.EMAIL_TRANSPORT === 'ses'
-              ? new SesEmailSender(
-                  new SESv2Client({ region: env.AWS_REGION }),
+            : env.EMAIL_TRANSPORT === 'zeptomail'
+              ? new ZeptoMailEmailSender(
+                  env.ZEPTOMAIL_API_KEY!,
                   env.EMAIL_FROM!,
-                  (input) => new SendEmailCommand(input as never),
+                  undefined,
+                  env.ZEPTOMAIL_API_URL,
                 )
-              : new LogEmailSender(log, env),
+              : env.EMAIL_TRANSPORT === 'ses'
+                ? new SesEmailSender(
+                    new SESv2Client({ region: env.AWS_REGION }),
+                    env.EMAIL_FROM!,
+                    (input) => new SendEmailCommand(input as never),
+                  )
+                : new LogEmailSender(log, env),
     },
   ],
   exports: [EmailSender],
