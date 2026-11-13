@@ -46,15 +46,30 @@ function GoogleG() {
  */
 export function GoogleSignIn({ label, next }: { label: string; next: string }) {
   const enabled = useGoogleEnabled();
+  const [busy, setBusy] = useState(false);
+  // Coming back with the browser's Back button restores this page as it was; make the button usable again.
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => e.persisted && setBusy(false);
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
   if (!enabled) return null;
   return (
     <>
       <a
         className="oauth-btn"
+        data-busy={busy}
+        aria-busy={busy}
+        aria-disabled={busy}
         href={`${API_URL}/auth/google/start?next=${encodeURIComponent(next)}`}
+        // The browser carries on to Google by itself; this only shows that the tap was received and stops a second tap.
+        onClick={(e) => {
+          if (busy) return e.preventDefault();
+          setBusy(true);
+        }}
       >
-        <GoogleG />
-        <span>{label}</span>
+        {busy ? <span className="oauth-spinner" aria-hidden="true" /> : <GoogleG />}
+        <span role="status">{busy ? 'Opening Google…' : label}</span>
       </a>
       <div className="auth-divider" role="separator">
         <span>or</span>
