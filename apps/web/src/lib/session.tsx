@@ -17,6 +17,7 @@ export interface Me {
   name: string;
   phone: string | null;
   twoFactorEnabled: boolean;
+  localLogin: boolean;
   tenant: { id: string; name: string; role: string } | null;
   tenants: Array<{ id: string; name: string; role: string }>;
 }
@@ -38,6 +39,13 @@ export interface Access {
     graceEndsAt: string | null;
   };
 }
+export interface GoogleSignupBody {
+  ticket: string;
+  businessName: string;
+  ownerName: string;
+  phone: string;
+  referralCode?: string;
+}
 type State =
   | { status: 'loading' }
   | { status: 'anonymous' }
@@ -48,6 +56,8 @@ interface SessionValue {
   /** Returns whether a second step (two-factor) is needed. */
   login(email: string, password: string): Promise<{ mfaToken?: string }>;
   completeMfa(mfaToken: string, code: string): Promise<void>;
+  /** Finishes a first Google sign-in by naming the business. */
+  completeGoogleSignup(body: GoogleSignupBody): Promise<{ mfaToken?: string }>;
   logout(): Promise<void>;
   reload(): Promise<void>;
   can(permission: string): boolean;
@@ -119,6 +129,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [reload],
   );
+  const completeGoogleSignup = useCallback(
+    async (body: GoogleSignupBody) => {
+      const r = await api<{ accessToken?: string; mfaRequired?: boolean; mfaToken?: string }>(
+        '/auth/google/complete',
+        { method: 'POST', body, anonymous: true },
+      );
+      if (r.mfaRequired) return { mfaToken: r.mfaToken };
+      setAccessToken(r.accessToken!);
+      await reload();
+      return {};
+    },
+    [reload],
+  );
   const logout = useCallback(async () => {
     try {
       await api('/auth/logout', { method: 'POST', body: {}, anonymous: true });
@@ -141,12 +164,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       state,
       login,
       completeMfa,
+      completeGoogleSignup,
       logout,
       reload,
       can: (p) => perms.has(p),
       hasModule: (m) => mods.has(m),
     };
-  }, [state, login, completeMfa, logout, reload]);
+  }, [state, login, completeMfa, completeGoogleSignup, logout, reload]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

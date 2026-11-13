@@ -87,6 +87,40 @@ export class TokenService {
     };
   }
 
+  /** Carries the Google round trip's secrets in a short-lived cookie, so a callback can be matched to the sign-in that began it. */
+  signOauthState(claims: { nonce: string; verifier: string; next: string }, state: string) {
+    return this.sign(claims, state, 'barakah-google-oauth', 10 * 60);
+  }
+
+  async verifyOauthState(token: string) {
+    const p = await this.verify(token, 'barakah-google-oauth');
+    if (!p.sub || typeof p.nonce !== 'string' || typeof p.verifier !== 'string')
+      throw new DomainError('UNAUTHENTICATED', 401, 'This sign-in has expired. Please try again');
+    return {
+      state: p.sub,
+      nonce: p.nonce,
+      verifier: p.verifier,
+      next: typeof p.next === 'string' ? p.next : '/dashboard',
+    };
+  }
+
+  /** Proof that Google vouched for this e-mail, held for the few minutes it takes to name the business. */
+  signGoogleSignup(profile: { sub: string; email: string; name: string }) {
+    return this.sign(
+      { email: profile.email, name: profile.name },
+      profile.sub,
+      'barakah-google-signup',
+      15 * 60,
+    );
+  }
+
+  async verifyGoogleSignup(token: string): Promise<{ sub: string; email: string; name: string }> {
+    const p = await this.verify(token, 'barakah-google-signup');
+    if (!p.sub || typeof p.email !== 'string')
+      throw new DomainError('UNAUTHENTICATED', 401, 'This sign-up has expired. Please start again');
+    return { sub: p.sub, email: p.email, name: typeof p.name === 'string' ? p.name : '' };
+  }
+
   /** Proves the password step passed; only good for completing two-factor. */
   signMfa(userId: string): Promise<string> {
     return this.sign({}, userId, 'barakah-mfa', MFA_TTL_SECONDS);

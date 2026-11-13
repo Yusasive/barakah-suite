@@ -654,3 +654,39 @@ a.who:hover .who-name {
 a.who small {
   text-decoration: none;
 }
+
+/* "Continue with Google" and the divider that separates it from the e-mail form. */
+.oauth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  min-block-size: 44px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background var(--dur),
+    border-color var(--dur);
+}
+.oauth-btn:hover {
+  background: var(--green-50);
+  border-color: var(--green-700);
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  border-block-start: 1px solid var(--border);
+}

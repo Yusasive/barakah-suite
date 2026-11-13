@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useRef, useState } from 'react';
 import { PasswordRules } from '@/components/password-rules';
 import { AuthLayout } from '@/components/auth-layout';
+import { GoogleSignIn } from '@/components/google-button';
 import { api, ApiError, newIdempotencyKey } from '@/lib/api';
 import { passwordProblems } from '@/lib/messages';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -62,6 +63,7 @@ function SignupForm() {
       {s.message && !problems.length && !err?.errors.length && (
         <Alert tone="danger">{s.message}</Alert>
       )}
+      <GoogleSignIn label="Sign up with Google" next="/dashboard" />
       <form method="post" onSubmit={submit} noValidate>
         <TextField
           label="Business name"

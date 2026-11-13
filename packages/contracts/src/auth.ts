@@ -20,6 +20,18 @@ export const registerSchema = z.object({
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
+/** The business details a person gives after their first Google sign-in. Their name and e-mail come from Google. */
+export const googleCompleteSchema = z.object({
+  ticket: z.string().min(20).max(4000),
+  businessName: name,
+  ownerName: name,
+  phone,
+  planKey: z.string().trim().max(60).optional(),
+  referralCode: z.string().trim().max(40).optional(),
+  fiscalYearStartMonth: z.number().int().min(1).max(12).optional(),
+});
+export type GoogleCompleteInput = z.infer<typeof googleCompleteSchema>;
+
 export const loginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export const tokenSchema = z.object({ token: z.string().min(20).max(200) });
 export const emailOnlySchema = z.object({ email });
@@ -49,7 +61,8 @@ export const mfaDisableSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{6}$/),
-  password: z.string().min(1).max(200),
+  /** Not sent by a person who signs in with Google: they have no password. Anyone who has one must give it. */
+  password: z.string().max(200).optional(),
 });
 export const switchTenantSchema = z.object({ tenantId: z.string().uuid() });
 export const profileSchema = z.object({ name: name.optional(), phone: phone.optional() });

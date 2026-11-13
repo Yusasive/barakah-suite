@@ -5,7 +5,9 @@ const OPTS = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 
 export const hashPassword = (password: string): Promise<string> => hash(password, OPTS);
 
-export async function verifyPassword(stored: string, password: string): Promise<boolean> {
+/** False for an account with no password (one that signs in with Google), so a password can never open it. */
+export async function verifyPassword(stored: string | null, password: string): Promise<boolean> {
+  if (!stored) return false;
   try {
     return await verify(stored, password);
   } catch {

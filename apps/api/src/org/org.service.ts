@@ -581,11 +581,11 @@ export class OrgService {
   }
 
   /** Public. The token carries the company id so the lookup still runs under row-level security. */
-  async acceptInvitation(input: {
-    token: string;
-    name?: string;
-    password: string;
-  }): Promise<{ tenantId: string; email: string }> {
+  async acceptInvitation(
+    input: { token: string; name?: string; password?: string },
+    /** Set when the person is already signed in: they join as themselves, with no password asked (a Google sign-in has none). */
+    signedInUserId?: string,
+  ): Promise<{ tenantId: string; email: string }> {
     const bad = () =>
       fail('TOKEN_INVALID', 400, 'This invitation is not valid, has expired, or was already used');
     const tenantId = input.token.split('.')[0] ?? '';
@@ -603,18 +603,37 @@ export class OrgService {
     if (!inv || inv.accepted_at || inv.revoked_at || new Date(inv.expires_at) <= new Date(now))
       throw bad();
 
-    const existing = await this.db.forSignIn(
-      inv.email,
-      async (tx) =>
-        (
-          await tx.query(`SELECT id, password_hash FROM users WHERE lower(email)=lower($1)`, [
-            inv.email,
-          ])
-        ).rows[0],
-    );
+    const existing = signedInUserId
+      ? await this.db.forUser(
+          signedInUserId,
+          async (tx) =>
+            (await tx.query(`SELECT id, email FROM users WHERE id=$1`, [signedInUserId])).rows[0],
+        )
+      : await this.db.forSignIn(
+          inv.email,
+          async (tx) =>
+            (
+              await tx.query(`SELECT id, password_hash FROM users WHERE lower(email)=lower($1)`, [
+                inv.email,
+              ])
+            ).rows[0],
+        );
     let userId: string;
     let passwordHash: string | null = null;
-    if (existing) {
+    if (signedInUserId) {
+      // Already signed in, so the invitation must have been sent to this very account's address.
+      if (!existing || existing.email.toLowerCase() !== String(inv.email).toLowerCase())
+        throw fail(
+          'INVITATION_WRONG_ACCOUNT',
+          403,
+          `This invitation was sent to ${inv.email}. Sign in with that address to accept it`,
+        );
+      userId = existing.id;
+    } else if (input.password === undefined) {
+      throw new DomainError('VALIDATION_FAILED', 422, 'Enter your password', [
+        { path: 'password', message: 'Required', code: 'required' },
+      ]);
+    } else if (existing) {
       if (!(await verifyPassword(existing.password_hash, input.password)))
         throw fail('INVALID_CREDENTIALS', 401, 'Password is not correct');
       userId = existing.id;

@@ -27,7 +27,9 @@ import {
   updateRoleSchema,
 } from '@barakah/contracts';
 import { z } from 'zod';
-import { RequirePermission } from '../access/require.decorators.js';
+import { AuthenticatedOnly, RequirePermission } from '../access/require.decorators.js';
+import { DomainError } from '../common/domain-error.js';
+import { currentContext } from '../common/request-context.js';
 import { Public } from '../common/public.decorator.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { RateLimit } from '../security/rate-limit.decorator.js';
@@ -38,6 +40,7 @@ const logoSchema = z
   .strict();
 
 const uuid = new ParseUUIDPipe();
+const acceptAsMeSchema = z.object({ token: z.string().min(40).max(200) });
 
 @Controller('org')
 export class OrgController {
@@ -143,6 +146,17 @@ export class OrgController {
     @Body(new ZodValidationPipe(acceptInvitationSchema)) b: z.infer<typeof acceptInvitationSchema>,
   ) {
     return this.org.acceptInvitation(b);
+  }
+
+  /** For someone already signed in (with Google, say, so with no password): join the company the invitation is for, as themselves. */
+  @AuthenticatedOnly()
+  @RateLimit({ name: 'invite-accept', limit: 20, windowSeconds: 600, by: 'ip' })
+  @Post('invitations/accept-as-me')
+  @HttpCode(200)
+  acceptAsMe(@Body(new ZodValidationPipe(acceptAsMeSchema)) b: z.infer<typeof acceptAsMeSchema>) {
+    const userId = currentContext()?.userId;
+    if (!userId) throw new DomainError('UNAUTHENTICATED', 401, 'Sign in to continue');
+    return this.org.acceptInvitation({ token: b.token }, userId);
   }
 
   // ---- branches

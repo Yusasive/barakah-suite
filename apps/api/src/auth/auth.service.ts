@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { RegisterInput, SessionTenant } from '@barakah/contracts';
+import type { GoogleCompleteInput, RegisterInput, SessionTenant } from '@barakah/contracts';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
 import { type Env, ENV } from '../config/env.js';
@@ -8,6 +8,7 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { Logger } from '../logger/logger.js';
 import { ProvisioningService } from '../platform/provisioning/provisioning.service.js';
+import type { GoogleProfile } from './google.service.js';
 import { decrypt, encrypt, randomToken, sha256Hex } from './crypto.js';
 import { MailService } from '../notifications/email.service.js';
 import { checkPasswordPolicy, DUMMY_HASH, hashPassword, verifyPassword } from './password.js';
@@ -41,10 +42,17 @@ export interface MfaChallenge {
   mfaToken: string;
 }
 
+/** How a Google sign-in ends: signed in, asked for a two-factor code, or asked to name their business first. */
+export type GoogleOutcome =
+  | { kind: 'session'; session: LoggedIn }
+  | { kind: 'mfa'; mfaToken: string }
+  | { kind: 'signup'; ticket: string };
+
 interface UserRow {
   id: string;
   email: string;
-  password_hash: string;
+  /** Null for a person who signs in with Google and has not set a password. */
+  password_hash: string | null;
   name: string;
   status: string;
   email_verified_at: Date | null;
@@ -324,7 +332,7 @@ export class AuthService {
   private auditSignIn(
     userId: string,
     s: LoggedIn,
-    method: 'password' | 'two-factor' | 'recovery-code',
+    method: 'password' | 'two-factor' | 'recovery-code' | 'google',
   ) {
     return this.audits.recordStandalone({
       tenantId: s.tenant?.id ?? null,
@@ -497,7 +505,10 @@ export class AuthService {
       async (tx) => (await tx.query<UserRow>('SELECT * FROM users WHERE id=$1', [userId])).rows[0],
     );
     if (!u?.totp_enabled_at) throw fail('MFA_NOT_ENABLED', 409, 'Two-factor is not on');
-    if (!(await verifyPassword(u.password_hash, password)) || !(await this.checkTotp(u, code))) {
+    // A person who signs in with Google has no password to give, so their authenticator code alone turns it off.
+    const passwordOk =
+      u.password_hash === null || (await verifyPassword(u.password_hash, password));
+    if (!passwordOk || !(await this.checkTotp(u, code))) {
       await this.recordFailure(userId);
       throw fail('INVALID_CREDENTIALS', 401, 'Password or code is not correct');
     }
@@ -516,6 +527,148 @@ export class AuthService {
       entityId: userId,
       summary: 'Two-factor authentication turned off',
     });
+  }
+
+  // ----------------------------------------------------------------- Google
+
+  /**
+   * Google has already proved who this is (a verified e-mail), so no password is asked. Two-factor still is, if it is on.
+   * A person we do not know yet is sent to name their business, with a short-lived ticket that carries what Google vouched for.
+   */
+  async googleSignIn(profile: GoogleProfile, meta: RequestMeta): Promise<GoogleOutcome> {
+    const u = await this.findUser(profile.email);
+    if (!u) return { kind: 'signup', ticket: await this.tokens.signGoogleSignup(profile) };
+    if (u.status !== 'active')
+      throw fail('ACCOUNT_DISABLED', 403, 'This account is disabled. Contact support');
+    await this.linkGoogle(u, profile);
+    if (u.totp_enabled_at) return { kind: 'mfa', mfaToken: await this.tokens.signMfa(u.id) };
+    const session = await this.startSession(u.id, meta);
+    await this.auditSignIn(u.id, session, 'google');
+    return { kind: 'session', session };
+  }
+
+  /**
+   * Attaches the Google account to the person the first time, and checks it is the same one every time after. A Google
+   * account is matched by its stable id, so a recycled e-mail address cannot take over someone else's account.
+   * If the account was never confirmed by e-mail, its password is removed: whoever registered it may not be the
+   * owner of the address, and Google has now shown who is.
+   */
+  private async linkGoogle(u: UserRow, p: GoogleProfile): Promise<void> {
+    const now = this.clock.now().toISOString();
+    await this.db.forUser(u.id, async (tx) => {
+      const linked = (
+        await tx.query(
+          `SELECT subject FROM user_identities WHERE user_id=$1 AND provider='google'`,
+          [u.id],
+        )
+      ).rows[0];
+      if (linked) {
+        if (linked.subject !== p.sub)
+          throw fail(
+            'GOOGLE_MISMATCH',
+            403,
+            'A different Google account is already linked to this e-mail address',
+          );
+        return;
+      }
+      try {
+        await tx.query(
+          `INSERT INTO user_identities (id, user_id, provider, subject, email) VALUES ($1,$2,'google',$3,$4)`,
+          [randomUUID(), u.id, p.sub, p.email],
+        );
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505')
+          throw fail(
+            'GOOGLE_IN_USE',
+            409,
+            'This Google account is already linked to another person',
+          );
+        throw e;
+      }
+      const unconfirmed = !u.email_verified_at;
+      await tx.query(
+        `UPDATE users SET email_verified_at = COALESCE(email_verified_at, $2),
+                          password_hash = CASE WHEN email_verified_at IS NULL THEN NULL ELSE password_hash END
+          WHERE id=$1`,
+        [u.id, now],
+      );
+      await this.audits.record(tx, {
+        tenantId: null,
+        actorType: 'tenant_user',
+        actorId: u.id,
+        module: 'auth',
+        action: 'google_linked',
+        category: 'security',
+        entityType: 'user',
+        entityId: u.id,
+        summary: unconfirmed
+          ? 'Google account linked; the unconfirmed password was removed'
+          : 'Google account linked',
+      });
+    });
+  }
+
+  /** Creates the person and their company from a Google ticket plus the business details. Safe to repeat. */
+  async completeGoogleSignup(
+    input: GoogleCompleteInput,
+    meta: RequestMeta,
+  ): Promise<GoogleOutcome> {
+    const p = await this.tokens.verifyGoogleSignup(input.ticket);
+    const profile: GoogleProfile = { sub: p.sub, email: p.email, name: p.name };
+    // Already made (a double tap, or an account created since): just sign them in.
+    if (await this.findUser(p.email)) return this.googleSignIn(profile, meta);
+
+    const userId = randomUUID();
+    const tenantId = randomUUID();
+    const now = this.clock.now();
+    try {
+      await this.db.run({ tenantId, userId }, async (tx) => {
+        await tx.query(
+          `INSERT INTO users (id, email, password_hash, name, phone, email_verified_at) VALUES ($1,$2,NULL,$3,$4,$5)`,
+          [userId, p.email, input.ownerName, input.phone, now.toISOString()],
+        );
+        await tx.query(
+          `INSERT INTO user_identities (id, user_id, provider, subject, email) VALUES ($1,$2,'google',$3,$4)`,
+          [randomUUID(), userId, p.sub, p.email],
+        );
+        await this.provisioning.provision(tx, {
+          tenantId,
+          ownerUserId: userId,
+          businessName: input.businessName,
+          email: p.email,
+          phone: input.phone,
+          planKey: input.planKey ?? this.env.DEFAULT_TRIAL_PLAN,
+          trialDays: this.env.TRIAL_DAYS,
+          graceDays: this.env.DEFAULT_GRACE_DAYS,
+          referralCode: input.referralCode,
+          fiscalYearStartMonth: input.fiscalYearStartMonth,
+          today: now,
+        });
+        await tx.query(`INSERT INTO signup_requests (request_id, user_id) VALUES ($1,$2)`, [
+          randomUUID(),
+          userId,
+        ]);
+        await this.audits.record(tx, {
+          tenantId,
+          actorType: 'tenant_user',
+          actorId: userId,
+          actorRole: 'owner',
+          module: 'org',
+          action: 'create',
+          category: 'security',
+          entityType: 'tenant',
+          entityId: tenantId,
+          summary: `Company "${input.businessName}" created with Google sign-in`,
+        });
+      });
+    } catch (e) {
+      const c = (e as { constraint?: string }).constraint;
+      if (c === 'users_email_lower_uq') return this.googleSignIn(profile, meta); // a concurrent tap won
+      throw e;
+    }
+    const session = await this.startSession(userId, meta);
+    await this.auditSignIn(userId, session, 'google');
+    return { kind: 'session', session };
   }
 
   // ---------------------------------------------------------------- sessions
@@ -840,8 +993,8 @@ export class AuthService {
       userId,
       async (tx) =>
         (
-          await tx.query<UserRow & { phone: string | null }>(
-            'SELECT id, email, name, phone, totp_enabled_at, email_verified_at FROM users WHERE id=$1',
+          await tx.query<UserRow & { phone: string | null; has_password: boolean }>(
+            'SELECT id, email, name, phone, totp_enabled_at, email_verified_at, (password_hash IS NOT NULL) AS has_password FROM users WHERE id=$1',
             [userId],
           )
         ).rows[0],
@@ -858,6 +1011,8 @@ export class AuthService {
       name: u.name,
       phone: u.phone,
       twoFactorEnabled: !!u.totp_enabled_at,
+      /** False for someone who signs in with Google only. */
+      localLogin: u.has_password,
       tenant: tenants.find((t) => t.id === tenantId) ?? null,
       tenants,
     };

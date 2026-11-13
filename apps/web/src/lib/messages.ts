@@ -15,6 +15,20 @@ const SAY: Record<string, string> = {
   HTTP_429: 'Too many requests. Wait a moment and try again.',
 };
 
+/** Why a Google sign-in did not finish, by the code the API puts in the address it sends people back with. */
+const GOOGLE_SAY: Record<string, string> = {
+  GOOGLE_CANCELLED:
+    'Google sign-in was cancelled. You can try again or use your e-mail and password.',
+  GOOGLE_EMAIL_UNVERIFIED:
+    'Google has not verified that e-mail address, so we cannot use it to sign you in.',
+  GOOGLE_MISMATCH:
+    'A different Google account is already linked to this e-mail address. Sign in with that one, or use your password.',
+  GOOGLE_IN_USE: 'That Google account is already linked to another person.',
+  ACCOUNT_DISABLED: 'This account is disabled. Contact support.',
+};
+export const googleErrorMessage = (code: string): string =>
+  GOOGLE_SAY[code] ?? 'We could not sign you in with Google. Please try again.';
+
 export function messageFor(e: unknown): string {
   if (e instanceof ApiError) return SAY[e.code] ?? e.message;
   if (e instanceof TypeError)

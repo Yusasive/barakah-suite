@@ -92,8 +92,8 @@ export class MeController {
   @Post('2fa/disable')
   @HttpCode(204)
   async disableTotp(
-    @Body(new ZodValidationPipe(mfaDisableSchema)) body: { code: string; password: string },
+    @Body(new ZodValidationPipe(mfaDisableSchema)) body: { code: string; password?: string },
   ) {
-    await this.auth.disableTotp(who().userId, body.password, body.code);
+    await this.auth.disableTotp(who().userId, body.password ?? '', body.code);
   }
 }
