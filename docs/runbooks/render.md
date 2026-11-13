@@ -1,10 +1,10 @@
-# Deploying the backend to Render
+# Deploying Barakah Suite to Render
 
-Render runs the **API**, the **background worker**, Postgres and Redis. The blueprint is [render.yaml](../../render.yaml) at the repository root, and it builds from `infra/docker/api.Dockerfile`. The business app and the admin console run on Netlify: do that after this, with [netlify.md](netlify.md).
+Render runs the **API**, the **business app**, the **admin console**, the **background worker**, Postgres and Redis. The Blueprint is [render.yaml](../../render.yaml) at the repository root. The public marketing site (`apps/site`) remains on Netlify; see [netlify.md](netlify.md).
 
 ## Before you start
 
-1. **A domain you control.** You need three names on the same domain: `api.example.com` (here, on Render), and `app.example.com` and `admin.example.com` (on Netlify). This is not optional. The sign-in cookie is `SameSite=Strict`, and `*.onrender.com` and `*.netlify.app` addresses are all different sites to a browser, so on them everyone would be signed out on every reload.
+1. **A domain you control.** Use four names under the same registrable domain: `example.com` (marketing site on Netlify), `api.example.com`, `app.example.com` and `admin.example.com` (the last three on Render). This is required: the sign-in cookie is `SameSite=Strict`, and the default `*.onrender.com` and `*.netlify.app` hostnames are different sites to a browser. Do not let anyone sign in until all custom domains are attached and working.
 2. **E-mail.** In production the API only accepts `EMAIL_TRANSPORT=ses` (Amazon SES). Verify your sending domain in SES, take it out of the sandbox, and create an IAM user allowed only `ses:SendEmail`, with an access key. If you would rather use another provider (Resend, Brevo, SMTP), that needs a small code change: say so.
 3. **Paystack.** Production refuses the fake payment provider. Use your **test** secret key first. The Paystack adapter has never run against the live service, so do one test-mode payment before taking real money.
 4. The repository on GitHub (or GitLab).
@@ -22,13 +22,16 @@ openssl rand -hex 24      # four times: the passwords of the four database roles
 
 ## 2. Create the Blueprint
 
-Render dashboard → **New → Blueprint** → pick the repository. Render reads `render.yaml`, creates the database, Redis, the API and the worker, and asks for each value marked `sync: false`:
+Render dashboard → **New → Blueprint** → pick the repository. Render reads `render.yaml` and creates the database, Redis, API, worker, business app and admin console. It asks for each value marked `sync: false`. Enter the final custom-domain URLs now: Next.js embeds the frontend `NEXT_PUBLIC_*` URLs into the image during its build. Render makes service env vars available as Docker build arguments.
 
 | Value | What to enter |
 | --- | --- |
-| `APP_BASE_URL` (api, worker) | `https://app.example.com` (the Netlify business app; the API only accepts browser requests from this and the next two) |
+| `APP_BASE_URL` (api, worker) | `https://app.example.com` (the business app; cookie-authenticated requests are restricted to this origin) |
 | `ADMIN_BASE_URL` (api, worker) | `https://admin.example.com` |
-| `SITE_BASE_URL` (api, worker) | the same marketing site address |
+| `SITE_BASE_URL` (api, worker) | `https://example.com` (the Netlify marketing site origin) |
+| `NEXT_PUBLIC_API_URL` (app, admin) | `https://api.example.com` |
+| `NEXT_PUBLIC_APP_URL` (app) | `https://app.example.com` |
+| `NEXT_PUBLIC_SITE_URL` (app) | `https://example.com` |
 | `JWT_SECRET`, `PLATFORM_JWT_SECRET`, `TOTP_ENC_KEY` | from step 1 (same values on api and worker) |
 | `DATABASE_MIGRATOR_URL`, `DATABASE_APP_URL`, `DATABASE_WORKER_URL`, `DATABASE_PLATFORM_URL` | see below |
 | `EMAIL_FROM` | for example `Barakah Suite <no-reply@example.com>` |
@@ -66,7 +69,7 @@ pnpm bootstrap
 
 ## 4. Deploy, then seed and create the first staff account
 
-In the API service choose **Manual Deploy → Deploy latest commit**. The migrations run first, then the service starts and `/health/ready` turns green. Make sure the worker has deployed too.
+After bootstrapping the roles, deploy the API again. Its pre-deploy migration runs before the API starts; wait for `/health/ready` to turn green. Confirm the worker, app and admin services have also deployed successfully.
 
 Then, in the API service's **Shell** tab:
 
@@ -77,9 +80,9 @@ node dist/platform/admin/create-staff-cli.js --email you@example.com --name "You
 
 The second command prints a password and an authenticator secret **once**. Put the secret in an authenticator app and the password in your password manager. That is the admin console login.
 
-## 5. The API's domain
+## 5. Attach the custom domains
 
-In the API service: **Settings → Custom Domains → Add** `api.example.com`, then create the CNAME record Render shows at your DNS provider. The TLS certificate is issued automatically. Then deploy the two frontends on Netlify ([netlify.md](netlify.md)) with the same three addresses.
+In each Render web service, open **Settings → Custom Domains → Add** the matching domain: `api.example.com`, `app.example.com` or `admin.example.com`. Create the DNS records Render shows; TLS certificates are issued automatically. Keep the Netlify marketing site at `example.com` and configure its `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_SITE_URL` as described in [netlify.md](netlify.md). Do not use the generated `onrender.com` or `netlify.app` hostnames for sign-in.
 
 ## 6. Paystack
 
@@ -88,7 +91,7 @@ In the Paystack dashboard set the webhook URL to `https://api.example.com/webhoo
 ## 7. Check it works
 
 - `https://api.example.com/health/ready` returns `{"status":"ok"}`.
-- Once the Netlify apps are up: sign up at the business app, confirm the e-mail arrives (that proves SES and the worker), and sign in. Reload a few times: you must stay signed in. If you are signed out on reload, the three addresses are not on one domain.
+- At `https://app.example.com`, sign up, confirm the e-mail arrives (that proves SES and the worker), sign in, and reload. You must stay signed in. If not, check that app, admin, API and marketing site use subdomains of the same registrable domain and that API origins match exactly.
 - Sign in to the admin console with the staff account and the authenticator code.
 - Make a test invoice and open its shared link.
 
@@ -98,6 +101,6 @@ Every push to the branch you linked redeploys the API and worker (turn on **Auto
 
 ## Costs and limits to know about
 
-- Two paid instances (API and worker), a Postgres plan and a Key Value (Redis) instance, plus whatever Netlify charges for the two apps. Check Render's current pricing; the blueprint uses the smallest paid sizes.
+- Four paid Render instances (API, worker, business app and admin), a Postgres plan and a Key Value (Redis) instance, plus the Netlify marketing site. Check current pricing before creating the Blueprint; the services use the smallest paid sizes.
 - The pre-deploy command, the Shell and background workers all need paid instances. Do not use free instances: they sleep, and the free Postgres is deleted after 30 days.
 - Database backups depend on your Postgres plan; see Render's documentation and make sure the plan you choose has point-in-time recovery before real data goes in. [restore-database.md](restore-database.md) describes the restore steps for the AWS setup and the same ideas apply.

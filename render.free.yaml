@@ -1,0 +1,120 @@
+# Render Blueprint, FREE plan: the API, the business app and the admin console, with free Postgres and Redis.
+# Read docs/runbooks/render-free.md first: the free plan sleeps when idle, has no Shell, no workers and no pre-deploy step, and the free
+# database is deleted after 30 days. Good for trying it out and demos, not for real customers' data.
+# (The paid layout, with a separate worker and pre-deploy migrations, is render.yaml. When creating the Blueprint in Render, set its file path to render.free.yaml.)
+#
+# IMPORTANT: the three services must share one registrable domain you own (app.example.com, admin.example.com, api.example.com).
+# The sign-in cookie is SameSite=Strict, and every address ending in .onrender.com counts as a different site, so on those addresses
+# each page reload would sign people out. Custom domains are free on Render. Attach them before anyone uses it.
+# Values marked `sync: false` are asked for once, in the dashboard, when the Blueprint is created; secrets never live in this file.
+
+databases:
+  - name: barakah-db
+    databaseName: barakah
+    user: barakah_admin       # the administrator; the application never uses it (see the one-time bootstrap in the runbook)
+    plan: free                # deleted after 30 days: export what you want to keep, or move to a paid plan
+    region: frankfurt
+    postgresMajorVersion: "16"
+    ipAllowList: []           # private network only; add your own address in the dashboard just while running the one-time commands
+
+services:
+  - type: keyvalue
+    name: barakah-redis
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: noeviction   # rate-limit counters must never be evicted
+    ipAllowList: []
+
+  # ---- the API. With no pre-deploy step on the free plan, it applies any new database migrations itself each time it starts.
+  # With no worker on the free plan, it also runs the background jobs (e-mail, notifications, subscription renewals) while it is awake.
+  - type: web
+    name: barakah-api
+    runtime: docker
+    dockerfilePath: ./infra/docker/api.Dockerfile
+    dockerContext: .
+    dockerCommand: sh -c "node dist/db/migrate-cli.js && node dist/main.js"
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PAYMENT_PROVIDER
+        value: paystack
+      - key: EMAIL_TRANSPORT
+        value: resend
+      - key: JOBS_ENABLED
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "1"   # Render's proxy is one hop in front of the app
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: barakah-redis
+          property: connectionString
+      - key: DATABASE_MIGRATOR_URL
+        sync: false
+      - key: DATABASE_APP_URL
+        sync: false
+      - key: DATABASE_WORKER_URL
+        sync: false
+      - key: DATABASE_PLATFORM_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: PLATFORM_JWT_SECRET
+        sync: false
+      - key: TOTP_ENC_KEY
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: ADMIN_BASE_URL
+        sync: false
+      - key: SITE_BASE_URL
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+
+  # ---- the business app (customers and their teams)
+  - type: web
+    name: barakah-web
+    runtime: docker
+    dockerfilePath: ./infra/docker/web.Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3001'
+      # Render exposes these values as Docker build args as well as runtime env vars; Next.js embeds the public URLs at build time.
+      # these three are part of the build: changing one needs a rebuild (Manual Deploy > Clear build cache & deploy)
+      - key: NEXT_PUBLIC_API_URL
+        sync: false     # https://api.example.com
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false     # https://app.example.com
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false     # https://example.com (the public site; used for links back to it)
+
+  # ---- the admin console (platform staff)
+  - type: web
+    name: barakah-admin
+    runtime: docker
+    dockerfilePath: ./infra/docker/admin.Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3003'
+      - key: NEXT_PUBLIC_API_URL
+        sync: false     # https://api.example.com

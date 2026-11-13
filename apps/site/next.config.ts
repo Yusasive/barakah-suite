@@ -6,8 +6,8 @@ const config: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   reactStrictMode: true,
   poweredByHeader: false,
-  // A small self-contained server for the container image. The tracing root is the repository, so the shared packages are included.
-  output: 'standalone',
+  // Netlify uses its Next.js adapter; standalone output is reserved for the container image.
+  output: process.env.NETLIFY ? undefined : 'standalone',
   outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
   transpilePackages: ['@barakah/ui'],
   typedRoutes: false,

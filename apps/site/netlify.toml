@@ -1,0 +1,11 @@
+# Netlify build for the public marketing site. Set the Netlify base directory to apps/site.
+[build]
+  command = "cd ../.. && pnpm --filter @barakah/contracts build && pnpm --filter @barakah/site build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

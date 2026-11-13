@@ -1,11 +1,11 @@
-# Render Blueprint for Barakah Suite's backend: the API, the background worker, Postgres and Redis.
-# The business app and the admin console are deployed on Netlify (see docs/runbooks/netlify.md).
+# Render Blueprint for Barakah Suite: API, business app, admin console, worker, Postgres and Redis.
+# The public marketing site is deployed on Netlify (see docs/runbooks/netlify.md).
 # Read docs/runbooks/render.md first. Values marked `sync: false` are asked for once, in the Render dashboard, when the Blueprint is created;
 # secrets never live in this file. Replace `region` if you prefer another.
 #
-# IMPORTANT: the business app (Netlify), the admin console (Netlify) and this API must share one registrable domain (app.example.com,
-# admin.example.com, api.example.com). The sign-in cookie is SameSite=Strict, and addresses ending in .onrender.com or .netlify.app are
-# all treated as different sites, so on them every page reload would sign people out. Attach custom domains before anyone uses it.
+# IMPORTANT: the business app, admin console, API and marketing site must share one registrable domain (app.example.com,
+# admin.example.com, api.example.com and example.com). The sign-in cookie is SameSite=Strict; service hostnames onrender.com and
+# netlify.app are different sites. Attach these custom domains before anyone signs in.
 
 databases:
   - name: barakah-db
@@ -130,4 +130,43 @@ services:
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
       - key: PAYSTACK_SECRET_KEY
+        sync: false
+
+  # ---- the business app
+  - type: web
+    name: barakah-app
+    runtime: docker
+    dockerfilePath: ./infra/docker/web.Dockerfile
+    dockerContext: .
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3001'
+      # Render exposes these values as Docker build args as well as runtime env vars; Next.js embeds the public URLs at build time.
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+
+  # ---- the staff admin console
+  - type: web
+    name: barakah-admin
+    runtime: docker
+    dockerfilePath: ./infra/docker/admin.Dockerfile
+    dockerContext: .
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3003'
+      - key: NEXT_PUBLIC_API_URL
         sync: false

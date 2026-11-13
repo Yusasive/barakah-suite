@@ -94,3 +94,36 @@ export class SesEmailSender extends EmailSender {
     return { messageId: res.MessageId };
   }
 }
+
+/** The slice of fetch the Resend adapter uses, so tests can stand in for the network. */
+export type FetchLike = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+
+/**
+ * Sends through Resend's HTTPS API (plain text). It needs no extra library and no SMTP port, which some hosts (Render's free plan)
+ * block. The sending domain must be verified in Resend. A refusal throws, so the caller records the failure and the person can ask again.
+ */
+export class ResendEmailSender extends EmailSender {
+  constructor(
+    private readonly apiKey: string,
+    private readonly from: string,
+    private readonly http: FetchLike = (url, init) => fetch(url, init),
+    private readonly base = 'https://api.resend.com',
+  ) {
+    super();
+  }
+  async send(msg: EmailMessage): Promise<{ messageId?: string }> {
+    const res = await this.http(`${this.base}/emails`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: this.from, to: [msg.to], subject: msg.subject, text: msg.text }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
+    // never put the provider's words or the message in the error: they can carry the recipient and the secret link
+    if (!res.ok) throw new Error(`Resend refused the message (HTTP ${res.status})`);
+    return { messageId: body.id };
+  }
+}
