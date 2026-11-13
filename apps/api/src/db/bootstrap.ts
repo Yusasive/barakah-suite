@@ -17,7 +17,7 @@ export type RoleName = (typeof ROLES)[number];
 export async function bootstrap(
   adminUrl: string,
   passwords: Record<RoleName, string>,
-): Promise<{ created: RoleName[]; updated: RoleName[] }> {
+): Promise<{ created: RoleName[]; updated: RoleName[]; notes: string[] }> {
   for (const r of ROLES)
     if (!passwords[r] || passwords[r].length < 16)
       throw new Error(`The password for ${r} is missing or too short`);
@@ -25,6 +25,7 @@ export async function bootstrap(
   await client.connect();
   const created: RoleName[] = [];
   const updated: RoleName[] = [];
+  const notes: string[] = [];
   try {
     const db = (
       await client.query<{ db: string; me: string }>(
@@ -56,8 +57,44 @@ export async function bootstrap(
     await client.query(`REVOKE ALL ON DATABASE ${await ident(db.db)} FROM PUBLIC`);
     for (const r of ROLES)
       await client.query(`GRANT CONNECT ON DATABASE ${await ident(db.db)} TO ${await ident(r)}`);
+
+    // Since PostgreSQL 15 only a schema's owner may create objects in it. On some managed databases `public` is owned by the
+    // administrator, not by the database owner, so the migrator could not even create its bookkeeping table ("permission denied
+    // for schema public"). Hand the schema over, or at least grant the right to create in it.
+    const schemaOwner = async () =>
+      (
+        await client.query<{ o: string }>(
+          `SELECT pg_get_userbyid(nspowner) AS o FROM pg_namespace WHERE nspname = 'public'`,
+        )
+      ).rows[0]!.o;
+    // A GRANT that the administrator is not allowed to make only warns and changes nothing, so every attempt is checked by asking
+    // the database whether the migrator can now create tables there.
+    const migratorCanCreate = async () =>
+      (
+        await client.query<{ ok: boolean }>(
+          `SELECT has_schema_privilege('barakah_migrator', 'public', 'CREATE') AS ok`,
+        )
+      ).rows[0]!.ok;
+    if (!(await migratorCanCreate())) {
+      const before = await schemaOwner();
+      await client.query(`ALTER SCHEMA public OWNER TO barakah_migrator`).catch(() => undefined);
+      if (!(await migratorCanCreate()))
+        await client
+          .query(`GRANT USAGE, CREATE ON SCHEMA public TO barakah_migrator`)
+          .catch(() => undefined);
+      if (!(await migratorCanCreate()))
+        throw new Error(
+          `barakah_migrator cannot create tables in schema "public" (owned by ${before}), and this administrator cannot change that. ` +
+            `Connect as ${before} and run: ALTER SCHEMA public OWNER TO barakah_migrator;`,
+        );
+      notes.push(
+        (await schemaOwner()) === 'barakah_migrator'
+          ? `Schema "public" was owned by ${before}; it now belongs to barakah_migrator.`
+          : `Schema "public" is owned by ${before}; barakah_migrator was granted the right to create in it.`,
+      );
+    }
   } finally {
     await client.end();
   }
-  return { created, updated };
+  return { created, updated, notes };
 }

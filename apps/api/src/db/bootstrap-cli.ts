@@ -9,3 +9,4 @@ const r = await bootstrap(url, passwords);
 console.log(
   `Roles created: ${r.created.join(', ') || 'none'}. Passwords refreshed: ${r.updated.join(', ') || 'none'}.`,
 );
+for (const n of r.notes) console.log(n);
