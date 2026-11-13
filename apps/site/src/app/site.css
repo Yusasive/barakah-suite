@@ -904,6 +904,9 @@ body {
   color: var(--muted);
   margin: 2px 0 0;
 }
+.hero .dash-window .dash-sub {
+  color: var(--muted);
+}
 .dash-btn-primary {
   display: inline-flex;
   align-items: center;

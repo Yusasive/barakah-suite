@@ -85,6 +85,9 @@ export function SiteFooter() {
           <small style={{ margin: 0, color: 'var(--green-300)' }}>
             Built for Nigerian small and medium businesses.
           </small>
+          <small style={{ margin: 0, color: 'var(--green-300)' }}>
+            Barakah Suite does not guarantee financing.
+          </small>
         </div>
       </div>
     </footer>

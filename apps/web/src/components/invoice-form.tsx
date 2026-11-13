@@ -12,7 +12,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import {
   blankLine,
@@ -78,6 +78,26 @@ export function InvoiceForm({
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? '');
   const [notes, setNotes] = useState(invoice?.notes ?? '');
   const [lines, setLines] = useState<FormLine[]>(() => initialLines(invoice));
+  useEffect(() => {
+    const items = catalogue.data?.items;
+    if (!items) return;
+    setLines((current) =>
+      current.map((line) => {
+        if (line.unitPrice.trim()) return line;
+        const hit = items.find(
+          (item) => item.name.trim().toLowerCase() === line.description.trim().toLowerCase(),
+        );
+        return hit
+          ? {
+              ...line,
+              description: hit.name,
+              unitPrice: formatNaira(hit.unitPrice, { symbol: false }),
+              vatPercent: bpToPercent(hit.taxRateBp),
+            }
+          : line;
+      }),
+    );
+  }, [catalogue.data?.items]);
   const [tried, setTried] = useState(false);
   const save = useSubmit();
   const { checks, totals, allValid } = useMemo(() => previewTotals(lines), [lines]);

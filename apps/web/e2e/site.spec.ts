@@ -10,10 +10,11 @@ test.describe('the public site', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Run your business');
     await expect(page.getByText('Barakah Suite does not guarantee financing.')).toBeVisible();
     await expectAccessible(page);
-    await expect(page.getByRole('link', { name: 'Start free trial' })).toHaveAttribute(
-      'href',
-      `${APP}/signup`,
-    );
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Main' })
+        .getByRole('link', { name: 'Start free trial' }),
+    ).toHaveAttribute('href', `${APP}/signup`);
     await expect(page.getByRole('banner').getByRole('link', { name: 'Log in' })).toHaveAttribute(
       'href',
       `${APP}/login`,
