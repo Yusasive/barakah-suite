@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { effectiveState } from '../src/billing/subscription.logic.js';
 import { csvCell } from '../src/platform/admin/platform-companies.service.js';
-import { bootPlatform, type Platform } from './platform-helpers.js';
+import { bootPlatform, PASSWORD, type Platform } from './platform-helpers.js';
 
 let P: Platform;
 let su: { token: string; s: { id: string } };
@@ -371,5 +371,56 @@ describe('what needs attention, and the filter choices', () => {
     expect(f.plans.length).toBeGreaterThan(0);
     expect(f.staff.some((s: { id: string }) => s.id === su.s.id)).toBe(true);
     expect(Array.isArray(f.states) && Array.isArray(f.tags)).toBe(true);
+  });
+});
+
+describe('the activity tab pages and filters', () => {
+  it('pages what happened and the e-mails, filters them, escapes wildcards, and needs the activity right', async () => {
+    const b = await P.business(`Activity ${P.stamp}`, { confirm: true });
+    const su = await P.staff('super_admin');
+    for (let i = 0; i < 2; i++)
+      await P.http.post('/auth/login').send({ email: b.email, password: PASSWORD }).expect(200);
+    const base = `/admin/companies/${b.id}/activity`;
+    const first = (await P.get(su.token, `${base}?section=events&limit=1`).expect(200)).body;
+    expect(first.rows).toHaveLength(1);
+    expect(first.total).toBeGreaterThan(1);
+    expect(first.more).toBe(true);
+    const second = (await P.get(su.token, `${base}?section=events&limit=1&offset=1`)).body;
+    expect(second.rows[0].at <= first.rows[0].at).toBe(true);
+    const last = (await P.get(su.token, `${base}?section=events&limit=100&offset=${first.total}`))
+      .body;
+    expect(last).toMatchObject({ rows: [], more: false });
+    // by kind, by words, by dates
+    const sec = (await P.get(su.token, `${base}?section=events&category=security`)).body;
+    expect(sec.rows.every((r: { category: string }) => r.category === 'security')).toBe(true);
+    expect((await P.get(su.token, `${base}?section=events&search=zzz-nothing`)).body.total).toBe(0);
+    expect((await P.get(su.token, `${base}?section=events&search=%25`)).body.total).toBe(0); // a lone % is not "everything"
+    const today = new Date().toISOString().slice(0, 10);
+    expect(
+      (await P.get(su.token, `${base}?section=events&from=${today}&to=${today}`)).body.total,
+    ).toBeGreaterThan(0);
+    expect((await P.get(su.token, `${base}?section=events&to=2000-01-01`)).body.total).toBe(0);
+    const mail = (await P.get(su.token, `${base}?section=emails&status=sent`)).body;
+    expect(mail.rows.every((r: { status: string }) => r.status === 'sent')).toBe(true);
+    expect(
+      (await P.get(su.token, `${base}?section=emails&search=${encodeURIComponent('verify')}`)).body
+        .total,
+    ).toBeGreaterThan(0);
+    // bad input, unknown business, wrong role, no sign-in
+    expect((await P.get(su.token, `${base}?section=nope`)).status).toBe(422);
+    expect((await P.get(su.token, `${base}?section=events&from=yesterday`)).status).toBe(422);
+    expect((await P.get(su.token, `${base}?section=events&limit=500`)).status).toBe(422);
+    expect(
+      (
+        await P.get(
+          su.token,
+          `/admin/companies/00000000-0000-4000-8000-000000000000/activity?section=events`,
+        )
+      ).status,
+    ).toBe(404);
+    expect((await P.get((await P.staff('finance')).token, `${base}?section=events`)).status).toBe(
+      403,
+    );
+    expect((await P.http.get(`${base}?section=events`)).status).toBe(401);
   });
 });

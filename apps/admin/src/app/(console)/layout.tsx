@@ -51,7 +51,9 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
     );
   const { staff } = state;
   const sections = visibleSections();
-  const here = sections.find((s) => path === `/${s.key}`);
+  // a business's own page (/companies/<id>) still belongs to its section
+  const inSection = (key: string) => path === `/${key}` || path.startsWith(`/${key}/`);
+  const here = sections.find((s) => inSection(s.key));
 
   return (
     <div className={`shell${open ? ' open' : ''}`}>
@@ -70,7 +72,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             <Link
               className={`nav-item${s.built ? '' : ' soon'}`}
               href={`/${s.key}`}
-              aria-current={path === `/${s.key}` ? 'page' : undefined}
+              aria-current={inSection(s.key) ? 'page' : undefined}
             >
               <Icon name={s.icon} />
               <span>{s.short ?? s.label}</span>

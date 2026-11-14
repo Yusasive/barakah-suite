@@ -3,6 +3,7 @@ import { Alert, Badge, Card, EmptyState, Icon, PageHead, Skeleton } from '@barak
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { ActivityTab } from '@/components/company/activity-tab';
 import { ActionBar } from '@/components/company/action-bar';
 import { NotesTab } from '@/components/company/notes-tab';
 import { PeopleTab } from '@/components/company/people-tab';
@@ -352,84 +353,7 @@ function CompanyPage() {
         </Card>
       )}
 
-      {tab === 'activity' && d.activity && (
-        <>
-          <Card title="E-mails to this business">
-            {d.activity.emails.length === 0 ? (
-              <p className="muted">Nothing has been e-mailed to this business yet.</p>
-            ) : (
-              <div className="table-wrap stack" tabIndex={0} role="region" aria-label="E-mails">
-                <table className="table">
-                  <caption className="visually-hidden">E-mails sent to this business</caption>
-                  <thead>
-                    <tr>
-                      <th>When</th>
-                      <th>To</th>
-                      <th>What</th>
-                      <th>Result</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.activity.emails.map((e, i) => (
-                      <tr key={`${e.at}${i}`}>
-                        <td>{when(e.at)}</td>
-                        <td>{e.to}</td>
-                        <td>
-                          {e.subject ?? e.kind}
-                          <br />
-                          <span className="muted small">{e.kind.replace('_', ' ')}</span>
-                        </td>
-                        <td>
-                          <Badge
-                            tone={
-                              e.status === 'sent'
-                                ? 'success'
-                                : e.status === 'queued'
-                                  ? 'info'
-                                  : 'danger'
-                            }
-                          >
-                            {e.status === 'sent'
-                              ? 'Sent'
-                              : e.status === 'queued'
-                                ? 'Waiting to send'
-                                : e.status === 'bounced'
-                                  ? 'Bounced'
-                                  : 'Did not send'}
-                          </Badge>
-                          {e.error && (
-                            <>
-                              <br />
-                              <span className="muted small">{e.error}</span>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-          <Card title="What has happened in this business">
-            {d.activity.events.length === 0 ? (
-              <p className="muted">Nothing recorded yet.</p>
-            ) : (
-              <ul className="list">
-                {d.activity.events.map((e, i) => (
-                  <li key={`${e.at}${i}`}>
-                    <span>
-                      <strong>{e.who}</strong>
-                      {e.role ? ` (${e.role})` : ''}: {e.summary ?? `${e.module} ${e.action}`}
-                    </span>
-                    <span className="muted small">{when(e.at)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </>
-      )}
+      {tab === 'activity' && d.activity && <ActivityTab companyId={c.id} />}
 
       {tab === 'notes' && <NotesTab detail={d} reload={load} />}
     </>

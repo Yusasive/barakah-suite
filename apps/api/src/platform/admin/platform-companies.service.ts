@@ -10,8 +10,19 @@ import {
 import { PlatformAuditService } from './platform-audit.service.js';
 import { type PTx, PlatformDbService } from './platform-db.service.js';
 import type { StaffProfile } from './platform-auth.service.js';
-import { permissionsOf, staffCan } from './staff-permissions.js';
+import { permissionsOf, need, staffCan } from './staff-permissions.js';
 
+export interface ActivityQuery {
+  limit: number;
+  offset: number;
+  search?: string;
+  category?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+}
+/** Text for a LIKE pattern with its own wildcards made literal. */
+const like = (t: string) => t.replace(/[\\%_]/g, (c) => '\\' + c);
 const iso = (d: unknown): string | null => (d ? (d as Date).toISOString() : null);
 const clip = (s: unknown, n: number): string | null =>
   typeof s === 'string' ? s.slice(0, n) : null;
@@ -466,23 +477,36 @@ export class PlatformCompaniesService {
     };
   }
 
+  /** The first page of each list, for the business's page to open with. The Activity tab then pages and filters through activityPage. */
   private async activity(tx: PTx, id: string) {
-    const a = await tx.query(
-      `SELECT a.created_at, a.actor_type, a.actor_role, a.module, a.action, a.category, a.summary, u.name AS actor_name
+    const [events, emails] = await Promise.all([
+      this.eventRows(tx, id, { limit: 40, offset: 0 }),
+      this.emailRows(tx, id, { limit: 25, offset: 0 }),
+    ]);
+    return { events: events.rows, emails: emails.rows };
+  }
+
+  private async eventRows(tx: PTx, id: string, q: ActivityQuery) {
+    const params: unknown[] = [id];
+    let where = 'a.tenant_id = $1';
+    if (q.category) where += ` AND a.category = $${params.push(q.category)}`;
+    if (q.search) {
+      const p = params.push(`%${like(q.search)}%`);
+      where += ` AND (a.summary ILIKE $${p} OR a.action ILIKE $${p} OR u.name ILIKE $${p})`;
+    }
+    if (q.from) where += ` AND a.created_at >= $${params.push(q.from)}::date`;
+    if (q.to) where += ` AND a.created_at < ($${params.push(q.to)}::date + 1)`;
+    const n = params.length;
+    const r = await tx.query(
+      `SELECT a.created_at, a.actor_type, a.actor_role, a.module, a.action, a.category, a.summary, u.name AS actor_name,
+              count(*) OVER ()::int AS total
          FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id AND a.actor_type = 'tenant_user'
-        WHERE a.tenant_id = $1 ORDER BY a.created_at DESC LIMIT 40`,
-      [id],
-    );
-    const e = await tx.query(
-      `SELECT e.kind, e.to_email, e.subject, e.status, e.attempts, e.created_at, e.sent_at, e.last_error
-         FROM email_log e
-        WHERE e.tenant_id = $1 OR lower(e.to_email) IN (
-                SELECT lower(u.email) FROM tenant_users tu JOIN users u ON u.id = tu.user_id WHERE tu.tenant_id = $1)
-        ORDER BY e.created_at DESC LIMIT 25`,
-      [id],
+        WHERE ${where} ORDER BY a.created_at DESC LIMIT $${n + 1} OFFSET $${n + 2}`,
+      [...params, q.limit, q.offset],
     );
     return {
-      events: a.rows.map((x) => ({
+      total: r.rows[0] ? (r.rows[0].total as number) : 0,
+      rows: r.rows.map((x) => ({
         at: iso(x.created_at)!,
         who:
           (x.actor_name as string | null) ??
@@ -493,7 +517,29 @@ export class PlatformCompaniesService {
         category: x.category as string,
         summary: clip(x.summary, 200),
       })),
-      emails: e.rows.map((x) => ({
+    };
+  }
+
+  private async emailRows(tx: PTx, id: string, q: ActivityQuery) {
+    const params: unknown[] = [id];
+    let where = `(e.tenant_id = $1 OR lower(e.to_email) IN (
+                SELECT lower(u.email) FROM tenant_users tu JOIN users u ON u.id = tu.user_id WHERE tu.tenant_id = $1))`;
+    if (q.status) where += ` AND e.status = $${params.push(q.status)}`;
+    if (q.search) {
+      const p = params.push(`%${like(q.search)}%`);
+      where += ` AND (e.subject ILIKE $${p} OR e.to_email ILIKE $${p} OR e.kind ILIKE $${p})`;
+    }
+    if (q.from) where += ` AND e.created_at >= $${params.push(q.from)}::date`;
+    if (q.to) where += ` AND e.created_at < ($${params.push(q.to)}::date + 1)`;
+    const n = params.length;
+    const r = await tx.query(
+      `SELECT e.kind, e.to_email, e.subject, e.status, e.attempts, e.created_at, e.sent_at, e.last_error, count(*) OVER ()::int AS total
+         FROM email_log e WHERE ${where} ORDER BY e.created_at DESC LIMIT $${n + 1} OFFSET $${n + 2}`,
+      [...params, q.limit, q.offset],
+    );
+    return {
+      total: r.rows[0] ? (r.rows[0].total as number) : 0,
+      rows: r.rows.map((x) => ({
         kind: x.kind as string,
         to: x.to_email as string,
         subject: clip(x.subject, 120),
@@ -504,6 +550,23 @@ export class PlatformCompaniesService {
         error: clip(x.last_error, 160),
       })),
     };
+  }
+
+  /** One page of one list (what happened, or e-mails), filtered. Needs the activity right, like the tab it feeds. */
+  async activityPage(
+    staff: StaffProfile,
+    id: string,
+    section: 'events' | 'emails',
+    q: ActivityQuery,
+  ) {
+    need(staff, 'companies:activity');
+    return this.db.tx(async (tx) => {
+      const exists = (await tx.query(`SELECT 1 FROM tenants WHERE id = $1`, [id])).rows[0];
+      if (!exists) throw new DomainError('NOT_FOUND', 404, 'That business was not found');
+      const r =
+        section === 'events' ? await this.eventRows(tx, id, q) : await this.emailRows(tx, id, q);
+      return { rows: r.rows, total: r.total, more: q.offset + r.rows.length < r.total };
+    });
   }
 
   private async tools(tx: PTx, id: string) {

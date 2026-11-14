@@ -25,6 +25,19 @@ const paging = {
 const listQuery = companyFilters.extend(paging);
 const exportQuery = companyFilters;
 const uuid = new ParseUUIDPipe();
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const activityQuery = z
+  .object({
+    section: z.enum(['events', 'emails']),
+    search: z.string().trim().max(80).optional(),
+    category: z.enum(['security', 'financial', 'data', 'access']).optional(),
+    status: z.enum(['queued', 'sent', 'failed', 'dead', 'bounced']).optional(),
+    from: date.optional(),
+    to: date.optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  })
+  .strict();
 
 /**
  * Staff routes for the Companies screen. @Public() only switches off the tenant guards; PlatformGuard proves a staff token, and each
@@ -81,6 +94,17 @@ export class PlatformCompaniesController {
     );
     res.setHeader('Cache-Control', 'no-store');
     return csv;
+  }
+
+  /** One page of a business's activity: what happened in it, or the e-mails sent to it, with filters. */
+  @Get('companies/:id/activity')
+  activity(
+    @Param('id', uuid) id: string,
+    @Query(new ZodValidationPipe(activityQuery)) q: z.infer<typeof activityQuery>,
+    @Req() req: StaffRequest,
+  ) {
+    const { section, ...rest } = q;
+    return this.companies.activityPage(req.staff!, id, section, rest);
   }
 
   /** One business in full. */
