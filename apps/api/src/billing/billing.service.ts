@@ -439,6 +439,7 @@ export class BillingService {
     tenantId: string,
     reference: string,
     v: VerifiedTransaction,
+    provider: string = this.gateway.name,
   ): Promise<SettleOutcome> {
     const inv = (
       await tx.query(`SELECT * FROM billing_invoices WHERE reference=$1 FOR UPDATE`, [reference])
@@ -484,7 +485,7 @@ export class BillingService {
         payment,
         tenantId,
         inv.id,
-        this.gateway.name,
+        provider,
         v.providerId,
         inv.total,
         inv.currency,
@@ -691,6 +692,303 @@ export class BillingService {
         summary: 'Cancellation withdrawn',
       });
     });
+  }
+
+  // ====================================================== staff-run changes
+
+  /**
+   * What platform staff may do to a business's subscription (from the staff console). Each one goes through the same locking and the
+   * same rules as the business's own changes, is recorded in the business's own audit log (without the staff member's private
+   * reason, which stays in the staff record), and never charges anyone.
+   */
+  private staffAudit(
+    tx: Tx,
+    staffId: string,
+    subId: string,
+    action: string,
+    summary: string,
+    changes?: Record<string, { from: unknown; to: unknown }>,
+  ) {
+    return this.audit.record(tx, {
+      actorType: 'platform_user',
+      actorId: staffId,
+      module: 'billing',
+      action,
+      category: 'financial',
+      entityType: 'subscription',
+      entityId: subId,
+      summary,
+      changes,
+    });
+  }
+
+  private async lockSubscription(tx: Tx) {
+    const sub = (await tx.query(`SELECT * FROM subscriptions FOR UPDATE`)).rows[0];
+    if (!sub) throw fail('NO_SUBSCRIPTION', 404, 'This company has no subscription');
+    return sub;
+  }
+
+  /** Gives a business more trial days, counted from today or from the end of the trial if that is later. */
+  async staffExtendTrial(staffId: string, tenantId: string, days: number) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const sub = await this.lockSubscription(tx);
+      if (sub.current_period_end)
+        throw fail(
+          'NOT_ON_TRIAL',
+          409,
+          'This business has already paid for a plan, so there is no trial to extend. Grant a free period instead',
+        );
+      const now = this.clock.now();
+      const from = sub.trial_ends_at && sub.trial_ends_at > now ? sub.trial_ends_at : now;
+      const ends = new Date(from.getTime() + days * 86_400_000);
+      await tx.query(
+        `UPDATE subscriptions SET status='trialing', trial_ends_at=$2, version=version+1, updated_at=$3 WHERE id=$1`,
+        [sub.id, ends.toISOString(), now.toISOString()],
+      );
+      await this.staffAudit(
+        tx,
+        staffId,
+        sub.id,
+        'trial_extended',
+        `Trial extended by ${days} day${days === 1 ? '' : 's'} by Barakah Suite staff`,
+        {
+          trialEndsAt: { from: sub.trial_ends_at, to: ends.toISOString() },
+        },
+      );
+      return { trialEndsAt: ends };
+    });
+  }
+
+  /** A period with no charge: added to the end of the paid period if it is running, otherwise starting now. */
+  async staffGrantFreePeriod(staffId: string, tenantId: string, days: number) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const sub = await this.lockSubscription(tx);
+      const now = this.clock.now();
+      const eff = effectiveState(this.subState(sub), now);
+      const running =
+        eff.status === 'active' && sub.status !== 'trialing' && sub.current_period_end;
+      const start = running ? new Date(sub.current_period_start) : now;
+      const end = new Date(
+        (running ? new Date(sub.current_period_end) : now).getTime() + days * 86_400_000,
+      );
+      await tx.query(
+        `UPDATE subscriptions SET status='active', current_period_start=$2, current_period_end=$3, cancel_at_period_end=false,
+                pending_plan_version_id=NULL, pending_billing_period=NULL, version=version+1, updated_at=$4 WHERE id=$1`,
+        [sub.id, start.toISOString(), end.toISOString(), now.toISOString()],
+      );
+      await this.staffAudit(
+        tx,
+        staffId,
+        sub.id,
+        'free_period_granted',
+        `${days} free day${days === 1 ? '' : 's'} granted by Barakah Suite staff`,
+        {
+          periodEnd: { from: sub.current_period_end, to: end.toISOString() },
+        },
+      );
+      return { periodEnd: end };
+    });
+  }
+
+  /** Moves a business to another plan with no charge, now or at the next renewal. Refused if the plan has fewer seats than people. */
+  async staffChangePlan(
+    staffId: string,
+    tenantId: string,
+    planKey: string,
+    when: 'now' | 'renewal',
+  ) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const sub = await this.lockSubscription(tx);
+      const target = await this.currentVersion(tx, planKey);
+      const current = await this.versionById(tx, sub.plan_version_id);
+      const users = await this.entitlements.userCount(tx);
+      if (target.user_limit !== null && users > target.user_limit)
+        throw fail(
+          'OVER_PLAN_LIMIT',
+          409,
+          `${target.name} allows ${target.user_limit} user${target.user_limit === 1 ? '' : 's'} but this business has ${users}`,
+        );
+      const now = this.clock.now().toISOString();
+      if (when === 'now') {
+        await tx.query(
+          `UPDATE subscriptions SET plan_version_id=$2, pending_plan_version_id=NULL, pending_billing_period=NULL, version=version+1, updated_at=$3 WHERE id=$1`,
+          [sub.id, target.version_id, now],
+        );
+      } else {
+        await tx.query(
+          `UPDATE subscriptions SET pending_plan_version_id=$2, pending_billing_period=$3, version=version+1, updated_at=$4 WHERE id=$1`,
+          [sub.id, target.version_id, sub.billing_period, now],
+        );
+      }
+      await this.staffAudit(
+        tx,
+        staffId,
+        sub.id,
+        when === 'now' ? 'plan_changed' : 'plan_change_scheduled',
+        `Plan ${when === 'now' ? 'changed' : 'change scheduled for renewal'} to ${target.name} by Barakah Suite staff`,
+        { plan: { from: current.name, to: target.name } },
+      );
+      return { planName: target.name, from: current.name };
+    });
+  }
+
+  /** Ends the subscription at the end of the paid period, or straight away. */
+  async staffCancel(staffId: string, tenantId: string, when: 'now' | 'period_end') {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const sub = await this.lockSubscription(tx);
+      const now = this.clock.now();
+      const eff = effectiveState(this.subState(sub), now);
+      if (eff.status === 'cancelled' || eff.status === 'expired')
+        throw fail('ALREADY_ENDED', 409, 'This subscription has already ended');
+      const paidAndRunning = eff.status === 'active' && sub.status !== 'trialing';
+      if (when === 'period_end' && paidAndRunning) {
+        await tx.query(
+          `UPDATE subscriptions SET cancel_at_period_end=true, version=version+1, updated_at=$2 WHERE id=$1`,
+          [sub.id, now.toISOString()],
+        );
+      } else {
+        await tx.query(
+          `UPDATE subscriptions SET status='cancelled', cancel_at_period_end=false, version=version+1, updated_at=$2 WHERE id=$1`,
+          [sub.id, now.toISOString()],
+        );
+      }
+      const immediate = !(when === 'period_end' && paidAndRunning);
+      await this.staffAudit(
+        tx,
+        staffId,
+        sub.id,
+        'cancelled_by_staff',
+        immediate
+          ? 'Subscription cancelled now by Barakah Suite staff'
+          : 'Subscription set to end with the paid period by Barakah Suite staff',
+      );
+      return { immediate };
+    });
+  }
+
+  /** Undoes a cancellation: withdraws one that is waiting, or reopens a cancelled subscription that still has paid time left. */
+  async staffReactivate(staffId: string, tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const sub = await this.lockSubscription(tx);
+      const now = this.clock.now();
+      const stillPaid = sub.current_period_end && sub.current_period_end > now;
+      if (sub.status === 'cancelled' && !stillPaid)
+        throw fail(
+          'NEEDS_PERIOD',
+          409,
+          'There is no paid time left. Record a payment or grant a free period to start it again',
+        );
+      if (sub.status !== 'cancelled' && !sub.cancel_at_period_end)
+        throw fail('NOTHING_TO_UNDO', 409, 'This subscription is not cancelled');
+      await tx.query(
+        `UPDATE subscriptions SET status = CASE WHEN status='cancelled' THEN 'active' ELSE status END, cancel_at_period_end=false, version=version+1, updated_at=$2 WHERE id=$1`,
+        [sub.id, now.toISOString()],
+      );
+      await this.staffAudit(
+        tx,
+        staffId,
+        sub.id,
+        'reactivated_by_staff',
+        'Cancellation undone by Barakah Suite staff',
+      );
+    });
+  }
+
+  /**
+   * A bank transfer or cash payment that arrived outside the payment provider. It raises a real invoice and settles it with the
+   * same routine as an online payment, so the receipt, the partner's share and the new paid period are exactly what they would be.
+   * The bank reference can be used once: recording the same transfer twice is refused.
+   */
+  async staffRecordOfflinePayment(
+    staffId: string,
+    tenantId: string,
+    input: {
+      planKey: string;
+      period: Period;
+      amountKobo?: bigint;
+      bankReference: string;
+      paidAt?: Date;
+    },
+  ) {
+    try {
+      return await this.db.forTenant(tenantId, async (tx) => {
+        const sub = await this.lockSubscription(tx);
+        const target = await this.currentVersion(tx, input.planKey);
+        const now = this.clock.now();
+        const list = priceFor(prices(target), input.period);
+        const amount = input.amountKobo ?? list;
+        const partner = (() => {
+          const p = priceFor(partnerPrices(target), input.period);
+          return p > amount ? amount : p;
+        })();
+        const number = await this.nextInvoiceNumber(tx);
+        const id = randomUUID();
+        const reference = newReference(tenantId);
+        await tx.query(
+          `INSERT INTO billing_invoices (id, tenant_id, number, subscription_id, plan_version_id, kind, billing_period, amount, vat, partner_amount, total, currency, status, reference, created_by, due_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$8,'NGN','open',$10,NULL,$11)`,
+          [
+            id,
+            tenantId,
+            number,
+            sub.id,
+            target.version_id,
+            sub.current_period_end ? 'renewal' : 'initial',
+            input.period,
+            amount.toString(),
+            partner.toString(),
+            reference,
+            now.toISOString(),
+          ],
+        );
+        const out = await this.apply(
+          tx,
+          tenantId,
+          reference,
+          {
+            status: 'success',
+            reference,
+            amountKobo: amount,
+            currency: 'NGN',
+            paidAt: input.paidAt ?? now,
+            providerId: `offline-${input.bankReference}`,
+            channel: 'bank_transfer',
+          },
+          'offline',
+        );
+        if (out.outcome !== 'applied')
+          throw fail('NOT_APPLIED', 409, 'The payment could not be applied');
+        await this.staffAudit(
+          tx,
+          staffId,
+          sub.id,
+          'offline_payment_recorded',
+          `Payment of ${amount} kobo recorded by Barakah Suite staff (${number}, bank transfer)`,
+          {
+            plan: { from: null, to: target.name },
+            total: { from: null, to: amount.toString() },
+          },
+        );
+        const after = (
+          await tx.query(`SELECT current_period_end FROM subscriptions WHERE id=$1`, [sub.id])
+        ).rows[0];
+        return {
+          invoiceNumber: number,
+          total: amount.toString(),
+          planName: target.name,
+          periodEnd: after.current_period_end as Date,
+          differsFromListPrice: amount !== list,
+        };
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code === '23505')
+        throw fail(
+          'DUPLICATE_PAYMENT',
+          409,
+          'A payment with that bank reference has already been recorded',
+        );
+      throw e;
+    }
   }
 
   // ============================================================== invoices

@@ -28,8 +28,7 @@ export const SECTIONS: Section[] = [
     icon: 'building-2',
     built: true,
     summary: 'Every business on the platform.',
-    // what is built now is the read-only list; changing a business comes with the full console
-    will: ['Extend a trial, change a plan, suspend or reactivate, always with a reason'],
+    will: [],
   },
   {
     key: 'requests',
@@ -59,6 +58,15 @@ export const SECTIONS: Section[] = [
     will: ['Revenue by period', 'Settlement with the distribution partner'],
   },
   {
+    key: 'approvals',
+    group: 'Review',
+    label: 'Approvals',
+    icon: 'check-check',
+    built: true,
+    summary: 'Sensitive changes waiting for a second person.',
+    will: [],
+  },
+  {
     key: 'kyc',
     group: 'Review',
     label: 'KYC review',
@@ -80,6 +88,15 @@ export const SECTIONS: Section[] = [
     built: false,
     summary: 'Funding applications and investments.',
     will: ['Review applications', 'Follow each through to a decision'],
+  },
+  {
+    key: 'referrals',
+    group: 'Partners',
+    label: 'Referrals',
+    icon: 'handshake',
+    built: true,
+    summary: 'Businesses brought in by each referral code.',
+    will: [],
   },
   {
     key: 'agents',

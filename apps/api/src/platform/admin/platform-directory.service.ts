@@ -5,18 +5,6 @@ import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
 import type { StaffProfile } from './platform-auth.service.js';
 
-export interface CompanyRow {
-  id: string;
-  name: string;
-  status: string;
-  state: string | null;
-  createdAt: string;
-  plan: string | null;
-  subscription: string | null;
-  trialEndsAt: string | null;
-  people: number;
-  ownerEmail: string | null;
-}
 export interface EnquiryRow {
   id: string;
   kind: string;
@@ -40,46 +28,6 @@ export class PlatformDirectoryService {
     @Inject(PlatformDbService) private readonly db: PlatformDbService,
     @Inject(PlatformAuditService) private readonly audit: PlatformAuditService,
   ) {}
-
-  async companies(q: {
-    search?: string;
-    limit: number;
-    offset: number;
-  }): Promise<{ companies: CompanyRow[]; more: boolean }> {
-    const like = likePattern(q.search);
-    return this.db.tx(async (tx) => {
-      const r = await tx.query(
-        `SELECT t.id, t.name, t.status, t.state, t.created_at, p.name AS plan, s.status AS subscription, s.trial_ends_at,
-                (SELECT count(*)::int FROM tenant_users tu WHERE tu.tenant_id = t.id AND tu.status = 'active') AS people,
-                (SELECT u.email FROM tenant_users tu JOIN users u ON u.id = tu.user_id JOIN roles ro ON ro.id = tu.role_id
-                  WHERE tu.tenant_id = t.id AND ro.key = 'owner' ORDER BY tu.created_at LIMIT 1) AS owner_email
-           FROM tenants t
-           LEFT JOIN subscriptions s ON s.tenant_id = t.id
-           LEFT JOIN plan_versions pv ON pv.id = s.plan_version_id
-           LEFT JOIN plans p ON p.id = pv.plan_id
-          WHERE ($1::text IS NULL OR t.name ILIKE $1 OR EXISTS (
-                  SELECT 1 FROM tenant_users tu JOIN users u ON u.id = tu.user_id
-                   WHERE tu.tenant_id = t.id AND u.email ILIKE $1))
-          ORDER BY t.created_at DESC, t.id LIMIT $2 OFFSET $3`,
-        [like, q.limit + 1, q.offset],
-      );
-      return {
-        companies: r.rows.slice(0, q.limit).map((x) => ({
-          id: x.id,
-          name: x.name,
-          status: x.status,
-          state: x.state,
-          createdAt: (x.created_at as Date).toISOString(),
-          plan: x.plan,
-          subscription: x.subscription,
-          trialEndsAt: x.trial_ends_at ? (x.trial_ends_at as Date).toISOString() : null,
-          people: x.people,
-          ownerEmail: x.owner_email,
-        })),
-        more: r.rows.length > q.limit,
-      };
-    });
-  }
 
   async enquiries(q: {
     status: 'waiting' | 'handled' | 'all';

@@ -580,6 +580,71 @@ export class OrgService {
     return { id: out.id };
   }
 
+  /**
+   * Sends a waiting invitation again, for platform staff (who have no company session). The old link is cancelled and a fresh one
+   * issued with the same role and branches, so exactly one link works and it has a full new week.
+   */
+  async staffResendInvitation(tenantId: string, invitationId: string): Promise<{ email: string }> {
+    const token = `${tenantId}.${randomToken()}`;
+    const now = this.clock.now();
+    const out = await this.db.forTenant(tenantId, async (tx) => {
+      const inv = (
+        await tx.query(
+          `SELECT i.*, r.name AS role_name FROM invitations i JOIN roles r ON r.tenant_id = i.tenant_id AND r.id = i.role_id
+            WHERE i.id=$1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL FOR UPDATE OF i`,
+          [invitationId],
+        )
+      ).rows[0];
+      if (!inv) throw fail('INVITATION_NOT_FOUND', 404, 'That invitation is no longer waiting');
+      await tx.query(`UPDATE invitations SET revoked_at=$2 WHERE id=$1`, [
+        inv.id,
+        now.toISOString(),
+      ]);
+      const id = randomUUID();
+      await tx.query(
+        `INSERT INTO invitations (id, tenant_id, email, role_id, branch_ids, token_hash, invited_by, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [
+          id,
+          tenantId,
+          inv.email,
+          inv.role_id,
+          inv.branch_ids,
+          sha256Hex(token),
+          inv.invited_by,
+          new Date(now.getTime() + INVITE_DAYS * 86_400_000).toISOString(),
+        ],
+      );
+      const company = (await tx.query(`SELECT name FROM tenants WHERE id=$1`, [tenantId])).rows[0]
+        .name as string;
+      await this.audit.record(tx, {
+        actorType: 'platform_user',
+        actorId: null,
+        module: 'org',
+        action: 'invitation_resent',
+        category: 'security',
+        entityType: 'invitation',
+        entityId: id,
+        summary: `Invitation for ${inv.email} sent again by Barakah Suite staff`,
+      });
+      return { email: inv.email as string, company, roleName: inv.role_name as string };
+    });
+    try {
+      await this.mail.send(
+        {
+          to: out.email,
+          kind: 'invitation',
+          token,
+          subject: `You are invited to ${out.company} on Barakah Suite`,
+          text: `You have been invited to join ${out.company} as ${out.roleName}.\n\nAccept here:\n${this.env.APP_BASE_URL}/accept-invitation?token=${token}\n\nThe link works once and expires in ${INVITE_DAYS} days.`,
+        },
+        { tenantId },
+      );
+    } catch (e) {
+      this.log.error({ err: e }, 'could not send invitation e-mail');
+    }
+    return { email: out.email };
+  }
+
   async revokeInvitation(id: string) {
     const a = actor();
     await this.db.forTenant(a.tenantId, async (tx) => {

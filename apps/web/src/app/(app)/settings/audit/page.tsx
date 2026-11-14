@@ -5,13 +5,14 @@ import {
   Button,
   EmptyState,
   Icon,
+  Modal,
   PageHead,
   SelectField,
   Skeleton,
   TextField,
 } from '@barakah/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, apiFile, saveFile } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -52,6 +53,7 @@ export default function AuditPage() {
   const [rows, setRows] = useState<AuditEntry[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const selected = rows.find((r) => r.id === open) ?? null;
   const exp = useSubmit();
   const more = useSubmit();
   const members = useApi<{ members: Member[] }>('/org/users', undefined, {
@@ -172,67 +174,33 @@ export default function AuditPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((e) => {
-                  const changed = e.changes ? Object.entries(e.changes) : [];
-                  const expanded = open === e.id;
-                  return (
-                    <Fragment key={e.id}>
-                      <tr>
-                        <td>
-                          <time dateTime={e.createdAt}>{when(e.createdAt)}</time>
-                        </td>
-                        <td>{name(e)}</td>
-                        <td>
-                          {e.summary ??
-                            `${words(e.action)}${e.entityType ? ` (${words(e.entityType)})` : ''}`}
-                        </td>
-                        <td>
-                          <Badge tone={e.category === 'security' ? 'warning' : 'neutral'}>
-                            {LABEL[e.module] ?? words(e.module)}
-                          </Badge>
-                        </td>
-                        <td className="row-actions">
-                          {(changed.length > 0 || e.ip) && (
-                            <Button
-                              small
-                              variant="ghost"
-                              aria-expanded={expanded}
-                              onClick={() => setOpen(expanded ? null : e.id)}
-                            >
-                              {expanded ? 'Hide' : 'Details'}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                      {expanded && (
-                        <tr className="audit-detail">
-                          <td colSpan={5}>
-                            {changed.length > 0 && (
-                              <ul className="audit-changes">
-                                {changed.map(([k, v]) => (
-                                  <li key={k}>
-                                    <strong>{words(k)}</strong>
-                                    <span className="muted">{show(v.from)}</span>
-                                    <Icon name="arrow-up-right" size="sm" />
-                                    <span>{show(v.to)}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                            <p className="muted small">
-                              {e.source === 'web'
-                                ? 'From the web app'
-                                : e.source === 'system'
-                                  ? 'By the system'
-                                  : `Via ${e.source}`}
-                              {e.ip ? ` · address ${e.ip}` : ''}
-                            </p>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
+                {rows.map((e) => (
+                  <tr key={e.id}>
+                    <td>
+                      <time dateTime={e.createdAt}>{when(e.createdAt)}</time>
+                    </td>
+                    <td>{name(e)}</td>
+                    <td>
+                      {e.summary ??
+                        `${words(e.action)}${e.entityType ? ` (${words(e.entityType)})` : ''}`}
+                    </td>
+                    <td>
+                      <Badge tone={e.category === 'security' ? 'warning' : 'neutral'}>
+                        {LABEL[e.module] ?? words(e.module)}
+                      </Badge>
+                    </td>
+                    <td className="row-actions">
+                      <Button
+                        small
+                        variant="ghost"
+                        aria-haspopup="dialog"
+                        onClick={() => setOpen(e.id)}
+                      >
+                        Details
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -263,6 +231,87 @@ export default function AuditPage() {
           {more.message && <Alert tone="danger">{more.message}</Alert>}
         </>
       )}
+      <Modal
+        open={selected !== null}
+        onClose={() => setOpen(null)}
+        title="Audit entry"
+        sub={selected ? when(selected.createdAt) : undefined}
+        wide
+      >
+        {selected && (
+          <>
+            <p>
+              <strong>
+                {selected.summary ??
+                  `${words(selected.action)}${selected.entityType ? ` (${words(selected.entityType)})` : ''}`}
+              </strong>
+            </p>
+            <dl className="kv">
+              <dt>Who</dt>
+              <dd>
+                {name(selected)}
+                {selected.actorRole && selected.actorType === 'user' ? (
+                  <span className="muted"> · {selected.actorRole}</span>
+                ) : null}
+              </dd>
+              <dt>Area</dt>
+              <dd>{LABEL[selected.module] ?? words(selected.module)}</dd>
+              <dt>Kind of event</dt>
+              <dd>{words(selected.category)}</dd>
+              <dt>Action</dt>
+              <dd>{words(selected.action)}</dd>
+              {selected.entityType && (
+                <>
+                  <dt>Record</dt>
+                  <dd>
+                    {words(selected.entityType)}
+                    {selected.entityId ? (
+                      <span className="muted small"> · {selected.entityId}</span>
+                    ) : null}
+                  </dd>
+                </>
+              )}
+              <dt>Came from</dt>
+              <dd>
+                {selected.source === 'web'
+                  ? 'The web app'
+                  : selected.source === 'system'
+                    ? 'The system'
+                    : words(selected.source)}
+                {selected.ip ? ` · address ${selected.ip}` : ''}
+              </dd>
+            </dl>
+            <h3>What changed</h3>
+            {selected.changes && Object.keys(selected.changes).length > 0 ? (
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="What changed">
+                <table className="table">
+                  <caption className="visually-hidden">What changed</caption>
+                  <thead>
+                    <tr>
+                      <th>Field</th>
+                      <th>Before</th>
+                      <th>After</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(selected.changes).map(([k, v]) => (
+                      <tr key={k}>
+                        <td>
+                          <strong>{words(k)}</strong>
+                        </td>
+                        <td className="muted">{show(v.from)}</td>
+                        <td>{show(v.to)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="muted">No field values were recorded for this entry.</p>
+            )}
+          </>
+        )}
+      </Modal>
     </>
   );
 }

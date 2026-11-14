@@ -122,6 +122,8 @@ export function Attachments({
             type="file"
             className="visually-hidden"
             id={`attach-${type}-${id}`}
+            aria-label={`Choose a document for ${title.toLowerCase()}`}
+            tabIndex={-1}
             accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv"
             onChange={(e) => void choose(e.target.files?.[0])}
           />

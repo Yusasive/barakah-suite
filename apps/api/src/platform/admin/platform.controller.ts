@@ -42,9 +42,6 @@ const paging = {
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 };
-const companiesQuery = z
-  .object({ search: z.string().trim().max(100).optional(), ...paging })
-  .strict();
 const enquiriesQuery = z
   .object({
     status: z.enum(['waiting', 'handled', 'all']).default('waiting'),
@@ -159,13 +156,6 @@ export class PlatformController {
   @Get('overview')
   overview() {
     return this.overview_.get();
-  }
-
-  /** Every business, newest first. Search runs in the database, so it stays quick as the platform grows (PRD ADM-010). */
-  @UseGuards(PlatformGuard)
-  @Get('companies')
-  companies(@Query(new ZodValidationPipe(companiesQuery)) q: z.infer<typeof companiesQuery>) {
-    return this.directory.companies(q);
   }
 
   /** Contact and demo requests from the public site (PRD WEB-005): the leads. */

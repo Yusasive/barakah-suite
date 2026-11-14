@@ -24,10 +24,13 @@ test('the audit log shows what was done, by whom, with what changed, and can be 
   // what changed, before and after
   const profileRow = page.getByRole('row', { name: /Company profile changed/ });
   await profileRow.getByRole('button', { name: 'Details' }).click();
-  await expect(page.getByText('12 Allen Avenue')).toBeVisible();
-  await expect(page.getByText('Address', { exact: true })).toBeVisible();
-  await profileRow.getByRole('button', { name: 'Hide' }).click();
-  await expect(page.getByText('12 Allen Avenue')).toHaveCount(0);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('12 Allen Avenue')).toBeVisible();
+  await expect(dialog.getByText('Address', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Aisha Audit (you)')).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // narrowed to one area
   await page.getByLabel('Area').selectOption('accounting');

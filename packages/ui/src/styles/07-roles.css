@@ -115,27 +115,6 @@
 }
 
 /* Audit log */
-.audit-detail > td {
-  background: var(--green-50);
-}
-.audit-changes {
-  list-style: none;
-  margin: 0 0 var(--s-2);
-  padding: 0;
-  display: grid;
-  gap: var(--s-2);
-  font-size: var(--text-sm);
-}
-.audit-changes li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2);
-}
-.audit-changes li > strong {
-  min-inline-size: 140px;
-}
-
 /* The logo card in company settings */
 .logo-row {
   display: flex;

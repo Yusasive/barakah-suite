@@ -126,3 +126,62 @@ export async function patch(path: string, body: unknown): Promise<void> {
   if (res.status === 401 && (await renew())) res = await call();
   if (!res.ok) throw await fail(res);
 }
+
+/**
+ * A change that needs the signed-in staff member's token: POST, PUT, PATCH or DELETE with a JSON body. Returns the answer, or nothing
+ * for an empty one. Renews the token once if it has just expired.
+ */
+export async function act<T = void>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const call = () =>
+    fetch(`${API_URL}${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  let res = await call();
+  if (res.status === 401 && (await renew())) res = await call();
+  if (!res.ok) throw await fail(res);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** Fetches a file with the staff token and hands it to the browser to save (the address alone could not carry the token). */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const call = () =>
+    fetch(`${API_URL}${path}`, {
+      headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {},
+    });
+  let res = await call();
+  if (res.status === 401 && (await renew())) res = await call();
+  if (!res.ok) throw await fail(res);
+  const name =
+    /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName;
+  const href = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+}
+
+/** A file's contents as an address an <img> or a link can use, fetched with the staff token. */
+export async function fetchBlob(path: string): Promise<Blob> {
+  const call = () =>
+    fetch(`${API_URL}${path}`, {
+      headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {},
+    });
+  let res = await call();
+  if (res.status === 401 && (await renew())) res = await call();
+  if (!res.ok) throw await fail(res);
+  return res.blob();
+}
