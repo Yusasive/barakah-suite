@@ -69,7 +69,7 @@ export default function LoginPage() {
             </li>
           </ul>
         </div>
-        <small>© 2026 MTECH Noble Hub International Ltd.</small>
+        <small>© 2026 Barakah Suite</small>
       </aside>
       <main className="auth-main" id="main">
         <div className="auth-card">
@@ -155,7 +155,7 @@ export default function LoginPage() {
             A business account cannot sign in here, and staff accounts cannot sign in to the
             business app.
           </p>
-          <small className="auth-legal">© 2026 MTECH Noble Hub International Ltd.</small>
+          <small className="auth-legal">© 2026 Barakah Suite</small>
         </div>
       </main>
     </div>

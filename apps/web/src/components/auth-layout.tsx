@@ -44,7 +44,7 @@ export function AuthLayout({
             </li>
           </ul>
         </div>
-        <small>© 2026 MTECH Noble Hub International Ltd.</small>
+        <small>© 2026 Barakah Suite</small>
       </aside>
       <main className="auth-main" id="main">
         <div className="auth-card">
@@ -59,7 +59,7 @@ export function AuthLayout({
           </div>
           {children}
           {foot && <p className="auth-foot">{foot}</p>}
-          <small className="auth-legal">© 2026 MTECH Noble Hub International Ltd.</small>
+          <small className="auth-legal">© 2026 Barakah Suite</small>
         </div>
       </main>
     </div>
