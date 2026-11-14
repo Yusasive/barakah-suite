@@ -218,9 +218,7 @@ test.describe('the admin console shell', () => {
 
     await nav.getByRole('link', { name: /^Companies/ }).click();
     await page.getByLabel('Search').fill(`Findable Traders ${who}`);
-    await expect(
-      page.getByRole('cell', { name: new RegExp(`Findable Traders ${who}`) }),
-    ).toBeVisible();
+    await expect(page.getByRole('link', { name: `Findable Traders ${who}` })).toBeVisible();
     await page.getByLabel('Search').fill('no-such-business-anywhere');
     await expect(page.getByText('No business matches')).toBeVisible();
     await expectNoHorizontalScroll(page);
