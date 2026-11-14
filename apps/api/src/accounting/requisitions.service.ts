@@ -16,8 +16,8 @@ import { bankCodeFor, costAccount, fail, nextNumber, resolveBranch } from './sha
 import { type Method, requisitionLines } from './sales.logic.js';
 import type { Actor } from './sales.service.js';
 
-const SELECT = `SELECT r.*, r.needed_by::text AS needed_d, u.name AS requester_name, c.name AS payee_name, w.state, w.version AS wf_version
-  FROM requisitions r JOIN users u ON u.id = r.requester_id LEFT JOIN contacts c ON c.id = r.payee_contact_id AND c.tenant_id = r.tenant_id JOIN workflow_instances w ON w.id = r.workflow_id`;
+const SELECT = `SELECT r.*, r.needed_by::text AS needed_d, u.name AS requester_name, ef.name AS for_name, c.name AS payee_name, w.state, w.version AS wf_version
+  FROM requisitions r JOIN users u ON u.id = r.requester_id LEFT JOIN users ef ON ef.id = r.requested_for_id LEFT JOIN contacts c ON c.id = r.payee_contact_id AND c.tenant_id = r.tenant_id JOIN workflow_instances w ON w.id = r.workflow_id`;
 const view = (r: any) => ({
   id: r.id,
   number: r.number,
@@ -26,6 +26,7 @@ const view = (r: any) => ({
   amount: String(r.amount),
   state: r.state,
   requester: { id: r.requester_id, name: r.requester_name },
+  employee: r.requested_for_id ? { id: r.requested_for_id, name: r.for_name } : null,
   payee: r.payee_contact_id ? { id: r.payee_contact_id, name: r.payee_name } : null,
   neededBy: r.needed_d,
   branchId: r.branch_id,
@@ -57,6 +58,17 @@ export class RequisitionsService {
     };
   }
 
+  /** The people a requisition can be made for: everyone active in the company. */
+  async employees(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT u.id, u.name FROM tenant_users tu JOIN users u ON u.id = tu.user_id WHERE tu.tenant_id=$1 AND tu.status='active' ORDER BY lower(u.name)`,
+        [tenantId],
+      );
+      return { employees: r.rows.map((x) => ({ id: x.id as string, name: x.name as string })) };
+    });
+  }
+
   async create(a: Actor, i: z.infer<typeof requisitionSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       if (
@@ -66,6 +78,16 @@ export class RequisitionsService {
         throw fail('CONTACT_NOT_FOUND', 404, 'Payee not found');
       const amount = BigInt(i.amount);
       if (amount <= 0n) throw fail('INVALID_AMOUNT', 422, 'The amount must be above zero');
+      if (
+        i.requestedForId &&
+        !(
+          await tx.query(
+            `SELECT 1 FROM tenant_users WHERE user_id=$1 AND tenant_id=$2 AND status='active'`,
+            [i.requestedForId, a.tenantId],
+          )
+        ).rowCount
+      )
+        throw fail('EMPLOYEE_NOT_FOUND', 404, 'That employee was not found');
       const branchId = await resolveBranch(tx, i.branchId);
       const id = randomUUID();
       const number = await nextNumber(tx, a.tenantId, 'requisition', 'REQ-');
@@ -77,7 +99,7 @@ export class RequisitionsService {
         branchId,
       });
       await tx.query(
-        `INSERT INTO requisitions (id, tenant_id, number, title, purpose, amount, requester_id, payee_contact_id, needed_by, branch_id, workflow_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        `INSERT INTO requisitions (id, tenant_id, number, title, purpose, amount, requester_id, payee_contact_id, needed_by, branch_id, workflow_id, requested_for_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
         [
           id,
           a.tenantId,
@@ -90,6 +112,7 @@ export class RequisitionsService {
           i.neededBy ?? null,
           branchId,
           w.id,
+          i.requestedForId ?? null,
         ],
       );
       await this.audit.record(tx, {
@@ -118,7 +141,7 @@ export class RequisitionsService {
       if (amount <= 0n) throw fail('INVALID_AMOUNT', 422, 'The amount must be above zero');
       const branchId = i.branchId ? await resolveBranch(tx, i.branchId) : r.branch_id;
       await tx.query(
-        `UPDATE requisitions SET title=$2, purpose=$3, amount=$4, payee_contact_id=$5, needed_by=$6, branch_id=$7, updated_at=$8 WHERE id=$1`,
+        `UPDATE requisitions SET title=$2, purpose=$3, amount=$4, payee_contact_id=$5, needed_by=$6, branch_id=$7, updated_at=$8, requested_for_id=$9 WHERE id=$1`,
         [
           id,
           i.title ?? r.title,
@@ -128,6 +151,7 @@ export class RequisitionsService {
           i.neededBy ?? r.needed_d,
           branchId,
           this.clock.now().toISOString(),
+          i.requestedForId ?? r.requested_for_id,
         ],
       );
       await tx.query(`UPDATE workflow_instances SET title=$2, amount=$3 WHERE id=$1`, [

@@ -50,6 +50,11 @@ export interface Contact {
   paymentTermsDays: number;
   isActive: boolean;
   balance?: string;
+  /** On the list: what they owe us, credit of theirs we hold, what we owe them, and our prepayment with them. */
+  receivable?: string;
+  unusedCredit?: string;
+  payable?: string;
+  prepaid?: string;
 }
 export interface Ageing {
   asOf: string;
@@ -342,6 +347,7 @@ export interface Requisition {
   amount: string;
   state: string;
   requester: { id: string; name: string };
+  employee?: { id: string; name: string } | null;
   payee: { id: string; name: string } | null;
   neededBy: string | null;
   workflowId: string;

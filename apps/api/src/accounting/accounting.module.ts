@@ -20,6 +20,7 @@ import {
   InvoicePaymentsController,
   PublicInvoicePaymentsController,
 } from './invoice-payments.controller.js';
+import { JournalsService } from './journals.service.js';
 import { SalesService } from './sales.service.js';
 
 @Module({
@@ -45,6 +46,7 @@ import { SalesService } from './sales.service.js';
     WaybillsService,
     BankingService,
     DocumentsService,
+    JournalsService,
   ],
   exports: [ContactsService, SalesService, PurchasesService, RequisitionsService, BankingService],
 })

@@ -82,7 +82,7 @@ function buildLines(lines: LineIn[]) {
         { path: `lines.${i}`, message: (e as Error).message, code: 'INVALID_LINE' },
       ]);
     }
-    return { lineNo: i + 1, description: l.description, ...input, ...a };
+    return { lineNo: i + 1, description: l.description, itemId: l.itemId, ...input, ...a };
   });
 }
 
@@ -270,8 +270,10 @@ export class SalesService {
   ) {
     for (const l of lines) {
       await tx.query(
-        `INSERT INTO sales_invoice_lines (id, tenant_id, invoice_id, line_no, description, quantity_milli, unit_price, discount_bp, tax_rate_bp, gross, discount, net, vat, total)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        `INSERT INTO sales_invoice_lines (id, tenant_id, invoice_id, line_no, description, quantity_milli, unit_price, discount_bp, tax_rate_bp, gross, discount, net, vat, total, item_id, unit_cost)
+         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, it.id, it.cost_price
+           FROM (SELECT 1) x LEFT JOIN items it ON it.tenant_id = $2
+            AND (($15::uuid IS NOT NULL AND it.id = $15::uuid) OR ($15::uuid IS NULL AND it.is_active AND lower(btrim(it.name)) = lower(btrim($5::text))))`,
         [
           randomUUID(),
           tenantId,
@@ -287,6 +289,7 @@ export class SalesService {
           l.net.toString(),
           l.vat.toString(),
           l.total.toString(),
+          l.itemId ?? null,
         ],
       );
     }

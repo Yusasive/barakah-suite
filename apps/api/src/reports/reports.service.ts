@@ -21,6 +21,12 @@ const fail = (code: string, status: number, msg: string) => new DomainError(code
 export type Format = 'json' | 'xlsx' | 'pdf';
 const s = (v: bigint) => v.toString();
 const money = (v: bigint) => v;
+/** Thousandths as a quantity: 2500 is "2.5". */
+const milli = (m: string) => {
+  const v = BigInt(m);
+  const f = (v % 1000n).toString().padStart(3, '0').replace(/0+$/, '');
+  return `${v / 1000n}${f ? `.${f}` : ''}`;
+};
 
 const MIME: Record<Exclude<Format, 'json'>, string> = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -380,6 +386,122 @@ export class ReportsService {
         ],
         notes: [
           'Output and input VAT come from the VAT accounts in the ledger. Rates are 7.5% unless a line was marked exempt.',
+        ],
+      };
+      return { json, doc };
+    });
+  }
+
+  // ---------------------------------------------------------- sales analytics
+  /**
+   * What sold in a period: total sales, the cost of what was sold and the profit on it, and the best and worst sellers.
+   * Cost is the item's cost price copied onto the line when the sale was written, so profit is sale price minus cost
+   * (sold for 5,000, bought for 3,000: profit 2,000). Lines with no known cost are counted in sales but not in profit.
+   * Credit notes issued in the period are taken off the sales (and the profit) of the item they name; they do not change cost or quantity. Cancelled and draft invoices are left out.
+   */
+  async salesAnalytics(tenantId: string, q: { from?: string; to?: string }) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const to = q.to ?? this.today();
+      const from = q.from ?? fiscalYearStart(to, co.fyStart);
+      this.checkRange(from, to);
+      const r = await tx.query(
+        `SELECT lower(btrim(l.description)) AS k, min(l.description) AS item, SUM(l.quantity_milli) AS qty, SUM(l.net) AS sales,
+                COALESCE(SUM(l.net) FILTER (WHERE l.unit_cost IS NOT NULL), 0) AS costed_sales,
+                COALESCE(SUM(ROUND(l.unit_cost::numeric * l.quantity_milli / 1000)) FILTER (WHERE l.unit_cost IS NOT NULL), 0) AS cost
+           FROM sales_invoice_lines l JOIN sales_invoices i ON i.id = l.invoice_id AND i.tenant_id = l.tenant_id
+          WHERE i.status = 'issued' AND i.issue_date BETWEEN $1::date AND $2::date
+          GROUP BY lower(btrim(l.description)) ORDER BY SUM(l.quantity_milli) DESC, 1 LIMIT 500`,
+        [from, to],
+      );
+      // Credit notes in the period take their (VAT-free) amount off the item they name; ones that name no item are totalled apart.
+      const cr = await tx.query(
+        `SELECT lower(btrim(l->>'description')) AS k, SUM((l->>'net')::bigint) AS net
+           FROM credit_notes c, jsonb_array_elements(c.lines) l
+          WHERE c.status = 'issued' AND c.issue_date BETWEEN $1::date AND $2::date GROUP BY 1`,
+        [from, to],
+      );
+      const credited = new Map<string, bigint>(cr.rows.map((x) => [x.k as string, BigInt(x.net)]));
+      const totalCredits = [...credited.values()].reduce((t, v) => t + v, 0n);
+      let matchedCredits = 0n;
+      const items = r.rows.map((x) => {
+        const credit = credited.get(x.k as string) ?? 0n;
+        matchedCredits += credit;
+        const sales = BigInt(x.sales) - credit;
+        const costedSales = BigInt(x.costed_sales) - credit;
+        const cost = BigInt(x.cost);
+        return {
+          item: x.item as string,
+          quantityMilli: String(x.qty),
+          sales,
+          cost,
+          profit: costedSales - cost,
+          costKnown: costedSales > 0n || sales === 0n,
+        };
+      });
+      const inv = (
+        await tx.query(
+          `SELECT COUNT(*)::int AS n, COALESCE(SUM(net_total),0) AS net FROM sales_invoices WHERE status='issued' AND issue_date BETWEEN $1::date AND $2::date`,
+          [from, to],
+        )
+      ).rows[0];
+      const otherCredits = totalCredits - matchedCredits;
+      const totalCost = items.reduce((t, x) => t + x.cost, 0n);
+      const totalProfit = items.reduce((t, x) => t + x.profit, 0n) - otherCredits;
+      const uncosted = items.filter((x) => !x.costKnown).reduce((t, x) => t + x.sales, 0n);
+      const json = {
+        from,
+        to,
+        totals: {
+          invoices: inv.n as number,
+          sales: s(BigInt(inv.net) - totalCredits),
+          creditNotes: s(totalCredits),
+          cost: s(totalCost),
+          grossProfit: s(totalProfit),
+          salesWithoutCost: s(uncosted),
+        },
+        best: items
+          .slice(0, 10)
+          .map((x) => ({ ...x, sales: s(x.sales), cost: s(x.cost), profit: s(x.profit) })),
+        worst: [...items]
+          .reverse()
+          .slice(0, Math.min(10, Math.max(items.length - 10, items.length > 1 ? 1 : 0)))
+          .map((x) => ({ ...x, sales: s(x.sales), cost: s(x.cost), profit: s(x.profit) })),
+      };
+      const doc: TableDoc = {
+        company: co.name,
+        title: 'Sales analytics',
+        subtitle: `${from} to ${to}. Amounts in naira, VAT excluded`,
+        slug: `sales-analytics-${from}-to-${to}`,
+        columns: [
+          { key: 'item', label: 'Item', weight: 5 },
+          { key: 'qty', label: 'Quantity sold', weight: 2 },
+          { key: 'sales', label: 'Sales', kind: 'money', weight: 3 },
+          { key: 'cost', label: 'Cost', kind: 'money', weight: 3 },
+          { key: 'profit', label: 'Profit', kind: 'money', weight: 3 },
+        ],
+        rows: [
+          ...items.map((x) => ({
+            cells: {
+              item: x.item,
+              qty: milli(x.quantityMilli),
+              sales: x.sales,
+              cost: x.costKnown ? x.cost : null,
+              profit: x.costKnown ? x.profit : null,
+            },
+          })),
+          {
+            style: 'total' as const,
+            cells: {
+              item: `Total (${inv.n} invoices, less credit notes)`,
+              sales: BigInt(inv.net) - totalCredits,
+              cost: totalCost,
+              profit: totalProfit,
+            },
+          },
+        ],
+        notes: [
+          'Items are ordered from best selling (by quantity) to worst. Profit is sales minus the item cost price saved when the sale was written. Items without a cost price show no cost or profit. Credit notes are taken off sales and profit.',
         ],
       };
       return { json, doc };

@@ -86,21 +86,19 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
               </Button>
             )}
             {sent && edit && <Button onClick={() => setPanel('deliver')}>Confirm delivery</Button>}
-            {w.status !== 'draft' &&
-              w.status !== 'cancelled' &&
-              can('accounting:waybill:export') && (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    void act.run(async () => {
-                      const f = await apiFile(`/accounting/waybills/${w.id}/pdf`);
-                      saveFile(f.blob, f.fileName);
-                    })
-                  }
-                >
-                  Download PDF
-                </Button>
-              )}
+            {w.status !== 'cancelled' && can('accounting:waybill:export') && (
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  void act.run(async () => {
+                    const f = await apiFile(`/accounting/waybills/${w.id}/pdf`);
+                    saveFile(f.blob, f.fileName);
+                  })
+                }
+              >
+                {w.status === 'draft' ? 'Print draft (PDF)' : 'Print / download PDF'}
+              </Button>
+            )}
           </>
         }
       />

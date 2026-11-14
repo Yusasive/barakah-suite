@@ -227,6 +227,11 @@ export class PurchasesController {
       q,
     );
   }
+  @Get('requisition-employees')
+  @RequirePermission('accounting:requisition:create')
+  requisitionEmployees() {
+    return this.requisitions.employees(actor().tenantId);
+  }
   @Post('requisitions')
   @RequirePermission('accounting:requisition:create')
   createRequisition(

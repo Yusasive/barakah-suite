@@ -26,7 +26,7 @@ export async function listAccounts(
 ) {
   return db.forTenant(tenantId, async (tx) => {
     const r = await tx.query(
-      `SELECT id, code, name, type, is_active FROM accounts
+      `SELECT id, code, name, type, subtype, is_active FROM accounts
         WHERE ($1::text IS NULL OR type = $1) AND ($2::boolean IS NULL OR is_active = $2) ORDER BY code`,
       [q.type ?? null, q.active ?? null],
     );
@@ -36,6 +36,7 @@ export async function listAccounts(
         code: x.code as string,
         name: x.name as string,
         type: x.type as string,
+        subtype: x.subtype as string | null,
         isActive: x.is_active as boolean,
       })),
     };
@@ -326,7 +327,29 @@ export class ContactsService {
           q.offset ?? 0,
         ],
       );
-      return { contacts: r.rows.map(view) };
+      // What each person owes us (receivable) or holds as unused credit, and the same for what we owe them, in one query for the page.
+      const ids = r.rows.map((x) => x.id as string);
+      const bal = await tx.query(
+        `SELECT jl.contact_id, am.key, SUM(jl.debit - jl.credit) AS net
+           FROM journal_lines jl JOIN account_mappings am ON am.account_id = jl.account_id AND am.key IN ('AR_CONTROL','AP_CONTROL')
+          WHERE jl.contact_id = ANY($1::uuid[]) GROUP BY jl.contact_id, am.key`,
+        [ids],
+      );
+      const net = new Map<string, bigint>();
+      for (const b of bal.rows) net.set(`${b.contact_id}:${b.key}`, BigInt(b.net));
+      return {
+        contacts: r.rows.map((x) => {
+          const ar = net.get(`${x.id}:AR_CONTROL`) ?? 0n; // debit-positive: they owe us
+          const ap = -(net.get(`${x.id}:AP_CONTROL`) ?? 0n); // credit-positive: we owe them
+          return {
+            ...view(x),
+            receivable: (ar > 0n ? ar : 0n).toString(),
+            unusedCredit: (ar < 0n ? -ar : 0n).toString(),
+            payable: (ap > 0n ? ap : 0n).toString(),
+            prepaid: (ap < 0n ? -ap : 0n).toString(),
+          };
+        }),
+      };
     });
   }
 

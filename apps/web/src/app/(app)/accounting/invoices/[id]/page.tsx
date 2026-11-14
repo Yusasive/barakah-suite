@@ -17,6 +17,7 @@ import {
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { Attachments } from '@/components/attachments';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, use, useRef, useState } from 'react';
 import { DeleteDraft } from '@/components/confirm';
@@ -302,6 +303,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
               )}
             </dl>
           </Card>
+          <Attachments type="invoice" id={inv.id} canAdd={can('accounting:invoice:edit')} />
           {inv.payments.length > 0 && (
             <Card title="Payments and credits">
               <ul className="list">

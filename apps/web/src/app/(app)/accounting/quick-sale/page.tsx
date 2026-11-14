@@ -15,10 +15,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { api, apiFile, isNetworkFailure, newIdempotencyKey, saveFile } from '@/lib/api';
 import { useOffline } from '@/lib/offline';
-import { blankLine, type FormLine, previewTotals } from '@/lib/invoice-form';
+import { VatToggle } from '@/components/vat-toggle';
+import { blankLine, bpToPercent, type FormLine, previewTotals } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { BankAccount, Contact, QuickSaleResult, QuickSaleSummary } from '@/lib/types';
+import type { BankAccount, Contact, Item, QuickSaleResult, QuickSaleSummary } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
 const METHODS: Array<[string, string]> = [
@@ -56,6 +57,14 @@ export default function QuickSalePage() {
     '/accounting/contacts',
     { kind: 'customer', active: 'true', limit: 200 },
     { enabled: can('accounting:contact:read') },
+  );
+  const catalogue = useApi<{ items: Item[] }>(
+    '/accounting/items',
+    { limit: 200 },
+    { enabled: can('accounting:item:read') },
+  );
+  const itemsByName = new Map(
+    (catalogue.data?.items ?? []).map((it) => [it.name.trim().toLowerCase(), it]),
   );
   const summary = useApi<QuickSaleSummary>('/accounting/quick-sales/summary', undefined, {
     enabled: can('accounting:quick_sale:read'),
@@ -249,6 +258,7 @@ export default function QuickSalePage() {
                   <th>Item</th>
                   <th>Qty</th>
                   <th>Price (₦)</th>
+                  <th>VAT</th>
                   <th className="num-col">Amount</th>
                   <th>
                     <span className="visually-hidden">Remove</span>
@@ -266,7 +276,23 @@ export default function QuickSalePage() {
                           aria-label={`Item, line ${i + 1}`}
                           placeholder="What was sold?"
                           value={l.description}
-                          onChange={(e) => patch(l.key, { description: e.target.value })}
+                          list="quick-sale-items"
+                          onChange={(e) => {
+                            const text = e.target.value;
+                            const hit = itemsByName.get(text.trim().toLowerCase());
+                            // picking an item fills its price and VAT, but never overwrites a price already typed
+                            patch(
+                              l.key,
+                              hit && l.unitPrice.trim() === ''
+                                ? {
+                                    description: hit.name,
+                                    unitPrice: formatNaira(hit.unitPrice, { symbol: false }),
+                                    vatPercent: bpToPercent(hit.taxRateBp),
+                                    itemId: hit.id,
+                                  }
+                                : { description: text, itemId: hit?.id ?? '' },
+                            );
+                          }}
                           aria-invalid={(tried && !c.ok) || undefined}
                         />
                         {tried && !c.ok && (
@@ -293,6 +319,13 @@ export default function QuickSalePage() {
                           value={l.unitPrice}
                           onChange={(e) => patch(l.key, { unitPrice: e.target.value })}
                           style={{ inlineSize: 110 }}
+                        />
+                      </td>
+                      <td>
+                        <VatToggle
+                          label={`VAT, line ${i + 1}`}
+                          value={l.vatPercent}
+                          onChange={(vatPercent) => patch(l.key, { vatPercent })}
                         />
                       </td>
                       <td className="num-col money">
@@ -324,9 +357,14 @@ export default function QuickSalePage() {
           >
             <Icon name="plus" size="sm" /> Add an item
           </Button>
+          <datalist id="quick-sale-items">
+            {(catalogue.data?.items ?? []).map((it) => (
+              <option key={it.id} value={it.name} />
+            ))}
+          </datalist>
           <p className="muted small">
-            VAT at 7.5% is included in each line’s amount. Change it per item on a full invoice if
-            something is exempt.
+            Start typing to pick from your items. Tick VAT on a line to add it, untick to leave it
+            off.
           </p>
         </Card>
 
@@ -421,6 +459,23 @@ export default function QuickSalePage() {
                   from {summary.data.sales} sale{summary.data.sales === 1 ? '' : 's'}
                 </span>
               </p>
+              {can('accounting:payment:export') && summary.data.sales > 0 && (
+                <Button
+                  small
+                  variant="secondary"
+                  loading={s.pending}
+                  onClick={() =>
+                    void s.run(async () => {
+                      const f = await apiFile('/accounting/quick-sales/sheet', {
+                        query: { format: 'pdf' },
+                      });
+                      saveFile(f.blob, f.fileName);
+                    })
+                  }
+                >
+                  <Icon name="download" size="sm" /> Print today’s sales (PDF)
+                </Button>
+              )}
               <ul className="list">
                 {summary.data.byMethod.map((m) => (
                   <li key={m.method}>

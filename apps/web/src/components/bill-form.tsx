@@ -22,6 +22,7 @@ import {
   previewTotals,
 } from '@/lib/invoice-form';
 import { messageFor } from '@/lib/messages';
+import { VatToggle } from '@/components/vat-toggle';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Account, Bill, Contact, Item } from '@/lib/types';
@@ -232,7 +233,7 @@ export function BillForm({ bill }: { bill?: Bill }) {
                 <th>Qty</th>
                 <th>Price (₦)</th>
                 <th>Disc. %</th>
-                <th>VAT %</th>
+                <th>VAT</th>
                 <th className="num-col">Amount</th>
                 <th>
                   <span className="visually-hidden">Remove</span>
@@ -303,7 +304,6 @@ export function BillForm({ bill }: { bill?: Bill }) {
                         ['quantity', 'Quantity', 80],
                         ['unitPrice', 'Price', 120],
                         ['discountPercent', 'Discount percent', 70],
-                        ['vatPercent', 'VAT percent', 70],
                       ] as const
                     ).map(([k, label, w]) => (
                       <td key={k}>
@@ -317,6 +317,13 @@ export function BillForm({ bill }: { bill?: Bill }) {
                         />
                       </td>
                     ))}
+                    <td>
+                      <VatToggle
+                        label={`VAT, line ${i + 1}`}
+                        value={l.vatPercent}
+                        onChange={(vatPercent) => patch(l.key, { vatPercent })}
+                      />
+                    </td>
                     <td className="num-col money">
                       {c.amounts ? formatNaira(c.amounts.net) : '—'}
                     </td>

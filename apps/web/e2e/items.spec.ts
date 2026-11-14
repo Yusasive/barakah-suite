@@ -36,7 +36,7 @@ test('items are added once, picked on an invoice with price and VAT filled in, e
   const desc = page.getByLabel('Description, line 1');
   await desc.fill('Rice 50kg');
   await expect(page.getByLabel('Price, line 1')).toHaveValue('42,500.00');
-  await expect(page.getByLabel('VAT percent, line 1')).toHaveValue('7.5');
+  await expect(page.getByLabel('VAT, line 1')).toBeChecked(); // 7.5% is on
   // free text still works, and a price already typed is never overwritten
   await page.getByRole('button', { name: 'Add a line' }).click();
   await page.getByLabel('Price, line 2').fill('100');
@@ -60,7 +60,7 @@ test('items are added once, picked on an invoice with price and VAT filled in, e
   await page.goto('/accounting/bills/new');
   await page.getByLabel('Description, line 1').fill('Rice 50kg');
   await expect(page.getByLabel('Price, line 1')).toHaveValue('36,000.00');
-  await expect(page.getByLabel('VAT percent, line 1')).toHaveValue('7.5');
+  await expect(page.getByLabel('VAT, line 1')).toBeChecked(); // 7.5% is on
   await page.getByRole('button', { name: 'Add a line' }).click();
   await page.getByLabel('Description, line 2').fill('Delivery fee'); // no cost known: only the name is filled
   await expect(page.getByLabel('Price, line 2')).toHaveValue('');

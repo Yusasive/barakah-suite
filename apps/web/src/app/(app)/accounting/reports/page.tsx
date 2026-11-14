@@ -7,6 +7,7 @@ import {
   Ageing,
   BalanceSheet,
   ProfitAndLoss,
+  SalesAnalytics,
   TrialBalance,
   VatSummary,
 } from '@/components/report-views';
@@ -25,6 +26,13 @@ const REPORTS: Array<{ key: string; label: string; path: string; kind: Kind; blu
     path: '/accounting/reports/profit-and-loss',
     kind: 'range',
     blurb: 'What you earned and spent in a period.',
+  },
+  {
+    key: 'sales-analytics',
+    label: 'Sales analytics',
+    path: '/accounting/reports/sales-analytics',
+    kind: 'range',
+    blurb: 'Total sales, best and worst sellers, and profit after cost, for a period.',
   },
   {
     key: 'balance-sheet',
@@ -165,6 +173,7 @@ function Reports() {
               {rep.kind === 'range' ? `${q.data.from} to ${q.data.to}` : `As at ${q.data.asOf}`}
             </p>
             {rep.key === 'profit-and-loss' && <ProfitAndLoss d={q.data} />}
+            {rep.key === 'sales-analytics' && <SalesAnalytics d={q.data} />}
             {rep.key === 'balance-sheet' && <BalanceSheet d={q.data} />}
             {rep.key === 'trial-balance' && <TrialBalance d={q.data} />}
             {rep.key === 'vat-summary' && <VatSummary d={q.data} />}

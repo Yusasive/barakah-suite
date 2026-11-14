@@ -30,6 +30,12 @@ export default function NewRequisitionPage() {
     { kind: 'supplier', active: 'true', limit: 200 },
     { enabled: can('accounting:contact:read') },
   );
+  const employees = useApi<{ employees: Array<{ id: string; name: string }> }>(
+    '/accounting/requisition-employees',
+    undefined,
+    { enabled: can('accounting:requisition:create') },
+  );
+  const [employee, setEmployee] = useState('');
   const [title, setTitle] = useState('');
   const [purpose, setPurpose] = useState('');
   const [amount, setAmount] = useState('');
@@ -58,6 +64,7 @@ export default function NewRequisitionPage() {
           title: title.trim(),
           amount: kobo!.toString(),
           ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
+          ...(employee ? { requestedForId: employee } : {}),
           ...(payee ? { payeeContactId: payee } : {}),
           ...(neededBy ? { neededBy } : {}),
         },
@@ -77,6 +84,19 @@ export default function NewRequisitionPage() {
         {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
+            <SelectField
+              label="Employee"
+              value={employee}
+              onChange={(e) => setEmployee(e.target.value)}
+              hint="Who the money is for. Leave as yourself if it is for you."
+            >
+              <option value="">Myself</option>
+              {employees.data?.employees.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </SelectField>
             <TextField
               label="What is it for?"
               value={title}

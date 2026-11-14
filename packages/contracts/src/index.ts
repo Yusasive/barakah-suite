@@ -9,3 +9,4 @@ export * from './purchases.js';
 export * from './banking.js';
 export * from './enquiry.js';
 export * from './invoice-math.js';
+export * from './journal.js';

@@ -5,6 +5,7 @@ import type { quickSaleSchema } from '@barakah/contracts';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import type { TableDoc } from '../reports/table-doc.js';
 import { fail, lockContact } from './shared.js';
 import { type Actor, lagosDate, retryOnKeyRace, SalesService } from './sales.service.js';
 
@@ -141,6 +142,71 @@ export class QuickSaleService {
         byMethod,
       };
     });
+  }
+
+  /** The day's quick sales as a printable sheet: one row per sale and the total, built once for the screen, PDF and Excel. */
+  async daySheet(tenantId: string, date?: string) {
+    const d = date ?? lagosDate(this.clock.now());
+    const [{ sales }, sum, name] = await Promise.all([
+      this.list(tenantId, { date: d, limit: 200 }),
+      this.summary(tenantId, d),
+      this.db.forTenant(
+        tenantId,
+        async (tx) => (await tx.query(`SELECT name FROM tenants LIMIT 1`)).rows[0].name as string,
+      ),
+    ]);
+    const live = sales.filter((x) => !x.cancelled);
+    const METHOD: Record<string, string> = {
+      cash: 'Cash',
+      pos: 'POS',
+      bank_transfer: 'Bank transfer',
+      card: 'Card',
+      mobile_money: 'Mobile money',
+    };
+    const json = {
+      date: d,
+      count: sum.sales,
+      total: sum.total,
+      byMethod: sum.byMethod,
+      sales: live,
+    };
+    const doc: TableDoc = {
+      company: name,
+      title: 'Quick sales',
+      subtitle: `${d}. Amounts in naira, VAT included`,
+      slug: `quick-sales-${d}`,
+      columns: [
+        { key: 'receipt', label: 'Receipt', weight: 3 },
+        { key: 'invoice', label: 'Invoice', weight: 3 },
+        { key: 'customer', label: 'Customer', weight: 5 },
+        { key: 'method', label: 'Paid by', weight: 3 },
+        { key: 'total', label: 'Amount', kind: 'money', weight: 3 },
+      ],
+      rows: [
+        ...live.map((x) => ({
+          cells: {
+            receipt: x.receipt ?? '',
+            invoice: x.invoice ?? '',
+            customer: x.customer,
+            method: METHOD[x.method ?? ''] ?? x.method ?? '',
+            total: BigInt(x.total),
+          },
+        })),
+        ...sum.byMethod.map((m) => ({
+          style: 'muted' as const,
+          cells: {
+            customer: `${METHOD[m.method] ?? m.method} (${m.sales})`,
+            total: BigInt(m.total),
+          },
+        })),
+        {
+          style: 'total' as const,
+          cells: { customer: `Total (${sum.sales} sales)`, total: BigInt(sum.total) },
+        },
+      ],
+      notes: ['Cancelled sales are left out. Stock is not reduced by quick sales.'],
+    };
+    return { json, doc };
   }
 
   async list(tenantId: string, q: { date?: string; limit?: number; offset?: number }) {

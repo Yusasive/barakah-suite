@@ -17,6 +17,7 @@ import { type FormEvent, Suspense, useRef, useState } from 'react';
 import { api, newIdempotencyKey } from '@/lib/api';
 import { lagosToday } from '@/lib/invoice-form';
 import { METHOD_LABEL } from '@/lib/methods';
+import { BankSelect } from '@/components/bank-select';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Contact, Receipt } from '@/lib/types';
@@ -39,6 +40,7 @@ function NewReceipt() {
     preset && /^\d+$/.test(preset) ? formatNaira(preset, { symbol: false }) : '',
   );
   const [method, setMethod] = useState('bank_transfer');
+  const [bankId, setBankId] = useState('');
   const [date, setDate] = useState(lagosToday());
   const [reference, setReference] = useState('');
   const [tried, setTried] = useState(false);
@@ -64,6 +66,7 @@ function NewReceipt() {
           receivedDate: date,
           method,
           amount: kobo.toString(),
+          ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
           ...(reference.trim() ? { reference: reference.trim() } : {}),
         },
       });
@@ -115,6 +118,7 @@ function NewReceipt() {
                 </option>
               ))}
             </SelectField>
+            <BankSelect label="Paid into" method={method} value={bankId} onChange={setBankId} />
             <TextField
               label="Date received"
               type="date"

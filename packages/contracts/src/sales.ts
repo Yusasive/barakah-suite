@@ -53,6 +53,8 @@ export const lineSchema = z
     unitPrice: kobo,
     discountBp: z.number().int().min(0).max(10_000).optional(),
     taxRateBp: z.number().int().min(0).max(10_000).optional(),
+    /** The catalogue item this line sells, when it was picked from the list. Its cost is saved with the sale so profit can be worked out. */
+    itemId: z.string().uuid().optional(),
   })
   .strict();
 

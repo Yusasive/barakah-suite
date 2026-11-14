@@ -1,5 +1,6 @@
 import { Alert, Badge, formatNaira, Money } from '@barakah/ui';
 import { showDate } from '@/lib/invoice-form';
+import { milliText } from '@/lib/quantity';
 
 /** How each report is drawn. The numbers arrive ready from the API (which builds the PDF and spreadsheet from the same result). */
 type Json = Record<string, any>;
@@ -298,6 +299,89 @@ export function Ageing({ d, who }: { d: Json; who: string }) {
           <Money kobo={d.totals.net} />
         </strong>
         .
+      </p>
+    </>
+  );
+}
+
+const sellerTable = (rows: Json[], label: string) => (
+  <div className="table-wrap stack" tabIndex={0} role="region" aria-label={label}>
+    <table className="table">
+      <caption className="visually-hidden">{label}</caption>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th className="num-col">Quantity</th>
+          <th className="num-col">Sales</th>
+          <th className="num-col">Cost</th>
+          <th className="num-col">Profit</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((x) => (
+          <tr key={x.item}>
+            <td>{x.item}</td>
+            <td className="num-col">{milliText(x.quantityMilli)}</td>
+            <td className="num-col">
+              <Money kobo={x.sales} />
+            </td>
+            <td className="num-col">{x.costKnown ? <Money kobo={x.cost} /> : '—'}</td>
+            <td className="num-col">{x.costKnown ? <Money kobo={x.profit} /> : '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
+export function SalesAnalytics({ d }: { d: Json }) {
+  const t = d.totals as Json;
+  return (
+    <>
+      <div className="stats">
+        {(
+          [
+            [
+              'Total sales',
+              t.sales,
+              `${t.invoices} invoice${t.invoices === 1 ? '' : 's'}, VAT excluded`,
+            ],
+            ['Cost of what was sold', t.cost, 'From each item’s cost price'],
+            ['Profit', t.grossProfit, 'Sales minus cost'],
+          ] as const
+        ).map(([label, kobo, note]) => (
+          <div key={label} className="card stat">
+            <div className="top">
+              <span className="label">{label}</span>
+            </div>
+            <div className="value money">
+              <Money kobo={kobo} />
+            </div>
+            <span className="muted small">{note}</span>
+          </div>
+        ))}
+      </div>
+      {BigInt(t.salesWithoutCost) > 0n && (
+        <Alert tone="info">
+          {formatNaira(t.salesWithoutCost)} of sales are on items with no cost price, so they add
+          nothing to cost or profit. Set a cost price on the item to include them.
+        </Alert>
+      )}
+      <h3>Best selling</h3>
+      {d.best.length === 0 ? (
+        <p className="muted">Nothing was sold in this period.</p>
+      ) : (
+        sellerTable(d.best, 'Best selling items')
+      )}
+      {d.worst.length > 0 && (
+        <>
+          <h3>Worst selling</h3>
+          {sellerTable(d.worst, 'Worst selling items')}
+        </>
+      )}
+      <p className="muted small">
+        Ordered by quantity sold. Cancelled and draft invoices are left out; credit notes are not
+        taken off.
       </p>
     </>
   );

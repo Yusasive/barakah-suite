@@ -19,6 +19,9 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { use, useState } from 'react';
+import { Attachments } from '@/components/attachments';
+import { ApprovalTrail } from '@/components/approval-trail';
+import { BankSelect } from '@/components/bank-select';
 import { StepTrail } from '@/components/list-kit';
 import { api } from '@/lib/api';
 import { lagosToday, showDate } from '@/lib/invoice-form';
@@ -146,6 +149,7 @@ export default function RequisitionPage({ params }: { params: Promise<{ id: stri
   );
   const [accountId, setAccountId] = useState('');
   const [method, setMethod] = useState('bank_transfer');
+  const [bankId, setBankId] = useState('');
   const [paidDate, setPaidDate] = useState(lagosToday());
   const [editing, setEditing] = useState(false);
   const s = useSubmit();
@@ -164,7 +168,7 @@ export default function RequisitionPage({ params }: { params: Promise<{ id: stri
     <>
       <PageHead
         title={`${r.number}: ${r.title}`}
-        sub={`Requested by ${r.requester.name}`}
+        sub={`Requested for ${r.employee?.name ?? r.requester.name}`}
         actions={
           <>
             <StatusBadge status={r.state} />
@@ -188,8 +192,14 @@ export default function RequisitionPage({ params }: { params: Promise<{ id: stri
             <Money kobo={r.amount} />
           </strong>
         </div>
+        {r.employee && (
+          <div>
+            <span className="muted small">Employee</span>
+            <strong>{r.employee.name}</strong>
+          </div>
+        )}
         <div>
-          <span className="muted small">Requested by</span>
+          <span className="muted small">Entered by</span>
           <strong>{r.requester.name}</strong>
           <span className="muted small">{showDate(r.createdAt)}</span>
         </div>
@@ -221,6 +231,12 @@ export default function RequisitionPage({ params }: { params: Promise<{ id: stri
           />
         </Card>
       )}
+      <Attachments
+        type="requisition"
+        id={r.id}
+        canAdd={can('accounting:requisition:create') && r.state !== 'paid'}
+      />
+      <ApprovalTrail workflowId={r.workflowId} />
       {r.purpose && (
         <Card title="Purpose">
           <p className="purpose">{r.purpose}</p>
@@ -252,6 +268,7 @@ export default function RequisitionPage({ params }: { params: Promise<{ id: stri
                 </option>
               ))}
             </SelectField>
+            <BankSelect label="Paid from" method={method} value={bankId} onChange={setBankId} />
             <TextField
               label="Date paid"
               type="date"
@@ -268,7 +285,12 @@ export default function RequisitionPage({ params }: { params: Promise<{ id: stri
                 void s.run(async () => {
                   await api(`/accounting/requisitions/${r.id}/pay`, {
                     method: 'POST',
-                    body: { accountId, method, paidDate },
+                    body: {
+                      accountId,
+                      method,
+                      paidDate,
+                      ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
+                    },
                   });
                   await qc.invalidateQueries();
                   toast('Requisition paid');

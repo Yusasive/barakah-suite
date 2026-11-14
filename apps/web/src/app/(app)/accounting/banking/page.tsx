@@ -43,9 +43,16 @@ export default function BankingPage() {
   );
   const [adding, setAdding] = useState(false);
   const [moving, setMoving] = useState(false);
-  const [f, setF] = useState({ name: '', bankName: '', accountNumber: '' });
+  const [f, setF] = useState({
+    name: '',
+    bankName: '',
+    accountNumber: '',
+    opening: '',
+    openingDate: lagosToday(),
+  });
   const [t, setT] = useState({ from: '', to: '', amount: '', date: lagosToday(), reference: '' });
   const [tried, setTried] = useState(false);
+  const [openingBad, setOpeningBad] = useState(false);
   const addS = useSubmit();
   const trS = useSubmit();
   const key = useRef(newIdempotencyKey());
@@ -54,16 +61,22 @@ export default function BankingPage() {
 
   const addBank = (e: FormEvent) => {
     e.preventDefault();
+    const opening = f.opening.trim() ? parseNairaToKobo(f.opening) : null;
+    if (f.opening.trim() && opening === null) return setOpeningBad(true);
+    setOpeningBad(false);
     void addS.run(async () => {
       await api('/accounting/bank-accounts', {
         method: 'POST',
         body: {
+          ...(opening && opening > 0n
+            ? { openingBalance: opening.toString(), openingDate: f.openingDate }
+            : {}),
           name: f.name.trim(),
           ...(f.bankName.trim() ? { bankName: f.bankName.trim() } : {}),
           ...(f.accountNumber.trim() ? { accountNumber: f.accountNumber.trim() } : {}),
         },
       });
-      setF({ name: '', bankName: '', accountNumber: '' });
+      setF({ name: '', bankName: '', accountNumber: '', opening: '', openingDate: lagosToday() });
       setAdding(false);
       await qc.invalidateQueries();
       toast('Bank account added');
@@ -140,6 +153,21 @@ export default function BankingPage() {
                 value={f.accountNumber}
                 onChange={(e) => setF({ ...f, accountNumber: e.target.value })}
                 hint="Digits only. Only the last four digits are shown afterwards."
+              />
+              <TextField
+                label="Opening balance (₦)"
+                inputMode="decimal"
+                value={f.opening}
+                onChange={(e) => setF({ ...f, opening: e.target.value })}
+                hint="What is in the account now. Leave blank if it is empty."
+                error={openingBad ? 'Enter an amount, for example 250,000.' : undefined}
+              />
+              <TextField
+                label="Balance as at"
+                type="date"
+                value={f.openingDate}
+                max={lagosToday()}
+                onChange={(e) => setF({ ...f, openingDate: e.target.value })}
               />
             </div>
             <div className="modal-actions">

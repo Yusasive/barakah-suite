@@ -16,6 +16,7 @@ import {
 import type { Response } from 'express';
 import { z } from 'zod';
 import {
+  journalSchema,
   applyCreditSchema,
   cancelSchema,
   contactSchema,
@@ -36,6 +37,7 @@ import { ReportOutput, ReportsService } from '../reports/reports.service.js';
 import { ContactsService, listAccounts } from './contacts.service.js';
 import { ItemsService } from './items.service.js';
 import { DbService } from '../db/db.service.js';
+import { JournalsService } from './journals.service.js';
 import { SalesService } from './sales.service.js';
 
 const uuid = new ParseUUIDPipe();
@@ -49,6 +51,17 @@ const importSchema = z
     csv: z.string().min(1).max(400_000),
     kind: z.enum(['customer', 'supplier']),
     commit: z.boolean(),
+  })
+  .strict();
+const reverseSchema = z
+  .object({ reason: z.string().trim().min(3).max(200), date: date.optional() })
+  .strict();
+const journalQuery = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    from: date.optional(),
+    to: date.optional(),
+    ...page,
   })
   .strict();
 const itemQuery = z
@@ -113,9 +126,65 @@ export class AccountingController {
     @Inject(ItemsService) private readonly items: ItemsService,
     @Inject(DbService) private readonly db: DbService,
     @Inject(SalesService) private readonly sales: SalesService,
+    @Inject(JournalsService) private readonly journals: JournalsService,
     @Inject(ReportOutput) private readonly out: ReportOutput,
     @Inject(ReportsService) private readonly reports: ReportsService,
   ) {}
+
+  // ---- journal entries: the books as entries, and manual journals
+  @Get('journal-entries')
+  @RequirePermission('accounting:journal:read')
+  listJournals(@Query(new ZodValidationPipe(journalQuery)) q: z.infer<typeof journalQuery>) {
+    return this.journals.list(actor().tenantId, q);
+  }
+  @Get('journal-entries/:id')
+  @RequirePermission('accounting:journal:read')
+  journal(@Param('id', uuid) id: string) {
+    return this.journals.get(actor().tenantId, id);
+  }
+  @Post('journal-entries/:id/reverse')
+  @RequirePermission('accounting:journal:create')
+  reverseJournal(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(reverseSchema)) b: z.infer<typeof reverseSchema>,
+  ) {
+    return this.journals.reverse(actor(), id, b);
+  }
+  @Get('journals')
+  @RequirePermission('accounting:journal:read')
+  listJournalDocs(
+    @Query(new ZodValidationPipe(z.object({ ...page }).strict()))
+    q: {
+      limit?: number;
+      offset?: number;
+    },
+  ) {
+    return this.journals.listDocs(actor().tenantId, q);
+  }
+  @Post('journals')
+  @RequirePermission('accounting:journal:create')
+  createJournal(@Body(new ZodValidationPipe(journalSchema)) b: z.infer<typeof journalSchema>) {
+    return this.journals.create(actor(), b);
+  }
+  @Get('journals/:id')
+  @RequirePermission('accounting:journal:read')
+  journalDoc(@Param('id', uuid) id: string) {
+    return this.journals.getDoc(actor().tenantId, id);
+  }
+  @Patch('journals/:id')
+  @RequirePermission('accounting:journal:create')
+  updateJournal(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(journalSchema)) b: z.infer<typeof journalSchema>,
+  ) {
+    return this.journals.update(actor(), id, b);
+  }
+  @Post('journals/:id/post')
+  @HttpCode(200)
+  @RequirePermission('accounting:journal:create')
+  postJournal(@Param('id', uuid) id: string) {
+    return this.journals.post(actor(), id);
+  }
 
   // ---- chart of accounts (read only here; the cost account of a bill line is chosen from it)
   @Get('accounts')

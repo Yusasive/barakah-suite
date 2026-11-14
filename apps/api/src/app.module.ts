@@ -21,6 +21,7 @@ import { OrgModule } from './org/org.module.js';
 import { WorkflowModule } from './workflow/workflow.module.js';
 import { EnquiriesModule } from './enquiries/enquiries.module.js';
 import { PlatformModule } from './platform/admin/platform.module.js';
+import { AttachmentsModule } from './attachments/attachments.module.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 
@@ -39,6 +40,7 @@ import { HealthController } from './health/health.controller.js';
     BillingModule,
     ReportsModule,
     AccountingModule,
+    AttachmentsModule,
     EnquiriesModule,
     PlatformModule,
   ],

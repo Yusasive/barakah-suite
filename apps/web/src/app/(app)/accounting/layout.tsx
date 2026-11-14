@@ -16,7 +16,7 @@ const GROUPS = [
       { href: '/accounting/items', label: 'Items', permission: 'accounting:item:read' },
       {
         href: '/accounting/quick-sale',
-        label: 'Quick sale',
+        label: 'POS / Quick sale',
         permission: 'accounting:quick_sale:create',
       },
       { href: '/accounting/waybills', label: 'Waybills', permission: 'accounting:waybill:read' },
@@ -46,6 +46,11 @@ const GROUPS = [
         href: '/accounting/banking',
         label: 'Banking',
         permission: 'accounting:bank_reconciliation:read',
+      },
+      {
+        href: '/accounting/journal-entries',
+        label: 'Journal entries',
+        permission: 'accounting:journal:read',
       },
       { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
     ],

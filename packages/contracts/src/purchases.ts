@@ -63,6 +63,8 @@ export const requisitionSchema = z
     payeeContactId: z.string().uuid().optional(),
     neededBy: date.optional(),
     branchId: z.string().uuid().optional(),
+    /** The employee the money is for, when it is not the person typing the requisition in. */
+    requestedForId: z.string().uuid().optional(),
   })
   .strict();
 export const updateRequisitionSchema = requisitionSchema.partial().strict();

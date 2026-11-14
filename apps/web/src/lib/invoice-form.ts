@@ -9,6 +9,8 @@ export interface FormLine {
   unitPrice: string; // naira text, as typed
   discountPercent: string;
   vatPercent: string;
+  /** The catalogue item picked for this line, so its cost is saved with the sale. Empty for a typed description. */
+  itemId?: string;
 }
 export const blankLine = (): FormLine => ({
   key: crypto.randomUUID(),
@@ -40,6 +42,7 @@ export interface LineCheck {
     unitPrice: string;
     discountBp: number;
     taxRateBp: number;
+    itemId?: string;
   };
 }
 
@@ -70,6 +73,7 @@ export function checkLine(l: FormLine): LineCheck {
       unitPrice: price.toString(),
       discountBp,
       taxRateBp,
+      ...(l.itemId ? { itemId: l.itemId } : {}),
     },
   };
 }

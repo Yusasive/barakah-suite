@@ -16,6 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useRef, useState } from 'react';
 import { api, newIdempotencyKey } from '@/lib/api';
 import { lagosToday } from '@/lib/invoice-form';
+import { BankSelect } from '@/components/bank-select';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Contact, SupplierPayment } from '@/lib/types';
@@ -39,6 +40,7 @@ function NewPayment() {
     preset && /^\d+$/.test(preset) ? formatNaira(preset, { symbol: false }) : '',
   );
   const [method, setMethod] = useState('bank_transfer');
+  const [bankId, setBankId] = useState('');
   const [date, setDate] = useState(lagosToday());
   const [reference, setReference] = useState('');
   const [tried, setTried] = useState(false);
@@ -64,6 +66,7 @@ function NewPayment() {
           paymentDate: date,
           method,
           amount: kobo.toString(),
+          ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
           ...(reference.trim() ? { reference: reference.trim() } : {}),
         },
       });
@@ -115,6 +118,7 @@ function NewPayment() {
                 </option>
               ))}
             </SelectField>
+            <BankSelect label="Paid from" method={method} value={bankId} onChange={setBankId} />
             <TextField
               label="Payment date"
               type="date"

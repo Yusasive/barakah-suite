@@ -24,6 +24,7 @@ import {
   showDate,
 } from '@/lib/invoice-form';
 import { messageFor } from '@/lib/messages';
+import { VatToggle } from '@/components/vat-toggle';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Contact, Invoice, Item } from '@/lib/types';
@@ -236,7 +237,7 @@ export function InvoiceForm({
                 <th>Qty</th>
                 <th>Price (₦)</th>
                 <th>Disc. %</th>
-                <th>VAT %</th>
+                <th>VAT</th>
                 <th className="num-col">Amount</th>
                 <th>
                   <span className="visually-hidden">Remove</span>
@@ -268,8 +269,9 @@ export function InvoiceForm({
                                   description: hit.name,
                                   unitPrice: formatNaira(hit.unitPrice, { symbol: false }),
                                   vatPercent: bpToPercent(hit.taxRateBp),
+                                  itemId: hit.id,
                                 }
-                              : { description: text },
+                              : { description: text, itemId: hit?.id ?? '' },
                           );
                         }}
                         aria-invalid={bad || undefined}
@@ -311,13 +313,10 @@ export function InvoiceForm({
                       />
                     </td>
                     <td>
-                      <input
-                        className="input"
-                        inputMode="decimal"
-                        aria-label={`VAT percent, line ${i + 1}`}
+                      <VatToggle
+                        label={`VAT, line ${i + 1}`}
                         value={l.vatPercent}
-                        onChange={(e) => patch(l.key, { vatPercent: e.target.value })}
-                        style={{ inlineSize: 70 }}
+                        onChange={(vatPercent) => patch(l.key, { vatPercent })}
                       />
                     </td>
                     <td className="num-col money">

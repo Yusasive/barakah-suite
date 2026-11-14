@@ -15,6 +15,7 @@ import {
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { Attachments } from '@/components/attachments';
 import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 import { DeleteDraft } from '@/components/confirm';
@@ -245,6 +246,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
               )}
             </dl>
           </Card>
+          <Attachments type="bill" id={b.id} canAdd={can('accounting:bill:edit')} />
           {b.payments.length > 0 && (
             <Card title="Payments and credits">
               <ul className="list">

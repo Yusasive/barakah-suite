@@ -13,6 +13,8 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { use } from 'react';
+import { ApprovalTrail } from '@/components/approval-trail';
+import { Attachments } from '@/components/attachments';
 import { ApprovalBanner } from '@/components/approval-banner';
 import { api } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
@@ -121,6 +123,8 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           </ul>
         )}
       </Card>
+      <Attachments type="supplier_payment" id={p.id} canAdd={can('accounting:payment:create')} />
+      <ApprovalTrail workflowId={p.workflowId} />
     </>
   );
 }

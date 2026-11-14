@@ -854,3 +854,19 @@ dialog.modal.wide {
   align-items: center;
   gap: var(--s-3);
 }
+
+/* VAT on a line: one tick to charge it, untick for none */
+.vat-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 36px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.vat-toggle input {
+  inline-size: 18px;
+  block-size: 18px;
+  accent-color: var(--brand, #0b5d3b);
+}

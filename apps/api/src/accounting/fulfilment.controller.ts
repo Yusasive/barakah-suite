@@ -11,7 +11,9 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import {
   cancelSchema,
@@ -24,6 +26,7 @@ import { RequireModule, RequirePermission } from '../access/require.decorators.j
 import { DomainError } from '../common/domain-error.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
+import { ReportOutput } from '../reports/reports.service.js';
 import { QuickSaleService } from './quick-sale.service.js';
 import { WaybillsService } from './waybills.service.js';
 
@@ -51,6 +54,7 @@ export class FulfilmentController {
   constructor(
     @Inject(QuickSaleService) private readonly quick: QuickSaleService,
     @Inject(WaybillsService) private readonly waybills: WaybillsService,
+    @Inject(ReportOutput) private readonly out: ReportOutput,
   ) {}
 
   // ---- quick sale
@@ -72,6 +76,30 @@ export class FulfilmentController {
   @RequirePermission('accounting:quick_sale:read')
   quickSales(@Query(new ZodValidationPipe(dayQuery)) q: z.infer<typeof dayQuery>) {
     return this.quick.list(actor().tenantId, q);
+  }
+  @Get('quick-sales/sheet')
+  @RequirePermission('accounting:quick_sale:read')
+  async quickSheet(
+    @Query(
+      new ZodValidationPipe(
+        z
+          .object({ date: date.optional(), format: z.enum(['json', 'xlsx', 'pdf']).optional() })
+          .strict(),
+      ),
+    )
+    q: { date?: string; format?: 'json' | 'xlsx' | 'pdf' },
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = actor();
+    const r = await this.quick.daySheet(a.tenantId, q.date);
+    return this.out.respond(
+      res,
+      a,
+      q.format,
+      r.json,
+      async () => r.doc,
+      'accounting:payment:export',
+    );
   }
   @Get('quick-sales/summary')
   @RequirePermission('accounting:quick_sale:read')

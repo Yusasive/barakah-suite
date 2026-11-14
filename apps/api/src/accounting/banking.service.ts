@@ -216,6 +216,26 @@ export class BankingService {
           a.userId,
         ],
       );
+      const opening = i.openingBalance ? BigInt(i.openingBalance) : 0n;
+      if (opening > 0n) {
+        const code = (await tx.query(`SELECT code FROM accounts WHERE id=$1`, [ledgerId])).rows[0]
+          .code as string;
+        const date = i.openingDate ?? this.today();
+        if (date > this.today())
+          throw fail('FUTURE_DATE', 422, 'The opening balance cannot be dated in the future');
+        await this.posting.post(tx, a.tenantId, {
+          entryDate: date,
+          sourceType: 'bank_opening_balance',
+          sourceId: id,
+          currency: 'NGN',
+          memo: `Opening balance: ${i.name.trim()}`,
+          postedBy: a.userId,
+          lines: [
+            { accountCode: code, debit: opening },
+            { accountCode: '3100', credit: opening },
+          ],
+        });
+      }
       await this.audit.record(tx, {
         module: 'accounting',
         action: 'bank_account_created',

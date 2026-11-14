@@ -115,6 +115,10 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
                 <th>Phone</th>
                 <th>Email</th>
                 <th>Terms</th>
+                <th className="num-col">{kind === 'customer' ? 'Owes you' : 'You owe'}</th>
+                <th className="num-col">
+                  {kind === 'customer' ? 'Unused credit (overpaid)' : 'Prepaid to them'}
+                </th>
                 {edit && (
                   <th>
                     <span className="visually-hidden">Actions</span>
@@ -137,6 +141,12 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
                   <td>{c.phone ?? '—'}</td>
                   <td>{c.email ?? '—'}</td>
                   <td>{c.paymentTermsDays} days</td>
+                  <td className="num-col">
+                    <Money kobo={(kind === 'customer' ? c.receivable : c.payable) ?? '0'} />
+                  </td>
+                  <td className="num-col">
+                    <Money kobo={(kind === 'customer' ? c.unusedCredit : c.prepaid) ?? '0'} />
+                  </td>
                   {edit && (
                     <td className="row-actions">
                       <Button

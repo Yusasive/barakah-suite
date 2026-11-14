@@ -17,6 +17,10 @@ export const bankAccountSchema = z
       .optional(),
     /** An existing bank account in the chart. Omit and one is created. */
     ledgerAccountId: z.string().uuid().optional(),
+    /** What is already in the account when it is added to the books, in kobo. Posted against the owner's capital. */
+    openingBalance: kobo.optional(),
+    /** The day that balance is true. Defaults to today. */
+    openingDate: date.optional(),
   })
   .strict();
 export const updateBankAccountSchema = z
