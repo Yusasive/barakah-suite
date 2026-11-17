@@ -37,6 +37,7 @@ const GROUPS = [
         label: 'Requisitions',
         permission: 'accounting:requisition:read',
       },
+      { href: '/accounting/expenses', label: 'Expenses', permission: 'accounting:expense:read' },
     ],
   },
   {
@@ -51,6 +52,11 @@ const GROUPS = [
         href: '/accounting/journal-entries',
         label: 'Journal entries',
         permission: 'accounting:journal:read',
+      },
+      {
+        href: '/accounting/chart',
+        label: 'Chart of accounts',
+        permission: 'accounting:account:read',
       },
       { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
     ],

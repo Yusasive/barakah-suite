@@ -22,13 +22,24 @@ export interface Settings {
   threshold: bigint | null;
   approverRoleId: string | null;
   separationOfDuties: boolean;
+  /** Whether documents of this type go through approval at all. Only workflows marked `optional` can be off. */
+  enabled: boolean;
 }
 export const DEFAULT_SETTINGS: Settings = {
   steps: 1,
   threshold: null,
   approverRoleId: null,
   separationOfDuties: true,
+  enabled: true,
 };
+
+export type GuardHook = (tx: Tx, doc: { tenantId: string; docId: string }) => Promise<void>;
+
+/** Runs inside the transaction that gave a document its final approval, so what follows commits with it or not at all. */
+export type ApprovedHook = (
+  tx: Tx,
+  doc: { tenantId: string; docId: string; actorId: string | null },
+) => Promise<void>;
 
 interface Instance {
   id: string;
@@ -63,6 +74,19 @@ export class WorkflowService {
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
+  private readonly onApproved = new Map<string, ApprovedHook>();
+  private readonly guards = new Map<string, GuardHook>();
+
+  /** A check an action must pass first, in the same transaction: for example a bill cannot be submitted without its supplier's invoice attached. */
+  registerGuard(docType: string, action: string, guard: GuardHook) {
+    this.guards.set(`${docType}.${action}`, guard);
+  }
+
+  /** The module that owns a document type says what happens when its approval completes (for an invoice: it is issued). */
+  registerApprovedHook(docType: string, hook: ApprovedHook) {
+    this.onApproved.set(docType, hook);
+  }
+
   private def(docType: string): WorkflowDef {
     const d = WORKFLOWS[docType];
     if (!d) throw fail('UNKNOWN_WORKFLOW', 422, `There is no workflow for "${docType}"`);
@@ -73,17 +97,54 @@ export class WorkflowService {
 
   async settingsFor(tx: Tx, docType: string): Promise<Settings> {
     const r = await tx.query(
-      `SELECT steps, threshold, approver_role_id, separation_of_duties FROM workflow_settings WHERE doc_type=$1`,
+      `SELECT steps, threshold, approver_role_id, separation_of_duties, enabled FROM workflow_settings WHERE doc_type=$1`,
       [docType],
     );
     const x = r.rows[0];
-    if (!x) return DEFAULT_SETTINGS;
+    const optional = WORKFLOWS[docType]?.optional;
+    const defaultEnabled = optional ? optional.defaultOn : true;
+    if (!x) return { ...DEFAULT_SETTINGS, enabled: defaultEnabled };
     return {
+      enabled: optional ? (x.enabled ?? defaultEnabled) : true,
       steps: x.steps,
       threshold: x.threshold === null ? null : BigInt(x.threshold),
       approverRoleId: x.approver_role_id,
       separationOfDuties: x.separation_of_duties,
     };
+  }
+
+  /** Whether new documents of this type are to be approved. Always true unless the workflow is optional and the company turned it off. */
+  async isEnabled(tx: Tx, docType: string): Promise<boolean> {
+    return (await this.settingsFor(tx, docType)).enabled;
+  }
+
+  /**
+   * A document in approval can be changed only while it is with its author. Says why not, in the reader's words, otherwise.
+   * `what` is how the document is called ("invoice", "bill").
+   */
+  async assertWithAuthor(
+    tx: Tx,
+    workflowId: string,
+    what: string,
+    verb: string,
+    allowed: string[] = ['draft', 'changes_requested'],
+  ) {
+    const w = (await tx.query(`SELECT state FROM workflow_instances WHERE id=$1`, [workflowId]))
+      .rows[0];
+    if (!w || allowed.includes(w.state)) return;
+    if (w.state === 'rejected')
+      throw fail(
+        'NOT_A_DRAFT',
+        409,
+        `This ${what} was rejected. Reopen it from the approval request to change it`,
+      );
+    const why =
+      w.state === 'pending_approval' || w.state === 'under_review'
+        ? 'waiting for approval'
+        : w.state === 'cancelled'
+          ? 'withdrawn from approval'
+          : 'already approved';
+    throw fail('IN_APPROVAL', 409, `This ${what} is ${why} and cannot be ${verb}`);
   }
 
   // -------------------------------------------------------------- create
@@ -169,10 +230,10 @@ export class WorkflowService {
     a: WorkflowActor,
     s: Settings,
   ): DomainError | undefined {
-    if (t.creatorOnly && inst.created_by !== a.userId)
-      return fail('NOT_CREATOR', 403, 'Only the person who created this can do that');
     if (t.permission && !a.permissions.has(t.permission))
       return fail('FORBIDDEN', 403, 'You do not have permission to do this');
+    if (t.creatorOnly && inst.created_by !== a.userId)
+      return fail('NOT_CREATOR', 403, 'Only the person who created this can do that');
     if (inst.branch_id && a.branchScope !== 'all' && !a.branchScope.includes(inst.branch_id))
       return fail('BRANCH_RESTRICTED', 403, 'This belongs to a branch you cannot access');
     if (t.approval) {
@@ -195,7 +256,11 @@ export class WorkflowService {
           'You have already approved this. A second, different approver is needed',
         );
     }
-    if (t.action === 'reject' && s.separationOfDuties && inst.created_by === a.userId)
+    if (
+      (t.action === 'reject' || t.action === 'request_changes' || t.action === 'start_review') &&
+      s.separationOfDuties &&
+      inst.created_by === a.userId
+    )
       return fail(
         'SEPARATION_OF_DUTIES',
         403,
@@ -248,7 +313,17 @@ export class WorkflowService {
         { path: 'comment', message: 'Required', code: 'required' },
       ]);
 
-    return this.apply(tx, a.tenantId, inst, def, t, a.userId, comment, settings);
+    await this.guards.get(`${inst.doc_type}.${t.action}`)?.(tx, {
+      tenantId: a.tenantId,
+      docId: inst.doc_id,
+    });
+    const done = await this.apply(tx, a.tenantId, inst, def, t, a.userId, comment, settings);
+    const hook = done.state === 'approved' ? this.onApproved.get(inst.doc_type) : undefined;
+    if (!hook) return done;
+    // The last approval has been given: let the document's owner act on it (an invoice is issued) in this same transaction.
+    await hook(tx, { tenantId: a.tenantId, docId: inst.doc_id, actorId: a.userId });
+    const now = await this.load(tx, inst.id, false);
+    return { ...done, state: now.state, version: now.version };
   }
 
   /** For code, not people: a posting or a payment moving a document on. Checks the transition exists, nothing else. */
@@ -377,7 +452,7 @@ export class WorkflowService {
     if (!approvable.length) return { items: [] };
     const rows = await tx.query<Instance & { requester_name: string }>(
       `SELECT i.*, u.name AS requester_name FROM workflow_instances i JOIN users u ON u.id = i.created_by
-        WHERE i.state='pending_approval' AND i.doc_type = ANY($1) ORDER BY i.updated_at LIMIT 500`,
+        WHERE i.state IN ('pending_approval','under_review') AND i.doc_type = ANY($1) ORDER BY i.updated_at LIMIT 500`,
       [approvable],
     );
     const settings = new Map<string, Settings>();
@@ -431,9 +506,14 @@ export class WorkflowService {
   async get(tx: Tx, a: WorkflowActor, id: string) {
     const inst = await this.load(tx, id, false);
     const def = this.def(inst.doc_type);
+    // The author, or someone who holds a permission that acts on other people's documents (approve, pay). The permission to
+    // create is not enough: where every employee may create, that would let anyone read anyone's request.
     const involved =
       inst.created_by === a.userId ||
-      def.transitions.some((t) => t.permission && a.permissions.has(t.permission));
+      def.transitions.some(
+        (t) =>
+          t.permission && !/:(create|edit)$/.test(t.permission) && a.permissions.has(t.permission),
+      );
     if (!involved) throw fail('WORKFLOW_NOT_FOUND', 404, 'Document not found');
     const history = await tx.query(
       `SELECT h.from_state, h.to_state, h.action, h.comment, h.created_at, h.actor_id, u.name AS actor_name FROM workflow_history h LEFT JOIN users u ON u.id = h.actor_id WHERE h.instance_id=$1 ORDER BY h.created_at, h.id`,
@@ -476,6 +556,8 @@ export class WorkflowService {
         threshold: s.threshold?.toString() ?? null,
         approverRoleId: s.approverRoleId,
         separationOfDuties: s.separationOfDuties,
+        /** Null when approval is always required, so the screen shows no switch. */
+        enabled: d.optional ? s.enabled : null,
       });
     }
     return { settings: out };
@@ -490,6 +572,7 @@ export class WorkflowService {
       threshold?: string | null;
       approverRoleId?: string | null;
       separationOfDuties?: boolean;
+      enabled?: boolean;
     },
   ) {
     const def = this.def(docType);
@@ -497,6 +580,28 @@ export class WorkflowService {
       throw fail('NOT_CONFIGURABLE', 409, 'This workflow cannot be configured');
     if (input.separationOfDuties === false && !a.permissions.has('org:user:approve')) {
       throw fail('FORBIDDEN', 403, 'Only an Owner can allow people to approve their own work');
+    }
+    if (input.enabled !== undefined && !def.optional)
+      throw fail('NOT_OPTIONAL', 409, 'Approval is always required for this kind of document');
+    if (input.enabled === false && !a.permissions.has('org:user:approve'))
+      throw fail('FORBIDDEN', 403, 'Only an Owner can turn approval off');
+    if (input.enabled === true && def.optional) {
+      // Someone other than the author must approve. In a company of one, switching approval on would stop every invoice at the door.
+      const sod =
+        input.separationOfDuties ?? (await this.settingsFor(tx, docType)).separationOfDuties;
+      const people = Number(
+        (
+          await tx.query(
+            `SELECT count(*) AS n FROM tenant_users WHERE status='active' AND deactivated_at IS NULL`,
+          )
+        ).rows[0].n,
+      );
+      if (sod && people < 2)
+        throw fail(
+          'NEEDS_SECOND_PERSON',
+          409,
+          'Approval needs a second person to approve. Invite a colleague first, then turn it on',
+        );
     }
     if (input.approverRoleId) {
       const role = await tx.query(`SELECT 1 FROM roles WHERE id=$1`, [input.approverRoleId]);
@@ -514,10 +619,11 @@ export class WorkflowService {
       approverRoleId:
         input.approverRoleId === undefined ? before.approverRoleId : input.approverRoleId,
       separationOfDuties: input.separationOfDuties ?? before.separationOfDuties,
+      enabled: input.enabled ?? before.enabled,
     };
     await tx.query(
-      `INSERT INTO workflow_settings (tenant_id, doc_type, steps, threshold, approver_role_id, separation_of_duties, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)
-       ON CONFLICT (tenant_id, doc_type) DO UPDATE SET steps=EXCLUDED.steps, threshold=EXCLUDED.threshold, approver_role_id=EXCLUDED.approver_role_id, separation_of_duties=EXCLUDED.separation_of_duties, updated_at=EXCLUDED.updated_at`,
+      `INSERT INTO workflow_settings (tenant_id, doc_type, steps, threshold, approver_role_id, separation_of_duties, updated_at, enabled) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (tenant_id, doc_type) DO UPDATE SET steps=EXCLUDED.steps, threshold=EXCLUDED.threshold, approver_role_id=EXCLUDED.approver_role_id, separation_of_duties=EXCLUDED.separation_of_duties, updated_at=EXCLUDED.updated_at, enabled=EXCLUDED.enabled`,
       [
         a.tenantId,
         docType,
@@ -526,6 +632,7 @@ export class WorkflowService {
         next.approverRoleId,
         next.separationOfDuties,
         this.clock.now().toISOString(),
+        def.optional ? next.enabled : null,
       ],
     );
     const changes: Record<string, unknown> = {};
@@ -539,6 +646,8 @@ export class WorkflowService {
       changes.approverRoleId = { from: before.approverRoleId, to: next.approverRoleId };
     if (before.separationOfDuties !== next.separationOfDuties)
       changes.separationOfDuties = { from: before.separationOfDuties, to: next.separationOfDuties };
+    if (before.enabled !== next.enabled)
+      changes.enabled = { from: before.enabled, to: next.enabled };
     if (Object.keys(changes).length) {
       await this.audit.record(tx, {
         actorId: a.userId,

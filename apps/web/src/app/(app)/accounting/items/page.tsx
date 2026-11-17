@@ -3,6 +3,7 @@ import { Alert, Button, EmptyState, Money, PageHead, Skeleton, useToast } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ItemModal } from '@/components/item-modal';
+import { StockModal, stockText } from '@/components/stock-modal';
 import { Pager, PartyCell, SearchBox } from '@/components/list-kit';
 import { api } from '@/lib/api';
 import { bpToPercent } from '@/lib/invoice-form';
@@ -25,6 +26,7 @@ export default function ItemsPage() {
   const [offset, setOffset] = useState(0);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
+  const [stocking, setStocking] = useState<Item | null>(null);
   const q = useApi<{ items: Item[]; more: boolean }>('/accounting/items', {
     search: term,
     active: retired ? 'false' : 'true',
@@ -56,6 +58,9 @@ export default function ItemsPage() {
         open={editing !== null}
         onClose={() => setEditing(null)}
       />
+      {stocking && (
+        <StockModal item={stocking} canAdjust={edit} onClose={() => setStocking(null)} />
+      )}
       {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="toolbar">
         <SearchBox
@@ -102,6 +107,8 @@ export default function ItemsPage() {
                 <tr>
                   <th>Item</th>
                   <th>Code</th>
+                  <th>UOM</th>
+                  <th className="num-col">In stock</th>
                   <th className="num-col">Price</th>
                   <th className="num-col">VAT</th>
                   {edit && (
@@ -116,9 +123,18 @@ export default function ItemsPage() {
                   <tr key={it.id}>
                     <td>
                       <PartyCell name={it.name} id={`item-${it.id}`} />
-                      {it.unit && <span className="muted small"> per {it.unit}</span>}
                     </td>
                     <td>{it.sku ?? '—'}</td>
+                    <td>{it.unit ?? '—'}</td>
+                    <td className="num-col" data-testid={`stock-${it.id}`}>
+                      {it.trackStock ? (
+                        <button type="button" className="link" onClick={() => setStocking(it)}>
+                          {stockText(it.stockMilli)}
+                        </button>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                     <td className="num-col">
                       <Money kobo={it.unitPrice} />
                     </td>

@@ -168,6 +168,7 @@ describe('definitions', () => {
       threshold: null,
       approverRoleId: null,
       separationOfDuties: true,
+      enabled: true,
     };
     expect(requiredApprovals(base, 999_999_999n)).toBe(1);
     expect(requiredApprovals({ ...base, steps: 2 }, 1n)).toBe(2);
@@ -354,7 +355,7 @@ describe('who may do what', () => {
     const readOnly = await person(c.tenantId, 'read_only');
     const id = await doc(c, accountant.userId);
     expect(code(await act(readOnly.token, id, 'submit').expect(403))).toBe('FORBIDDEN');
-    expect(code(await act(sales.token, id, 'submit').expect(403))).toBe('FORBIDDEN');
+    expect(code(await act(sales.token, id, 'submit').expect(403))).toBe('NOT_CREATOR'); // not theirs to submit
     await act(accountant.token, id, 'submit').expect(200);
     expect(code(await act(sales.token, id, 'approve').expect(403))).toBe('FORBIDDEN');
     expect(code(await act(readOnly.token, id, 'approve').expect(403))).toBe('FORBIDDEN');
@@ -602,11 +603,14 @@ describe('company settings for approvals', () => {
     const list = (await http.get('/workflow/settings').set(bearer(c.token)).expect(200)).body
       .settings as Array<Record<string, any>>;
     expect(list.map((s) => s.docType).sort()).toEqual([
+      'bill',
+      'expense',
       'expense_payment',
       'journal',
       'leave_request',
       'payroll_run',
       'requisition',
+      'sales_invoice',
     ]);
     expect(list[0]).toMatchObject({
       steps: 1,

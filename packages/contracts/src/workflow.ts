@@ -17,6 +17,8 @@ export const workflowSettingsSchema = z
       .optional(),
     approverRoleId: z.string().uuid().nullable().optional(),
     separationOfDuties: z.boolean().optional(),
+    /** Only for workflows where approval is optional (a sales invoice). */
+    enabled: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 

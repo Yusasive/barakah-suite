@@ -5,6 +5,7 @@ import {
   formatNaira,
   Modal,
   parseNairaToKobo,
+  SelectField,
   TextField,
   useToast,
 } from '@barakah/ui';
@@ -43,6 +44,7 @@ function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
     price: item ? formatNaira(item.unitPrice, { symbol: false }) : '',
     cost: item?.costPrice ? formatNaira(item.costPrice, { symbol: false }) : '',
     vat: item ? bpToPercent(item.taxRateBp) : '7.5',
+    track: item?.trackStock ? 'yes' : 'no',
   });
   const [tried, setTried] = useState(false);
   const s = useSubmit();
@@ -69,6 +71,7 @@ function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
         unitPrice: String(kobo),
         costPrice: costKobo === null ? null : String(costKobo),
         taxRateBp: Math.round(vat * 100),
+        trackStock: f.track === 'yes',
       };
       if (item) await api(`/accounting/items/${item.id}`, { method: 'PATCH', body });
       else await api('/accounting/items', { method: 'POST', body });
@@ -116,11 +119,48 @@ function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
             error={tried && !vatOk ? 'Enter a number from 0 to 100' : undefined}
           />
           <TextField
-            label="Counted in"
+            label="Unit of measure (UOM)"
             value={f.unit}
             onChange={set('unit')}
-            placeholder="bag, hour, carton"
+            list="item-units"
+            maxLength={30}
+            autoComplete="off"
+            placeholder="bag, kg, carton, hour"
+            hint="What one of it is counted in. Shown on the price list and in stock."
           />
+          <datalist id="item-units">
+            {[
+              'pcs',
+              'bag',
+              'carton',
+              'box',
+              'kg',
+              'g',
+              'litre',
+              'dozen',
+              'pack',
+              'roll',
+              'metre',
+              'hour',
+              'day',
+              'service',
+            ].map((u) => (
+              <option key={u} value={u} />
+            ))}
+          </datalist>
+          <SelectField
+            label="Count this item in stock?"
+            value={f.track}
+            onChange={set('track')}
+            hint={
+              f.track === 'yes'
+                ? 'Purchases add to it and sales take from it. Set the opening quantity with Adjust stock after saving.'
+                : 'Choose this for goods you hold. Leave it off for services.'
+            }
+          >
+            <option value="no">No, it is a service or not counted</option>
+            <option value="yes">Yes, keep a quantity in stock</option>
+          </SelectField>
           <TextField
             label="Code"
             value={f.sku}

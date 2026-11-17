@@ -230,7 +230,11 @@ export class PurchasesController {
   @Get('requisition-employees')
   @RequirePermission('accounting:requisition:create')
   requisitionEmployees() {
-    return this.requisitions.employees(actor().tenantId);
+    const a = actor();
+    return this.requisitions.employees(a.tenantId, {
+      userId: a.userId,
+      isOwner: a.permissions.has('org:user:approve'),
+    });
   }
   @Post('requisitions')
   @RequirePermission('accounting:requisition:create')

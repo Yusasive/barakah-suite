@@ -936,13 +936,21 @@ export class OrgService {
   async getSettings() {
     const a = actor();
     return this.db.forTenant(a.tenantId, async (tx) => {
-      const s = (await tx.query(`SELECT negative_stock_policy FROM tenant_settings`)).rows[0];
-      return { negativeStockPolicy: s.negative_stock_policy };
+      const s = (
+        await tx.query(`SELECT negative_stock_policy, accounting_method FROM tenant_settings`)
+      ).rows[0];
+      return {
+        negativeStockPolicy: s.negative_stock_policy,
+        accountingMethod: s.accounting_method,
+      };
     });
   }
 
   /** Changing the stock policy affects the books, so it is recorded as a financial event (PRD INV-007). */
-  async updateSettings(input: { negativeStockPolicy?: 'block' | 'warn' | 'allow' }) {
+  async updateSettings(input: {
+    negativeStockPolicy?: 'block' | 'warn' | 'allow';
+    accountingMethod?: 'accrual' | 'cash';
+  }) {
     const a = actor();
     await this.db.forTenant(a.tenantId, async (tx) => {
       const before = (
@@ -960,6 +968,24 @@ export class OrgService {
           summary: 'Negative stock policy changed',
           changes: { negativeStockPolicy: { from: before, to: input.negativeStockPolicy } },
         });
+      }
+      if (input.accountingMethod) {
+        const was = (await tx.query(`SELECT accounting_method FROM tenant_settings`)).rows[0]
+          .accounting_method;
+        if (was !== input.accountingMethod) {
+          await tx.query(`UPDATE tenant_settings SET accounting_method=$1, updated_at=now()`, [
+            input.accountingMethod,
+          ]);
+          // The books do not change, but every profit figure the business reads from now on does.
+          await this.audit.record(tx, {
+            module: 'org',
+            action: 'setting_changed',
+            category: 'financial',
+            entityType: 'tenant_settings',
+            summary: `Accounting method changed to ${input.accountingMethod} basis`,
+            changes: { accountingMethod: { from: was, to: input.accountingMethod } },
+          });
+        }
       }
     });
   }

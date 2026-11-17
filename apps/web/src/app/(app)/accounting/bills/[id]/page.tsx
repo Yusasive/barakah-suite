@@ -15,6 +15,8 @@ import {
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { ApprovalBanner } from '@/components/approval-banner';
+import { ApprovalTrail } from '@/components/approval-trail';
 import { Attachments } from '@/components/attachments';
 import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
@@ -50,6 +52,9 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
       </Alert>
     );
   const b = q.data;
+  // A bill drafted while approval is on: submitted with its documents, approved by someone else, and posted by that approval.
+  const gated = b.status === 'draft' && Boolean(b.workflowId);
+  const withAuthor = !gated || ['draft', 'changes_requested'].includes(b.approval ?? 'draft');
   const owing = ['open', 'partially_paid', 'overdue'].includes(b.status);
   const payHref = `/accounting/supplier-payments/new?contactId=${b.contact.id}&amount=${b.outstanding}`;
   const run = (label: string, fn: () => Promise<void>) =>
@@ -66,13 +71,35 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
         sub={`${b.contact.name}${b.supplierRef ? ` · their ref ${b.supplierRef}` : ''}`}
         actions={
           <>
-            <StatusBadge status={b.status} />
-            {b.status === 'draft' && can('accounting:bill:edit') && (
+            <StatusBadge status={gated && b.approval ? b.approval : b.status} />
+            {gated && b.workflowId && !withAuthor && (
+              <Link className={buttonClass('secondary')} href={`/approvals/${b.workflowId}`}>
+                Open approval request
+              </Link>
+            )}
+            {gated && withAuthor && can('accounting:bill:create') && (
+              <Button
+                loading={act.pending}
+                onClick={() =>
+                  run(
+                    'Submitted for approval',
+                    async () =>
+                      void (await api(`/workflow/instances/${b.workflowId}/submit`, {
+                        method: 'POST',
+                        body: {},
+                      })),
+                  )
+                }
+              >
+                Submit for approval
+              </Button>
+            )}
+            {b.status === 'draft' && withAuthor && can('accounting:bill:edit') && (
               <Link className={buttonClass('secondary')} href={`/accounting/bills/${b.id}/edit`}>
                 Edit
               </Link>
             )}
-            {b.status === 'draft' && can('accounting:bill:approve') && (
+            {b.status === 'draft' && !gated && can('accounting:bill:approve') && (
               <Button
                 loading={act.pending}
                 onClick={() =>
@@ -106,6 +133,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
         }
       />
       {act.message && <Alert tone="danger">{act.message}</Alert>}
+      {gated && <ApprovalBanner kind="bill" approval={b.approval ?? null} />}
       {b.status === 'cancelled' && (
         <Alert tone="warning">
           This bill was cancelled{b.cancelReason ? `: ${b.cancelReason}` : ''}. It stays on record.
@@ -162,6 +190,14 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
               <dt>Due date</dt>
               <dd>{showDate(b.dueDate)}</dd>
             </>
+            {b.payableAccount && (
+              <>
+                <dt>Owed through</dt>
+                <dd>
+                  {b.payableAccount.code} {b.payableAccount.name}, against {b.contact.name}
+                </dd>
+              </>
+            )}
           </dl>
           <div
             className="table-wrap stack lines"
@@ -247,6 +283,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             </dl>
           </Card>
           <Attachments type="bill" id={b.id} canAdd={can('accounting:bill:edit')} />
+          <ApprovalTrail workflowId={b.workflowId ?? null} />
           {b.payments.length > 0 && (
             <Card title="Payments and credits">
               <ul className="list">

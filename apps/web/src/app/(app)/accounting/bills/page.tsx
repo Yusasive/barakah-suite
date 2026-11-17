@@ -165,7 +165,9 @@ export default function BillsPage() {
                     <td>{showDate(i.billDate)}</td>
                     <td>{showDate(i.dueDate)}</td>
                     <td>
-                      <StatusBadge status={i.status} />
+                      <StatusBadge
+                        status={i.status === 'draft' && i.approval ? i.approval : i.status}
+                      />
                     </td>
                     <td className="num-col">
                       <Money kobo={i.total} />

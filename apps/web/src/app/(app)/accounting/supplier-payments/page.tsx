@@ -80,6 +80,7 @@ export default function SupplierPaymentsPage() {
                   <th>Supplier</th>
                   <th>Date</th>
                   <th>Method</th>
+                  <th>Paid from</th>
                   <th>Status</th>
                   <th className="num-col">Amount</th>
                 </tr>
@@ -97,6 +98,7 @@ export default function SupplierPaymentsPage() {
                     </td>
                     <td>{showDate(p.date)}</td>
                     <td>{METHOD_LABEL[p.method] ?? p.method}</td>
+                    <td>{p.bank ?? 'Cash'}</td>
                     <td>
                       <StatusBadge
                         status={p.status === 'posted' ? 'paid' : (p.approval ?? 'draft')}

@@ -117,29 +117,86 @@ export function TrialBalance({ d }: { d: Json }) {
   );
 }
 
+/** A line of the statement: the label on the left, the amount on the right. Costs are shown in brackets, as accountants write them. */
+const StatementRow = ({ label, kobo, cost }: { label: string; kobo: string; cost?: boolean }) => (
+  <div className="pl-row">
+    <span>{label}</span>
+    <span className="pl-amount">
+      {cost && BigInt(kobo) !== 0n ? (
+        <>
+          (<Money kobo={kobo} />)
+        </>
+      ) : (
+        <Money kobo={kobo} />
+      )}
+    </span>
+  </div>
+);
+
+/**
+ * Profit and loss as a statement: revenue, less what the goods sold cost, gives gross profit; less running costs gives net profit.
+ * The account-by-account detail sits underneath for anyone who wants it.
+ */
 export function ProfitAndLoss({ d }: { d: Json }) {
+  const gross = BigInt(d.grossProfit ?? '0');
+  const net = BigInt(d.netProfit);
+  const cash = d.basis === 'cash';
   return (
-    <Wrap caption="Profit and loss" head={['Code', 'Account', 'Amount']}>
-      <Section
-        title="Income"
-        lines={d.income.lines}
-        total={d.income.total}
-        totalLabel="Total income"
-      />
-      <Section
-        title="Expenses"
-        lines={d.expenses.lines}
-        total={d.expenses.total}
-        totalLabel="Total expenses"
-      />
-      <tr style={{ fontWeight: 700 }}>
-        <td />
-        <td>{BigInt(d.netProfit) >= 0n ? 'Net profit' : 'Net loss'}</td>
-        <td className="num-col" data-testid="net-profit">
-          <Money kobo={d.netProfit} />
-        </td>
-      </tr>
-    </Wrap>
+    <>
+      <p className="muted small" data-testid="pl-basis">
+        <Badge tone="info">{cash ? 'Cash basis' : 'Accrual basis'}</Badge>{' '}
+        {cash
+          ? 'Sales count when customers pay and expenses when you pay. Cost of goods sold counts when the goods are sold, at their cost.'
+          : 'Sales count when invoiced and expenses when incurred.'}
+      </p>
+      <section className="pl-statement" aria-label="Profit and loss statement">
+        <StatementRow label="Sales Revenue" kobo={d.income.total} />
+        <StatementRow label="Cost of Goods Sold" kobo={d.costOfSales?.total ?? '0'} cost />
+        <div className="pl-key">
+          <span>Gross Profit</span>
+          <span
+            className={`pl-big ${gross > 0n ? 'pl-gain' : gross < 0n ? 'pl-loss' : ''}`}
+            data-testid="gross-profit"
+          >
+            <Money kobo={d.grossProfit ?? '0'} />
+          </span>
+        </div>
+        <StatementRow
+          label="Operating Expenses"
+          kobo={d.operatingExpenses?.total ?? d.expenses.total}
+          cost
+        />
+        <div className="pl-key">
+          <span>{net >= 0n ? 'Net Profit' : 'Net Loss'}</span>
+          <span className="pl-big" data-testid="net-profit">
+            <Money kobo={d.netProfit} />
+          </span>
+        </div>
+      </section>
+      <details className="pl-details">
+        <summary>Show the accounts behind these figures</summary>
+        <Wrap caption="Profit and loss, by account" head={['Code', 'Account', 'Amount']}>
+          <Section
+            title="Sales revenue"
+            lines={d.income.lines}
+            total={d.income.total}
+            totalLabel="Total revenue"
+          />
+          <Section
+            title="Cost of goods sold"
+            lines={d.costOfSales?.lines ?? []}
+            total={d.costOfSales?.total ?? '0'}
+            totalLabel="Total cost of goods sold"
+          />
+          <Section
+            title="Operating expenses"
+            lines={d.operatingExpenses?.lines ?? d.expenses.lines}
+            total={d.operatingExpenses?.total ?? d.expenses.total}
+            totalLabel="Total operating expenses"
+          />
+        </Wrap>
+      </details>
+    </>
   );
 }
 

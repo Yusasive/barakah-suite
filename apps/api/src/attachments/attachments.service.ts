@@ -24,6 +24,11 @@ export const ATTACHABLE: Record<string, { table: string; read: string; write: st
     read: 'accounting:requisition:read',
     write: 'accounting:requisition:create',
   },
+  expense: {
+    table: 'expense_claims',
+    read: 'accounting:expense:read',
+    write: 'accounting:expense:create',
+  },
   supplier_payment: {
     table: 'supplier_payments',
     read: 'accounting:payment:read',

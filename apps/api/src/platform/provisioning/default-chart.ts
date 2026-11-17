@@ -79,6 +79,14 @@ export const DEFAULT_CHART: ChartAccount[] = [
     system: true,
   },
   {
+    code: '2150',
+    name: 'Employee reimbursements payable',
+    type: 'liability',
+    subtype: 'reimbursements',
+    parent: '2000',
+    system: true,
+  },
+  {
     code: '2300',
     name: 'VAT output',
     type: 'liability',
@@ -282,6 +290,7 @@ export const DEFAULT_MAPPINGS: Record<string, string> = {
   INVENTORY: '1400',
   ACCUM_DEPRECIATION: '1610',
   AP_CONTROL: '2100',
+  EMP_PAYABLE: '2150',
   VAT_OUTPUT: '2300',
   PAYE_PAYABLE: '2410',
   PENSION_PAYABLE: '2420',

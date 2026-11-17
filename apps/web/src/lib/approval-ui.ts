@@ -8,6 +8,9 @@ export const docIcon = (docType: string): string =>
     leave_request: 'calendar',
     funding_application: 'hand-coins',
     kyc: 'shield-check',
+    sales_invoice: 'receipt',
+    bill: 'file-text',
+    expense: 'banknote',
   })[docType] ?? 'file-check';
 
 /** How each step in a request's history looks on the timeline. */
@@ -16,6 +19,10 @@ export const STEP_TONE: Record<string, string> = {
   submit: 'blue',
   approve: 'green',
   reject: 'red',
+  request_changes: 'gold',
+  start_review: 'blue',
+  issue: 'green',
+  void: 'red',
   reopen: 'gold',
   cancel: 'red',
   pay: 'green',
@@ -26,6 +33,10 @@ export const STEP_ICON: Record<string, string> = {
   submit: 'arrow-up-right',
   approve: 'circle-check',
   reject: 'x',
+  request_changes: 'clock',
+  start_review: 'clock',
+  issue: 'receipt',
+  void: 'ban',
   reopen: 'clock',
   cancel: 'ban',
   pay: 'banknote',

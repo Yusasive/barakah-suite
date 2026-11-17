@@ -118,6 +118,11 @@ export class FulfilmentController {
   list(@Query(new ZodValidationPipe(waybillQuery)) q: z.infer<typeof waybillQuery>) {
     return this.waybills.list(actor().tenantId, q);
   }
+  @Get('waybill-summary')
+  @RequirePermission('accounting:waybill:read')
+  waybillSummary() {
+    return this.waybills.summary(actor().tenantId);
+  }
   @Post('waybills')
   @RequirePermission('accounting:waybill:create')
   create(@Body(new ZodValidationPipe(waybillSchema)) b: z.infer<typeof waybillSchema>) {

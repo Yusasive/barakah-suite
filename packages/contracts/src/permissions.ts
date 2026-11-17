@@ -37,9 +37,12 @@ export const AREAS = {
   purchases_payments: [
     R('accounting', 'bill', ALL),
     R('accounting', 'payment', WORKFLOW),
-    R('accounting', 'requisition', ALL),
     R('accounting', 'bank_reconciliation', WORKFLOW),
   ],
+  /** Every employee can ask for money. Seeing and deciding on other people's requests is what the approve permission is for. */
+  requisitions: [R('accounting', 'requisition', ALL)],
+  /** Anyone can claim an expense they incurred; the permission to approve is what lets someone decide on other people's. */
+  expenses: [R('accounting', 'expense', WORKFLOW)],
   journals: [
     R('accounting', 'journal', WORKFLOW),
     R('accounting', 'period', ['read', 'create', 'edit', 'approve']),
@@ -149,6 +152,8 @@ const MATRIX: Record<AreaKey, string> = {
   dashboard: 'V V V V V V V V V V',
   sales: 'VCAXD VCAX VCAX - - V VC V V V',
   purchases_payments: 'VCAXD VCAX VCAX - - V - VC V V',
+  requisitions: 'VCAXD VCAX VCAX VC VC VC VC VC VC V',
+  expenses: 'VCAXD VCAX VCAX VC VC VC VC VCA VC V',
   journals: 'VCAX VC VCAX - - - - - - V',
   inventory: 'VCAXD VCAX VX - - VCAX V V - V',
   hr: 'VCAXD VCAX - VCAX V - - - - V',

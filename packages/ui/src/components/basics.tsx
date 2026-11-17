@@ -41,6 +41,8 @@ const STATUS: Record<string, [Tone, string]> = {
   pending_approval: ['warning', 'Pending approval'],
   approved: ['success', 'Approved'],
   rejected: ['danger', 'Rejected'],
+  under_review: ['info', 'Under review'],
+  changes_requested: ['warning', 'Changes requested'],
   trialing: ['info', 'Trial'],
   active: ['success', 'Active'],
   past_due: ['warning', 'Past due'],

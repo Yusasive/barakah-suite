@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { z } from 'zod';
 import type {
   applySupplierCreditSchema,
@@ -15,6 +15,7 @@ import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { WorkflowService } from '../workflow/workflow.service.js';
 import { payableBalance } from './contacts.service.js';
+import { StockService } from './stock.service.js';
 import {
   bankCodeFor,
   costAccount,
@@ -38,6 +39,7 @@ import {
   type Method,
   supplierCreditPostingLines,
   supplierPaymentLines,
+  requisitionLines,
 } from './sales.logic.js';
 import { toMilli, type Actor } from './sales.service.js';
 
@@ -47,6 +49,27 @@ async function buildLines(tx: Tx, lines: BillLineIn[]) {
   const out = [];
   for (const [i, l] of lines.entries()) {
     const acct = await costAccount(tx, l.accountId);
+    if (l.itemId) {
+      // Goods that are counted in stock are an asset until sold. Posting their purchase to an expense would charge the cost to the
+      // profit and loss now and again as cost of goods sold when they are sold.
+      const it = (await tx.query(`SELECT track_stock FROM items WHERE id=$1`, [l.itemId])).rows[0];
+      if (!it)
+        throw new DomainError(
+          'ITEM_NOT_FOUND',
+          422,
+          `Line ${i + 1}: that item is not on your list`,
+        );
+      if (it.track_stock) {
+        const type = (await tx.query(`SELECT type FROM accounts WHERE id=$1`, [acct.id])).rows[0]
+          ?.type;
+        if (type !== 'asset')
+          throw new DomainError(
+            'STOCK_NEEDS_INVENTORY_ACCOUNT',
+            422,
+            `Line ${i + 1}: stock you count is bought into an inventory (asset) account, not an expense`,
+          );
+      }
+    }
     const input = {
       quantityMilli: toMilli(l.quantity),
       unitPrice: BigInt(l.unitPrice),
@@ -66,6 +89,8 @@ async function buildLines(tx: Tx, lines: BillLineIn[]) {
       description: l.description,
       accountId: acct.id,
       code: acct.code,
+      itemId: l.itemId,
+      returned: (l as { returned?: boolean }).returned === true,
       ...input,
       ...a,
     });
@@ -78,15 +103,36 @@ const STATUS_SQL = `CASE WHEN b.status = 'cancelled' THEN 'cancelled' WHEN b.sta
   WHEN ${OUTSTANDING} < b.total THEN 'partially_paid' ELSE 'open' END`;
 
 @Injectable()
-export class PurchasesService {
+export class PurchasesService implements OnModuleInit {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(PostingEngine) private readonly posting: PostingEngine,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WorkflowService) private readonly wf: WorkflowService,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(StockService) private readonly stock: StockService,
   ) {}
   private today = () => lagosDate(this.clock.now());
+
+  onModuleInit() {
+    // Approval posts the bill, in the same transaction.
+    this.wf.registerApprovedHook('bill', async (tx, d) => {
+      await this.postBillIn(tx, { tenantId: d.tenantId, userId: d.actorId ?? '' }, d.docId);
+    });
+    // The supplier's invoice must be attached before the reviewer is asked to check it.
+    this.wf.registerGuard('bill', 'submit', async (tx, d) => {
+      const n = await tx.query(
+        `SELECT 1 FROM attachments WHERE entity_type='bill' AND entity_id=$1 LIMIT 1`,
+        [d.docId],
+      );
+      if (!n.rowCount)
+        throw fail(
+          'DOCUMENT_REQUIRED',
+          422,
+          "Attach the supplier's invoice or supporting documents before submitting this bill",
+        );
+    });
+  }
 
   private async settledOf(tx: Tx, billId: string): Promise<bigint> {
     return BigInt(
@@ -137,7 +183,7 @@ export class PurchasesService {
   ) {
     for (const l of lines)
       await tx.query(
-        `INSERT INTO bill_lines (id, tenant_id, bill_id, line_no, account_id, description, quantity_milli, unit_price, discount_bp, tax_rate_bp, gross, discount, net, vat, total) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        `INSERT INTO bill_lines (id, tenant_id, bill_id, line_no, account_id, description, quantity_milli, unit_price, discount_bp, tax_rate_bp, gross, discount, net, vat, total, item_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
         [
           randomUUID(),
           tenantId,
@@ -154,6 +200,7 @@ export class PurchasesService {
           l.net.toString(),
           l.vat.toString(),
           l.total.toString(),
+          l.itemId ?? null,
         ],
       );
   }
@@ -189,6 +236,16 @@ export class PurchasesService {
         ],
       );
       await this.writeLines(tx, a.tenantId, id, lines);
+      if (await this.wf.isEnabled(tx, 'bill')) {
+        const w = await this.wf.create(tx, a, {
+          docType: 'bill',
+          docId: id,
+          title: `Bill from ${c.name}${i.supplierRef ? ` (${i.supplierRef})` : ''}`,
+          amount: t.total,
+          branchId,
+        });
+        await tx.query(`UPDATE bills SET workflow_id=$2 WHERE id=$1`, [id, w.id]);
+      }
       await this.audit.record(tx, {
         module: 'accounting',
         action: 'bill_drafted',
@@ -212,6 +269,7 @@ export class PurchasesService {
           409,
           'Only a draft can be edited. Issue a supplier credit note to correct a posted bill',
         );
+      if (cur.workflow_id) await this.wf.assertWithAuthor(tx, cur.workflow_id, 'bill', 'edited');
       const c = await lockContact(tx, i.contactId, 'supplier');
       await this.assertRefFree(tx, c.id, i.supplierRef, id);
       const lines = await buildLines(tx, i.lines);
@@ -239,6 +297,12 @@ export class PurchasesService {
           this.clock.now().toISOString(),
         ],
       );
+      if (cur.workflow_id)
+        await tx.query(`UPDATE workflow_instances SET title=$2, amount=$3 WHERE id=$1`, [
+          cur.workflow_id,
+          `Bill from ${c.name}${i.supplierRef ? ` (${i.supplierRef})` : ''}`,
+          t.total.toString(),
+        ]);
       await this.audit.record(tx, {
         module: 'accounting',
         action: 'bill_edited',
@@ -254,10 +318,31 @@ export class PurchasesService {
 
   async deleteBill(a: Actor, id: string) {
     await this.db.forTenant(a.tenantId, async (tx) => {
-      const cur = (await tx.query(`SELECT status FROM bills WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+      const cur = (
+        await tx.query(`SELECT status, workflow_id FROM bills WHERE id=$1 FOR UPDATE`, [id])
+      ).rows[0];
       if (!cur) throw fail('BILL_NOT_FOUND', 404, 'Bill not found');
       if (cur.status !== 'draft')
         throw fail('NOT_A_DRAFT', 409, 'Only a draft can be deleted. Cancel a posted bill instead');
+      if (cur.workflow_id) {
+        await this.wf.assertWithAuthor(tx, cur.workflow_id, 'bill', 'deleted', [
+          'draft',
+          'changes_requested',
+          'rejected',
+          'cancelled',
+        ]);
+        const w = (
+          await tx.query(`SELECT state FROM workflow_instances WHERE id=$1`, [cur.workflow_id])
+        ).rows[0];
+        if (w && w.state !== 'cancelled')
+          await this.wf.transitionSystem(
+            tx,
+            a.tenantId,
+            cur.workflow_id,
+            'cancel',
+            'Draft deleted',
+          );
+      }
       await tx.query(`DELETE FROM bills WHERE id=$1`, [id]);
       await this.audit.record(tx, {
         module: 'accounting',
@@ -272,7 +357,11 @@ export class PurchasesService {
 
   /** Takes our number and posts: costs and input VAT up, the payable up. One transaction. */
   async postBill(a: Actor, id: string) {
-    return this.db.forTenant(a.tenantId, async (tx) => {
+    return this.db.forTenant(a.tenantId, (tx) => this.postBillIn(tx, a, id));
+  }
+
+  async postBillIn(tx: Tx, a: { tenantId: string; userId: string }, id: string) {
+    {
       const pre = (await tx.query(`SELECT contact_id FROM bills WHERE id=$1`, [id])).rows[0];
       if (!pre) throw fail('BILL_NOT_FOUND', 404, 'Bill not found');
       const c = await lockContact(tx, pre.contact_id, 'any');
@@ -280,6 +369,22 @@ export class PurchasesService {
         await tx.query(`SELECT *, bill_date::text AS d FROM bills WHERE id=$1 FOR UPDATE`, [id])
       ).rows[0];
       if (b.status !== 'draft') throw fail('ALREADY_POSTED', 409, 'This bill is already posted');
+      if (b.workflow_id) {
+        // A bill that goes through approval is posted by its approval, never by hand while it is unapproved.
+        const w = (
+          await tx.query(`SELECT state FROM workflow_instances WHERE id=$1 FOR UPDATE`, [
+            b.workflow_id,
+          ])
+        ).rows[0];
+        if (w?.state !== 'approved')
+          throw fail(
+            'APPROVAL_REQUIRED',
+            409,
+            w?.state === 'pending_approval' || w?.state === 'under_review'
+              ? 'This bill is waiting for approval. It is posted as soon as it is approved'
+              : 'This bill must be submitted for approval and approved before it is posted',
+          );
+      }
       const lines = (
         await tx.query(
           `SELECT bl.net, a.id AS account_id, a.code FROM bill_lines bl JOIN accounts a ON a.id = bl.account_id WHERE bl.bill_id=$1 ORDER BY bl.line_no`,
@@ -308,6 +413,8 @@ export class PurchasesService {
         `UPDATE bills SET status='posted', number=$2, entry_id=$3, posted_at=$4, posted_by=$5, version=version+1, updated_at=$4 WHERE id=$1`,
         [id, number, entry.id, this.clock.now().toISOString(), a.userId],
       );
+      await this.stock.forBill(tx, a.tenantId, a.userId, id, b.d);
+      if (b.workflow_id) await this.wf.transitionSystem(tx, a.tenantId, b.workflow_id, 'post');
       await this.audit.record(tx, {
         module: 'accounting',
         action: 'bill_posted',
@@ -318,7 +425,7 @@ export class PurchasesService {
         changes: { total: { from: null, to: String(b.total) }, number: { from: null, to: number } },
       });
       return this.billIn(tx, id);
-    });
+    }
   }
 
   async cancelBill(a: Actor, id: string, reason: string) {
@@ -345,6 +452,9 @@ export class PurchasesService {
         `UPDATE bills SET status='cancelled', cancelled_at=$2, cancel_reason=$3, version=version+1, updated_at=$2 WHERE id=$1`,
         [id, this.clock.now().toISOString(), reason],
       );
+      await this.stock.reverseDocument(tx, a.tenantId, a.userId, 'bill', id, this.today());
+      if (b.workflow_id)
+        await this.wf.transitionSystem(tx, a.tenantId, b.workflow_id, 'void', reason);
       await this.audit.record(tx, {
         module: 'accounting',
         action: 'bill_cancelled',
@@ -360,7 +470,10 @@ export class PurchasesService {
   private async billIn(tx: Tx, id: string) {
     const b = (
       await tx.query(
-        `SELECT b.*, b.bill_date::text AS bill_d, b.due_date::text AS due_d, c.name AS contact_name FROM bills b JOIN contacts c ON c.id=b.contact_id AND c.tenant_id=b.tenant_id WHERE b.id=$1`,
+        `SELECT b.*, b.bill_date::text AS bill_d, b.due_date::text AS due_d, c.name AS contact_name,
+                w.state AS wf_state, w.approvals AS wf_approvals, w.required_approvals AS wf_required
+           FROM bills b JOIN contacts c ON c.id=b.contact_id AND c.tenant_id=b.tenant_id
+           LEFT JOIN workflow_instances w ON w.id = b.workflow_id AND w.tenant_id = b.tenant_id WHERE b.id=$1`,
         [id],
       )
     ).rows[0];
@@ -377,6 +490,12 @@ export class PurchasesService {
         [id],
       )
     ).rows;
+    // The default accounts payable account the supplier's balance is kept in. Every bill posts there, against this supplier.
+    const ap = (
+      await tx.query(
+        `SELECT a.code, a.name FROM account_mappings m JOIN accounts a ON a.id = m.account_id AND a.tenant_id = m.tenant_id WHERE m.key = 'AP_CONTROL'`,
+      )
+    ).rows[0];
     const settled = allocs.reduce((s, x) => s + BigInt(x.amount), 0n);
     const st = invoiceStatus({
       issued: b.status === 'posted',
@@ -392,6 +511,11 @@ export class PurchasesService {
       supplierRef: b.supplier_ref,
       status: st === 'submitted' ? 'open' : st,
       contact: { id: b.contact_id, name: b.contact_name },
+      payableAccount: ap ? { code: ap.code as string, name: ap.name as string } : null,
+      workflowId: (b.workflow_id as string | null) ?? null,
+      approval: (b.wf_state as string | null) ?? null,
+      approvalsGiven: b.wf_approvals ? (b.wf_approvals as unknown[]).length : 0,
+      approvalsRequired: (b.wf_required as number | null) ?? 0,
       branchId: b.branch_id,
       billDate: b.bill_d,
       dueDate: b.due_d,
@@ -412,6 +536,7 @@ export class PurchasesService {
         lineNo: l.line_no,
         description: l.description,
         account: { id: l.account_id, code: l.code, name: l.account_name },
+        itemId: (l.item_id as string | null) ?? null,
         quantityMilli: String(l.quantity_milli),
         unitPrice: String(l.unit_price),
         discountBp: l.discount_bp,
@@ -447,8 +572,9 @@ export class PurchasesService {
     return this.db.forTenant(tenantId, async (tx) => {
       const status = STATUS_SQL.replace('$TODAY', '$7');
       const r = await tx.query(
-        `SELECT b.id, b.number, b.supplier_ref, b.contact_id, c.name AS contact_name, b.bill_date::text AS bill_d, b.due_date::text AS due_d, b.total, b.status AS stored, ${OUTSTANDING} AS outstanding, ${status} AS status
+        `SELECT b.id, b.number, b.supplier_ref, b.contact_id, c.name AS contact_name, b.bill_date::text AS bill_d, b.due_date::text AS due_d, b.total, b.status AS stored, ${OUTSTANDING} AS outstanding, ${status} AS status, w.state AS approval
            FROM bills b JOIN contacts c ON c.id=b.contact_id AND c.tenant_id=b.tenant_id
+           LEFT JOIN workflow_instances w ON w.id = b.workflow_id AND w.tenant_id = b.tenant_id
           WHERE ($1::text IS NULL OR ${status} = $1) AND ($2::uuid IS NULL OR b.contact_id=$2) AND ($3::date IS NULL OR b.bill_date >= $3) AND ($4::date IS NULL OR b.bill_date <= $4)
             AND ($8::text IS NULL OR b.number ILIKE $8 OR b.supplier_ref ILIKE $8 OR c.name ILIKE $8)
           ORDER BY b.bill_date DESC, b.created_at DESC, b.id LIMIT $5 OFFSET $6`,
@@ -469,6 +595,7 @@ export class PurchasesService {
           number: x.number,
           supplierRef: x.supplier_ref,
           status: x.status,
+          approval: x.approval ?? null,
           contact: { id: x.contact_id, name: x.contact_name },
           billDate: x.bill_d,
           dueDate: x.due_d,
@@ -538,6 +665,17 @@ export class PurchasesService {
         throw fail('OVER_ALLOCATION', 422, 'More is allocated than is being paid');
       const branchId = await resolveBranch(tx, i.branchId);
       await bankCodeFor(tx, i.method, i.bankAccountId); // refuse a bad bank account now, not at posting
+      if (i.expenseAccountId) {
+        const x = await costAccount(tx, i.expenseAccountId);
+        const type = (await tx.query(`SELECT type FROM accounts WHERE id=$1`, [x.id])).rows[0]
+          ?.type;
+        if (type !== 'expense')
+          throw fail(
+            'INVALID_EXPENSE_ACCOUNT',
+            422,
+            'Choose an expense account for what this payment was for',
+          );
+      }
       const id = randomUUID();
       const w = await this.wf.create(tx, a, {
         docType: 'expense_payment',
@@ -547,7 +685,7 @@ export class PurchasesService {
         branchId,
       });
       await tx.query(
-        `INSERT INTO supplier_payments (id, tenant_id, contact_id, branch_id, payment_date, method, amount, reference, notes, allocations, workflow_id, created_by, bank_account_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        `INSERT INTO supplier_payments (id, tenant_id, contact_id, branch_id, payment_date, method, amount, reference, notes, allocations, workflow_id, created_by, bank_account_id, expense_account_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [
           id,
           a.tenantId,
@@ -562,6 +700,7 @@ export class PurchasesService {
           w.id,
           a.userId,
           i.bankAccountId ?? null,
+          i.expenseAccountId ?? null,
         ],
       );
       await this.audit.record(tx, {
@@ -610,23 +749,34 @@ export class PurchasesService {
         currency: 'NGN',
         memo: `Payment ${number} to ${c.name}`,
         postedBy: a.userId,
-        lines: supplierPaymentLines(
-          amount,
-          p.method as Method,
-          c.id,
-          p.branch_id ?? undefined,
-          await bankCodeFor(tx, p.method, p.bank_account_id ?? undefined),
-        ),
+        // For something paid directly the expense itself is posted: expense up, bank or cash down. Otherwise the supplier's payable goes down.
+        lines: p.expense_account_id
+          ? requisitionLines(
+              amount,
+              (await costAccount(tx, p.expense_account_id)).code,
+              p.method as Method,
+              p.branch_id ?? undefined,
+              await bankCodeFor(tx, p.method, p.bank_account_id ?? undefined),
+            )
+          : supplierPaymentLines(
+              amount,
+              p.method as Method,
+              c.id,
+              p.branch_id ?? undefined,
+              await bankCodeFor(tx, p.method, p.bank_account_id ?? undefined),
+            ),
       });
       await tx.query(
         `UPDATE supplier_payments SET status='posted', number=$2, entry_id=$3, posted_at=$4, posted_by=$5 WHERE id=$1`,
         [id, number, entry.id, this.clock.now().toISOString(), a.userId],
       );
-      let parts = (p.allocations as Array<{ billId: string; amount: string }>).map((x) => ({
-        billId: x.billId,
-        amount: BigInt(x.amount),
-      }));
-      if (!parts.length) {
+      let parts = p.expense_account_id
+        ? []
+        : (p.allocations as Array<{ billId: string; amount: string }>).map((x) => ({
+            billId: x.billId,
+            amount: BigInt(x.amount),
+          }));
+      if (!parts.length && !p.expense_account_id) {
         const owing = (
           await tx.query(
             `SELECT b.id, b.due_date::text AS due, ${OUTSTANDING} AS outstanding FROM bills b WHERE b.contact_id=$1 AND b.status='posted' ORDER BY b.id FOR UPDATE`,
@@ -638,7 +788,7 @@ export class PurchasesService {
           owing.map((o) => ({ id: o.id, due: o.due, outstanding: BigInt(o.outstanding) })),
         ).allocations.map((x) => ({ billId: x.id, amount: x.amount }));
       }
-      await this.allocate(tx, a, c.id, 'payment', id, parts);
+      if (!p.expense_account_id) await this.allocate(tx, a, c.id, 'payment', id, parts);
       await this.wf.transitionSystem(tx, a.tenantId, p.workflow_id, 'post');
       await this.audit.record(tx, {
         module: 'accounting',
@@ -659,7 +809,7 @@ export class PurchasesService {
   private async paymentIn(tx: Tx, id: string) {
     const p = (
       await tx.query(
-        `SELECT p.*, p.payment_date::text AS d, c.name AS contact_name, w.state AS wf_state FROM supplier_payments p JOIN contacts c ON c.id=p.contact_id AND c.tenant_id=p.tenant_id LEFT JOIN workflow_instances w ON w.id=p.workflow_id WHERE p.id=$1`,
+        `SELECT p.*, p.payment_date::text AS d, c.name AS contact_name, w.state AS wf_state, ba.id AS bank_id, ba.name AS bank_name, xa.code AS exp_code, xa.name AS exp_name FROM supplier_payments p LEFT JOIN accounts xa ON xa.id = p.expense_account_id AND xa.tenant_id = p.tenant_id JOIN contacts c ON c.id=p.contact_id AND c.tenant_id=p.tenant_id LEFT JOIN workflow_instances w ON w.id=p.workflow_id LEFT JOIN bank_accounts ba ON ba.tenant_id=p.tenant_id AND p.method <> 'cash' AND ((p.bank_account_id IS NOT NULL AND ba.id = p.bank_account_id) OR (p.bank_account_id IS NULL AND ba.is_default)) WHERE p.id=$1`,
         [id],
       )
     ).rows[0];
@@ -680,14 +830,27 @@ export class PurchasesService {
       contact: { id: p.contact_id, name: p.contact_name },
       date: p.d,
       method: p.method,
+      /** The bank account the money leaves (the main one when none was chosen); null for cash. */
+      bank: p.bank_id ? { id: p.bank_id as string, name: p.bank_name as string } : null,
+      /** What a direct payment was for (rent, transport ...); null when it pays a supplier's bills. */
+      expenseAccount: p.expense_account_id
+        ? {
+            id: p.expense_account_id as string,
+            code: p.exp_code as string,
+            name: p.exp_name as string,
+          }
+        : null,
       amount: String(p.amount),
       reference: p.reference,
       allocations:
         p.status === 'posted'
           ? al.map((x) => ({ billId: x.bill_id, bill: x.number, amount: String(x.amount) }))
           : p.allocations,
-      unallocated:
-        p.status === 'posted' ? (BigInt(p.amount) - applied).toString() : String(p.amount),
+      unallocated: p.expense_account_id
+        ? '0'
+        : p.status === 'posted'
+          ? (BigInt(p.amount) - applied).toString()
+          : String(p.amount),
       entryId: p.entry_id,
     };
   }
@@ -700,8 +863,9 @@ export class PurchasesService {
   ) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
-        `SELECT p.id, p.number, p.status, p.payment_date::text AS d, p.method, p.amount, p.contact_id, c.name AS contact_name, w.state AS wf_state
+        `SELECT p.id, p.number, p.status, p.payment_date::text AS d, p.method, p.amount, p.contact_id, c.name AS contact_name, w.state AS wf_state, ba.name AS bank_name
            FROM supplier_payments p JOIN contacts c ON c.id=p.contact_id AND c.tenant_id=p.tenant_id LEFT JOIN workflow_instances w ON w.id=p.workflow_id
+          LEFT JOIN bank_accounts ba ON ba.tenant_id=p.tenant_id AND p.method <> 'cash' AND ((p.bank_account_id IS NOT NULL AND ba.id = p.bank_account_id) OR (p.bank_account_id IS NULL AND ba.is_default))
           WHERE ($1::uuid IS NULL OR p.contact_id=$1) AND ($2::text IS NULL OR p.status=$2) AND ($5::text IS NULL OR p.number ILIKE $5 OR c.name ILIKE $5) ORDER BY p.payment_date DESC, p.created_at DESC LIMIT $3 OFFSET $4`,
         [
           q.contactId ?? null,
@@ -719,6 +883,7 @@ export class PurchasesService {
           approval: x.wf_state,
           date: x.d,
           method: x.method,
+          bank: (x.bank_name as string | null) ?? null,
           amount: String(x.amount),
           contact: { id: x.contact_id, name: x.contact_name },
         })),
@@ -821,6 +986,8 @@ export class PurchasesService {
         description: l.description,
         accountId: l.accountId,
         code: l.code,
+        itemId: l.itemId,
+        returned: l.returned,
         quantityMilli: l.quantityMilli.toString(),
         unitPrice: l.unitPrice.toString(),
         discountBp: l.discountBp,
@@ -903,6 +1070,14 @@ export class PurchasesService {
           b.branch_id ?? undefined,
         ),
       });
+      await this.stock.forPurchaseReturn(
+        tx,
+        a.tenantId,
+        a.userId,
+        id,
+        cn.lines as Array<{ itemId?: string; returned?: boolean; quantityMilli: string }>,
+        cn.d,
+      );
       await tx.query(
         `UPDATE supplier_credit_notes SET status='issued', number=$2, entry_id=$3, issued_by=$4, issued_at=$5 WHERE id=$1`,
         [id, number, entry.id, a.userId, this.clock.now().toISOString()],

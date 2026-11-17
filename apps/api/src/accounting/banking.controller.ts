@@ -25,7 +25,7 @@ import {
   updateBankAccountSchema,
   updateReconciliationSchema,
 } from '@barakah/contracts';
-import { RequireModule, RequirePermission } from '../access/require.decorators.js';
+import { RequireModule, RequirePermission, TenantMember } from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
@@ -66,6 +66,17 @@ export class BankingController {
   @RequirePermission('accounting:bank_reconciliation:read')
   accounts() {
     return this.banking.listAccounts(actor());
+  }
+  @Get('bank-account-options')
+  @TenantMember()
+  accountOptions() {
+    // Whoever records a payment, a quick sale or a reimbursement needs the list; no one else does.
+    const a = actor();
+    if (
+      !['accounting:payment:read', 'accounting:quick_sale:read'].some((p) => a.permissions.has(p))
+    )
+      throw new DomainError('FORBIDDEN', 403, 'You do not have permission to do this');
+    return this.banking.options(a);
   }
   @Post('bank-accounts')
   @RequirePermission('accounting:account:create')

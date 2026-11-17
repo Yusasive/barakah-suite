@@ -73,6 +73,7 @@ const view = (c: any) => ({
   phone: c.phone,
   address: c.address,
   taxId: c.tax_id,
+  category: c.category ?? null,
   isCustomer: c.is_customer,
   isSupplier: c.is_supplier,
   creditLimit: c.credit_limit === null ? null : String(c.credit_limit),
@@ -128,8 +129,8 @@ export class ContactsService {
       }
       const id = randomUUID();
       await tx.query(
-        `INSERT INTO contacts (id, tenant_id, name, contact_person, email, phone, phone_digits, address, tax_id, is_customer, is_supplier, credit_limit, payment_terms_days, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        `INSERT INTO contacts (id, tenant_id, name, contact_person, email, phone, phone_digits, address, tax_id, is_customer, is_supplier, credit_limit, payment_terms_days, created_by, category)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
         [
           id,
           tenantId,
@@ -145,6 +146,7 @@ export class ContactsService {
           i.creditLimit ?? null,
           i.paymentTermsDays ?? 14,
           userId,
+          i.category?.trim() || null,
         ],
       );
       await this.audit.record(tx, {
@@ -257,6 +259,7 @@ export class ContactsService {
         phone: rest.phone ?? cur.phone,
         address: rest.address ?? cur.address,
         tax_id: rest.taxId ?? cur.tax_id,
+        category: rest.category === undefined ? cur.category : rest.category?.trim() || null,
         is_customer: rest.isCustomer ?? cur.is_customer,
         is_supplier: rest.isSupplier ?? cur.is_supplier,
         credit_limit: rest.creditLimit === undefined ? cur.credit_limit : rest.creditLimit,
@@ -266,7 +269,7 @@ export class ContactsService {
       if (!next.is_customer && !next.is_supplier)
         throw fail('NO_ROLE', 422, 'A contact must be a customer, a supplier or both');
       await tx.query(
-        `UPDATE contacts SET name=$2, contact_person=$3, email=$4, phone=$5, phone_digits=$6, address=$7, tax_id=$8, is_customer=$9, is_supplier=$10, credit_limit=$11, payment_terms_days=$12, is_active=$13, updated_at=$14 WHERE id=$1`,
+        `UPDATE contacts SET name=$2, contact_person=$3, email=$4, phone=$5, phone_digits=$6, address=$7, tax_id=$8, is_customer=$9, is_supplier=$10, credit_limit=$11, payment_terms_days=$12, is_active=$13, updated_at=$14, category=$15 WHERE id=$1`,
         [
           id,
           next.name,
@@ -282,6 +285,7 @@ export class ContactsService {
           next.payment_terms_days,
           next.is_active,
           this.clock.now().toISOString(),
+          next.category,
         ],
       );
       const changes: Record<string, unknown> = {};
@@ -300,11 +304,25 @@ export class ContactsService {
     });
   }
 
+  /** The categories already in use for customers or suppliers, to suggest when typing a new one. */
+  async categories(tenantId: string, kind: 'customer' | 'supplier') {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT min(category) AS category FROM contacts
+          WHERE category IS NOT NULL AND (($1 = 'customer' AND is_customer) OR ($1 = 'supplier' AND is_supplier))
+          GROUP BY lower(category) ORDER BY lower(category)`,
+        [kind],
+      );
+      return { categories: r.rows.map((x) => x.category as string) };
+    });
+  }
+
   async list(
     tenantId: string,
     q: {
       search?: string;
       kind?: 'customer' | 'supplier';
+      category?: string;
       active?: boolean;
       limit?: number;
       offset?: number;
@@ -317,6 +335,7 @@ export class ContactsService {
           WHERE ($1::text IS NULL OR name ILIKE '%' || $1 || '%' OR email ILIKE '%' || $1 || '%' OR phone_digits LIKE '%' || $2 || '%')
             AND ($3::text IS NULL OR ($3 = 'customer' AND is_customer) OR ($3 = 'supplier' AND is_supplier))
             AND ($4::boolean IS NULL OR is_active = $4)
+            AND ($7::text IS NULL OR lower(category) = lower($7))
           ORDER BY lower(name), id LIMIT $5 OFFSET $6`,
         [
           s || null,
@@ -325,6 +344,7 @@ export class ContactsService {
           q.active ?? null,
           Math.min(q.limit ?? 50, 200),
           q.offset ?? 0,
+          q.category?.trim() || null,
         ],
       );
       // What each person owes us (receivable) or holds as unused credit, and the same for what we owe them, in one query for the page.

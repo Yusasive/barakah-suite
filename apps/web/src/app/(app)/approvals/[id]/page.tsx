@@ -25,6 +25,8 @@ const VERB: Record<string, string> = {
   submit: 'Submit for approval',
   approve: 'Approve',
   reject: 'Reject',
+  start_review: 'Start review',
+  request_changes: 'Request changes',
   reopen: 'Reopen and edit',
   cancel: 'Cancel request',
   pay: 'Mark as paid',
@@ -35,6 +37,10 @@ const PAST: Record<string, string> = {
   submit: 'Submitted',
   approve: 'Approved',
   reject: 'Rejected',
+  start_review: 'Review started',
+  request_changes: 'Changes requested',
+  issue: 'Issued to the customer',
+  void: 'Cancelled',
   reopen: 'Reopened',
   cancel: 'Cancelled',
   pay: 'Paid',
@@ -139,7 +145,7 @@ export default function ApprovalPage({ params }: { params: Promise<{ id: string 
                   label="Comment"
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
-                  hint="Needed to reject or cancel: say why."
+                  hint="Needed to reject, request changes or cancel: say why."
                   error={needs ? 'Please say why, in a few words.' : undefined}
                 />
               )}

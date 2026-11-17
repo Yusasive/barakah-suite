@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useRef, useState } from 'react';
+import { MAX_ATTACHMENT_BYTES, toBase64 } from '@/components/attachments';
 import { api, newIdempotencyKey } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -21,7 +22,8 @@ import type { Contact, Requisition } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
 export default function NewRequisitionPage() {
-  const { can } = useSession();
+  const { can, state } = useSession();
+  const me = state.status === 'ready' ? state.me.id : '';
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
@@ -35,7 +37,13 @@ export default function NewRequisitionPage() {
     undefined,
     { enabled: can('accounting:requisition:create') },
   );
-  const [employee, setEmployee] = useState('');
+  // The person signed in is chosen to begin with. They can pick a colleague instead.
+  const [picked, setPicked] = useState<string | null>(null);
+  const employee = picked ?? me;
+  const setEmployee = (id: string) => setPicked(id);
+  const [files, setFiles] = useState<File[]>([]);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [purpose, setPurpose] = useState('');
   const [amount, setAmount] = useState('');
@@ -64,13 +72,30 @@ export default function NewRequisitionPage() {
           title: title.trim(),
           amount: kobo!.toString(),
           ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
-          ...(employee ? { requestedForId: employee } : {}),
+          ...(employee && employee !== me ? { requestedForId: employee } : {}),
           ...(payee ? { payeeContactId: payee } : {}),
           ...(neededBy ? { neededBy } : {}),
         },
       });
+      // The requisition exists now; its documents go on to it one by one. A failure here must not lose the requisition.
+      const failed: string[] = [];
+      for (const f of files) {
+        try {
+          await api(`/attachments/requisition/${r.id}`, {
+            method: 'POST',
+            body: { name: f.name, dataBase64: await toBase64(f) },
+          });
+        } catch {
+          failed.push(f.name);
+        }
+      }
       await qc.invalidateQueries();
-      toast('Requisition saved as a draft');
+      toast(
+        failed.length
+          ? `Requisition saved as a draft, but these could not be attached: ${failed.join(', ')}. Add them on the next page.`
+          : 'Requisition saved as a draft',
+        failed.length ? 'danger' : undefined,
+      );
       router.push(`/accounting/requisitions/${r.id}`);
     });
   };
@@ -84,19 +109,28 @@ export default function NewRequisitionPage() {
         {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
-            <SelectField
-              label="Employee"
-              value={employee}
-              onChange={(e) => setEmployee(e.target.value)}
-              hint="Who the money is for. Leave as yourself if it is for you."
-            >
-              <option value="">Myself</option>
-              {employees.data?.employees.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </SelectField>
+            {can('org:user:approve') ? (
+              <SelectField
+                label="Employee"
+                value={employee}
+                onChange={(e) => setEmployee(e.target.value)}
+                hint="Who the money is for. It is you unless you choose a colleague."
+              >
+                {employees.data?.employees.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                    {u.id === me ? ' (you)' : ''}
+                  </option>
+                ))}
+              </SelectField>
+            ) : (
+              <TextField
+                label="Employee"
+                value={employees.data?.employees.find((u) => u.id === me)?.name ?? ''}
+                readOnly
+                hint="Requisitions are raised in your own name."
+              />
+            )}
             <TextField
               label="What is it for?"
               value={title}
@@ -142,6 +176,52 @@ export default function NewRequisitionPage() {
             maxLength={1000}
             hint="Optional: why it is needed."
           />
+          <div className="field import-pick">
+            <label htmlFor="req-files">Supporting documents</label>
+            <input
+              id="req-files"
+              ref={fileInput}
+              type="file"
+              multiple
+              accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.csv"
+              onChange={(e) => {
+                const chosen = Array.from(e.target.files ?? []);
+                const big = chosen.find((f) => f.size > MAX_ATTACHMENT_BYTES);
+                setFileProblem(
+                  big
+                    ? `${big.name} is too large. Keep each file under 5 MB.`
+                    : files.length + chosen.length > 10
+                      ? 'Up to 10 documents at a time.'
+                      : null,
+                );
+                if (!big && files.length + chosen.length <= 10) setFiles([...files, ...chosen]);
+                if (fileInput.current) fileInput.current.value = '';
+              }}
+            />
+            <p className="muted small">
+              Optional: a quote, invoice or anything that backs the request. PDF, images, Word,
+              Excel or CSV, up to 5 MB each.
+            </p>
+            {fileProblem && <Alert tone="warning">{fileProblem}</Alert>}
+            {files.length > 0 && (
+              <ul className="list" aria-label="Documents to attach">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${i}`}>
+                    <span>{f.name}</span>
+                    <Button
+                      small
+                      variant="ghost"
+                      type="button"
+                      aria-label={`Remove ${f.name}`}
+                      onClick={() => setFiles(files.filter((_, k) => k !== i))}
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="form-actions submit-first">
             <Button type="submit" loading={s.pending}>
               Save requisition

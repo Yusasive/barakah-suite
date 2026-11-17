@@ -43,6 +43,14 @@ function NewPayment() {
   const [bankId, setBankId] = useState('');
   const [date, setDate] = useState(lagosToday());
   const [reference, setReference] = useState('');
+  // What the payment is for: a supplier's bills (the default), or something paid for directly with no bill: rent, transport, utilities.
+  const [purpose, setPurpose] = useState<'bills' | 'expense'>('bills');
+  const [expenseId, setExpenseId] = useState('');
+  const expenses = useApi<{ categories: Array<{ id: string; code: string; name: string }> }>(
+    '/accounting/expense-categories',
+    undefined,
+    { enabled: can('accounting:expense:create') },
+  );
   const [tried, setTried] = useState(false);
   const key = useRef(newIdempotencyKey());
   const s = useSubmit();
@@ -56,7 +64,7 @@ function NewPayment() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!contactId || kobo === null || kobo <= 0n) return;
+    if (!contactId || kobo === null || kobo <= 0n || (purpose === 'expense' && !expenseId)) return;
     void s.run(async () => {
       const p = await api<SupplierPayment>('/accounting/supplier-payments', {
         method: 'POST',
@@ -67,6 +75,7 @@ function NewPayment() {
           method,
           amount: kobo.toString(),
           ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
+          ...(purpose === 'expense' ? { expenseAccountId: expenseId } : {}),
           ...(reference.trim() ? { reference: reference.trim() } : {}),
         },
       });
@@ -99,6 +108,35 @@ function NewPayment() {
                 </option>
               ))}
             </SelectField>
+            <SelectField
+              label="This payment is for"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value === 'expense' ? 'expense' : 'bills')}
+              hint={
+                purpose === 'expense'
+                  ? 'Paid for directly, with no bill. It is recorded as that expense.'
+                  : 'It settles what you owe this supplier, oldest bills first.'
+              }
+            >
+              <option value="bills">Settling this supplier&rsquo;s bills</option>
+              <option value="expense">An expense, such as rent or transport</option>
+            </SelectField>
+            {purpose === 'expense' && (
+              <SelectField
+                label="Expense account"
+                value={expenseId}
+                onChange={(e) => setExpenseId(e.target.value)}
+                required
+                error={tried && !expenseId ? 'Choose what the payment was for.' : undefined}
+              >
+                <option value="">Choose an expense account…</option>
+                {expenses.data?.categories.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} {a.name}
+                  </option>
+                ))}
+              </SelectField>
+            )}
             <TextField
               label="Amount (₦)"
               inputMode="decimal"

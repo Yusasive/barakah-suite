@@ -17,6 +17,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import {
   journalSchema,
+  stockAdjustmentSchema,
   applyCreditSchema,
   cancelSchema,
   contactSchema,
@@ -35,7 +36,9 @@ import { RateLimit } from '../security/rate-limit.decorator.js';
 import { ageingDoc, statementDoc } from '../reports/adapters.js';
 import { ReportOutput, ReportsService } from '../reports/reports.service.js';
 import { ContactsService, listAccounts } from './contacts.service.js';
+import { ChartService } from './chart.service.js';
 import { ItemsService } from './items.service.js';
+import { StockService } from './stock.service.js';
 import { DbService } from '../db/db.service.js';
 import { JournalsService } from './journals.service.js';
 import { SalesService } from './sales.service.js';
@@ -75,6 +78,7 @@ const contactQuery = z
   .object({
     search: z.string().max(100).optional(),
     kind: z.enum(['customer', 'supplier']).optional(),
+    category: z.string().max(60).optional(),
     active: z.enum(['true', 'false']).optional(),
     ...page,
   })
@@ -124,6 +128,8 @@ export class AccountingController {
   constructor(
     @Inject(ContactsService) private readonly contacts: ContactsService,
     @Inject(ItemsService) private readonly items: ItemsService,
+    @Inject(StockService) private readonly stock: StockService,
+    @Inject(ChartService) private readonly chart: ChartService,
     @Inject(DbService) private readonly db: DbService,
     @Inject(SalesService) private readonly sales: SalesService,
     @Inject(JournalsService) private readonly journals: JournalsService,
@@ -221,6 +227,33 @@ export class AccountingController {
     return this.items.update(actor().tenantId, id, b);
   }
 
+  @Get('items/:id/stock')
+  @RequirePermission('accounting:item:read')
+  itemStock(@Param('id', uuid) id: string) {
+    return this.stock.history(actor().tenantId, id);
+  }
+  @Post('items/:id/stock-adjustments')
+  @HttpCode(200)
+  @RequirePermission('accounting:item:edit')
+  adjustStock(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(stockAdjustmentSchema)) b: z.infer<typeof stockAdjustmentSchema>,
+  ) {
+    return this.stock.adjust(actor(), id, b);
+  }
+  /** Where the value of a stock correction can go: an expense for a loss, equity for opening stock. */
+  @Get('stock-adjustment-accounts')
+  @RequirePermission('accounting:item:edit')
+  stockAdjustmentAccounts() {
+    return this.chart.postable(actor().tenantId, 'expense', 'equity');
+  }
+  /** Active income accounts an invoice line can earn into. Sales staff may not read the whole chart, only this. */
+  @Get('revenue-accounts')
+  @RequirePermission('accounting:invoice:create')
+  revenueAccounts() {
+    return this.chart.postable(actor().tenantId, 'income');
+  }
+
   // ---- contacts
   @Get('contacts')
   @RequirePermission('accounting:contact:read')
@@ -243,6 +276,16 @@ export class AccountingController {
   createContact(@Body(new ZodValidationPipe(contactSchema)) b: z.infer<typeof contactSchema>) {
     const a = actor();
     return this.contacts.create(a.tenantId, a.userId, b);
+  }
+  @Get('contact-categories')
+  @RequirePermission('accounting:contact:read')
+  contactCategories(
+    @Query(new ZodValidationPipe(z.object({ kind: z.enum(['customer', 'supplier']) }).strict()))
+    q: {
+      kind: 'customer' | 'supplier';
+    },
+  ) {
+    return this.contacts.categories(actor().tenantId, q.kind);
   }
   @Get('contacts/:id')
   @RequirePermission('accounting:contact:read')

@@ -66,5 +66,8 @@ export const companyProfileSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 
 export const companySettingsSchema = z
-  .object({ negativeStockPolicy: z.enum(['block', 'warn', 'allow']).optional() })
+  .object({
+    negativeStockPolicy: z.enum(['block', 'warn', 'allow']).optional(),
+    accountingMethod: z.enum(['accrual', 'cash']).optional(),
+  })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');

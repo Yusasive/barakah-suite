@@ -85,14 +85,18 @@ export class NotificationHandlers {
           sourceEventId: e.id,
         });
       }
-    } else if ((action === 'approve' && p.to === 'approved') || action === 'reject') {
+    } else if (
+      (action === 'approve' && ['approved', 'issued'].includes(p.to)) ||
+      action === 'reject' ||
+      action === 'request_changes'
+    ) {
       if (!author) return;
       const approved = action === 'approve';
       await this.notify.create(tx, e.tenantId, {
         userId: author.userId,
         email: author.email,
         category: 'approvals',
-        title: `${approved ? 'Approved' : 'Rejected'}: ${what}`,
+        title: `${approved ? 'Approved' : action === 'reject' ? 'Rejected' : 'Changes requested'}: ${what}`,
         body: p.comment ? `Reviewer's note: ${p.comment}` : undefined,
         link: '/approvals',
         data: { instanceId: p.instanceId, docType },

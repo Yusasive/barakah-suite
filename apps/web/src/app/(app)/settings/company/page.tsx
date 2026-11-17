@@ -11,6 +11,8 @@ import {
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
+import { AccountingMethodCard } from '@/components/accounting-method-card';
+import { ApprovalSwitchCard } from '@/components/approval-switch-card';
 import { LogoCard } from '@/components/logo-card';
 import { OnlinePaymentsCard } from '@/components/online-payments-card';
 import { api } from '@/lib/api';
@@ -173,6 +175,25 @@ export default function CompanyPage() {
           </Card>
           <LogoCard hasLogo={q.data.hasLogo} canEdit={edit} />
           {can('accounting:invoice:read') && <OnlinePaymentsCard canEdit={edit} />}
+          <AccountingMethodCard canEdit={edit} />
+          {can('accounting:invoice:approve') && (
+            <ApprovalSwitchCard
+              docType="sales_invoice"
+              title="Approve sales invoices before they are issued"
+              description="Sales staff draft an invoice and submit it. An approver (an accountant or owner) approves it, rejects it with a reason, or asks for corrections. Once approved, it is issued to the customer and can be paid. Nothing is posted to your books before then."
+              canEdit={edit}
+              isOwner={can('org:user:approve')}
+            />
+          )}
+          {can('accounting:bill:approve') && (
+            <ApprovalSwitchCard
+              docType="bill"
+              title="Approve purchase invoices before they are posted"
+              description="The supplier's invoice is entered and attached, then submitted. An approver checks the supplier, amount, tax and documents, then approves it, rejects it, or asks for corrections. Once approved it is posted to your books and can be paid."
+              canEdit={edit}
+              isOwner={can('org:user:approve')}
+            />
+          )}
           <Card title="Set when the business was created">
             <dl className="kv">
               <>

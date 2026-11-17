@@ -80,7 +80,20 @@ const section = (
 export function profitAndLoss(rows: AccountTotals[]) {
   const income = section(rows, 'income');
   const expenses = section(rows, 'expense');
-  return { income, expenses, netProfit: income.total - expenses.total };
+  // What the goods that were sold cost, kept apart so the statement can show gross profit before running costs.
+  const isCost = (l: StatementLine) => rows.find((r) => r.id === l.id)?.subtype === 'cogs';
+  const costLines = expenses.lines.filter(isCost);
+  const operatingLines = expenses.lines.filter((l) => !isCost(l));
+  const costOfSales = { lines: costLines, total: sum(costLines.map((l) => l.amount)) };
+  const operating = { lines: operatingLines, total: sum(operatingLines.map((l) => l.amount)) };
+  return {
+    income,
+    expenses,
+    costOfSales,
+    operating,
+    grossProfit: income.total - costOfSales.total,
+    netProfit: income.total - expenses.total,
+  };
 }
 
 // ----------------------------------------------------------- balance sheet

@@ -2,11 +2,19 @@
 import { SelectField } from '@barakah/ui';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { BankAccount } from '@/lib/types';
+
+interface Option {
+  id: string;
+  name: string;
+  bankName: string | null;
+  last4: string | null;
+  isDefault: boolean;
+}
 
 /**
- * Which bank account money goes into (income) or comes out of (expenses). Empty means the main account. Cash never touches a
- * bank account, so nothing is shown for it, and with only the main account there is nothing to choose.
+ * Which bank account money goes into (a receipt) or comes out of (a payment): a list of the bank accounts set up under Banking.
+ * The main account is first and stands for "no particular account" (empty value). Cash never touches a bank account, so nothing
+ * is shown for it.
  */
 export function BankSelect({
   method,
@@ -20,21 +28,25 @@ export function BankSelect({
   label: string;
 }) {
   const { can } = useSession();
-  const banks = useApi<{ bankAccounts: BankAccount[] }>('/accounting/bank-accounts', undefined, {
-    enabled: can('accounting:bank_reconciliation:read'),
+  const banks = useApi<{ bankAccounts: Option[] }>('/accounting/bank-account-options', undefined, {
+    enabled: can('accounting:payment:read') || can('accounting:quick_sale:read'),
   });
   const list = banks.data?.bankAccounts ?? [];
-  if (method === 'cash' || list.filter((b) => b.isActive).length < 2) return null;
+  if (method === 'cash' || list.length === 0) return null;
   return (
-    <SelectField label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Main account</option>
-      {list
-        .filter((b) => !b.isDefault && b.isActive)
-        .map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.name}
-          </option>
-        ))}
+    <SelectField
+      label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      hint={list.length === 1 ? 'Add more bank accounts under Banking.' : undefined}
+    >
+      {list.map((b) => (
+        <option key={b.id} value={b.isDefault ? '' : b.id}>
+          {b.name}
+          {b.bankName ? ` (${b.bankName}${b.last4 ? ` ····${b.last4}` : ''})` : ''}
+          {b.isDefault ? ' - main' : ''}
+        </option>
+      ))}
     </SelectField>
   );
 }

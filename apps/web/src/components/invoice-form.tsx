@@ -78,6 +78,13 @@ export function InvoiceForm({
   const [issueDate, setIssueDate] = useState(invoice?.issueDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? '');
   const [notes, setNotes] = useState(invoice?.notes ?? '');
+  // Which income account the invoice earns into: Product sales, Service income... Blank is the company's default Sales account.
+  const revenue = useApi<{ accounts: Array<{ id: string; code: string; name: string }> }>(
+    '/accounting/revenue-accounts',
+    undefined,
+    { enabled: can('accounting:invoice:create') },
+  );
+  const [revenueId, setRevenueId] = useState(invoice?.lines[0]?.revenueAccountId ?? '');
   const [lines, setLines] = useState<FormLine[]>(() => initialLines(invoice));
   useEffect(() => {
     const items = catalogue.data?.items;
@@ -101,6 +108,13 @@ export function InvoiceForm({
   }, [catalogue.data?.items]);
   const [tried, setTried] = useState(false);
   const save = useSubmit();
+  const definitions = useApi<{ workflows: Array<{ docType: string; enabled: boolean }> }>(
+    '/workflow/definitions',
+  );
+  // Approval is chosen per company and applies to new drafts. An edited draft keeps the rule it was drafted under.
+  const needsApproval = invoice
+    ? Boolean(invoice.workflowId)
+    : Boolean(definitions.data?.workflows.find((w) => w.docType === 'sales_invoice')?.enabled);
   const { checks, totals, allValid } = useMemo(() => previewTotals(lines), [lines]);
   if (state.status !== 'ready') return null;
 
@@ -121,7 +135,10 @@ export function InvoiceForm({
         issueDate,
         ...(dueDate ? { dueDate } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
-        lines: checks.map((c) => c.payload!),
+        lines: checks.map((c) => ({
+          ...c.payload!,
+          ...(revenueId ? { revenueAccountId: revenueId } : {}),
+        })),
       };
       const saved = invoice
         ? await api<Invoice>(`/accounting/invoices/${invoice.id}`, { method: 'PATCH', body })
@@ -129,6 +146,17 @@ export function InvoiceForm({
       await qc.invalidateQueries();
       if (!issue) {
         toast('Draft saved');
+        return router.push(`/accounting/invoices/${saved.id}`);
+      }
+      if (saved.workflowId) {
+        // The company approves invoices before they are issued: send it to the reviewer instead.
+        try {
+          await api(`/workflow/instances/${saved.workflowId}/submit`, { method: 'POST', body: {} });
+          await qc.invalidateQueries();
+          toast('Submitted for approval. It is issued once approved');
+        } catch (err) {
+          toast(`Saved as a draft, but not submitted: ${messageFor(err)}`, 'danger');
+        }
         return router.push(`/accounting/invoices/${saved.id}`);
       }
       try {
@@ -183,6 +211,21 @@ export function InvoiceForm({
               </option>
             ))}
           </SelectField>
+          {(revenue.data?.accounts.length ?? 0) > 1 && (
+            <SelectField
+              label="Revenue account"
+              value={revenueId}
+              onChange={(e) => setRevenueId(e.target.value)}
+              hint="Where this sale is recorded as income. Blank uses your default Sales account."
+            >
+              <option value="">Default sales account</option>
+              {revenue.data?.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} {a.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
           <TextField
             label="Invoice date"
             type="date"
@@ -407,7 +450,7 @@ export function InvoiceForm({
           Save as draft
         </Button>
         <Button type="submit" loading={save.pending}>
-          Save and issue
+          {needsApproval ? 'Save and submit for approval' : 'Save and issue'}
         </Button>
       </div>
     </form>

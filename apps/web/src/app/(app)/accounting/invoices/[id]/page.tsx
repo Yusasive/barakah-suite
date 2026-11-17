@@ -17,9 +17,12 @@ import {
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { ApprovalBanner } from '@/components/approval-banner';
+import { ApprovalTrail } from '@/components/approval-trail';
 import { Attachments } from '@/components/attachments';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, use, useRef, useState } from 'react';
+import { BankSelect } from '@/components/bank-select';
 import { DeleteDraft } from '@/components/confirm';
 import { api, apiFile, newIdempotencyKey, saveFile } from '@/lib/api';
 import { bpToPercent, lagosToday, showDate } from '@/lib/invoice-form';
@@ -64,6 +67,9 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
   const inv = q.data;
   const open = ['submitted', 'partially_paid', 'overdue'].includes(inv.status);
   const exportable = can('accounting:invoice:export') && inv.status !== 'draft';
+  // An invoice drafted while approval is on: it is submitted, approved by someone else, and issued by that approval.
+  const gated = inv.status === 'draft' && Boolean(inv.workflowId);
+  const withAuthor = !gated || ['draft', 'changes_requested'].includes(inv.approval ?? 'draft');
 
   const run = (label: string, fn: () => Promise<void>) =>
     void act.run(async () => {
@@ -79,8 +85,13 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         sub={inv.contact.name}
         actions={
           <>
-            <StatusBadge status={inv.status} />
-            {inv.status === 'draft' && can('accounting:invoice:edit') && (
+            <StatusBadge status={gated && inv.approval ? inv.approval : inv.status} />
+            {gated && inv.workflowId && !withAuthor && (
+              <Link className={buttonClass('secondary')} href={`/approvals/${inv.workflowId}`}>
+                Open approval request
+              </Link>
+            )}
+            {inv.status === 'draft' && withAuthor && can('accounting:invoice:edit') && (
               <Link
                 className={buttonClass('secondary')}
                 href={`/accounting/invoices/${inv.id}/edit`}
@@ -88,7 +99,24 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
                 Edit
               </Link>
             )}
-            {inv.status === 'draft' && can('accounting:invoice:create') && (
+            {gated && withAuthor && can('accounting:invoice:create') && (
+              <Button
+                loading={act.pending}
+                onClick={() =>
+                  run(
+                    'Submitted for approval',
+                    async () =>
+                      void (await api(`/workflow/instances/${inv.workflowId}/submit`, {
+                        method: 'POST',
+                        body: {},
+                      })),
+                  )
+                }
+              >
+                Submit for approval
+              </Button>
+            )}
+            {inv.status === 'draft' && !gated && can('accounting:invoice:create') && (
               <Button
                 loading={act.pending}
                 onClick={() =>
@@ -146,6 +174,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         }
       />
       {act.message && <Alert tone="danger">{act.message}</Alert>}
+      {gated && <ApprovalBanner kind="invoice" approval={inv.approval ?? null} />}
       {inv.status === 'cancelled' && (
         <Alert tone="warning">
           This invoice was cancelled{inv.cancelReason ? `: ${inv.cancelReason}` : ''}. It stays on
@@ -304,6 +333,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             </dl>
           </Card>
           <Attachments type="invoice" id={inv.id} canAdd={can('accounting:invoice:edit')} />
+          <ApprovalTrail workflowId={inv.workflowId ?? null} />
           {inv.payments.length > 0 && (
             <Card title="Payments and credits">
               <ul className="list">
@@ -401,6 +431,7 @@ function PaymentPanel({
   const [method, setMethod] = useState('bank_transfer');
   const [date, setDate] = useState(lagosToday());
   const [reference, setReference] = useState('');
+  const [bankId, setBankId] = useState('');
   const key = useRef(newIdempotencyKey()); // pressing twice records one payment
   const s = useSubmit();
   const kobo = parseNairaToKobo(amount);
@@ -418,6 +449,7 @@ function PaymentPanel({
           method,
           amount: kobo.toString(),
           ...(reference.trim() ? { reference: reference.trim() } : {}),
+          ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
           allocations: [{ invoiceId: inv.id, amount: kobo.toString() }],
         },
       });
@@ -450,6 +482,7 @@ function PaymentPanel({
               </option>
             ))}
           </SelectField>
+          <BankSelect label="Paid into" method={method} value={bankId} onChange={setBankId} />
           <TextField
             label="Date received"
             type="date"

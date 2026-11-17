@@ -107,6 +107,77 @@ export class ReportsService {
     }));
   }
 
+  /**
+   * Account totals for the profit and loss read on a cash basis. Nothing is stored or changed: the same ledger is read, with
+   * the timing of two kinds of entry replaced by the timing of the money.
+   *
+   *  - Sales: revenue is recognised as customers pay, in proportion to what each payment settles of an invoice's net amount
+   *    (the VAT part of a payment is not revenue). A credit note moves no cash, so it recognises nothing.
+   *  - Bills: the cost on each bill line is recognised as the supplier is paid, in proportion to the payment.
+   *  - An employee's out-of-pocket expense is recognised when they are paid back.
+   *  - Everything else (expenses the business paid, requisitions, manual journals, depreciation) keeps its own date.
+   *
+   * Inventory and cost of goods sold follow one rule on both bases, so cost never depends on when anyone paid: stock bought is
+   * an asset (a bill posted to the inventory account never reaches the statement), and its cost becomes cost of goods sold when
+   * the goods are sold, at the item's cost price. That cost is the one posted with the invoice, so it is kept as it is.
+   * Payments are apportioned cumulatively, so an invoice paid in full recognises exactly its net amount, to the kobo.
+   */
+  private async cashTotals(tx: Tx, from: string | null, to: string): Promise<AccountTotals[]> {
+    const r = await tx.query(
+      `WITH base AS (
+         SELECT jl.account_id, SUM(jl.debit) AS d, SUM(jl.credit) AS c
+           FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
+           LEFT JOIN expense_claims ec ON je.source_type = 'expense' AND ec.id = je.source_id
+          WHERE ($1::date IS NULL OR je.entry_date >= $1::date) AND je.entry_date <= $2::date
+            AND (je.source_type NOT IN ('sales_invoice','credit_note','bill','supplier_credit_note','expense','expense_reimbursement')
+                 OR (je.source_type = 'sales_invoice' AND a.type = 'expense')
+                 OR (je.source_type = 'expense' AND ec.paid_by = 'company'))
+          GROUP BY jl.account_id),
+       paid_in AS (
+         SELECT i.id, i.total,
+                COALESCE(SUM(al.amount) FILTER (WHERE r.received_date <= $2::date), 0) AS cum_to,
+                COALESCE(SUM(al.amount) FILTER (WHERE $1::date IS NOT NULL AND r.received_date < $1::date), 0) AS cum_before
+           FROM sales_invoices i JOIN allocations al ON al.invoice_id = i.id AND al.source_type = 'receipt'
+           JOIN receipts r ON r.id = al.source_id WHERE i.status = 'issued' GROUP BY i.id),
+       revenue AS (
+         SELECT COALESCE(l.revenue_account_id, m.account_id) AS account_id,
+                COALESCE(SUM(ROUND(p.cum_to::numeric * l.net / p.total) - ROUND(p.cum_before::numeric * l.net / p.total)), 0)::bigint AS amt
+           FROM paid_in p JOIN sales_invoice_lines l ON l.invoice_id = p.id
+           JOIN account_mappings m ON m.key = 'SALES_REVENUE' GROUP BY 1),
+       paid_out AS (
+         SELECT b.id AS bill_id, b.total,
+                COALESCE(SUM(pa.amount) FILTER (WHERE p.payment_date <= $2::date), 0) AS cum_to,
+                COALESCE(SUM(pa.amount) FILTER (WHERE $1::date IS NOT NULL AND p.payment_date < $1::date), 0) AS cum_before
+           FROM bills b JOIN payables_allocations pa ON pa.bill_id = b.id AND pa.source_type = 'payment'
+           JOIN supplier_payments p ON p.id = pa.source_id WHERE b.status = 'posted' GROUP BY b.id),
+       bill_cost AS (
+         SELECT l.account_id, COALESCE(SUM(ROUND(po.cum_to::numeric * l.net / po.total) - ROUND(po.cum_before::numeric * l.net / po.total)), 0)::bigint AS amt
+           FROM paid_out po JOIN bill_lines l ON l.bill_id = po.bill_id GROUP BY l.account_id),
+       repaid AS (
+         SELECT ec.category_id AS account_id, SUM(ec.amount)::bigint AS amt
+           FROM expense_claims ec JOIN journal_entries je ON je.id = ec.reimbursed_entry_id
+          WHERE ec.paid_by = 'employee' AND ($1::date IS NULL OR je.entry_date >= $1::date) AND je.entry_date <= $2::date
+          GROUP BY ec.category_id)
+       SELECT a.id, a.code, a.name, a.type, a.subtype,
+              COALESCE(b.d, 0) + COALESCE(bc.amt, 0) + COALESCE(rp.amt, 0) AS debit,
+              COALESCE(b.c, 0) + COALESCE(rv.amt, 0) AS credit
+         FROM accounts a
+         LEFT JOIN base b ON b.account_id = a.id LEFT JOIN revenue rv ON rv.account_id = a.id
+         LEFT JOIN bill_cost bc ON bc.account_id = a.id LEFT JOIN repaid rp ON rp.account_id = a.id
+        ORDER BY a.code`,
+      [from, to],
+    );
+    return r.rows.map((x) => ({
+      id: x.id,
+      code: x.code,
+      name: x.name,
+      type: x.type,
+      subtype: x.subtype,
+      debit: BigInt(x.debit),
+      credit: BigInt(x.credit),
+    }));
+  }
+
   private checkRange(from: string, to: string) {
     if (from > to) throw fail('INVALID_RANGE', 422, 'The start date is after the end date');
   }
@@ -165,20 +236,34 @@ export class ReportsService {
   }
 
   // ---------------------------------------------------------- profit and loss
-  async profitAndLoss(tenantId: string, q: { from?: string; to?: string }) {
+  async profitAndLoss(
+    tenantId: string,
+    q: { from?: string; to?: string; basis?: 'accrual' | 'cash' },
+  ) {
     return this.db.forTenant(tenantId, async (tx) => {
       const co = await this.company(tx);
       const to = q.to ?? this.today();
       const from = q.from ?? fiscalYearStart(to, co.fyStart);
       this.checkRange(from, to);
-      const pl = profitAndLoss(await this.totals(tx, from, to));
+      const basis =
+        q.basis ??
+        ((await tx.query(`SELECT accounting_method FROM tenant_settings`)).rows[0]
+          ?.accounting_method as 'accrual' | 'cash' | undefined) ??
+        'accrual';
+      const pl = profitAndLoss(
+        basis === 'cash' ? await this.cashTotals(tx, from, to) : await this.totals(tx, from, to),
+      );
       const lines = (xs: typeof pl.income.lines) =>
         xs.map((l) => ({ accountId: l.id, code: l.code, name: l.name, amount: s(l.amount) }));
       const json = {
         from,
         to,
+        basis,
         income: { lines: lines(pl.income.lines), total: s(pl.income.total) },
         expenses: { lines: lines(pl.expenses.lines), total: s(pl.expenses.total) },
+        costOfSales: { lines: lines(pl.costOfSales.lines), total: s(pl.costOfSales.total) },
+        grossProfit: s(pl.grossProfit),
+        operatingExpenses: { lines: lines(pl.operating.lines), total: s(pl.operating.total) },
         netProfit: s(pl.netProfit),
       };
       const row = (l: { code: string; name: string; amount: bigint }) => ({
@@ -187,7 +272,7 @@ export class ReportsService {
       const doc: TableDoc = {
         company: co.name,
         title: 'Profit and loss',
-        subtitle: `${from} to ${to}. Amounts in naira`,
+        subtitle: `${from} to ${to}. ${basis === 'cash' ? 'Cash basis' : 'Accrual basis'}. Amounts in naira`,
         slug: `profit-and-loss-${from}-to-${to}`,
         columns: [
           { key: 'code', label: 'Code', weight: 1 },
@@ -195,14 +280,21 @@ export class ReportsService {
           { key: 'amount', label: 'Amount', kind: 'money', weight: 3 },
         ],
         rows: [
-          { style: 'heading', cells: { name: 'Income' } },
+          { style: 'heading', cells: { name: 'Sales revenue' } },
           ...pl.income.lines.map(row),
-          { style: 'subtotal', cells: { name: 'Total income', amount: money(pl.income.total) } },
-          { style: 'heading', cells: { name: 'Expenses' } },
-          ...pl.expenses.lines.map(row),
+          { style: 'subtotal', cells: { name: 'Total revenue', amount: money(pl.income.total) } },
+          { style: 'heading', cells: { name: 'Cost of goods sold' } },
+          ...pl.costOfSales.lines.map(row),
           {
             style: 'subtotal',
-            cells: { name: 'Total expenses', amount: money(pl.expenses.total) },
+            cells: { name: 'Total cost of goods sold', amount: money(pl.costOfSales.total) },
+          },
+          { style: 'subtotal', cells: { name: 'Gross profit', amount: money(pl.grossProfit) } },
+          { style: 'heading', cells: { name: 'Operating expenses' } },
+          ...pl.operating.lines.map(row),
+          {
+            style: 'subtotal',
+            cells: { name: 'Total operating expenses', amount: money(pl.operating.total) },
           },
           {
             style: 'total',

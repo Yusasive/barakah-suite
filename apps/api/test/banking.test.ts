@@ -370,6 +370,15 @@ describe('choosing the bank for money in and out', () => {
       .expect(200);
     await http.post(`/accounting/supplier-payments/${p.id}/post`).set(bearer(c.token)).expect(200);
     expect(await bal(c, b.ledgerAccount.id)).toBe(107_500n - 10_000n);
+    // the payment says which bank it left, here and on the list
+    const shown = (
+      await http.get(`/accounting/supplier-payments/${p.id}`).set(bearer(c.token)).expect(200)
+    ).body;
+    expect(shown.bank).toEqual({ id: b.id, name: b.name });
+    const listed = (
+      await http.get('/accounting/supplier-payments').set(bearer(c.token)).expect(200)
+    ).body.payments;
+    expect(listed.find((x: { id: string }) => x.id === p.id).bank).toBe(b.name);
     const r = (
       await http
         .post('/accounting/requisitions')

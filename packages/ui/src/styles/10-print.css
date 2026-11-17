@@ -91,3 +91,62 @@
     print-color-adjust: exact;
   }
 }
+
+/* The till receipt after a quick sale: invisible on screen, and the only thing printed when "Print receipt" is used. */
+.sale-receipt {
+  display: none;
+}
+@media print {
+  /* Everything is made invisible and the receipt alone is brought back, wherever it sits in the page. */
+  body.printing-receipt * {
+    visibility: hidden !important;
+  }
+  body.printing-receipt .sale-receipt,
+  body.printing-receipt .sale-receipt * {
+    visibility: visible !important;
+  }
+  body.printing-receipt .sale-receipt {
+    display: block !important;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 80mm;
+    max-inline-size: 100%;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #111;
+  }
+  .sale-receipt header,
+  .sale-receipt footer {
+    text-align: center;
+    margin-block: 6px;
+  }
+  .sale-receipt-company {
+    font-size: 14px;
+  }
+  .sale-receipt table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    margin-block: 6px;
+  }
+  .sale-receipt th,
+  .sale-receipt td {
+    padding: 2px 0;
+    text-align: start;
+    border-block-end: 1px dashed #999;
+  }
+  .sale-receipt th:nth-child(n + 2),
+  .sale-receipt td:nth-child(n + 2) {
+    text-align: end;
+  }
+  .sale-receipt dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    margin: 6px 0;
+  }
+  .sale-receipt dd {
+    margin: 0;
+    text-align: end;
+  }
+}

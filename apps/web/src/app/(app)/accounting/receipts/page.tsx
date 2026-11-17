@@ -66,6 +66,7 @@ export default function ReceiptsPage() {
                   <th>Customer</th>
                   <th>Date</th>
                   <th>Method</th>
+                  <th>Paid into</th>
                   <th className="num-col">Amount</th>
                   <th className="num-col">Not yet applied</th>
                 </tr>
@@ -83,6 +84,7 @@ export default function ReceiptsPage() {
                     </td>
                     <td>{showDate(r.date)}</td>
                     <td>{METHOD_LABEL[r.method] ?? r.method}</td>
+                    <td>{r.bank ?? 'Cash'}</td>
                     <td className="num-col">
                       <Money kobo={r.amount} />
                     </td>

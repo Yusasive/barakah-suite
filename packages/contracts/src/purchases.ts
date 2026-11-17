@@ -38,8 +38,17 @@ export const supplierPaymentSchema = z
     bankAccountId: z.string().uuid().optional(),
     /** Omit to pay the oldest bills first. */
     allocations: payableAllocationsSchema.optional(),
+    /**
+     * Pay for something directly, with no bill: rent, transport, utilities. The expense account says what it was for, and the
+     * payment is that expense. It cannot also settle bills, which are already expenses.
+     */
+    expenseAccountId: z.string().uuid().optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => !v.expenseAccountId || !v.allocations?.length, {
+    message: 'A payment for an expense cannot also settle bills',
+    path: ['expenseAccountId'],
+  });
 
 export const applySupplierCreditSchema = z
   .object({ allocations: payableAllocationsSchema.min(1) })
@@ -51,7 +60,11 @@ export const supplierCreditNoteSchema = z
     issueDate: date,
     reason: text(500).min(1),
     supplierRef: text(100).min(1).optional(),
-    lines: z.array(billLineSchema).min(1).max(200),
+    /** A line with `returned` set takes those goods back out of stock (sent back to the supplier). */
+    lines: z
+      .array(billLineSchema.extend({ returned: z.boolean().optional() }).strict())
+      .min(1)
+      .max(200),
   })
   .strict();
 

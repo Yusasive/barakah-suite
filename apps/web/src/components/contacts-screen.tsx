@@ -5,6 +5,7 @@ import {
   EmptyState,
   Money,
   PageHead,
+  SelectField,
   Skeleton,
   TextField,
   useToast,
@@ -32,9 +33,12 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
   const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<Contact | null>(null);
   const [inactive, setInactive] = useState(false);
+  const [category, setCategory] = useState('');
+  const cats = useApi<{ categories: string[] }>('/accounting/contact-categories', { kind });
   const q = useApi<{ contacts: Contact[] }>('/accounting/contacts', {
     search,
     kind,
+    category,
     active: inactive ? 'false' : 'true',
     limit: 100,
   });
@@ -79,6 +83,20 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Name, phone or email"
         />
+        {(cats.data?.categories.length ?? 0) > 0 && (
+          <SelectField
+            label="Category"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="">All</option>
+            {cats.data?.categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <label className="check">
           <input
             type="checkbox"
@@ -112,6 +130,7 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
             <thead>
               <tr>
                 <th>Name</th>
+                <th>Category</th>
                 <th>Phone</th>
                 <th>Email</th>
                 <th>Terms</th>
@@ -138,6 +157,7 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
                       <PartyCell name={c.name} id={`contact-${c.id}`} />
                     )}
                   </td>
+                  <td>{c.category ?? '—'}</td>
                   <td>{c.phone ?? '—'}</td>
                   <td>{c.email ?? '—'}</td>
                   <td>{c.paymentTermsDays} days</td>

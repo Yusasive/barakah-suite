@@ -417,6 +417,31 @@ export class WaybillsService {
     return this.db.forTenant(tenantId, (tx) => this.getIn(tx, id));
   }
 
+  /**
+   * Where the company's orders stand. A cancelled waybill is not an order. "Packed" is made up and waiting to go; "on the way"
+   * has been dispatched, including part-delivered ones; "pending" is everything not yet delivered, so packed plus on the way.
+   */
+  async summary(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = (
+        await tx.query(
+          `SELECT count(*) FILTER (WHERE status <> 'cancelled')::int AS total,
+                  count(*) FILTER (WHERE status = 'draft')::int AS packed,
+                  count(*) FILTER (WHERE status IN ('dispatched','partially_delivered'))::int AS on_the_way,
+                  count(*) FILTER (WHERE status = 'delivered')::int AS delivered
+             FROM waybills`,
+        )
+      ).rows[0];
+      return {
+        totalOrders: r.total as number,
+        packed: r.packed as number,
+        onTheWay: r.on_the_way as number,
+        delivered: r.delivered as number,
+        pending: (r.packed + r.on_the_way) as number,
+      };
+    });
+  }
+
   async list(
     tenantId: string,
     q: { status?: string; invoiceId?: string; contactId?: string; limit?: number; offset?: number },

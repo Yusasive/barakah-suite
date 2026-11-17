@@ -13,6 +13,8 @@ export const contactSchema = z
     phone: optText(40),
     address: optText(400),
     taxId: optText(60),
+    /** Customer or supplier category, such as Retail, Wholesale, Corporate, Distributor. */
+    category: z.string().trim().max(60).nullable().optional(),
     isCustomer: z.boolean().optional(),
     isSupplier: z.boolean().optional(),
     creditLimit: kobo.nullable().optional(),
@@ -38,6 +40,24 @@ export const itemSchema = z
     /** What it costs to buy, if known. Suggested on supplier bills. */
     costPrice: kobo.nullable().optional(),
     taxRateBp: z.number().int().min(0).max(10_000).optional(),
+    /** Count this item in stock: purchases add to it, sales take from it. For goods, not services. */
+    trackStock: z.boolean().optional(),
+  })
+  .strict();
+
+/** A correction to the stock of one item: a count, a loss, a gift, opening stock. Positive adds, negative removes. */
+export const stockAdjustmentSchema = z
+  .object({
+    quantity: z
+      .string()
+      .regex(
+        /^-?\d{1,9}(\.\d{1,3})?$/,
+        'A number with up to three decimal places, minus to remove',
+      ),
+    reason: text(300).min(3),
+    date,
+    /** Where the value goes: an expense account for a loss, an equity or income account for opening stock or a gain. */
+    accountId: z.string().uuid().optional(),
   })
   .strict();
 export const updateItemSchema = itemSchema
@@ -55,6 +75,8 @@ export const lineSchema = z
     taxRateBp: z.number().int().min(0).max(10_000).optional(),
     /** The catalogue item this line sells, when it was picked from the list. Its cost is saved with the sale so profit can be worked out. */
     itemId: z.string().uuid().optional(),
+    /** The income account this line earns into. Blank uses the company's default sales revenue account. */
+    revenueAccountId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -96,7 +118,11 @@ export const creditNoteSchema = z
     invoiceId: z.string().uuid(),
     issueDate: date,
     reason: text(500).min(1),
-    lines: z.array(lineSchema).min(1).max(200),
+    /** A line with `returned` set puts those goods back in stock. */
+    lines: z
+      .array(lineSchema.extend({ returned: z.boolean().optional() }).strict())
+      .min(1)
+      .max(200),
   })
   .strict();
 

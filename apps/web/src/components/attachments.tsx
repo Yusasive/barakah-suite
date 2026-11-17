@@ -7,7 +7,8 @@ import { api, apiFile, saveFile } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSubmit } from '@/lib/use-submit';
 
-const MAX = 5 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+const MAX = MAX_ATTACHMENT_BYTES;
 interface Att {
   id: string;
   fileName: string;
@@ -15,7 +16,7 @@ interface Att {
   uploadedAt: string;
   uploadedBy: string | null;
 }
-const toBase64 = (f: File) =>
+export const toBase64 = (f: File) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1] ?? '');

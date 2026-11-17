@@ -57,13 +57,18 @@ export class QuickSaleService {
               replay: true,
             };
         }
-        const draft = await this.sales.createDraftIn(tx, a, {
-          contactId,
-          issueDate: today,
-          dueDate: today,
-          branchId: i.branchId,
-          lines: i.lines,
-        });
+        const draft = await this.sales.createDraftIn(
+          tx,
+          a,
+          {
+            contactId,
+            issueDate: today,
+            dueDate: today,
+            branchId: i.branchId,
+            lines: i.lines,
+          },
+          { skipApproval: true }, // paid on the spot: there is nothing to approve
+        );
         const total = BigInt(draft.totals.total);
         if (i.amountTendered !== undefined && BigInt(i.amountTendered) < total)
           throw fail(

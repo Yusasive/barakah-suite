@@ -109,7 +109,7 @@ describe('default roles follow the PRD matrix', () => {
   });
   it('the matrix has a column for every role and a row for every area', () => {
     for (const role of DEFAULT_ROLE_KEYS) expect(() => defaultRolePermissions(role)).not.toThrow();
-    expect(Object.keys(AREAS).length).toBe(17);
+    expect(Object.keys(AREAS).length).toBe(19);
   });
 });
 

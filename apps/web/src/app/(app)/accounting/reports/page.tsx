@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Card, PageHead, Skeleton, TextField } from '@barakah/ui';
+import { Alert, Button, Card, PageHead, SelectField, Skeleton, TextField } from '@barakah/ui';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -78,7 +78,12 @@ function Reports() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [asOf, setAsOf] = useState('');
-  const query = rep.kind === 'range' ? { from, to } : { asOf };
+  // The profit and loss can be read on the other basis for comparison. Blank follows the company's setting.
+  const [basis, setBasis] = useState('');
+  const query =
+    rep.kind === 'range'
+      ? { from, to, ...(rep.key === 'profit-and-loss' && basis ? { basis } : {}) }
+      : { asOf };
   const q = useApi<Record<string, any>>(rep.path, query, { enabled: can('reports:report:read') });
   const exp = useSubmit();
 
@@ -150,6 +155,13 @@ function Reports() {
               onChange={(e) => setAsOf(e.target.value)}
               hint="Blank: today."
             />
+          )}
+          {rep.key === 'profit-and-loss' && (
+            <SelectField label="Basis" value={basis} onChange={(e) => setBasis(e.target.value)}>
+              <option value="">Company setting</option>
+              <option value="accrual">Accrual basis</option>
+              <option value="cash">Cash basis</option>
+            </SelectField>
           )}
           {can('reports:report:export') && (
             <div className="toolbar-end">

@@ -6,10 +6,11 @@ import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { likePattern } from './shared.js';
+import { StockService } from './stock.service.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
-const view = (r: Record<string, unknown>) => ({
+const view = (r: Record<string, unknown>, stock?: bigint) => ({
   id: r.id as string,
   name: r.name as string,
   description: (r.description as string | null) ?? null,
@@ -19,8 +20,12 @@ const view = (r: Record<string, unknown>) => ({
   costPrice: r.cost_price === null ? null : String(r.cost_price),
   taxRateBp: r.tax_rate_bp as number,
   isActive: r.is_active as boolean,
+  trackStock: r.track_stock as boolean,
+  /** Quantity in stock in thousandths (1500 is 1.5), or null when stock is not counted for this item. */
+  stockMilli: r.track_stock ? (stock ?? 0n).toString() : null,
 });
-const COLS = 'id, name, description, sku, unit, unit_price, cost_price, tax_rate_bp, is_active';
+const COLS =
+  'id, name, description, sku, unit, unit_price, cost_price, tax_rate_bp, is_active, track_stock';
 const isNameClash = (e: unknown) =>
   (e as { code?: string; constraint?: string })?.code === '23505' &&
   (e as { constraint?: string }).constraint === 'items_name_live';
@@ -31,6 +36,7 @@ export class ItemsService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(StockService) private readonly stock: StockService,
   ) {}
 
   async list(
@@ -46,7 +52,12 @@ export class ItemsService {
           ORDER BY lower(name) LIMIT $3 OFFSET $4`,
         [q.active ?? true, likePattern(q.search), limit + 1, q.offset ?? 0],
       );
-      return { items: r.rows.slice(0, limit).map(view), more: r.rows.length > limit };
+      const page = r.rows.slice(0, limit);
+      const onHand = await this.stock.onHand(
+        tx,
+        page.map((x) => x.id as string),
+      );
+      return { items: page.map((x) => view(x, onHand.get(x.id))), more: r.rows.length > limit };
     });
   }
 
@@ -65,8 +76,8 @@ export class ItemsService {
       this.db.forTenant(tenantId, async (tx) => {
         const id = randomUUID();
         const r = await tx.query(
-          `INSERT INTO items (id, tenant_id, name, description, sku, unit, unit_price, cost_price, tax_rate_bp, created_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9) RETURNING ${COLS}`,
+          `INSERT INTO items (id, tenant_id, name, description, sku, unit, unit_price, cost_price, tax_rate_bp, created_by, track_stock)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11) RETURNING ${COLS}`,
           [
             id,
             tenantId,
@@ -78,6 +89,7 @@ export class ItemsService {
             i.taxRateBp ?? 0,
             userId,
             i.costPrice ?? null,
+            i.trackStock ?? false,
           ],
         );
         await this.audit.record(tx, {
@@ -87,7 +99,7 @@ export class ItemsService {
           entityId: id,
           summary: `Item ${i.name.trim()} added to the price list`,
         });
-        return view(r.rows[0]);
+        return view(r.rows[0], 0n);
       }),
     );
   }
@@ -116,9 +128,10 @@ export class ItemsService {
                 : String(cur.cost_price),
           tax_rate_bp: i.taxRateBp ?? cur.tax_rate_bp,
           is_active: i.isActive ?? cur.is_active,
+          track_stock: i.trackStock ?? cur.track_stock,
         };
         const r = await tx.query(
-          `UPDATE items SET name=$2, description=$3, sku=$4, unit=$5, unit_price=$6, tax_rate_bp=$7, is_active=$8, cost_price=$9, updated_at=now()
+          `UPDATE items SET name=$2, description=$3, sku=$4, unit=$5, unit_price=$6, tax_rate_bp=$7, is_active=$8, cost_price=$9, track_stock=$10, updated_at=now()
             WHERE id=$1 RETURNING ${COLS}`,
           [
             id,
@@ -130,6 +143,7 @@ export class ItemsService {
             next.tax_rate_bp,
             next.is_active,
             next.cost_price,
+            next.track_stock,
           ],
         );
         const retired = i.isActive === false && cur.is_active;
@@ -141,7 +155,7 @@ export class ItemsService {
           entityId: id,
           summary: `Item ${next.name} ${retired ? 'retired' : restored ? 'restored' : 'changed'}`,
         });
-        return view(r.rows[0]);
+        return view(r.rows[0], (await this.stock.onHand(tx, [id])).get(id));
       }),
     );
   }

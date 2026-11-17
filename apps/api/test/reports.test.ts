@@ -485,3 +485,261 @@ describe('small helpers', () => {
     expect(safeFileName('a'.repeat(200)).length).toBe(80);
   });
 });
+
+describe('profit and loss: cost of goods sold', () => {
+  it('a ₦5,000 sale, ₦2,000 paid, goods that cost ₦3,000: revenue 5,000, cost 3,000, gross profit 2,000', async () => {
+    const c = await company();
+    const item = (
+      await http
+        .post('/accounting/items')
+        .set(bearer(c.token))
+        .send({ name: 'Widget', unitPrice: '500000', costPrice: '300000', taxRateBp: 0 })
+        .expect(201)
+    ).body;
+    const cust = (
+      await http
+        .post('/accounting/contacts')
+        .set(bearer(c.token))
+        .send({ name: 'Cost Customer' })
+        .expect(201)
+    ).body;
+    const d = (
+      await http
+        .post('/accounting/invoices')
+        .set(bearer(c.token))
+        .send({
+          contactId: cust.id,
+          issueDate: TODAY,
+          lines: [
+            {
+              description: 'Widget',
+              itemId: item.id,
+              quantity: '1',
+              unitPrice: '500000',
+              taxRateBp: 0,
+            },
+          ],
+        })
+        .expect(201)
+    ).body;
+    const inv = (
+      await http.post(`/accounting/invoices/${d.id}/issue`).set(bearer(c.token)).expect(200)
+    ).body;
+    await http
+      .post('/accounting/receipts')
+      .set(bearer(c.token))
+      .send({
+        contactId: cust.id,
+        receivedDate: TODAY,
+        method: 'cash',
+        amount: '200000',
+        allocations: [{ invoiceId: inv.id, amount: '200000' }],
+      })
+      .expect(201);
+    const pl = await report(c, `profit-and-loss?from=${YEAR_START}&to=${TODAY}`);
+    expect(pl.income.total).toBe('500000'); // the whole invoice, paid or not; the payment is not more revenue
+    expect(pl.costOfSales.total).toBe('300000');
+    expect(pl.grossProfit).toBe('200000');
+    expect(pl.operatingExpenses.total).toBe('0');
+    expect(pl.netProfit).toBe('200000');
+    // the unpaid 3,000 stays owed by the customer
+    expect(
+      (await http.get(`/accounting/invoices/${inv.id}`).set(bearer(c.token))).body.outstanding,
+    ).toBe('300000');
+    // the books still balance
+    const tb = await report(c, `trial-balance?asOf=${TODAY}`);
+    expect(tb.balanced).toBe(true);
+  });
+});
+
+describe('accounting method: accrual and cash basis', () => {
+  const entries = async (c: Co) =>
+    Number((await rows(c, `SELECT count(*)::int AS n FROM journal_entries`))[0]!.n);
+  const pl = (c: Co, basis?: string) =>
+    report(c, `profit-and-loss?from=${YEAR_START}&to=${TODAY}${basis ? `&basis=${basis}` : ''}`);
+  const setMethod = (c: Co, accountingMethod: string) =>
+    http.patch('/org/settings').set(bearer(c.token)).send({ accountingMethod });
+
+  async function scenario() {
+    const c = await company();
+    const item = (
+      await http
+        .post('/accounting/items')
+        .set(bearer(c.token))
+        .send({ name: 'Widget', unitPrice: '500000', costPrice: '300000', taxRateBp: 0 })
+        .expect(201)
+    ).body;
+    const cust = await customer(c);
+    const d = (
+      await http
+        .post('/accounting/invoices')
+        .set(bearer(c.token))
+        .send({
+          contactId: cust.id,
+          issueDate: TODAY,
+          lines: [
+            {
+              description: 'Widget',
+              itemId: item.id,
+              quantity: '1',
+              unitPrice: '500000',
+              taxRateBp: 0,
+            },
+          ],
+        })
+        .expect(201)
+    ).body;
+    const inv = (
+      await http.post(`/accounting/invoices/${d.id}/issue`).set(bearer(c.token)).expect(200)
+    ).body;
+    await http
+      .post('/accounting/receipts')
+      .set(bearer(c.token))
+      .send({
+        contactId: cust.id,
+        receivedDate: TODAY,
+        method: 'cash',
+        amount: '200000',
+        allocations: [{ invoiceId: inv.id, amount: '200000' }],
+      })
+      .expect(201);
+    return { c, inv };
+  }
+
+  it('is accrual by default; cash basis recognises sales as customers pay, and cost when goods are sold', async () => {
+    const { c } = await scenario();
+    expect(
+      (await http.get('/org/settings').set(bearer(c.token)).expect(200)).body.accountingMethod,
+    ).toBe('accrual');
+    const accrual = await pl(c);
+    expect(accrual).toMatchObject({ basis: 'accrual', netProfit: '200000' });
+    expect(accrual.income.total).toBe('500000');
+
+    const before = await entries(c);
+    await setMethod(c, 'cash').expect(204);
+    const cash = await pl(c);
+    expect(cash.basis).toBe('cash');
+    expect(cash.income.total).toBe('200000'); // only the ₦2,000 received
+    expect(cash.costOfSales.total).toBe('300000'); // the goods have gone to the customer: cost follows the sale, not the payment
+    expect(cash.grossProfit).toBe('-100000');
+    // nothing in the books changed, and the other basis is still there to compare
+    expect(await entries(c)).toBe(before);
+    expect(await pl(c, 'accrual')).toMatchObject({ netProfit: '200000' });
+    // unpaid invoices stay tracked as receivables
+    const ageing = await report(c, `receivables-ageing?asOf=${TODAY}`);
+    expect(JSON.stringify(ageing)).toContain('300000');
+  });
+
+  it('cash basis recognises a bill as it is paid, not when it is entered', async () => {
+    const c = await company();
+    const s = await supplier(c);
+    const b = await bill(c, s.id, 10_000, {
+      lines: [
+        {
+          description: 'Fuel',
+          accountId: c.exp[0],
+          quantity: '1',
+          unitPrice: '1000000',
+          taxRateBp: 0,
+        },
+      ],
+    });
+    await setMethod(c, 'cash').expect(204);
+    expect((await pl(c)).expenses.total).toBe('0'); // owed, not paid
+    expect((await pl(c, 'accrual')).expenses.total).toBe('1000000'); // accrual: incurred
+    // pay ₦4,000 of it (approved by someone else)
+    const approver = await withPermissions(c, ['accounting:payment:approve']);
+    const p = (
+      await http
+        .post('/accounting/supplier-payments')
+        .set(bearer(c.token))
+        .send({
+          contactId: s.id,
+          paymentDate: TODAY,
+          method: 'cash',
+          amount: '400000',
+          allocations: [{ billId: b.id, amount: '400000' }],
+        })
+        .expect(201)
+    ).body;
+    await http
+      .post(`/workflow/instances/${p.workflowId}/submit`)
+      .set(bearer(c.token))
+      .send({})
+      .expect(200);
+    await http
+      .post(`/workflow/instances/${p.workflowId}/approve`)
+      .set(bearer(approver.token))
+      .send({})
+      .expect(200);
+    await http.post(`/accounting/supplier-payments/${p.id}/post`).set(bearer(c.token)).expect(200);
+    expect((await pl(c)).expenses.total).toBe('400000');
+    expect((await pl(c, 'accrual')).expenses.total).toBe('1000000');
+  });
+
+  it('stock bought is never an expense: a bill to the inventory account stays off the statement on both bases', async () => {
+    const c = await company();
+    const s = await supplier(c);
+    const inv = (await rows(c, `SELECT id FROM accounts WHERE code='1400'`))[0]!.id;
+    await bill(c, s.id, 5_000, {
+      lines: [
+        { description: 'Stock', accountId: inv, quantity: '1', unitPrice: '500000', taxRateBp: 0 },
+      ],
+    });
+    for (const basis of ['accrual', 'cash']) expect((await pl(c, basis)).expenses.total).toBe('0');
+  });
+
+  it('an employee-paid expense is a cash-basis cost when they are paid back', async () => {
+    const c = await company();
+    const emp = await withPermissions(c, ['accounting:expense:create', 'accounting:expense:read']);
+    const e = (
+      await http
+        .post('/accounting/expenses')
+        .set(bearer(emp.token))
+        .send({
+          categoryId: c.exp[0],
+          amount: '250000',
+          expenseDate: TODAY,
+          description: 'Taxi to client',
+          paidBy: 'employee',
+          method: 'card',
+        })
+        .expect(201)
+    ).body;
+    await http
+      .post(`/attachments/expense/${e.id}`)
+      .set(bearer(emp.token))
+      .send({
+        name: 'r.pdf',
+        dataBase64: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n').toString(
+          'base64',
+        ),
+      })
+      .expect(201);
+    await http
+      .post(`/workflow/instances/${e.workflowId}/submit`)
+      .set(bearer(emp.token))
+      .send({})
+      .expect(200);
+    await http
+      .post(`/workflow/instances/${e.workflowId}/approve`)
+      .set(bearer(c.token))
+      .send({})
+      .expect(200);
+    expect((await pl(c, 'accrual')).expenses.total).toBe('250000'); // incurred: owed to the employee
+    expect((await pl(c, 'cash')).expenses.total).toBe('0'); // not yet paid by the business
+    await http
+      .post(`/accounting/expenses/${e.id}/reimburse`)
+      .set(bearer(c.token))
+      .send({ method: 'cash', paidDate: TODAY })
+      .expect(200);
+    expect((await pl(c, 'cash')).expenses.total).toBe('250000');
+  });
+
+  it('only people who may edit settings can change the method, and a bad value is refused', async () => {
+    const c = await company();
+    const ro = await withPermissions(c, ['org:settings:read']);
+    expect((await setMethod(ro, 'cash')).status).toBe(403);
+    expect((await setMethod(c, 'hybrid')).status).toBe(422);
+  });
+});

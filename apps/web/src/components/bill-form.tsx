@@ -56,11 +56,20 @@ export function BillForm({ bill }: { bill?: Bill }) {
     active: 'true',
     limit: 200,
   });
-  const accounts = useApi<{ accounts: Account[] }>(
+  // Expense accounts, and the inventory account that stock you count is bought into (it is an asset until it is sold).
+  const allAccounts = useApi<{ accounts: Account[] }>(
     '/accounting/accounts',
-    { type: 'expense', active: 'true' },
+    { active: 'true' },
     { enabled: can('accounting:account:read') },
   );
+  const accounts = {
+    data: allAccounts.data && {
+      accounts: allAccounts.data.accounts.filter(
+        (a) => a.type === 'expense' || (a.type === 'asset' && a.subtype === 'inventory'),
+      ),
+    },
+  };
+  const inventoryAccount = accounts.data?.accounts.find((a) => a.type === 'asset')?.id ?? '';
   const [contactId, setContactId] = useState(bill?.contact.id ?? '');
   const [billDate, setBillDate] = useState(bill?.billDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(bill?.dueDate ?? '');
@@ -101,6 +110,13 @@ export function BillForm({ bill }: { bill?: Bill }) {
   }, [catalogue.data?.items]);
   const [tried, setTried] = useState(false);
   const save = useSubmit();
+  const definitions = useApi<{ workflows: Array<{ docType: string; enabled: boolean }> }>(
+    '/workflow/definitions',
+  );
+  // Approval is chosen per company and applies to new drafts. An edited draft keeps the rule it was drafted under.
+  const needsApproval = bill
+    ? Boolean(bill.workflowId)
+    : Boolean(definitions.data?.workflows.find((w) => w.docType === 'bill')?.enabled);
   const { checks, totals, allValid } = useMemo(() => previewTotals(lines), [lines]);
   if (state.status !== 'ready') return null;
 
@@ -122,14 +138,27 @@ export function BillForm({ bill }: { bill?: Bill }) {
         ...(dueDate ? { dueDate } : {}),
         ...(supplierRef.trim() ? { supplierRef: supplierRef.trim() } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
-        lines: checks.map((c, i) => ({ ...c.payload!, accountId: lines[i]!.accountId })),
+        lines: checks.map((c, i) => {
+          // goods you count in stock are recorded against the item, so the quantity bought is added to stock when the bill is posted
+          const item = itemsByName.get(lines[i]!.description.trim().toLowerCase());
+          return {
+            ...c.payload!,
+            accountId: lines[i]!.accountId,
+            ...(item?.trackStock ? { itemId: item.id } : {}),
+          };
+        }),
       };
       const saved = bill
         ? await api<Bill>(`/accounting/bills/${bill.id}`, { method: 'PATCH', body })
         : await api<Bill>('/accounting/bills', { method: 'POST', body });
       await qc.invalidateQueries();
-      if (!post) {
-        toast('Draft saved');
+      if (!post || saved.workflowId) {
+        // With approval on, the supplier's invoice is attached on the bill's page, and the bill is submitted from there.
+        toast(
+          saved.workflowId
+            ? "Draft saved. Attach the supplier's invoice, then submit it for approval"
+            : 'Draft saved',
+        );
         return router.push(`/accounting/bills/${saved.id}`);
       }
       try {
@@ -259,16 +288,19 @@ export function BillForm({ bill }: { bill?: Bill }) {
                           const text = e.target.value;
                           const hit = itemsByName.get(text.trim().toLowerCase());
                           // with a known cost the price and VAT are filled in (never over a price already typed); without one, only the name is
-                          patch(
-                            l.key,
-                            hit && hit.costPrice && l.unitPrice.trim() === ''
+                          patch(l.key, {
+                            ...(hit && hit.costPrice && l.unitPrice.trim() === ''
                               ? {
                                   description: hit.name,
                                   unitPrice: formatNaira(hit.costPrice, { symbol: false }),
                                   vatPercent: bpToPercent(hit.taxRateBp),
                                 }
-                              : { description: text },
-                          );
+                              : { description: text }),
+                            // stock you count is bought into the inventory account
+                            ...(hit?.trackStock && inventoryAccount && !l.accountId
+                              ? { accountId: inventoryAccount }
+                              : {}),
+                          });
                         }}
                         aria-invalid={bad || undefined}
                       />
@@ -409,13 +441,13 @@ export function BillForm({ bill }: { bill?: Bill }) {
         </Link>
         <Button
           type="button"
-          variant={can('accounting:bill:approve') ? 'secondary' : 'primary'}
+          variant={can('accounting:bill:approve') && !needsApproval ? 'secondary' : 'primary'}
           loading={save.pending}
           onClick={submit(false)}
         >
           Save as draft
         </Button>
-        {can('accounting:bill:approve') && (
+        {can('accounting:bill:approve') && !needsApproval && (
           <Button type="submit" loading={save.pending}>
             Save and record
           </Button>

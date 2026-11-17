@@ -95,6 +95,10 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
           <strong>{showDate(r.date)}</strong>
         </div>
         <div>
+          <span className="muted small">Paid into</span>
+          <strong>{r.bank?.name ?? 'Cash'}</strong>
+        </div>
+        <div>
           <span className="muted small">Paid by</span>
           <strong>{METHOD_LABEL[r.method] ?? r.method}</strong>
           {r.reference && <span className="muted small">{r.reference}</span>}

@@ -1,5 +1,6 @@
 /** The parts of the API's answers the screens use. Amounts are kobo as text. */
 export interface InvoiceRow {
+  approval?: string | null;
   id: string;
   number: string | null;
   status: string;
@@ -12,6 +13,9 @@ export interface InvoiceRow {
 export interface InvoiceLine {
   lineNo: number;
   description: string;
+  revenueAccountId?: string | null;
+  /** The catalogue item the line sold, when it was picked from the list. */
+  itemId?: string | null;
   quantityMilli: string;
   unitPrice: string;
   discountBp: number;
@@ -24,6 +28,11 @@ export interface Invoice {
   id: string;
   number: string | null;
   status: string;
+  /** Where the invoice is in approval, or null when approval does not apply to it. */
+  workflowId?: string | null;
+  approval?: string | null;
+  approvalsGiven?: number;
+  approvalsRequired?: number;
   contact: { id: string; name: string };
   issueDate: string;
   dueDate: string;
@@ -44,6 +53,7 @@ export interface Contact {
   phone: string | null;
   address: string | null;
   taxId: string | null;
+  category?: string | null;
   isCustomer: boolean;
   isSupplier: boolean;
   creditLimit: string | null;
@@ -84,8 +94,12 @@ export interface CashAndBank {
 export interface ProfitAndLoss {
   from: string;
   to: string;
+  basis?: 'accrual' | 'cash';
   income: { total: string };
   expenses: { total: string };
+  costOfSales?: { total: string };
+  grossProfit?: string;
+  operatingExpenses?: { total: string };
   netProfit: string;
 }
 
@@ -281,10 +295,12 @@ export interface Account {
   code: string;
   name: string;
   type: string;
+  subtype?: string | null;
   isActive: boolean;
 }
 export interface BillRow {
   id: string;
+  approval?: string | null;
   number: string | null;
   supplierRef: string | null;
   status: string;
@@ -298,6 +314,8 @@ export interface BillLine {
   lineNo: number;
   description: string;
   account: { id: string; code: string; name: string };
+  /** The counted item the line bought, when there is one. */
+  itemId?: string | null;
   quantityMilli: string;
   unitPrice: string;
   discountBp: number;
@@ -308,6 +326,10 @@ export interface BillLine {
 }
 export interface Bill {
   id: string;
+  /** The accounts payable account every bill is posted to, against the supplier. */
+  payableAccount?: { code: string; name: string } | null;
+  workflowId?: string | null;
+  approval?: string | null;
   number: string | null;
   supplierRef: string | null;
   status: string;
@@ -329,10 +351,15 @@ export interface SupplierPaymentRow {
   approval: string | null;
   date: string;
   method: string;
+  /** Name of the bank account the money leaves; null for cash. */
+  bank?: string | null;
   amount: string;
   contact: { id: string; name: string };
 }
-export interface SupplierPayment extends SupplierPaymentRow {
+export interface SupplierPayment extends Omit<SupplierPaymentRow, 'bank'> {
+  /** What a direct payment was for (rent, transport ...); null when it pays a supplier's bills. */
+  expenseAccount?: { id: string; code: string; name: string } | null;
+  bank?: { id: string; name: string } | null;
   workflowId: string | null;
   reference: string | null;
   allocations: Array<{ billId: string; bill?: string; amount: string }>;
@@ -399,11 +426,14 @@ export interface ReceiptRow {
   number: string;
   date: string;
   method: string;
+  /** Name of the bank account the money went into; null for cash. */
+  bank?: string | null;
   amount: string;
   unallocated: string;
   contact: { id: string; name: string };
 }
-export interface Receipt extends ReceiptRow {
+export interface Receipt extends Omit<ReceiptRow, 'bank'> {
+  bank?: { id: string; name: string } | null;
   reference: string | null;
   allocations: Array<{ invoiceId: string; invoice: string; amount: string }>;
 }
@@ -614,4 +644,58 @@ export interface Item {
   costPrice: string | null;
   taxRateBp: number;
   isActive: boolean;
+  trackStock?: boolean;
+  /** Quantity in stock in thousandths, or null when stock is not counted for this item. */
+  stockMilli?: string | null;
+}
+
+export interface StockHistory {
+  item: { id: string; name: string; unit: string | null; trackStock: boolean };
+  onHandMilli: string;
+  movements: Array<{
+    id: string;
+    date: string;
+    quantityMilli: string;
+    kind: string;
+    note: string | null;
+    by: string | null;
+  }>;
+}
+
+export interface Expense {
+  id: string;
+  number: string | null;
+  state: string;
+  claimant: { id: string; name: string };
+  category: { id: string; code: string; name: string };
+  amount: string;
+  date: string;
+  description: string;
+  merchant: string | null;
+  paidBy: 'company' | 'employee';
+  method: string;
+  bankAccountId: string | null;
+  workflowId: string;
+  entryId: string | null;
+  approvalsGiven: number;
+  approvalsRequired: number;
+  awaitingReimbursement: boolean;
+  reimbursedAt: string | null;
+}
+
+export interface ChartAccount {
+  id: string;
+  code: string;
+  name: string;
+  type: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
+  parentId: string | null;
+  isActive: boolean;
+  isSystem: boolean;
+  isGroup: boolean;
+  hasPostings: boolean;
+  isMapped: boolean;
+  /** This account's own balance, the natural way round for its kind. */
+  balance: string;
+  /** Its own balance plus everything under it. */
+  total: string;
 }

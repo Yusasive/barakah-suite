@@ -19,7 +19,9 @@ import { VatToggle } from '@/components/vat-toggle';
 import { blankLine, bpToPercent, type FormLine, previewTotals } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { BankAccount, Contact, Item, QuickSaleResult, QuickSaleSummary } from '@/lib/types';
+import { BankSelect } from '@/components/bank-select';
+import { SaleReceipt } from '@/components/sale-receipt';
+import type { Contact, Item, QuickSaleResult, QuickSaleSummary } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
 const METHODS: Array<[string, string]> = [
@@ -50,9 +52,6 @@ export default function QuickSalePage() {
   const [tried, setTried] = useState(false);
   const key = useRef(newIdempotencyKey()); // one key per sale: a double tap records one sale
   const s = useSubmit();
-  const banks = useApi<{ bankAccounts: BankAccount[] }>('/accounting/bank-accounts', undefined, {
-    enabled: can('accounting:bank_reconciliation:read'),
-  });
   const customers = useApi<{ contacts: Contact[] }>(
     '/accounting/contacts',
     { kind: 'customer', active: 'true', limit: 200 },
@@ -134,6 +133,17 @@ export default function QuickSalePage() {
     key.current = newIdempotencyKey();
   };
 
+  /** Prints only the receipt: the page marks itself while the print dialog is open, and the print rules hide everything else. */
+  const printReceipt = () => {
+    document.body.classList.add('printing-receipt');
+    const clear = () => {
+      document.body.classList.remove('printing-receipt');
+      window.removeEventListener('afterprint', clear);
+    };
+    window.addEventListener('afterprint', clear);
+    window.print();
+  };
+
   if (savedHere)
     return (
       <>
@@ -194,6 +204,9 @@ export default function QuickSalePage() {
           </dl>
           <div className="actions" style={{ display: 'flex', gap: 12 }}>
             <Button onClick={again}>New sale</Button>
+            <Button variant="secondary" onClick={() => printReceipt()}>
+              Print receipt
+            </Button>
             {can('accounting:payment:export') && (
               <Button
                 variant="secondary"
@@ -209,6 +222,7 @@ export default function QuickSalePage() {
             )}
           </div>
         </Card>
+        <SaleReceipt sale={done} methodLabel={METHOD_LABEL} />
       </>
     );
 
@@ -383,22 +397,12 @@ export default function QuickSalePage() {
                 </option>
               ))}
             </SelectField>
-            {method !== 'cash' && banks.data && banks.data.bankAccounts.length > 1 && (
-              <SelectField
-                label="Into bank account"
-                value={bankId}
-                onChange={(e) => setBankId(e.target.value)}
-              >
-                <option value="">Main account</option>
-                {banks.data.bankAccounts
-                  .filter((b) => !b.isDefault && b.isActive)
-                  .map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-              </SelectField>
-            )}
+            <BankSelect
+              label="Into bank account"
+              method={method}
+              value={bankId}
+              onChange={setBankId}
+            />
             <TextField
               label="Amount handed over (₦)"
               inputMode="decimal"

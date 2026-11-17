@@ -26,6 +26,11 @@ export interface WorkflowDef {
   transitions: Transition[];
   /** Whether company settings (steps, threshold, approver role) apply. */
   configurable: boolean;
+  /**
+   * Approval can be switched on or off per company. Absent means it is always required. `defaultOn` says what a company that
+   * has never chosen gets.
+   */
+  optional?: { defaultOn: boolean };
 }
 
 const submit = (permission: string): Transition => ({
@@ -64,7 +69,117 @@ const cancel = (): Transition => ({
   requireComment: true,
 });
 
+/**
+ * A document that is written by one person and approved by another before it reaches the books or the customer: a sales invoice,
+ * a purchase invoice, an expense. The reviewer can start a review, approve, reject with a reason, or send it back with corrections.
+ * The final step (`done`: issued or posted) is code's, never a person's, and happens as the approval completes.
+ */
+function gated(o: {
+  docType: string;
+  label: string;
+  create: string;
+  approve: string;
+  done: string;
+  /** Whether a finished document can later be cancelled (reversed), which the workflow records as `void`. */
+  undo: boolean;
+  /** Whether a company may switch approval off (off unless it asks for it). */
+  optional: boolean;
+}): WorkflowDef {
+  const inReview = ['pending_approval', 'under_review'];
+  return {
+    docType: o.docType,
+    label: o.label,
+    initial: 'draft',
+    configurable: true,
+    ...(o.optional ? { optional: { defaultOn: false } } : {}),
+    states: [
+      'draft',
+      'pending_approval',
+      'under_review',
+      'changes_requested',
+      'approved',
+      'rejected',
+      o.done,
+      'cancelled',
+    ],
+    transitions: [
+      {
+        action: 'submit',
+        from: ['draft', 'changes_requested'],
+        to: 'pending_approval',
+        permission: o.create,
+        creatorOnly: true,
+      },
+      {
+        action: 'start_review',
+        from: 'pending_approval',
+        to: 'under_review',
+        permission: o.approve,
+      },
+      { action: 'approve', from: inReview, to: 'approved', permission: o.approve, approval: true },
+      {
+        action: 'reject',
+        from: inReview,
+        to: 'rejected',
+        permission: o.approve,
+        requireComment: true,
+      },
+      {
+        action: 'request_changes',
+        from: inReview,
+        to: 'changes_requested',
+        permission: o.approve,
+        requireComment: true,
+      },
+      reopen(o.create),
+      {
+        action: 'cancel',
+        from: ['draft', ...inReview, 'rejected', 'changes_requested'],
+        to: 'cancelled',
+        creatorOnly: true,
+        requireComment: true,
+      },
+      {
+        action: o.done === 'issued' ? 'issue' : 'post',
+        from: 'approved',
+        to: o.done,
+        system: true,
+      },
+      ...(o.undo
+        ? [{ action: 'void', from: o.done, to: 'cancelled', system: true } as Transition]
+        : []),
+    ],
+  };
+}
+
 export const WORKFLOWS: Record<string, WorkflowDef> = {
+  sales_invoice: gated({
+    docType: 'sales_invoice',
+    label: 'Sales invoice',
+    create: 'accounting:invoice:create',
+    approve: 'accounting:invoice:approve',
+    done: 'issued',
+    undo: true,
+    optional: true,
+  }),
+  bill: gated({
+    docType: 'bill',
+    label: 'Purchase invoice',
+    create: 'accounting:bill:create',
+    approve: 'accounting:bill:approve',
+    done: 'posted',
+    undo: true,
+    optional: true,
+  }),
+  expense: gated({
+    docType: 'expense',
+    label: 'Expense',
+    create: 'accounting:expense:create',
+    approve: 'accounting:expense:approve',
+    done: 'posted',
+    undo: false,
+    optional: false,
+  }),
   requisition: {
     docType: 'requisition',
     label: 'Requisition',
@@ -72,7 +187,7 @@ export const WORKFLOWS: Record<string, WorkflowDef> = {
     configurable: true,
     states: ['draft', 'pending_approval', 'approved', 'rejected', 'paid', 'cancelled'],
     transitions: [
-      submit('accounting:requisition:create'),
+      { ...submit('accounting:requisition:create'), creatorOnly: true },
       approve('accounting:requisition:approve'),
       reject('accounting:requisition:approve'),
       reopen('accounting:requisition:create'),

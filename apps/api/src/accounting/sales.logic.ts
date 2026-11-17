@@ -51,18 +51,77 @@ export function ageingBucket(dueDate: string, asOf: string): Bucket {
   return 'over_90';
 }
 
-/** Receivable up, revenue and output VAT up. Revenue is net of discount. */
-export function invoiceLines(t: Totals, contactId: string, branchId?: string): PostingLine[] {
+/** Divides an amount in proportion to weights, to the kobo: the last share takes whatever rounding leaves. */
+export function spreadByWeight(total: bigint, weights: bigint[]): bigint[] {
+  const sum = weights.reduce((s, w) => s + w, 0n);
+  if (sum <= 0n) return weights.map((_, i) => (i === 0 ? total : 0n));
+  let left = total;
+  return weights.map((w, i) => {
+    const share = i === weights.length - 1 ? left : (total * w) / sum;
+    left -= share;
+    return share;
+  });
+}
+
+/**
+ * Receivable up, revenue and output VAT up. Revenue is net of discount, and is earned when the invoice is issued, whether or not
+ * it has been paid. `cost` is what the goods on it cost the business: that becomes cost of goods sold, and stock goes down by the
+ * same amount. Payments later move cash against the receivable and never touch revenue.
+ */
+export function invoiceLines(
+  t: Totals,
+  contactId: string,
+  branchId?: string,
+  cost: bigint = 0n,
+  /** Revenue by account, when lines were written to different income accounts. A missing code is the default sales revenue account. */
+  revenue?: Array<{ accountCode?: string; net: bigint }>,
+): PostingLine[] {
+  const earned: PostingLine[] = revenue?.length
+    ? revenue
+        .filter((r) => r.net > 0n)
+        .map((r) =>
+          r.accountCode
+            ? { accountCode: r.accountCode, credit: r.net, branchId }
+            : { accountKey: 'SALES_REVENUE', credit: r.net, branchId },
+        )
+    : [{ accountKey: 'SALES_REVENUE', credit: t.net, branchId }];
   return [
     { accountKey: 'AR_CONTROL', debit: t.total, contactId, branchId },
-    { accountKey: 'SALES_REVENUE', credit: t.net, branchId },
+    ...earned,
     ...(t.vat > 0n ? [{ accountKey: 'VAT_OUTPUT', credit: t.vat, branchId }] : []),
+    ...(cost > 0n
+      ? [
+          { accountKey: 'COGS', debit: cost, branchId },
+          { accountKey: 'INVENTORY', credit: cost, branchId },
+        ]
+      : []),
   ];
 }
 /** A credit note is the invoice's mirror image. */
-export function creditNoteLines(t: Totals, contactId: string, branchId?: string): PostingLine[] {
+export function creditNoteLines(
+  t: Totals,
+  contactId: string,
+  branchId?: string,
+  /** How the invoice's revenue was spread over income accounts (by amount), so the credit reverses it the same way. */
+  revenue?: Array<{ accountCode?: string; net: bigint }>,
+): PostingLine[] {
+  const one = (code: string | undefined, amount: bigint): PostingLine =>
+    code
+      ? { accountCode: code, debit: amount, branchId }
+      : { accountKey: 'SALES_REVENUE', debit: amount, branchId };
+  const debits: PostingLine[] =
+    t.net <= 0n
+      ? []
+      : revenue && revenue.length > 1
+        ? spreadByWeight(
+            t.net,
+            revenue.map((r) => r.net),
+          )
+            .map((amount, i) => one(revenue[i]!.accountCode, amount))
+            .filter((l) => (l.debit ?? 0n) > 0n)
+        : [one(revenue?.[0]?.accountCode, t.net)];
   return [
-    ...(t.net > 0n ? [{ accountKey: 'SALES_REVENUE', debit: t.net, branchId }] : []),
+    ...debits,
     ...(t.vat > 0n ? [{ accountKey: 'VAT_OUTPUT', debit: t.vat, branchId }] : []),
     { accountKey: 'AR_CONTROL', credit: t.total, contactId, branchId },
   ];

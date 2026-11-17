@@ -3,6 +3,7 @@ import { Alert, Button, Modal, TextField, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { useApi } from '@/lib/queries';
 import type { Contact } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
@@ -13,7 +14,20 @@ const blank = {
   phone: '',
   address: '',
   taxId: '',
+  category: '',
   terms: '',
+};
+
+/** Suggestions when typing a category. What the company already uses is added to these. */
+const PRESETS = {
+  customer: [
+    'Retail Customer',
+    'Wholesale Customer',
+    'Corporate Customer',
+    'Government',
+    'Individual',
+  ],
+  supplier: ['Local Supplier', 'Manufacturer', 'Distributor', 'Service Provider', 'Importer'],
 };
 
 /** Adds a customer or supplier, or changes one. Opens empty, or filled in when a contact is given. */
@@ -62,10 +76,13 @@ function ContactForm({
           phone: contact.phone ?? '',
           address: contact.address ?? '',
           taxId: contact.taxId ?? '',
+          category: contact.category ?? '',
           terms: String(contact.paymentTermsDays),
         }
       : blank,
   );
+  const used = useApi<{ categories: string[] }>('/accounting/contact-categories', { kind });
+  const suggestions = [...new Set([...(used.data?.categories ?? []), ...PRESETS[kind]])];
   const [matches, setMatches] = useState<string[]>([]);
   const s = useSubmit();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
@@ -83,6 +100,12 @@ function ContactForm({
         ...(f.phone.trim() ? { phone: f.phone.trim() } : {}),
         ...(f.address.trim() ? { address: f.address.trim() } : {}),
         ...(f.taxId.trim() ? { taxId: f.taxId.trim() } : {}),
+        // an emptied category on an existing contact clears it
+        ...(f.category.trim()
+          ? { category: f.category.trim() }
+          : contact?.category
+            ? { category: null }
+            : {}),
         ...(f.terms !== '' ? { paymentTermsDays: Number(f.terms) } : {}),
       };
       try {
@@ -146,6 +169,20 @@ function ContactForm({
           />
           <TextField label="Address" value={f.address} onChange={set('address')} />
           <TextField label="Tax ID" value={f.taxId} onChange={set('taxId')} />
+          <TextField
+            label={`${Noun} category`}
+            value={f.category}
+            onChange={set('category')}
+            list={`${kind}-categories`}
+            maxLength={60}
+            autoComplete="off"
+            hint="Pick one or type your own."
+          />
+          <datalist id={`${kind}-categories`}>
+            {suggestions.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
           <TextField
             label="Payment terms (days)"
             inputMode="numeric"

@@ -5,6 +5,11 @@ import { AccountingController } from './accounting.controller.js';
 import { PurchasesController } from './purchases.controller.js';
 import { PurchasesService } from './purchases.service.js';
 import { RequisitionsService } from './requisitions.service.js';
+import { StockService } from './stock.service.js';
+import { ChartController } from './chart.controller.js';
+import { ChartService } from './chart.service.js';
+import { ExpensesController } from './expenses.controller.js';
+import { ExpensesService } from './expenses.service.js';
 import { FulfilmentController } from './fulfilment.controller.js';
 import { QuickSaleService } from './quick-sale.service.js';
 import { WaybillsService } from './waybills.service.js';
@@ -28,6 +33,8 @@ import { SalesService } from './sales.service.js';
   controllers: [
     AccountingController,
     PurchasesController,
+    ExpensesController,
+    ChartController,
     FulfilmentController,
     BankingController,
     DocumentsController,
@@ -42,6 +49,9 @@ import { SalesService } from './sales.service.js';
     SalesService,
     PurchasesService,
     RequisitionsService,
+    ExpensesService,
+    ChartService,
+    StockService,
     QuickSaleService,
     WaybillsService,
     BankingService,

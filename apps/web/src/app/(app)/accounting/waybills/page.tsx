@@ -15,6 +15,50 @@ const LABEL: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
+interface Summary {
+  totalOrders: number;
+  packed: number;
+  onTheWay: number;
+  delivered: number;
+  pending: number;
+}
+
+/** Where the orders stand, at a glance. Each figure filters the list below when it is clicked. */
+function SummaryCards({ onPick }: { onPick: (status: string) => void }) {
+  const q = useApi<Summary>('/accounting/waybill-summary');
+  if (!q.data) return null;
+  const s = q.data;
+  const cards: Array<[string, number, string, string]> = [
+    ['Total orders', s.totalOrders, '', 'Every waybill that has not been cancelled'],
+    ['Packed', s.packed, 'draft', 'Made up and waiting to be sent'],
+    ['On the way', s.onTheWay, 'dispatched', 'Sent, including part-delivered'],
+    ['Delivered', s.delivered, 'delivered', 'Handed over to the customer'],
+  ];
+  return (
+    <section className="approval-summary" aria-label="Orders at a glance">
+      {cards.map(([label, n, status, hint]) => (
+        <div key={label}>
+          <span className="muted small">{label}</span>
+          <button
+            type="button"
+            className="link approval-big"
+            title={hint}
+            onClick={() => onPick(status)}
+          >
+            {n}
+          </button>
+        </div>
+      ))}
+      <div>
+        <span className="muted small">Pending (not yet delivered)</span>
+        <strong className="approval-big" data-testid="waybills-pending">
+          {s.pending}
+        </strong>
+      </div>
+    </section>
+  );
+}
+
 export default function WaybillsPage() {
   const [status, setStatus] = useState('');
   const q = useApi<{ waybills: WaybillRow[] }>('/accounting/waybills', { status, limit: 100 });
@@ -24,6 +68,7 @@ export default function WaybillsPage() {
         title="Waybills"
         sub="Goods sent to customers. Start one from an issued invoice, so you never send more than was sold."
       />
+      <SummaryCards onPick={setStatus} />
       <div className="toolbar">
         <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All</option>

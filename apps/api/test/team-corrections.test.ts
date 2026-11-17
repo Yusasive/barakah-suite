@@ -185,6 +185,68 @@ describe('requisition for an employee', () => {
       .send({ title: 'Travel advance', amount: '300000', requestedForId: other.userId })
       .expect(404);
   });
+
+  it('every employee can raise a requisition, and sees only their own', async () => {
+    const c = await company();
+    for (const role of [
+      'sales',
+      'hr_officer',
+      'payroll_officer',
+      'store_officer',
+      'project_manager',
+    ]) {
+      const p = await person(c, role);
+      const r = (
+        await http
+          .post('/accounting/requisitions')
+          .set(auth(p))
+          .send({ title: `${role} fuel`, amount: '100000' })
+          .expect(201)
+      ).body;
+      const mine = (await http.get('/accounting/requisitions').set(auth(p)).expect(200)).body
+        .requisitions;
+      expect(mine.map((x: { id: string }) => x.id)).toEqual([r.id]);
+      await http.get(`/accounting/requisitions/${r.id}`).set(auth(p)).expect(200);
+      // they cannot approve their own, or anyone's
+      expect(
+        (await http.post(`/workflow/instances/${r.workflowId}/submit`).set(auth(p)).send({}))
+          .status,
+      ).toBe(200);
+      expect(
+        (await http.post(`/workflow/instances/${r.workflowId}/approve`).set(auth(p)).send({}))
+          .status,
+      ).toBe(403);
+    }
+    // the owner sees them all
+    const all = (await http.get('/accounting/requisitions').set(auth(c)).expect(200)).body
+      .requisitions;
+    expect(all).toHaveLength(5);
+  });
+
+  it('only the Owner may choose the employee; everyone else raises their own', async () => {
+    const c = await company();
+    const acct = await person(c, 'accountant');
+    // the Owner sees everyone
+    const all = (await http.get('/accounting/requisition-employees').set(auth(c)).expect(200)).body
+      .employees;
+    expect(all.length).toBeGreaterThan(1);
+    // a colleague sees only themselves
+    const mine = (await http.get('/accounting/requisition-employees').set(auth(acct)).expect(200))
+      .body.employees;
+    expect(mine.map((e: { id: string }) => e.id)).toEqual([acct.userId]);
+    // and cannot raise one for the Owner, though naming themselves is fine
+    const r = await http
+      .post('/accounting/requisitions')
+      .set(auth(acct))
+      .send({ title: 'Fuel', amount: '100000', requestedForId: c.userId });
+    expect(r.status).toBe(403);
+    expect(r.body.code).toBe('OWNER_ONLY');
+    await http
+      .post('/accounting/requisitions')
+      .set(auth(acct))
+      .send({ title: 'Fuel', amount: '100000', requestedForId: acct.userId })
+      .expect(201);
+  });
 });
 
 const wfAct = (token: string, wfId: string, action: string, body: Record<string, unknown> = {}) =>

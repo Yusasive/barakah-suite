@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import type { Tx } from '../db/db.service.js';
@@ -78,6 +79,32 @@ export async function bankCodeFor(
   if (!b.is_active)
     throw fail('BANK_ACCOUNT_INACTIVE', 422, 'That bank account is no longer in use');
   return b.code as string;
+}
+
+/**
+ * Makes sure this company has the "Employee reimbursements payable" account and its mapping. Companies created before it existed
+ * get it the first time an expense needs it, inside that expense's own transaction, so no cross-company back-fill is needed.
+ */
+export async function ensureEmployeePayable(tx: Tx, tenantId: string): Promise<void> {
+  if ((await tx.query(`SELECT 1 FROM account_mappings WHERE key='EMP_PAYABLE'`)).rowCount) return;
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`emp-payable:${tenantId}`]);
+  if ((await tx.query(`SELECT 1 FROM account_mappings WHERE key='EMP_PAYABLE'`)).rowCount) return;
+  let id = (await tx.query(`SELECT id FROM accounts WHERE code='2150'`)).rows[0]?.id as
+    | string
+    | undefined;
+  if (!id) {
+    const parent =
+      (await tx.query(`SELECT id FROM accounts WHERE code='2000'`)).rows[0]?.id ?? null;
+    id = randomUUID();
+    await tx.query(
+      `INSERT INTO accounts (id, tenant_id, code, name, type, subtype, parent_id, is_system) VALUES ($1,$2,'2150','Employee reimbursements payable','liability','reimbursements',$3,true)`,
+      [id, tenantId, parent],
+    );
+  }
+  await tx.query(
+    `INSERT INTO account_mappings (tenant_id, key, account_id) VALUES ($1,'EMP_PAYABLE',$2)`,
+    [tenantId, id],
+  );
 }
 
 /** The expense or asset account a cost may be charged to. */

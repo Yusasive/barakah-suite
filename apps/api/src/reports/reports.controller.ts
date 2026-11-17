@@ -11,6 +11,8 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const format = z.enum(['json', 'xlsx', 'pdf']).optional();
 const asOfQuery = z.object({ asOf: date.optional(), format }).strict();
 const rangeQuery = z.object({ from: date.optional(), to: date.optional(), format }).strict();
+/** The profit and loss can be read on either basis for comparison; without one it follows the company's setting. */
+const plQuery = rangeQuery.extend({ basis: z.enum(['accrual', 'cash']).optional() });
 const uuid = new ParseUUIDPipe();
 
 /** Exports are heavier than reads, so they carry their own limit per person. */
@@ -40,7 +42,7 @@ export class ReportsController {
   @RequirePermission('reports:report:read')
   @RateLimit(EXPORT_LIMIT)
   async profitAndLoss(
-    @Query(new ZodValidationPipe(rangeQuery)) q: z.infer<typeof rangeQuery>,
+    @Query(new ZodValidationPipe(plQuery)) q: z.infer<typeof plQuery>,
     @Res({ passthrough: true }) res: Response,
   ) {
     const a = actor();

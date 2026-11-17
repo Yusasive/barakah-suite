@@ -59,17 +59,26 @@ export class RequisitionsService {
   }
 
   /** The people a requisition can be made for: everyone active in the company. */
-  async employees(tenantId: string) {
+  /** Everyone for the Owner, who may choose; only the person themselves for anyone else. */
+  async employees(tenantId: string, viewer: { userId: string; isOwner: boolean }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
-        `SELECT u.id, u.name FROM tenant_users tu JOIN users u ON u.id = tu.user_id WHERE tu.tenant_id=$1 AND tu.status='active' ORDER BY lower(u.name)`,
-        [tenantId],
+        `SELECT u.id, u.name FROM tenant_users tu JOIN users u ON u.id = tu.user_id WHERE tu.tenant_id=$1 AND tu.status='active' AND ($2::boolean OR u.id = $3) ORDER BY lower(u.name)`,
+        [tenantId, viewer.isOwner, viewer.userId],
       );
       return { employees: r.rows.map((x) => ({ id: x.id as string, name: x.name as string })) };
     });
   }
 
+  /** Only the Owner may raise or change a requisition on behalf of someone else. Everyone else's are their own. */
+  private assertOwnOrOwner(a: Actor, requestedForId?: string | null) {
+    if (!requestedForId || requestedForId === a.userId) return;
+    if (!currentContext()?.permissions?.has('org:user:approve'))
+      throw fail('OWNER_ONLY', 403, 'Only the Owner can raise a requisition for another employee');
+  }
+
   async create(a: Actor, i: z.infer<typeof requisitionSchema>) {
+    this.assertOwnOrOwner(a, i.requestedForId);
     return this.db.forTenant(a.tenantId, async (tx) => {
       if (
         i.payeeContactId &&
@@ -130,6 +139,7 @@ export class RequisitionsService {
 
   /** Only the requester may change it, and only while it is a draft (the workflow sends a rejected one back to draft). */
   async update(a: Actor, id: string, i: z.infer<typeof updateRequisitionSchema>) {
+    this.assertOwnOrOwner(a, i.requestedForId);
     return this.db.forTenant(a.tenantId, async (tx) => {
       const r = (await tx.query(`${SELECT} WHERE r.id=$1 FOR UPDATE OF r`, [id])).rows[0];
       if (!r) throw fail('REQUISITION_NOT_FOUND', 404, 'Requisition not found');

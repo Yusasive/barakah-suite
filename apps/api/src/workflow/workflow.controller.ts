@@ -56,13 +56,22 @@ export class WorkflowController {
 
   @Get('definitions')
   @TenantMember()
-  definitions() {
+  async definitions() {
+    const a = actor();
+    const enabled = await this.db.forTenant(a.tenantId, async (tx) => {
+      const out = new Map<string, boolean>();
+      for (const d of Object.values(WORKFLOWS))
+        out.set(d.docType, await this.wf.isEnabled(tx, d.docType));
+      return out;
+    });
     return {
       workflows: Object.values(WORKFLOWS).map((d) => ({
         docType: d.docType,
         label: d.label,
         states: d.states,
         configurable: d.configurable,
+        /** Whether this company has approval switched on for new documents of this kind. */
+        enabled: enabled.get(d.docType) ?? true,
         actions: d.transitions
           .filter((t) => !t.system)
           .map((t) => ({

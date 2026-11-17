@@ -91,6 +91,16 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           <span className="muted small">Date</span>
           <strong>{showDate(p.date)}</strong>
         </div>
+        {p.expenseAccount && (
+          <div>
+            <span className="muted small">Paid for</span>
+            <strong>{p.expenseAccount.name}</strong>
+          </div>
+        )}
+        <div>
+          <span className="muted small">Paid from</span>
+          <strong>{p.bank?.name ?? 'Cash'}</strong>
+        </div>
         <div>
           <span className="muted small">Method</span>
           <strong>{METHOD_LABEL[p.method] ?? p.method}</strong>
@@ -105,24 +115,26 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           </div>
         )}
       </section>
-      <Card title="Applied to">
-        {!posted && <p className="muted small">Bills are settled once the payment is made.</p>}
-        {posted && p.allocations.length === 0 && (
-          <p className="muted small">Not applied to any bill yet.</p>
-        )}
-        {posted && p.allocations.length > 0 && (
-          <ul className="list">
-            {p.allocations.map((a) => (
-              <li key={a.billId}>
-                <Link className="link" href={`/accounting/bills/${a.billId}`}>
-                  Bill {a.bill ?? ''}
-                </Link>
-                <Money kobo={a.amount} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {!p.expenseAccount && (
+        <Card title="Applied to">
+          {!posted && <p className="muted small">Bills are settled once the payment is made.</p>}
+          {posted && p.allocations.length === 0 && (
+            <p className="muted small">Not applied to any bill yet.</p>
+          )}
+          {posted && p.allocations.length > 0 && (
+            <ul className="list">
+              {p.allocations.map((a) => (
+                <li key={a.billId}>
+                  <Link className="link" href={`/accounting/bills/${a.billId}`}>
+                    Bill {a.bill ?? ''}
+                  </Link>
+                  <Money kobo={a.amount} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
       <Attachments type="supplier_payment" id={p.id} canAdd={can('accounting:payment:create')} />
       <ApprovalTrail workflowId={p.workflowId} />
     </>

@@ -150,6 +150,28 @@ export class BankingService {
     });
   }
 
+  /**
+   * The bank accounts money can be paid into or out of, for the dropdown on a payment. Everyone who records payments needs this,
+   * including people who may not open Banking, so it carries only what they must tell the accounts apart by.
+   */
+  async options(a: Actor) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      await this.ensureDefault(tx, a.tenantId);
+      const r = await tx.query(
+        `SELECT id, name, bank_name, right(account_number, 4) AS last4, is_default FROM bank_accounts WHERE is_active ORDER BY is_default DESC, lower(name), id`,
+      );
+      return {
+        bankAccounts: r.rows.map((b) => ({
+          id: b.id as string,
+          name: b.name as string,
+          bankName: (b.bank_name as string | null) ?? null,
+          last4: (b.last4 as string | null) ?? null,
+          isDefault: b.is_default as boolean,
+        })),
+      };
+    });
+  }
+
   async getAccount(a: Actor, id: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       await this.ensureDefault(tx, a.tenantId);

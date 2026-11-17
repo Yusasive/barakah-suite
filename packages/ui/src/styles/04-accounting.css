@@ -870,3 +870,56 @@ dialog.modal.wide {
   block-size: 18px;
   accent-color: var(--brand, #0b5d3b);
 }
+
+/* Profit and loss as a statement: revenue, cost of goods sold, gross profit, operating expenses, net profit. */
+.pl-statement {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+.pl-row,
+.pl-key {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+}
+.pl-row {
+  color: var(--text-muted);
+}
+.pl-row .pl-amount {
+  color: var(--text);
+  font-weight: 600;
+}
+.pl-key {
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+  padding: 1.25rem 0;
+}
+.pl-key + .pl-row {
+  border-top: 0;
+}
+.pl-big {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.pl-gain,
+.pl-gain .money {
+  color: var(--success-text);
+}
+.pl-loss,
+.pl-loss .money {
+  color: var(--danger-text);
+}
+.pl-details {
+  margin-top: 0.5rem;
+}
+.pl-details summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+  color: var(--text-muted);
+}

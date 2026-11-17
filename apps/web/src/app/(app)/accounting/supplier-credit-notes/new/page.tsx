@@ -32,6 +32,8 @@ function NewSupplierCreditNote() {
     enabled: Boolean(billId),
   });
   const [qty, setQty] = useState<Record<number, string>>({});
+  // Lines whose goods are sent back to the supplier: they leave stock when the credit note is issued.
+  const [back, setBack] = useState<Record<number, boolean>>({});
   const [reason, setReason] = useState('');
   const [ref, setRef] = useState('');
   const [date, setDate] = useState(lagosToday());
@@ -82,6 +84,8 @@ function NewSupplierCreditNote() {
             unitPrice: l.unitPrice,
             discountBp: l.discountBp,
             taxRateBp: l.taxRateBp,
+            ...(l.itemId ? { itemId: l.itemId } : {}),
+            ...(l.itemId && back[l.lineNo] ? { returned: true } : {}),
           })),
         },
       });
@@ -107,6 +111,7 @@ function NewSupplierCreditNote() {
                   <th>Item</th>
                   <th className="num-col">On the bill</th>
                   <th>Credit</th>
+                  <th>Goods sent back?</th>
                 </tr>
               </thead>
               <tbody>
@@ -133,6 +138,22 @@ function NewSupplierCreditNote() {
                         >
                           Not more than {milliText(l.quantityMilli)}.
                         </small>
+                      )}
+                    </td>
+                    <td>
+                      {l.itemId ? (
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={back[l.lineNo] ?? false}
+                            onChange={(e) =>
+                              setBack((x) => ({ ...x, [l.lineNo]: e.target.checked }))
+                            }
+                          />{' '}
+                          Out of stock
+                        </label>
+                      ) : (
+                        <span className="muted small">—</span>
                       )}
                     </td>
                   </tr>
