@@ -12,7 +12,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, apiFile, isNetworkFailure, newIdempotencyKey, saveFile } from '@/lib/api';
 import { useOffline } from '@/lib/offline';
 import { VatToggle } from '@/components/vat-toggle';
@@ -69,6 +69,28 @@ export default function QuickSalePage() {
     enabled: can('accounting:quick_sale:read'),
   });
   const { checks, totals, allValid } = useMemo(() => previewTotals(lines), [lines]);
+
+  /**
+   * Prints only the receipt. The receipt is put on the page just for the print and taken off again afterwards, so it is never on
+   * the page (or read out by a screen reader) while the sale's summary is showing.
+   */
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!printing) return;
+    document.body.classList.add('printing-receipt');
+    const clear = () => {
+      document.body.classList.remove('printing-receipt');
+      window.removeEventListener('afterprint', clear);
+      setPrinting(false);
+    };
+    window.addEventListener('afterprint', clear);
+    const t = setTimeout(() => window.print(), 50);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('afterprint', clear);
+      document.body.classList.remove('printing-receipt');
+    };
+  }, [printing]);
 
   if (!can('accounting:quick_sale:create'))
     return (
@@ -133,17 +155,6 @@ export default function QuickSalePage() {
     key.current = newIdempotencyKey();
   };
 
-  /** Prints only the receipt: the page marks itself while the print dialog is open, and the print rules hide everything else. */
-  const printReceipt = () => {
-    document.body.classList.add('printing-receipt');
-    const clear = () => {
-      document.body.classList.remove('printing-receipt');
-      window.removeEventListener('afterprint', clear);
-    };
-    window.addEventListener('afterprint', clear);
-    window.print();
-  };
-
   if (savedHere)
     return (
       <>
@@ -204,7 +215,7 @@ export default function QuickSalePage() {
           </dl>
           <div className="actions" style={{ display: 'flex', gap: 12 }}>
             <Button onClick={again}>New sale</Button>
-            <Button variant="secondary" onClick={() => printReceipt()}>
+            <Button variant="secondary" onClick={() => setPrinting(true)}>
               Print receipt
             </Button>
             {can('accounting:payment:export') && (
@@ -222,7 +233,7 @@ export default function QuickSalePage() {
             )}
           </div>
         </Card>
-        <SaleReceipt sale={done} methodLabel={METHOD_LABEL} />
+        {printing && <SaleReceipt sale={done} methodLabel={METHOD_LABEL} />}
       </>
     );
 

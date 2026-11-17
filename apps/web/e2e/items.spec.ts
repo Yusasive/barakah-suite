@@ -17,10 +17,13 @@ test('items are added once, picked on an invoice with price and VAT filled in, e
   await expect(dialog.getByText('Give it a name of at least two letters')).toBeVisible();
   await dialog.getByLabel('Name').fill('Rice 50kg');
   await dialog.getByLabel('Price (₦)', { exact: true }).fill('42,500');
-  await dialog.getByLabel('Counted in').fill('bag');
+  await dialog.getByLabel('Unit of measure (UOM)').fill('bag');
   await dialog.getByRole('button', { name: 'Add item' }).click();
   await expect(page.getByText('Item added')).toBeVisible();
   await expect(page.getByRole('cell', { name: /Rice 50kg/ })).toBeVisible();
+  await expect(
+    page.getByRole('row', { name: /Rice 50kg/ }).getByRole('cell', { name: 'bag', exact: true }),
+  ).toBeVisible(); // the UOM column
   await expect(page.getByText('₦42,500.00')).toBeVisible();
 
   // the same name again is refused in words
