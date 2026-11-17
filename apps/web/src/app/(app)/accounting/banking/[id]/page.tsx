@@ -21,6 +21,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { use, useState } from 'react';
+import { EditBankAccount } from '@/components/bank-account-edit';
 import { api } from '@/lib/api';
 import { lagosToday, showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -34,85 +35,6 @@ import type {
   Suggestion,
 } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
-
-function EditAccount({ b, open, onClose }: { b: BankAccount; open: boolean; onClose: () => void }) {
-  return (
-    <Modal open={open} onClose={onClose} title={`Edit ${b.name}`}>
-      {open && <EditAccountForm b={b} onClose={onClose} />}
-    </Modal>
-  );
-}
-
-function EditAccountForm({ b, onClose }: { b: BankAccount; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [f, setF] = useState({
-    name: b.name,
-    bankName: b.bankName ?? '',
-    accountNumber: '',
-  });
-  const s = useSubmit();
-  const numberBad = f.accountNumber !== '' && !/^[0-9]{6,20}$/.test(f.accountNumber);
-  return (
-    <>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (numberBad) return;
-          void s.run(async () => {
-            await api(`/accounting/bank-accounts/${b.id}`, {
-              method: 'PATCH',
-              body: {
-                name: f.name.trim(),
-                bankName: f.bankName.trim() || null,
-                ...(f.accountNumber ? { accountNumber: f.accountNumber } : {}),
-              },
-            });
-            await qc.invalidateQueries();
-            onClose();
-            toast('Account saved');
-          });
-        }}
-      >
-        <div className="form-grid">
-          <TextField
-            label="Name"
-            value={f.name}
-            onChange={(e) => setF({ ...f, name: e.target.value })}
-            required
-          />
-          <TextField
-            label="Bank"
-            value={f.bankName}
-            onChange={(e) => setF({ ...f, bankName: e.target.value })}
-          />
-          <TextField
-            label="New account number"
-            inputMode="numeric"
-            value={f.accountNumber}
-            onChange={(e) => setF({ ...f, accountNumber: e.target.value })}
-            hint={
-              b.accountNumber
-                ? `Now ending ${b.accountNumber.slice(-4)}. Leave blank to keep it.`
-                : 'Digits only.'
-            }
-            error={numberBad ? '6 to 20 digits, numbers only.' : undefined}
-          />
-        </div>
-        <div className="modal-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={s.pending} disabled={f.name.trim().length < 2}>
-            Save changes
-          </Button>
-        </div>
-      </form>
-    </>
-  );
-}
 
 export default function BankAccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -169,7 +91,7 @@ export default function BankAccountPage({ params }: { params: Promise<{ id: stri
           </>
         }
       />
-      <EditAccount b={b} open={editing} onClose={() => setEditing(false)} />
+      <EditBankAccount b={b} open={editing} onClose={() => setEditing(false)} />
       {toggle.message && <Alert tone="danger">{toggle.message}</Alert>}
       {!b.isActive && (
         <Alert tone="warning">

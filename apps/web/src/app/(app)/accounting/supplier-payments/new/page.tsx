@@ -156,7 +156,13 @@ function NewPayment() {
                 </option>
               ))}
             </SelectField>
-            <BankSelect label="Paid from" method={method} value={bankId} onChange={setBankId} />
+            <BankSelect
+              label="Paid from"
+              method={method}
+              value={bankId}
+              onChange={setBankId}
+              onMethod={setMethod}
+            />
             <TextField
               label="Payment date"
               type="date"

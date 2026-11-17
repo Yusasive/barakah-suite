@@ -484,6 +484,9 @@ export interface BankAccount {
   name: string;
   bankName: string | null;
   accountNumber: string | null;
+  /** The name the bank holds the account in, when it was checked with the bank. */
+  accountHolder?: string | null;
+  verified?: boolean;
   currency: string;
   isDefault: boolean;
   isActive: boolean;

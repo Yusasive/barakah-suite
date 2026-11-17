@@ -118,7 +118,13 @@ function NewReceipt() {
                 </option>
               ))}
             </SelectField>
-            <BankSelect label="Paid into" method={method} value={bankId} onChange={setBankId} />
+            <BankSelect
+              label="Paid into"
+              method={method}
+              value={bankId}
+              onChange={setBankId}
+              onMethod={setMethod}
+            />
             <TextField
               label="Date received"
               type="date"

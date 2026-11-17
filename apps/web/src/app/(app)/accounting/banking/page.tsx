@@ -15,10 +15,13 @@ import {
   useToast,
   Badge,
   Stat,
+  buttonClass,
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type FormEvent, useRef, useState } from 'react';
+import { EditBankAccount } from '@/components/bank-account-edit';
+import { BankDetailsFields, type BankCheck } from '@/components/bank-details-fields';
 import { api, newIdempotencyKey } from '@/lib/api';
 import { lagosToday, showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -42,9 +45,12 @@ export default function BankingPage() {
     { enabled: can('accounting:payment:read') },
   );
   const [adding, setAdding] = useState(false);
+  const [editingBank, setEditingBank] = useState<BankAccount | null>(null);
   const [moving, setMoving] = useState(false);
+  const [check, setCheck] = useState<BankCheck>('idle');
   const [f, setF] = useState({
     name: '',
+    bankCode: '',
     bankName: '',
     accountNumber: '',
     opening: '',
@@ -72,11 +78,23 @@ export default function BankingPage() {
             ? { openingBalance: opening.toString(), openingDate: f.openingDate }
             : {}),
           name: f.name.trim(),
-          ...(f.bankName.trim() ? { bankName: f.bankName.trim() } : {}),
+          // a bank chosen from the list is checked with the bank; without one the details are saved as typed
+          ...(f.bankCode
+            ? { bankCode: f.bankCode }
+            : f.bankName.trim()
+              ? { bankName: f.bankName.trim() }
+              : {}),
           ...(f.accountNumber.trim() ? { accountNumber: f.accountNumber.trim() } : {}),
         },
       });
-      setF({ name: '', bankName: '', accountNumber: '', opening: '', openingDate: lagosToday() });
+      setF({
+        name: '',
+        bankCode: '',
+        bankName: '',
+        accountNumber: '',
+        opening: '',
+        openingDate: lagosToday(),
+      });
       setAdding(false);
       await qc.invalidateQueries();
       toast('Bank account added');
@@ -130,6 +148,7 @@ export default function BankingPage() {
           </>
         }
       />
+      {editingBank && <EditBankAccount b={editingBank} open onClose={() => setEditingBank(null)} />}
       <Modal open={adding} onClose={() => setAdding(false)} title="New bank account" wide>
         <>
           {addS.message && <Alert tone="danger">{addS.message}</Alert>}
@@ -142,17 +161,19 @@ export default function BankingPage() {
                 required
                 hint="For example: GTBank current"
               />
-              <TextField
-                label="Bank"
-                value={f.bankName}
-                onChange={(e) => setF({ ...f, bankName: e.target.value })}
-              />
-              <TextField
-                label="Account number"
-                inputMode="numeric"
-                value={f.accountNumber}
-                onChange={(e) => setF({ ...f, accountNumber: e.target.value })}
-                hint="Digits only. Only the last four digits are shown afterwards."
+              <BankDetailsFields
+                bankCode={f.bankCode}
+                bankName={f.bankName}
+                accountNumber={f.accountNumber}
+                onChange={(v) =>
+                  setF((x) => ({
+                    ...x,
+                    ...v,
+                    // suggest a name once a bank is chosen, never over one that was typed
+                    name: x.name.trim() === '' && v.bankName ? `${v.bankName} account` : x.name,
+                  }))
+                }
+                onCheck={setCheck}
               />
               <TextField
                 label="Opening balance (₦)"
@@ -174,7 +195,16 @@ export default function BankingPage() {
               <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
                 Cancel
               </Button>
-              <Button type="submit" loading={addS.pending} disabled={f.name.trim().length < 2}>
+              <Button
+                type="submit"
+                loading={addS.pending}
+                disabled={
+                  f.name.trim().length < 2 ||
+                  check === 'checking' ||
+                  check === 'not_found' ||
+                  (f.bankCode !== '' && !/^\d{10}$/.test(f.accountNumber))
+                }
+              >
                 Add bank account
               </Button>
             </div>
@@ -236,19 +266,32 @@ export default function BankingPage() {
                   return (
                     <tr key={a.accountId}>
                       <td>
-                        {b ? (
-                          <>
-                            {a.name}
-                            {b.bankName || b.accountNumber ? (
-                              <span className="muted small">
-                                {' · '}
-                                {[b.bankName, b.accountNumber].filter(Boolean).join(' · ')}
-                              </span>
-                            ) : null}
-                          </>
-                        ) : (
-                          a.name
-                        )}
+                        {/* one block that wraps, so a long name or number never pushes the page wider than the phone */}
+                        <div
+                          style={{ minInlineSize: 0, textAlign: 'start', overflowWrap: 'anywhere' }}
+                        >
+                          {b ? (
+                            <>
+                              <strong>{b.name}</strong>
+                              {b.isDefault ? (
+                                <>
+                                  {' '}
+                                  <Badge tone="neutral">Main</Badge>
+                                </>
+                              ) : null}
+                              {b.bankName || b.accountNumber || (b.verified && b.accountHolder) ? (
+                                <div className="muted small">
+                                  {[b.bankName, b.accountNumber].filter(Boolean).join(' · ')}
+                                  {b.verified && b.accountHolder
+                                    ? `${b.bankName || b.accountNumber ? ' · ' : ''}Verified: ${b.accountHolder}`
+                                    : ''}
+                                </div>
+                              ) : null}
+                            </>
+                          ) : (
+                            a.name
+                          )}
+                        </div>
                       </td>
                       <td>
                         <Badge tone={a.kind === 'bank' ? 'info' : 'warning'}>
@@ -269,19 +312,39 @@ export default function BankingPage() {
                       <td className="num-col">
                         <Money kobo={a.balance} />
                       </td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
-                        {b && (
-                          <>
-                            <Link className="link" href={`/accounting/banking/${b.id}`}>
+                      <td>
+                        {/* separate, equal buttons: the three used to read as one long link */}
+                        <div
+                          role="group"
+                          style={{
+                            display: 'flex',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                            justifyContent: 'flex-end',
+                          }}
+                        >
+                          {can('reports:report:read') && (
+                            <Link
+                              className={buttonClass('secondary', true)}
+                              href={`/accounting/banking/book/${a.accountId}`}
+                            >
+                              {a.kind === 'bank' ? 'Bank book' : 'Cash book'}
+                            </Link>
+                          )}
+                          {b && (
+                            <Link
+                              className={buttonClass('secondary', true)}
+                              href={`/accounting/banking/${b.id}`}
+                            >
                               Match and reconcile
-                            </Link>{' '}
-                          </>
-                        )}
-                        {can('reports:report:read') && (
-                          <Link className="link" href={`/accounting/banking/book/${a.accountId}`}>
-                            {a.kind === 'bank' ? 'Bank book' : 'Cash book'}
-                          </Link>
-                        )}
+                            </Link>
+                          )}
+                          {b && can('accounting:account:edit') && (
+                            <Button small variant="ghost" onClick={() => setEditingBank(b)}>
+                              Edit
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

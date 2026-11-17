@@ -15,12 +15,29 @@ export const bankAccountSchema = z
       .string()
       .regex(/^[0-9]{6,20}$/, 'Digits only')
       .optional(),
+    /** The bank, from the bank list. With a 10-digit account number it is checked with the bank before the account is saved. */
+    bankCode: z
+      .string()
+      .regex(/^[0-9]{2,6}$/)
+      .optional(),
     /** An existing bank account in the chart. Omit and one is created. */
     ledgerAccountId: z.string().uuid().optional(),
     /** What is already in the account when it is added to the books, in kobo. Posted against the owner's capital. */
     openingBalance: kobo.optional(),
     /** The day that balance is true. Defaults to today. */
     openingDate: date.optional(),
+  })
+  .strict()
+  .refine((v) => !v.bankCode || /^[0-9]{10}$/.test(v.accountNumber ?? ''), {
+    message: 'A bank account number is 10 digits',
+    path: ['accountNumber'],
+  });
+
+/** Asks a bank whose account a number is, before it is saved. */
+export const verifyBankAccountSchema = z
+  .object({
+    bankCode: z.string().regex(/^[0-9]{2,6}$/),
+    accountNumber: z.string().regex(/^[0-9]{10}$/, 'A bank account number is 10 digits'),
   })
   .strict();
 export const updateBankAccountSchema = z
@@ -33,8 +50,17 @@ export const updateBankAccountSchema = z
       .nullable()
       .optional(),
     isActive: z.boolean().optional(),
+    /** The bank, from the bank list. With a 10-digit account number it is checked with the bank before it is saved. */
+    bankCode: z
+      .string()
+      .regex(/^[0-9]{2,6}$/)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => !v.bankCode || /^[0-9]{10}$/.test(v.accountNumber ?? ''), {
+    message: 'A bank account number is 10 digits',
+    path: ['accountNumber'],
+  });
 
 const importRow = z
   .object({

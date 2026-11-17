@@ -678,3 +678,126 @@ describe('waybill summary', () => {
     });
   });
 });
+
+describe('bank accounts are checked with the bank', () => {
+  it('lists banks, names the holder of a number, and refuses a number the bank does not know', async () => {
+    const c = await company();
+    const banks = (await get(c, '/accounting/bank-directory')).banks as Array<{
+      code: string;
+      name: string;
+    }>;
+    expect(banks.length).toBeGreaterThan(0);
+    const bank = banks[0]!;
+    const who = await http
+      .post('/accounting/bank-accounts/verify')
+      .set(bearer(c.token))
+      .send({ bankCode: bank.code, accountNumber: '0123456789' })
+      .expect(200);
+    expect(who.body.accountName).toBeTruthy();
+    const nope = await http
+      .post('/accounting/bank-accounts/verify')
+      .set(bearer(c.token))
+      .send({ bankCode: bank.code, accountNumber: '0123450000' });
+    expect(nope.status).toBe(422);
+    expect(nope.body.code).toBe('ACCOUNT_NOT_FOUND');
+
+    // saved with the bank's own name for it
+    const ok = (
+      await http
+        .post('/accounting/bank-accounts')
+        .set(bearer(c.token))
+        .send({ name: 'Operations', bankCode: bank.code, accountNumber: '0123456789' })
+        .expect(201)
+    ).body;
+    expect(ok).toMatchObject({
+      bankName: bank.name,
+      verified: true,
+      accountNumber: expect.stringMatching(/6789$/),
+    });
+    expect(ok.accountHolder).toBe(who.body.accountName);
+
+    // a wrong number never becomes a bank account; a made-up bank is refused too
+    const before = (await get(c, '/accounting/bank-accounts')).bankAccounts.length;
+    const bad = await http
+      .post('/accounting/bank-accounts')
+      .set(bearer(c.token))
+      .send({ name: 'Typo', bankCode: bank.code, accountNumber: '0123450000' });
+    expect(bad.body.code).toBe('ACCOUNT_NOT_FOUND');
+    expect(
+      (
+        await http
+          .post('/accounting/bank-accounts')
+          .set(bearer(c.token))
+          .send({ name: 'Fake', bankCode: '999999', accountNumber: '0123456789' })
+      ).body.code,
+    ).toBe('UNKNOWN_BANK');
+    expect(
+      (
+        await http
+          .post('/accounting/bank-accounts')
+          .set(bearer(c.token))
+          .send({ name: 'Short', bankCode: bank.code, accountNumber: '12345' })
+      ).status,
+    ).toBe(422);
+    expect((await get(c, '/accounting/bank-accounts')).bankAccounts.length).toBe(before);
+
+    // an account added without a bank code is still allowed, and says it was not verified
+    const plain = (
+      await http
+        .post('/accounting/bank-accounts')
+        .set(bearer(c.token))
+        .send({ name: 'Old account', bankName: 'Some bank', accountNumber: '9876543210' })
+        .expect(201)
+    ).body;
+    expect(plain).toMatchObject({ verified: false, accountHolder: null });
+  });
+
+  it('the main account can be renamed and given a bank and a number, which are checked', async () => {
+    const c = await company();
+    const main = (await get(c, '/accounting/bank-accounts')).bankAccounts.find(
+      (b: { isDefault: boolean }) => b.isDefault,
+    );
+    expect(main).toMatchObject({ verified: false, accountHolder: null });
+    const bank = (await get(c, '/accounting/bank-directory')).banks[0] as {
+      code: string;
+      name: string;
+    };
+    const patch = (body: Record<string, unknown>) =>
+      http.patch(`/accounting/bank-accounts/${main.id}`).set(bearer(c.token)).send(body);
+    expect((await patch({ bankCode: bank.code, accountNumber: '0123450000' })).body.code).toBe(
+      'ACCOUNT_NOT_FOUND',
+    );
+    const ok = (
+      await patch({
+        name: 'Operations account',
+        bankCode: bank.code,
+        accountNumber: '0123456789',
+      }).expect(200)
+    ).body;
+    expect(ok).toMatchObject({
+      name: 'Operations account',
+      bankName: bank.name,
+      verified: true,
+      accountHolder: 'TEST ACCOUNT HOLDER',
+    });
+    // a different number with no check must not keep the old holder's name beside it
+    const changed = (await patch({ accountNumber: '9999999999' }).expect(200)).body;
+    expect(changed).toMatchObject({ verified: false, accountHolder: null });
+  });
+
+  it('only people who may add bank accounts can ask the bank', async () => {
+    const c = await company();
+    const sales = await person(c, 'sales');
+    expect((await http.get('/accounting/bank-directory').set(bearer(sales.token))).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await http
+          .post('/accounting/bank-accounts/verify')
+          .set(bearer(sales.token))
+          .send({ bankCode: '058', accountNumber: '0123456789' })
+      ).status,
+    ).toBe(403);
+  });
+});

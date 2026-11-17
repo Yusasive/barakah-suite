@@ -105,6 +105,25 @@ test.describe('banking', () => {
     await expect(page.getByTestId('closing')).toHaveText('₦10,000.00');
   });
 
+  test('a bank account is checked with the bank as the number is typed', async ({ page }) => {
+    await signUpAndLogIn(page, { business: 'Verify Co', owner: 'Vera Verify' });
+    await page.goto('/accounting/banking');
+    await page.getByRole('button', { name: 'Add bank account' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Bank' }).selectOption({ label: 'GTBank' }); // waits for the bank list
+    await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('GTBank account'); // a name is suggested
+    // a number the bank does not know: said at once, and the account cannot be added
+    await dialog.getByLabel('Account number').fill('0123450000');
+    await expect(dialog.getByText('The bank could not find that account')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Add bank account' })).toBeDisabled();
+    // a real one: the name the bank holds it in is shown, then it can be added
+    await dialog.getByLabel('Account number').fill('0123456789');
+    await expect(dialog.getByText('The bank says this account belongs to')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Add bank account' }).click();
+    await expect(page.getByText('Bank account added')).toBeVisible();
+    await expect(page.getByText('Verified: TEST ACCOUNT HOLDER')).toBeVisible();
+  });
+
   test('the new screens fit a phone', async ({ page }) => {
     await signUpAndLogIn(page);
     await page.setViewportSize({ width: 390, height: 800 });

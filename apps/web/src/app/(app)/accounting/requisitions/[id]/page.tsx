@@ -268,7 +268,13 @@ export default function RequisitionPage({ params }: { params: Promise<{ id: stri
                 </option>
               ))}
             </SelectField>
-            <BankSelect label="Paid from" method={method} value={bankId} onChange={setBankId} />
+            <BankSelect
+              label="Paid from"
+              method={method}
+              value={bankId}
+              onChange={setBankId}
+              onMethod={setMethod}
+            />
             <TextField
               label="Date paid"
               type="date"

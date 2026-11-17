@@ -536,3 +536,26 @@ input[type='date'].input {
 .role-name {
   justify-items: start;
 }
+
+/* A long name in a stacked row wraps instead of pushing the page wider than the phone (table cells do not wrap by default). */
+@media (max-width: 720px) {
+  .stack .table td {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .stack .table td:first-child > *,
+  .stack .table td:first-child .party,
+  .stack .table td:first-child .link {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  /* the first cell of a stacked row wraps whatever it holds: a document number is short enough to stay on one line anyway */
+  .table-wrap.stack .table td:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stack .table td:first-child .party-name {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}

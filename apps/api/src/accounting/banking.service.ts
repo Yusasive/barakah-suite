@@ -24,6 +24,7 @@ import {
   readStatement,
   type StatementRow,
 } from './banking.logic.js';
+import { InvoicePaymentsService } from './invoice-payments.service.js';
 import { fail, lagosDate, nextNumber } from './shared.js';
 import { type Actor, retryOnKeyRace } from './sales.service.js';
 
@@ -69,6 +70,7 @@ export class BankingService {
     @Inject(PostingEngine) private readonly posting: PostingEngine,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(InvoicePaymentsService) private readonly lookups: InvoicePaymentsService,
   ) {}
   private today = () => lagosDate(this.clock.now());
 
@@ -129,6 +131,9 @@ export class BankingService {
       name: b.name,
       bankName: b.bank_name,
       accountNumber: mask(b.account_number),
+      /** The name the bank holds the account in, when it was checked with the bank. */
+      accountHolder: (b.account_holder as string | null) ?? null,
+      verified: b.verified_at !== null && b.verified_at !== undefined,
       currency: b.currency,
       isDefault: b.is_default,
       isActive: b.is_active,
@@ -179,7 +184,44 @@ export class BankingService {
     });
   }
 
+  /** The banks a business can pick from. */
+  async directory() {
+    return { banks: await this.lookups.banks() };
+  }
+
+  /** Asks the bank whose account this is, so the person can see the name before saving. */
+  verify(bankCode: string, accountNumber: string) {
+    return this.lookups.lookup(bankCode, accountNumber);
+  }
+
+  /**
+   * Checks a bank and account number with the bank. A number the bank does not recognise is refused, so a typo never becomes a
+   * bank account in the books. If the bank's service is down the account can still be added, and is simply marked unverified.
+   */
+  private async check(i: { bankCode?: string; accountNumber?: string | null }) {
+    if (!i.bankCode) return null;
+    let bankName: string | undefined;
+    try {
+      bankName = (await this.lookups.banks()).find((b) => b.code === i.bankCode)?.name;
+    } catch (e) {
+      if (e instanceof DomainError && e.code === 'TEMPORARILY_UNAVAILABLE')
+        return { unverified: true as const };
+      throw e;
+    }
+    if (!bankName) throw fail('UNKNOWN_BANK', 422, 'Choose a bank from the list');
+    try {
+      const r = await this.lookups.lookup(i.bankCode, i.accountNumber ?? '');
+      return { bankName, holder: r.accountName, unverified: false as const };
+    } catch (e) {
+      if (e instanceof DomainError && e.code === 'TEMPORARILY_UNAVAILABLE')
+        return { bankName, unverified: true as const };
+      throw e;
+    }
+  }
+
   async createAccount(a: Actor, i: z.infer<typeof bankAccountSchema>) {
+    // asked outside the transaction: a call to the bank must not hold the books' locks
+    const checked = await this.check(i);
     return this.db.forTenant(a.tenantId, async (tx) => {
       await this.ensureDefault(tx, a.tenantId);
       let ledgerId = i.ledgerAccountId;
@@ -227,15 +269,18 @@ export class BankingService {
       }
       const id = randomUUID();
       await tx.query(
-        `INSERT INTO bank_accounts (id, tenant_id, name, bank_name, account_number, ledger_account_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        `INSERT INTO bank_accounts (id, tenant_id, name, bank_name, account_number, ledger_account_id, created_by, bank_code, account_holder, verified_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [
           id,
           a.tenantId,
           i.name.trim(),
-          i.bankName ?? null,
+          (checked && 'bankName' in checked ? checked.bankName : undefined) ?? i.bankName ?? null,
           i.accountNumber ?? null,
           ledgerId,
           a.userId,
+          i.bankCode ?? null,
+          checked && !checked.unverified ? checked.holder : null,
+          checked && !checked.unverified ? this.clock.now().toISOString() : null,
         ],
       );
       const opening = i.openingBalance ? BigInt(i.openingBalance) : 0n;
@@ -271,6 +316,7 @@ export class BankingService {
   }
 
   async updateAccount(a: Actor, id: string, i: z.infer<typeof updateBankAccountSchema>) {
+    const checked = await this.check(i); // asked of the bank outside the transaction
     return this.db.forTenant(a.tenantId, async (tx) => {
       const b = await this.load(tx, id, true);
       if (i.isActive === false && b.is_default)
@@ -280,14 +326,27 @@ export class BankingService {
           'The main bank account cannot be switched off',
         );
       await tx.query(
-        `UPDATE bank_accounts SET name=$2, bank_name=$3, account_number=$4, is_active=$5, updated_at=$6 WHERE id=$1`,
+        `UPDATE bank_accounts SET name=$2, bank_name=$3, account_number=$4, is_active=$5, updated_at=$6, bank_code=$7, account_holder=$8, verified_at=$9 WHERE id=$1`,
         [
           id,
           i.name?.trim() ?? b.name,
-          i.bankName === undefined ? b.bank_name : i.bankName,
+          (checked && 'bankName' in checked ? checked.bankName : undefined) ??
+            (i.bankName === undefined ? b.bank_name : i.bankName),
           i.accountNumber === undefined ? b.account_number : i.accountNumber,
           i.isActive ?? b.is_active,
           this.clock.now().toISOString(),
+          // a new number is only as good as its check: without one the old holder's name must not stay beside it
+          i.bankCode ?? (i.accountNumber === undefined ? b.bank_code : null),
+          checked && !checked.unverified
+            ? checked.holder
+            : i.accountNumber === undefined
+              ? b.account_holder
+              : null,
+          checked && !checked.unverified
+            ? this.clock.now().toISOString()
+            : i.accountNumber === undefined
+              ? b.verified_at
+              : null,
         ],
       );
       await this.audit.record(tx, {

@@ -409,10 +409,11 @@ export default function QuickSalePage() {
               ))}
             </SelectField>
             <BankSelect
-              label="Into bank account"
+              label="Into account"
               method={method}
               value={bankId}
               onChange={setBankId}
+              onMethod={setMethod}
             />
             <TextField
               label="Amount handed over (₦)"

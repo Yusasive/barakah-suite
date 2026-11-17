@@ -135,7 +135,13 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
             ))}
           </SelectField>
           {paidBy === 'company' && (
-            <BankSelect label="Paid from" method={method} value={bankId} onChange={setBankId} />
+            <BankSelect
+              label="Paid from"
+              method={method}
+              value={bankId}
+              onChange={setBankId}
+              onMethod={setMethod}
+            />
           )}
         </div>
         <TextField
