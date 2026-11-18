@@ -96,6 +96,95 @@ export function profitAndLoss(rows: AccountTotals[]) {
   };
 }
 
+// --------------------------------------------------------------- cash flow
+
+/** One account's balance at the start and the end of a period, debit-positive (assets and expenses grow with debits). */
+export interface BalanceMove {
+  id: string;
+  code: string;
+  name: string;
+  type: AccountType;
+  subtype: string;
+  open: bigint;
+  close: bigint;
+}
+export interface FlowLine {
+  id: string;
+  code: string;
+  name: string;
+  amount: bigint;
+}
+
+/**
+ * The cash flow statement, worked from how every balance in the books moved. Because every entry balances, the movement of
+ * all the other accounts explains the movement of cash exactly:
+ *
+ *   change in cash = net profit, less the increase in every other asset, plus the increase in every liability and in equity.
+ *
+ * Operating activities start from net profit, add back depreciation (a cost that paid no cash) and carry the change in each
+ * working-capital balance: receivables, stock, payables, tax and the like. Investing is money spent on or received from fixed
+ * assets. Financing is owner's capital and borrowing. Moves between cash and bank accounts cancel out. `reconciles` is true
+ * when the three sections add up to the change in cash, which is a check on the books, not on this function.
+ */
+export function cashFlow(rows: BalanceMove[], accumulatedDepreciationIds: string[]) {
+  const delta = (r: BalanceMove) => r.close - r.open;
+  const isCash = (r: BalanceMove) =>
+    r.type === 'asset' && (r.subtype === 'cash' || r.subtype === 'bank');
+  const cash = rows.filter(isCash);
+  const openingCash = sum(cash.map((r) => r.open));
+  const closingCash = sum(cash.map((r) => r.close));
+  const netProfit = -sum(
+    rows.filter((r) => r.type === 'income' || r.type === 'expense').map(delta),
+  );
+  const moved = rows.filter(
+    (r) =>
+      (r.type === 'asset' || r.type === 'liability' || r.type === 'equity') &&
+      !isCash(r) &&
+      delta(r) !== 0n,
+  );
+  const line = (r: BalanceMove): FlowLine => ({
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    amount: -delta(r),
+  });
+  const isAccum = (r: BalanceMove) => accumulatedDepreciationIds.includes(r.id);
+  const isFixed = (r: BalanceMove) =>
+    r.type === 'asset' && r.subtype === 'fixed_asset' && !isAccum(r);
+  const isFinancing = (r: BalanceMove) =>
+    r.type === 'equity' ||
+    (r.type === 'liability' && (r.subtype === 'loan' || r.subtype === 'long_term'));
+  const section = (xs: BalanceMove[]) => {
+    const lines = byCode(xs.map((r) => ({ ...line(r) })));
+    return { lines, total: sum(lines.map((l) => l.amount)) };
+  };
+  const depreciation = section(moved.filter(isAccum));
+  const workingCapital = section(
+    moved.filter((r) => !isAccum(r) && !isFixed(r) && !isFinancing(r)),
+  );
+  const investing = section(moved.filter(isFixed));
+  const financing = section(moved.filter(isFinancing));
+  const operatingTotal = netProfit + depreciation.total + workingCapital.total;
+  const netChange = operatingTotal + investing.total + financing.total;
+  return {
+    openingCash,
+    closingCash,
+    netProfit,
+    operating: { depreciation, workingCapital, total: operatingTotal },
+    investing,
+    financing,
+    netChange,
+    reconciles: netChange === closingCash - openingCash,
+    cashAccounts: byCode(cash).map((r) => ({
+      id: r.id,
+      code: r.code,
+      name: r.name,
+      opening: r.open,
+      closing: r.close,
+    })),
+  };
+}
+
 // ----------------------------------------------------------- balance sheet
 
 /**

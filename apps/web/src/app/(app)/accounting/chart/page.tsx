@@ -139,34 +139,53 @@ export default function ChartPage() {
                     <tr key={a.id} className={a.isActive ? undefined : 'muted'}>
                       <td>{a.code}</td>
                       <td style={{ paddingLeft: `${0.75 + depth * 1.25}rem` }}>
-                        {a.isGroup ? <strong>{a.name}</strong> : a.name}{' '}
-                        {!a.isActive && <Badge tone="neutral">Inactive</Badge>}
-                        {a.isSystem && <Badge tone="info">System</Badge>}
+                        {/* one wrapping block, so a long name and its badges never push the page wider than the phone */}
+                        <div
+                          style={{ minInlineSize: 0, textAlign: 'start', overflowWrap: 'anywhere' }}
+                        >
+                          {a.isGroup ? <strong>{a.name}</strong> : a.name}{' '}
+                          {!a.isActive && <Badge tone="neutral">Inactive</Badge>}{' '}
+                          {a.isSystem && <Badge tone="info">System</Badge>}
+                        </div>
                       </td>
                       <td className="num-col">
                         <Money kobo={a.isGroup ? a.total : a.balance} />
                       </td>
-                      <td className="num-col">
-                        {a.isGroup && a.isActive && can('accounting:account:create') && (
-                          <Button small variant="ghost" onClick={() => setForm({ parentId: a.id })}>
-                            Add under
-                          </Button>
-                        )}
-                        {edit && (
-                          <>
-                            <Button small variant="ghost" onClick={() => setForm({ account: a })}>
-                              Edit
-                            </Button>
+                      <td>
+                        {/* separate buttons that wrap, so a row never grows wider than a small phone */}
+                        <div
+                          style={{
+                            display: 'flex',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                            justifyContent: 'flex-end',
+                          }}
+                        >
+                          {a.isGroup && a.isActive && can('accounting:account:create') && (
                             <Button
                               small
                               variant="ghost"
-                              loading={act.pending}
-                              onClick={() => toggle(a)}
+                              onClick={() => setForm({ parentId: a.id })}
                             >
-                              {a.isActive ? 'Deactivate' : 'Reactivate'}
+                              Add under
                             </Button>
-                          </>
-                        )}
+                          )}
+                          {edit && (
+                            <>
+                              <Button small variant="ghost" onClick={() => setForm({ account: a })}>
+                                Edit
+                              </Button>
+                              <Button
+                                small
+                                variant="ghost"
+                                loading={act.pending}
+                                onClick={() => toggle(a)}
+                              >
+                                {a.isActive ? 'Deactivate' : 'Reactivate'}
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

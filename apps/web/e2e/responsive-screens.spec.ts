@@ -26,6 +26,7 @@ async function overflowing(page: Page) {
 const PHONES = [
   { width: 390, height: 800 },
   { width: 360, height: 740 },
+  { width: 320, height: 640 }, // the smallest phones still in use
   { width: 768, height: 1024 }, // a tablet
 ];
 
@@ -76,6 +77,13 @@ test.describe('the new and changed screens on a phone', () => {
         },
       ],
     });
+    // a big sale, so the profit and loss carries figures as large as a real business's
+    const big = await post('/accounting/invoices', {
+      contactId: cust.id,
+      issueDate: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }),
+      lines: [{ description: 'Bulk order', quantity: '1', unitPrice: '274720000', taxRateBp: 0 }],
+    });
+    await request.post(`${API}/accounting/invoices/${big.id}/issue`, { headers: h, data: {} });
     const cats = (await (
       await request.get(`${API}/accounting/expense-categories`, { headers: h })
     ).json()) as { categories: Array<{ id: string }> };
@@ -106,6 +114,8 @@ test.describe('the new and changed screens on a phone', () => {
       ['waybills', '/accounting/waybills'],
       ['quick sale', '/accounting/quick-sale'],
       ['profit and loss', '/accounting/reports?r=profit-and-loss'],
+      ['cash flow', '/accounting/reports?r=cash-flow'],
+      ['general ledger', '/accounting/reports?r=general-ledger'],
       ['company settings', '/settings/company'],
       ['approvals', '/approvals'],
     ];
@@ -118,6 +128,23 @@ test.describe('the new and changed screens on a phone', () => {
         const over = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
+        if (name === 'profit and loss' || name === 'cash flow') {
+          // every figure sits inside the statement's card, not past its edge
+          const spill = await page.evaluate(() => {
+            const card = document.querySelector('.pl-statement')?.getBoundingClientRect();
+            if (!card) return 'no statement';
+            const bad = Array.from(
+              document.querySelectorAll(
+                '.pl-statement .pl-big, .pl-statement .pl-amount, .pl-statement .pl-big-sm',
+              ),
+            ).filter((e) => {
+              const r = e.getBoundingClientRect();
+              return r.right > card.right + 0.5 || r.left < card.left - 0.5;
+            });
+            return bad.length ? `${bad.length} figures spill out of the card` : '';
+          });
+          if (spill) problems.push(`${vp.width}px ${name}: ${spill}`);
+        }
         if (over > 0)
           problems.push(
             `${vp.width}px ${name}: page is ${over}px too wide. ${(await overflowing(page)).join(' | ')}`,

@@ -11,6 +11,7 @@ import {
   balanceSheet,
   fiscalYearStart,
   profitAndLoss,
+  cashFlow,
   runningLedger,
   trialBalance,
   vatPosition,
@@ -676,6 +677,254 @@ export class ReportsService {
       };
       return { json, doc };
     });
+  }
+
+  // --------------------------------------------------------------- cash flow
+  async cashFlow(tenantId: string, q: { from?: string; to?: string }) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const to = q.to ?? this.today();
+      const from = q.from ?? fiscalYearStart(to, co.fyStart);
+      this.checkRange(from, to);
+      const r = await tx.query(
+        `SELECT a.id, a.code, a.name, a.type, a.subtype,
+                COALESCE(SUM(jl.debit - jl.credit) FILTER (WHERE je.entry_date < $1::date), 0) AS open_net,
+                COALESCE(SUM(jl.debit - jl.credit) FILTER (WHERE je.entry_date <= $2::date), 0) AS close_net
+           FROM accounts a LEFT JOIN journal_lines jl ON jl.account_id = a.id LEFT JOIN journal_entries je ON je.id = jl.entry_id
+          GROUP BY a.id ORDER BY a.code`,
+        [from, to],
+      );
+      const accum = (
+        await tx.query(`SELECT account_id FROM account_mappings WHERE key = 'ACCUM_DEPRECIATION'`)
+      ).rows.map((x) => x.account_id as string);
+      const f = cashFlow(
+        r.rows.map((x) => ({
+          id: x.id,
+          code: x.code,
+          name: x.name,
+          type: x.type,
+          subtype: x.subtype,
+          open: BigInt(x.open_net),
+          close: BigInt(x.close_net),
+        })),
+        accum,
+      );
+      const lines = (xs: Array<{ id: string; code: string; name: string; amount: bigint }>) =>
+        xs.map((l) => ({ accountId: l.id, code: l.code, name: l.name, amount: s(l.amount) }));
+      const json = {
+        from,
+        to,
+        openingCash: s(f.openingCash),
+        closingCash: s(f.closingCash),
+        netChange: s(f.netChange),
+        reconciles: f.reconciles,
+        operating: {
+          netProfit: s(f.netProfit),
+          depreciation: {
+            lines: lines(f.operating.depreciation.lines),
+            total: s(f.operating.depreciation.total),
+          },
+          workingCapital: {
+            lines: lines(f.operating.workingCapital.lines),
+            total: s(f.operating.workingCapital.total),
+          },
+          total: s(f.operating.total),
+        },
+        investing: { lines: lines(f.investing.lines), total: s(f.investing.total) },
+        financing: { lines: lines(f.financing.lines), total: s(f.financing.total) },
+        cashAccounts: f.cashAccounts.map((c) => ({
+          accountId: c.id,
+          code: c.code,
+          name: c.name,
+          opening: s(c.opening),
+          closing: s(c.closing),
+        })),
+      };
+      const row = (l: { code: string; name: string; amount: bigint }) => ({
+        cells: { name: `${l.code} ${l.name}`, amount: money(l.amount) },
+      });
+      const doc: TableDoc = {
+        company: co.name,
+        title: 'Cash flow statement',
+        subtitle: `${from} to ${to}. Worked from the books, whatever the accounting method. Amounts in naira`,
+        slug: `cash-flow-${from}-to-${to}`,
+        columns: [
+          { key: 'name', label: 'Activity', weight: 8 },
+          { key: 'amount', label: 'Amount', kind: 'money', weight: 3 },
+        ],
+        rows: [
+          { style: 'heading', cells: { name: 'Operating activities' } },
+          { cells: { name: 'Net profit', amount: money(f.netProfit) } },
+          ...f.operating.depreciation.lines.map((l) => ({
+            cells: { name: `Add back: depreciation (${l.name})`, amount: money(l.amount) },
+          })),
+          ...f.operating.workingCapital.lines.map(row),
+          {
+            style: 'subtotal',
+            cells: { name: 'Cash from operating activities', amount: money(f.operating.total) },
+          },
+          { style: 'heading', cells: { name: 'Investing activities' } },
+          ...f.investing.lines.map(row),
+          {
+            style: 'subtotal',
+            cells: { name: 'Cash from investing activities', amount: money(f.investing.total) },
+          },
+          { style: 'heading', cells: { name: 'Financing activities' } },
+          ...f.financing.lines.map(row),
+          {
+            style: 'subtotal',
+            cells: { name: 'Cash from financing activities', amount: money(f.financing.total) },
+          },
+          { style: 'subtotal', cells: { name: 'Net change in cash', amount: money(f.netChange) } },
+          { style: 'muted', cells: { name: 'Cash at the start', amount: money(f.openingCash) } },
+          { style: 'total', cells: { name: 'Cash at the end', amount: money(f.closingCash) } },
+        ],
+        notes: f.reconciles
+          ? []
+          : ['The sections do not add up to the change in cash. Please contact support.'],
+      };
+      return { json, doc };
+    });
+  }
+
+  // ------------------------------------------------ general ledger, every account
+  /** Every account that has a balance brought forward or a movement in the period, each with its entries and a running balance. */
+  async generalLedgerAll(tenantId: string, q: { from?: string; to?: string }) {
+    const CAP = 5000;
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const to = q.to ?? this.today();
+      const from = q.from ?? fiscalYearStart(to, co.fyStart);
+      this.checkRange(from, to);
+      const accts = (await tx.query(`SELECT id, code, name, type FROM accounts ORDER BY code`))
+        .rows;
+      const open = new Map<string, bigint>(
+        (
+          await tx.query(
+            `SELECT jl.account_id, SUM(jl.debit - jl.credit) AS n FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id WHERE je.entry_date < $1::date GROUP BY jl.account_id`,
+            [from],
+          )
+        ).rows.map((x) => [x.account_id as string, BigInt(x.n)]),
+      );
+      const lines = await tx.query(
+        `SELECT jl.account_id, je.entry_date::text AS date, je.entry_no, je.source_type, COALESCE(jl.memo, je.memo) AS memo, jl.debit, jl.credit
+           FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
+          WHERE je.entry_date BETWEEN $1::date AND $2::date ORDER BY a.code, je.entry_date, je.entry_no, jl.line_no LIMIT $3`,
+        [from, to, CAP + 1],
+      );
+      const truncated = lines.rows.length > CAP;
+      const by = new Map<string, typeof lines.rows>();
+      for (const x of lines.rows.slice(0, CAP))
+        by.set(x.account_id, [...(by.get(x.account_id) ?? []), x]);
+      const sections = accts
+        .map((a) => {
+          const sign = a.type === 'asset' || a.type === 'expense' ? 1n : -1n;
+          const opening = sign * (open.get(a.id) ?? 0n);
+          const moves = by.get(a.id) ?? [];
+          const mv = moves.map((x) => ({ debit: BigInt(x.debit), credit: BigInt(x.credit) }));
+          const run = runningLedger(a.type, opening, mv);
+          return {
+            account: {
+              id: a.id as string,
+              code: a.code as string,
+              name: a.name as string,
+              type: a.type as string,
+            },
+            opening,
+            closing: run.closing,
+            totalDebit: mv.reduce((t, m) => t + m.debit, 0n),
+            totalCredit: mv.reduce((t, m) => t + m.credit, 0n),
+            rows: moves.map((x, i) => ({
+              date: x.date as string,
+              entryNo: Number(x.entry_no),
+              type: x.source_type as string,
+              memo: (x.memo as string | null) ?? '',
+              debit: mv[i]!.debit,
+              credit: mv[i]!.credit,
+              balance: run.balances[i]!,
+            })),
+          };
+        })
+        .filter((x) => x.rows.length > 0 || x.opening !== 0n);
+      const json = {
+        from,
+        to,
+        truncated,
+        accounts: sections.map((x) => ({
+          ...x.account,
+          openingBalance: s(x.opening),
+          closingBalance: s(x.closing),
+          totalDebit: s(x.totalDebit),
+          totalCredit: s(x.totalCredit),
+          rows: x.rows.map((r) => ({
+            ...r,
+            debit: s(r.debit),
+            credit: s(r.credit),
+            balance: s(r.balance),
+          })),
+        })),
+      };
+      const doc: TableDoc = {
+        company: co.name,
+        title: 'General ledger',
+        subtitle: `${from} to ${to}. Every account with a balance or a movement. Amounts in naira`,
+        slug: `general-ledger-${from}-to-${to}`,
+        columns: [
+          { key: 'date', label: 'Date', weight: 2 },
+          { key: 'no', label: 'Entry', weight: 1 },
+          { key: 'type', label: 'Type', weight: 2 },
+          { key: 'memo', label: 'Memo', weight: 5 },
+          { key: 'debit', label: 'Debit', kind: 'money', weight: 2 },
+          { key: 'credit', label: 'Credit', kind: 'money', weight: 2 },
+          { key: 'balance', label: 'Balance', kind: 'money', weight: 2 },
+        ],
+        rows: sections.flatMap((x) => [
+          { style: 'heading' as const, cells: { date: `${x.account.code} ${x.account.name}` } },
+          {
+            style: 'muted' as const,
+            cells: { memo: 'Balance brought forward', balance: money(x.opening) },
+          },
+          ...x.rows.map((r) => ({
+            cells: {
+              date: r.date,
+              no: r.entryNo,
+              type: r.type,
+              memo: r.memo,
+              debit: r.debit,
+              credit: r.credit,
+              balance: r.balance,
+            },
+          })),
+          {
+            style: 'subtotal' as const,
+            cells: {
+              memo: 'Closing balance',
+              debit: money(x.totalDebit),
+              credit: money(x.totalCredit),
+              balance: money(x.closing),
+            },
+          },
+        ]),
+        notes: truncated
+          ? [`Only the first ${CAP} entries are shown. Choose a shorter period, or one account.`]
+          : [],
+      };
+      return { json, doc };
+    });
+  }
+
+  /** The accounts to choose from on the general ledger. Anyone who may read reports may, whether or not they may read the chart. */
+  async ledgerAccounts(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => ({
+      accounts: (
+        await tx.query(`SELECT id, code, name, type FROM accounts ORDER BY code`)
+      ).rows.map((x) => ({
+        id: x.id as string,
+        code: x.code as string,
+        name: x.name as string,
+        type: x.type as string,
+      })),
+    }));
   }
 
   /** The company's name, for documents built elsewhere. */

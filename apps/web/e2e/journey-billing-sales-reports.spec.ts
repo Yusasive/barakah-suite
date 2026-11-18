@@ -125,6 +125,13 @@ test.describe('quick sale and reports', () => {
     await expect(page.getByTestId('vat-net')).toHaveText('₦150.00');
     await page.getByRole('link', { name: 'Receivables ageing' }).click();
     await expect(page.getByTestId('ageing-net')).toHaveText('₦0.00'); // paid on the spot: nobody owes anything
+    // the cash flow statement: the till took ₦2,150 (the sale and its VAT), all of it cash in the box
+    await page.getByRole('link', { name: 'Cash flow' }).click();
+    await expect(page.getByTestId('net-change')).toHaveText('₦2,150.00');
+    await expect(page.getByTestId('closing-cash')).toHaveText('₦2,150.00');
+    // and the general ledger lists every account's entries
+    await page.getByRole('link', { name: 'General ledger' }).click();
+    await expect(page.getByRole('heading', { name: '1100 Cash on hand' })).toBeVisible();
     await expectAccessible(page);
 
     // exports download as real files

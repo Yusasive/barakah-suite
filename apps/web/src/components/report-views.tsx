@@ -443,3 +443,196 @@ export function SalesAnalytics({ d }: { d: Json }) {
     </>
   );
 }
+
+/** One group of lines in the cash flow statement: what came in is plain, what went out is in brackets. */
+const FlowGroup = ({
+  title,
+  lines,
+  total,
+  totalLabel,
+  extra,
+}: {
+  title: string;
+  lines: Array<{ code?: string; name: string; amount: string }>;
+  total: string;
+  totalLabel: string;
+  extra?: React.ReactNode;
+}) => (
+  <>
+    <h3 className="flow-title">{title}</h3>
+    {extra}
+    {lines.map((l) => (
+      <FlowRow
+        key={`${l.code ?? ''}${l.name}`}
+        label={l.code ? `${l.code} ${l.name}` : l.name}
+        kobo={l.amount}
+      />
+    ))}
+    {lines.length === 0 && !extra && <p className="muted small">Nothing in this period.</p>}
+    <div className="pl-key">
+      <span>{totalLabel}</span>
+      <span className="pl-big-sm">
+        <FlowAmount kobo={total} />
+      </span>
+    </div>
+  </>
+);
+const FlowAmount = ({ kobo }: { kobo: string }) =>
+  BigInt(kobo) < 0n ? (
+    <>
+      (<Money kobo={(-BigInt(kobo)).toString()} />)
+    </>
+  ) : (
+    <Money kobo={kobo} />
+  );
+const FlowRow = ({ label, kobo }: { label: string; kobo: string }) => (
+  <div className="pl-row">
+    <span>{label}</span>
+    <span className="pl-amount">
+      <FlowAmount kobo={kobo} />
+    </span>
+  </div>
+);
+
+/**
+ * The cash flow statement: where cash came from and went to. Operating starts from net profit and corrects it for what was
+ * earned or spent but not yet paid; investing is fixed assets; financing is capital and borrowing. Brackets are cash out.
+ */
+export function CashFlow({ d }: { d: Json }) {
+  const up = BigInt(d.netChange) >= 0n;
+  return (
+    <>
+      <p className="muted small">
+        <Badge tone="info">From the books</Badge> Net profit here is the accrual profit, whatever
+        method your Profit and loss uses, so the statement always agrees with your balance sheet.
+      </p>
+      <section className="pl-statement" aria-label="Cash flow statement">
+        <FlowGroup
+          title="Operating activities"
+          extra={
+            <>
+              <FlowRow label="Net profit" kobo={d.operating.netProfit} />
+              {d.operating.depreciation.lines.map((l: Line) => (
+                <FlowRow
+                  key={l.code}
+                  label={`Add back: depreciation (${l.name})`}
+                  kobo={l.amount}
+                />
+              ))}
+            </>
+          }
+          lines={d.operating.workingCapital.lines.map((l: Line) => ({
+            ...l,
+            name: `Change in ${l.name}`,
+          }))}
+          total={d.operating.total}
+          totalLabel="Cash from operating activities"
+        />
+        <FlowGroup
+          title="Investing activities"
+          lines={d.investing.lines}
+          total={d.investing.total}
+          totalLabel="Cash from investing activities"
+        />
+        <FlowGroup
+          title="Financing activities"
+          lines={d.financing.lines}
+          total={d.financing.total}
+          totalLabel="Cash from financing activities"
+        />
+        <div className="pl-key">
+          <span>Net change in cash</span>
+          <span className={`pl-big ${up ? 'pl-gain' : 'pl-loss'}`} data-testid="net-change">
+            <FlowAmount kobo={d.netChange} />
+          </span>
+        </div>
+        <FlowRow label="Cash at the start" kobo={d.openingCash} />
+        <div className="pl-key">
+          <span>Cash at the end</span>
+          <span className="pl-big" data-testid="closing-cash">
+            <Money kobo={d.closingCash} />
+          </span>
+        </div>
+      </section>
+      {!d.reconciles && (
+        <Alert tone="danger">
+          The sections do not add up to the change in cash. Please contact support.
+        </Alert>
+      )}
+      {d.cashAccounts.length > 0 && (
+        <details className="pl-details">
+          <summary>Cash and bank accounts</summary>
+          <Wrap
+            caption="Cash and bank accounts"
+            head={['Code', 'Account', 'At the start', 'At the end']}
+          >
+            {d.cashAccounts.map((c: Json) => (
+              <tr key={c.accountId}>
+                <td>{c.code}</td>
+                <td>{c.name}</td>
+                <td className="num-col">
+                  <Money kobo={c.opening} />
+                </td>
+                <td className="num-col">
+                  <Money kobo={c.closing} />
+                </td>
+              </tr>
+            ))}
+          </Wrap>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** The general ledger: one account's entries with a running balance, or every account's, each under its own heading. */
+export function GeneralLedger({ d }: { d: Json }) {
+  const accounts: Json[] = d.accounts ?? [{ ...d.account, ...d, rows: d.rows }];
+  return (
+    <>
+      {d.truncated && (
+        <Alert tone="warning">
+          Only the first 5,000 entries are shown. Choose a shorter period, or one account.
+        </Alert>
+      )}
+      {accounts.length === 0 && <p className="muted">Nothing in this period.</p>}
+      {accounts.map((a) => (
+        <section key={a.id ?? a.code} aria-label={`${a.code} ${a.name}`} className="ledger-account">
+          <h3 className="flow-title">
+            {a.code} {a.name}
+          </h3>
+          <Wrap
+            caption={`General ledger: ${a.code} ${a.name}`}
+            head={['Date', 'Entry', 'Type', 'Memo', 'Debit', 'Credit', 'Balance']}
+          >
+            <tr className="muted">
+              <td colSpan={6}>Balance brought forward</td>
+              <td className="num-col">
+                <Money kobo={a.openingBalance} />
+              </td>
+            </tr>
+            {a.rows.map((r: Json, i: number) => (
+              <tr key={`${r.entryNo}-${i}`}>
+                <td>{showDate(r.date)}</td>
+                <td>{r.entryNo}</td>
+                <td>{String(r.type).replace(/_/g, ' ')}</td>
+                <td>{r.memo}</td>
+                <td className="num-col">{r.debit !== '0' ? <Money kobo={r.debit} /> : ''}</td>
+                <td className="num-col">{r.credit !== '0' ? <Money kobo={r.credit} /> : ''}</td>
+                <td className="num-col">
+                  <Money kobo={r.balance} />
+                </td>
+              </tr>
+            ))}
+            <tr className="report-total">
+              <td colSpan={6}>Closing balance</td>
+              <td className="num-col">
+                <Money kobo={a.closingBalance} />
+              </td>
+            </tr>
+          </Wrap>
+        </section>
+      ))}
+    </>
+  );
+}

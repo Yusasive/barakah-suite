@@ -6,6 +6,8 @@ import { Suspense, useState } from 'react';
 import {
   Ageing,
   BalanceSheet,
+  CashFlow,
+  GeneralLedger,
   ProfitAndLoss,
   SalesAnalytics,
   TrialBalance,
@@ -26,6 +28,20 @@ const REPORTS: Array<{ key: string; label: string; path: string; kind: Kind; blu
     path: '/accounting/reports/profit-and-loss',
     kind: 'range',
     blurb: 'What you earned and spent in a period.',
+  },
+  {
+    key: 'cash-flow',
+    label: 'Cash flow',
+    path: '/accounting/reports/cash-flow',
+    kind: 'range',
+    blurb: 'Where your cash came from and where it went: operating, investing and financing.',
+  },
+  {
+    key: 'general-ledger',
+    label: 'General ledger',
+    path: '/accounting/reports/general-ledger',
+    kind: 'range',
+    blurb: 'Every entry in your books, account by account, with a running balance.',
   },
   {
     key: 'sales-analytics',
@@ -80,18 +96,27 @@ function Reports() {
   const [asOf, setAsOf] = useState('');
   // The profit and loss can be read on the other basis for comparison. Blank follows the company's setting.
   const [basis, setBasis] = useState('');
+  // the general ledger is every account, or the one chosen
+  const [ledgerAccount, setLedgerAccount] = useState('');
+  const ledgerAccounts = useApi<{ accounts: Array<{ id: string; code: string; name: string }> }>(
+    '/accounting/reports/ledger-accounts',
+    undefined,
+    { enabled: can('reports:report:read') && pick === 'general-ledger' },
+  );
+  const path =
+    rep.key === 'general-ledger' && ledgerAccount ? `${rep.path}/${ledgerAccount}` : rep.path;
   const query =
     rep.kind === 'range'
       ? { from, to, ...(rep.key === 'profit-and-loss' && basis ? { basis } : {}) }
       : { asOf };
-  const q = useApi<Record<string, any>>(rep.path, query, { enabled: can('reports:report:read') });
+  const q = useApi<Record<string, any>>(path, query, { enabled: can('reports:report:read') });
   const exp = useSubmit();
 
   if (!can('reports:report:read'))
     return <Alert tone="warning">You do not have permission to see reports. Ask the owner.</Alert>;
   const download = (format: 'xlsx' | 'pdf') =>
     void exp.run(async () => {
-      const f = await apiFile(rep.path, { query: { ...query, format } });
+      const f = await apiFile(path, { query: { ...query, format } });
       saveFile(f.blob, f.fileName);
     });
 
@@ -156,6 +181,20 @@ function Reports() {
               hint="Blank: today."
             />
           )}
+          {rep.key === 'general-ledger' && (
+            <SelectField
+              label="Account"
+              value={ledgerAccount}
+              onChange={(e) => setLedgerAccount(e.target.value)}
+            >
+              <option value="">All accounts</option>
+              {ledgerAccounts.data?.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} {a.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
           {rep.key === 'profit-and-loss' && (
             <SelectField label="Basis" value={basis} onChange={(e) => setBasis(e.target.value)}>
               <option value="">Company setting</option>
@@ -185,6 +224,8 @@ function Reports() {
               {rep.kind === 'range' ? `${q.data.from} to ${q.data.to}` : `As at ${q.data.asOf}`}
             </p>
             {rep.key === 'profit-and-loss' && <ProfitAndLoss d={q.data} />}
+            {rep.key === 'cash-flow' && <CashFlow d={q.data} />}
+            {rep.key === 'general-ledger' && <GeneralLedger d={q.data} />}
             {rep.key === 'sales-analytics' && <SalesAnalytics d={q.data} />}
             {rep.key === 'balance-sheet' && <BalanceSheet d={q.data} />}
             {rep.key === 'trial-balance' && <TrialBalance d={q.data} />}

@@ -903,7 +903,8 @@ dialog.modal.wide {
   border-top: 0;
 }
 .pl-big {
-  font-size: 2rem;
+  /* grows with the screen up to 2rem, and never so wide that a figure like ₦2,747,200.00 cannot fit */
+  font-size: clamp(1.3rem, 7.2vw, 2rem);
   font-weight: 600;
   line-height: 1.1;
 }
@@ -922,4 +923,48 @@ dialog.modal.wide {
   cursor: pointer;
   padding: 0.5rem 0;
   color: var(--text-muted);
+}
+
+/* Cash flow statement groups and the general ledger's account headings. */
+.flow-title {
+  margin: 1.25rem 0 0.25rem;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.pl-statement .flow-title:first-child {
+  margin-block-start: 0.5rem;
+}
+.pl-big-sm {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.ledger-account {
+  margin-block-end: 1.5rem;
+}
+
+.pl-amount,
+.pl-big,
+.pl-big-sm {
+  overflow-wrap: anywhere;
+  text-align: end;
+  min-inline-size: 0;
+}
+@media (max-width: 480px) {
+  .pl-statement {
+    padding: 0.25rem 1rem;
+  }
+  .pl-row {
+    gap: 0.5rem;
+    padding-block: 0.7rem;
+  }
+  /* the headline rows put the label above the figure, so a long figure has the whole width */
+  .pl-key {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+    padding-block: 1rem;
+  }
+  .pl-key > span:last-child {
+    text-align: start;
+  }
 }

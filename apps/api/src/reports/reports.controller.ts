@@ -86,6 +86,37 @@ export class ReportsController {
     return this.out.respond(res, a, q.format, r.json, async () => r.doc);
   }
 
+  @Get('cash-flow')
+  @RequirePermission('reports:report:read')
+  @RateLimit(EXPORT_LIMIT)
+  async cashFlow(
+    @Query(new ZodValidationPipe(rangeQuery)) q: z.infer<typeof rangeQuery>,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = actor();
+    const r = await this.reports.cashFlow(a.tenantId, q);
+    return this.out.respond(res, a, q.format, r.json, async () => r.doc);
+  }
+
+  @Get('ledger-accounts')
+  @RequirePermission('reports:report:read')
+  ledgerAccounts() {
+    return this.reports.ledgerAccounts(actor().tenantId);
+  }
+
+  /** Every account's ledger in one report. For one account, use general-ledger/:accountId. */
+  @Get('general-ledger')
+  @RequirePermission('reports:report:read')
+  @RateLimit(EXPORT_LIMIT)
+  async generalLedgerAll(
+    @Query(new ZodValidationPipe(rangeQuery)) q: z.infer<typeof rangeQuery>,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = actor();
+    const r = await this.reports.generalLedgerAll(a.tenantId, q);
+    return this.out.respond(res, a, q.format, r.json, async () => r.doc);
+  }
+
   @Get('general-ledger/:accountId')
   @RequirePermission('reports:report:read')
   @RateLimit(EXPORT_LIMIT)

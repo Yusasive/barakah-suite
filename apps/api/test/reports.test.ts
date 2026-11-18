@@ -743,3 +743,111 @@ describe('accounting method: accrual and cash basis', () => {
     expect((await setMethod(c, 'hybrid')).status).toBe(422);
   });
 });
+
+describe('cash flow statement and general ledger', () => {
+  it('splits the change in cash into operating, investing and financing, and the sections add up', async () => {
+    const c = await company();
+    // ₦100,000 already in the bank: the owner's capital, so financing
+    await http
+      .post('/accounting/bank-accounts')
+      .set(bearer(c.token))
+      .send({ name: 'Operations', openingBalance: '10000000', openingDate: TODAY })
+      .expect(201);
+    // a ₦5,000 sale (no VAT) of which ₦2,000 is paid in cash
+    const cust = await customer(c);
+    const inv = await invoice(c, cust.id, 5000, {
+      lines: [{ description: 'Work', quantity: '1', unitPrice: '500000', taxRateBp: 0 }],
+    });
+    await http
+      .post('/accounting/receipts')
+      .set(bearer(c.token))
+      .send({
+        contactId: cust.id,
+        receivedDate: TODAY,
+        method: 'cash',
+        amount: '200000',
+        allocations: [{ invoiceId: inv.id, amount: '200000' }],
+      })
+      .expect(201);
+    const f = await report(c, `cash-flow?from=${YEAR_START}&to=${TODAY}`);
+    expect(f.reconciles).toBe(true);
+    expect(f.operating.netProfit).toBe('500000'); // earned on the invoice
+    // but ₦3,000 of it is still owed by the customer, so it is not cash
+    const ar = f.operating.workingCapital.lines.find((l: { code: string }) => l.code === '1200');
+    expect(ar.amount).toBe('-300000');
+    expect(f.operating.total).toBe('200000'); // what actually came in from trading
+    expect(f.financing.total).toBe('10000000');
+    expect(f.investing.total).toBe('0');
+    expect(f.openingCash).toBe('0');
+    expect(f.closingCash).toBe('10200000');
+    expect(f.netChange).toBe('10200000');
+    // a period before anything happened is all zero
+    const none = await report(c, 'cash-flow?from=2000-01-01&to=2000-12-31');
+    expect(none).toMatchObject({
+      netChange: '0',
+      openingCash: '0',
+      closingCash: '0',
+      reconciles: true,
+    });
+  });
+
+  it('reconciles on a busier history, and a later period starts from the cash left by the one before', async () => {
+    const t = await trade();
+    const whole = await report(t.c, `cash-flow?from=2000-01-01&to=${TODAY}`);
+    expect(whole.reconciles).toBe(true);
+    const mid = plusDays(-1);
+    const first = await report(t.c, `cash-flow?from=2000-01-01&to=${mid}`);
+    const second = await report(t.c, `cash-flow?from=${TODAY}&to=${TODAY}`);
+    expect(second.openingCash).toBe(first.closingCash);
+    expect(BigInt(first.netChange) + BigInt(second.netChange)).toBe(BigInt(whole.netChange));
+  });
+
+  it('exports as a spreadsheet and a PDF', async () => {
+    const c = await company();
+    for (const [format, type] of [
+      ['xlsx', 'spreadsheetml'],
+      ['pdf', 'pdf'],
+    ] as const) {
+      const r = await http
+        .get(`/accounting/reports/cash-flow?format=${format}`)
+        .set(bearer(c.token))
+        .expect(200);
+      expect(r.headers['content-type']).toContain(type);
+    }
+  });
+
+  it('the general ledger lists every account with its entries, and agrees with one account on its own', async () => {
+    const t = await trade();
+    const all = await report(t.c, `general-ledger?from=2000-01-01&to=${TODAY}`);
+    expect(all.truncated).toBe(false);
+    const ar = all.accounts.find((a: { code: string }) => a.code === '1200');
+    expect(ar.rows.length).toBeGreaterThan(0);
+    const one = await report(t.c, `general-ledger/${ar.id}?from=2000-01-01&to=${TODAY}`);
+    expect(ar.rows.map((r: { balance: string }) => r.balance)).toEqual(
+      one.rows.map((r: { balance: string }) => r.balance),
+    );
+    expect(ar.closingBalance).toBe(one.closingBalance);
+    // total debits equal total credits across the whole ledger
+    const d = all.accounts.reduce(
+      (s: bigint, a: { totalDebit: string }) => s + BigInt(a.totalDebit),
+      0n,
+    );
+    const k = all.accounts.reduce(
+      (s: bigint, a: { totalCredit: string }) => s + BigInt(a.totalCredit),
+      0n,
+    );
+    expect(d).toBe(k);
+    const list = await report(t.c, 'ledger-accounts');
+    expect(list.accounts.length).toBeGreaterThan(20);
+    for (const [format, type] of [
+      ['xlsx', 'spreadsheetml'],
+      ['pdf', 'pdf'],
+    ] as const) {
+      const r = await http
+        .get(`/accounting/reports/general-ledger?format=${format}`)
+        .set(bearer(t.c.token))
+        .expect(200);
+      expect(r.headers['content-type']).toContain(type);
+    }
+  });
+});
