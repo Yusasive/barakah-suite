@@ -106,6 +106,8 @@ export const receiptSchema = z
     branchId: z.string().uuid().optional(),
     /** Which bank account it was paid into. Omit for the main one. Not for cash. */
     bankAccountId: z.string().uuid().optional(),
+    /** Who made the sale, named on the receipt. Omit to leave it blank. */
+    salesPersonId: z.string().uuid().optional(),
     /** Omit to pay the oldest invoices first. */
     allocations: allocationsSchema.optional(),
   })
@@ -137,6 +139,8 @@ export const quickSaleSchema = z
     method: z.enum(['cash', 'bank_transfer', 'cheque', 'card', 'pos', 'mobile_money']),
     /** What the customer handed over, so the change can be shown. Must cover the total. */
     amountTendered: kobo.optional(),
+    /** Who made the sale, named on the receipt. Omit to leave it blank. */
+    salesPersonId: z.string().uuid().optional(),
     reference: optText(120),
     branchId: z.string().uuid().optional(),
     bankAccountId: z.string().uuid().optional(),

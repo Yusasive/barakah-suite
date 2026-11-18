@@ -169,6 +169,10 @@ export class DocumentsService {
         meta: [
           ['Date', r.date],
           ['Paid by', METHOD[r.method] ?? r.method],
+          // only when someone was named: a blank stays off the receipt
+          ...(r.salesPerson
+            ? ([['Sales person', r.salesPerson.name]] as Array<[string, string]>)
+            : []),
           ...(r.reference ? ([['Reference', r.reference]] as Array<[string, string]>) : []),
         ],
         party: { label: 'Received from', lines: await this.party(tx, r.contact.id) },

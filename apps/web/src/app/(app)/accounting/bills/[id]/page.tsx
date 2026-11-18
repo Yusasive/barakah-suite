@@ -194,7 +194,10 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
               <>
                 <dt>Owed through</dt>
                 <dd>
-                  {b.payableAccount.code} {b.payableAccount.name}, against {b.contact.name}
+                  {b.payableAccount.code} {b.payableAccount.name}, against {b.contact.name}.{' '}
+                  <Link className="link" href="/accounting/reports?r=payables-ageing">
+                    See all payables
+                  </Link>
                 </dd>
               </>
             )}

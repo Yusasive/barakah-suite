@@ -97,6 +97,19 @@ export class ChartService {
     });
   }
 
+  /** The account a kind of posting uses (AR_CONTROL: accounts receivable), as the company has set it up. */
+  async mapped(tenantId: string, key: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = (
+        await tx.query(
+          `SELECT a.code, a.name FROM account_mappings m JOIN accounts a ON a.id = m.account_id AND a.tenant_id = m.tenant_id WHERE m.key = $1`,
+          [key],
+        )
+      ).rows[0];
+      return r ? { code: r.code as string, name: r.name as string } : null;
+    });
+  }
+
   /** Active accounts of one kind that can be posted to (not headings): what a dropdown on a document offers. */
   async postable(tenantId: string, ...types: Type[]) {
     return this.db.forTenant(tenantId, async (tx) => {

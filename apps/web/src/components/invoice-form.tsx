@@ -79,11 +79,10 @@ export function InvoiceForm({
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? '');
   const [notes, setNotes] = useState(invoice?.notes ?? '');
   // Which income account the invoice earns into: Product sales, Service income... Blank is the company's default Sales account.
-  const revenue = useApi<{ accounts: Array<{ id: string; code: string; name: string }> }>(
-    '/accounting/revenue-accounts',
-    undefined,
-    { enabled: can('accounting:invoice:create') },
-  );
+  const revenue = useApi<{
+    accounts: Array<{ id: string; code: string; name: string }>;
+    receivable: { code: string; name: string } | null;
+  }>('/accounting/revenue-accounts', undefined, { enabled: can('accounting:invoice:create') });
   const [revenueId, setRevenueId] = useState(invoice?.lines[0]?.revenueAccountId ?? '');
   const [lines, setLines] = useState<FormLine[]>(() => initialLines(invoice));
   useEffect(() => {
@@ -213,10 +212,10 @@ export function InvoiceForm({
           </SelectField>
           {(revenue.data?.accounts.length ?? 0) > 1 && (
             <SelectField
-              label="Revenue account"
+              label="Income account (sales)"
               value={revenueId}
               onChange={(e) => setRevenueId(e.target.value)}
-              hint="Where this sale is recorded as income. Blank uses your default Sales account."
+              hint="Where the sale is recorded as income. Blank uses your default Sales account."
             >
               <option value="">Default sales account</option>
               {revenue.data?.accounts.map((a) => (
@@ -225,6 +224,14 @@ export function InvoiceForm({
                 </option>
               ))}
             </SelectField>
+          )}
+          {revenue.data?.receivable && (
+            <TextField
+              label="Money owed is recorded in"
+              value={`${revenue.data.receivable.code} ${revenue.data.receivable.name}`}
+              readOnly
+              hint="Automatic. What the customer owes goes here, against their name, and shows as money owed to you."
+            />
           )}
           <TextField
             label="Invoice date"

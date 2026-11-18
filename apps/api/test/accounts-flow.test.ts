@@ -38,6 +38,7 @@ afterAll(async () => {
 const bearer = (t: string) => ({ authorization: `Bearer ${t}` });
 interface Co {
   tenantId: string;
+  userId: string;
   token: string;
 }
 async function company(): Promise<Co> {
@@ -57,7 +58,7 @@ async function company(): Promise<Co> {
     .send({ token: mail.last('verify_email', email)!.token })
     .expect(204);
   const l = await http.post('/auth/login').send({ email, password: PASSWORD }).expect(200);
-  return { tenantId: r.body.tenantId, token: l.body.accessToken };
+  return { tenantId: r.body.tenantId, userId: r.body.userId, token: l.body.accessToken };
 }
 async function person(c: Co, roleKey: string): Promise<Co> {
   const userId = randomUUID();
@@ -74,6 +75,7 @@ async function person(c: Co, roleKey: string): Promise<Co> {
   });
   return {
     tenantId: c.tenantId,
+    userId,
     token: (await tokens.signAccess({ userId, tenantId: c.tenantId, sessionId: randomUUID() }))
       .token,
   };
@@ -188,6 +190,11 @@ describe('sales revenue accounts', () => {
       { description: 'Other', quantity: '1', unitPrice: '20000', taxRateBp: 0 },
     ]);
     expect(d.lines[0].revenueAccountId).toBe(product);
+    // the form says where the amount owed goes: accounts receivable, automatically, never the income account
+    const opts = await get(c, '/accounting/revenue-accounts');
+    expect(opts.receivable).toEqual({ code: '1200', name: 'Accounts receivable' });
+    expect(opts.accounts.some((x: { code: string }) => x.code === '1200')).toBe(false);
+    expect(d.receivableAccount).toEqual({ code: '1200', name: 'Accounts receivable' });
     await http.post(`/accounting/invoices/${d.id}/issue`).set(bearer(c.token)).expect(200);
     expect(await lineBalance(c, '4110')).toBe(100000n);
     expect(await lineBalance(c, '4120')).toBe(50000n);
@@ -799,5 +806,133 @@ describe('bank accounts are checked with the bank', () => {
           .send({ bankCode: '058', accountNumber: '0123456789' })
       ).status,
     ).toBe(403);
+  });
+});
+
+describe('sales person on a receipt', () => {
+  const sale = (c: Co, body: Record<string, unknown> = {}) =>
+    http
+      .post('/accounting/quick-sales')
+      .set(bearer(c.token))
+      .send({
+        method: 'cash',
+        lines: [{ description: 'Rice', quantity: '1', unitPrice: '100000', taxRateBp: 0 }],
+        ...body,
+      });
+
+  it('is named on the receipt when chosen, and left blank when not', async () => {
+    const c = await company();
+    const sales = await person(c, 'sales');
+    const team = (await get(c, '/accounting/sales-people')).people as Array<{
+      id: string;
+      name: string;
+    }>;
+    expect(team.map((p) => p.id)).toContain(sales.userId);
+    const named = (
+      await sale(c, { salesPersonId: sales.userId })
+        .set('Idempotency-Key', 'k-named-1-0123456789abcdef')
+        .expect(201)
+    ).body;
+    expect(named.receipt.salesPerson).toEqual({
+      id: sales.userId,
+      name: team.find((p) => p.id === sales.userId)!.name,
+    });
+    // it stays with the receipt: opened again later it still says who
+    const again = (await get(c, `/accounting/receipts/${named.receipt.id}`)) as {
+      salesPerson: { id: string };
+    };
+    expect(again.salesPerson.id).toBe(sales.userId);
+    // and the receipt's PDF still builds with the name on it
+    const pdf = await http
+      .get(`/accounting/receipts/${named.receipt.id}/pdf`)
+      .set(bearer(c.token))
+      .expect(200);
+    expect(pdf.headers['content-type']).toContain('pdf');
+    const blank = (await sale(c).set('Idempotency-Key', 'k-blank-1-0123456789abcdef').expect(201))
+      .body;
+    expect(blank.receipt.salesPerson).toBeNull();
+  });
+
+  it('refuses someone who is not on the team, works on an ordinary receipt too, and the list is for people who take payments', async () => {
+    const c = await company();
+    const other = await company();
+    const bad = await sale(c, { salesPersonId: other.userId }).set(
+      'Idempotency-Key',
+      'k-bad-1-0123456789abcdef',
+    );
+    expect(bad.body).toMatchObject({ code: 'SALES_PERSON_NOT_FOUND' });
+    expect(bad.status).toBe(422);
+    const cust = await customer(c);
+    const d = await draft(c, cust.id, [
+      { description: 'Work', quantity: '1', unitPrice: '100000', taxRateBp: 0 },
+    ]);
+    const inv = (
+      await http.post(`/accounting/invoices/${d.id}/issue`).set(bearer(c.token)).expect(200)
+    ).body;
+    const r = (
+      await http
+        .post('/accounting/receipts')
+        .set(bearer(c.token))
+        .send({
+          contactId: cust.id,
+          receivedDate: TODAY,
+          method: 'cash',
+          amount: '100000',
+          salesPersonId: c.userId,
+          allocations: [{ invoiceId: inv.id, amount: '100000' }],
+        })
+        .expect(201)
+    ).body;
+    expect(r.salesPerson.id).toBe(c.userId);
+    const reader = await person(c, 'read_only');
+    expect((await http.get('/accounting/sales-people').set(bearer(reader.token))).status).toBe(403);
+  });
+});
+
+describe('where a bill records what is owed', () => {
+  it('names accounts payable on the form, and the payables report totals what is owed to suppliers', async () => {
+    const c = await company();
+    expect((await get(c, '/accounting/payable-account')).account).toEqual({
+      code: '2100',
+      name: 'Accounts payable',
+    });
+    const sup = (
+      await http
+        .post('/accounting/contacts')
+        .set(bearer(c.token))
+        .send({ name: 'Mill Ltd', isSupplier: true, isCustomer: false })
+        .expect(201)
+    ).body;
+    const cost = (await accounts(c)).find((a) => a.code === '6200')!;
+    const bill = (
+      await http
+        .post('/accounting/bills')
+        .set(bearer(c.token))
+        .send({
+          contactId: sup.id,
+          billDate: TODAY,
+          lines: [
+            {
+              description: 'Rent',
+              accountId: cost.id,
+              quantity: '1',
+              unitPrice: '500000',
+              taxRateBp: 0,
+            },
+          ],
+        })
+        .expect(201)
+    ).body;
+    await http.post(`/accounting/bills/${bill.id}/post`).set(bearer(c.token)).expect(200);
+    expect((await get(c, `/accounting/bills/${bill.id}`)).payableAccount).toEqual({
+      code: '2100',
+      name: 'Accounts payable',
+    });
+    // what the dashboard's "You owe suppliers" card reads
+    expect((await get(c, '/accounting/reports/payables-ageing')).totals.net).toBe('500000');
+    const reader = await person(c, 'read_only');
+    expect((await http.get('/accounting/payable-account').set(bearer(reader.token))).status).toBe(
+      403,
+    );
   });
 });

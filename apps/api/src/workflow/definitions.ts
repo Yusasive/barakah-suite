@@ -31,6 +31,11 @@ export interface WorkflowDef {
    * has never chosen gets.
    */
   optional?: { defaultOn: boolean };
+  /**
+   * A company that has never chosen who approves gets this role as the only approver. The company can change it later (or clear
+   * it, so anyone holding the approve permission may). Absent means anyone holding the approve permission.
+   */
+  defaultApproverRole?: string;
 }
 
 const submit = (permission: string): Transition => ({
@@ -185,6 +190,8 @@ export const WORKFLOWS: Record<string, WorkflowDef> = {
     label: 'Requisition',
     initial: 'draft',
     configurable: true,
+    // everyone may ask for money; the Owner decides
+    defaultApproverRole: 'owner',
     states: ['draft', 'pending_approval', 'approved', 'rejected', 'paid', 'cancelled'],
     transitions: [
       { ...submit('accounting:requisition:create'), creatorOnly: true },

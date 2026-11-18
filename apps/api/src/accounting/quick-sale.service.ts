@@ -89,6 +89,7 @@ export class QuickSaleService {
             amount: total.toString(),
             reference: i.reference,
             bankAccountId: i.bankAccountId,
+            salesPersonId: i.salesPersonId,
             branchId: i.branchId,
             allocations: [{ invoiceId: invoice.id, amount: total.toString() }],
           },
@@ -123,6 +124,18 @@ export class QuickSaleService {
       tendered: i.amountTendered ?? null,
       change: change === null ? null : change.toString(),
     };
+  }
+
+  /** The people a sale can be put under: everyone active on the team. */
+  async salesPeople(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => ({
+      people: (
+        await tx.query(
+          `SELECT u.id, u.name FROM tenant_users tu JOIN users u ON u.id = tu.user_id WHERE tu.tenant_id=$1 AND tu.status='active' ORDER BY lower(u.name)`,
+          [tenantId],
+        )
+      ).rows.map((x) => ({ id: x.id as string, name: x.name as string })),
+    }));
   }
 
   /** Takings for a day, by how they were paid: the end-of-day cash-up. Cancelled sales are left out. */

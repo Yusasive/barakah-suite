@@ -22,7 +22,7 @@ import {
   quickSaleSchema,
   waybillSchema,
 } from '@barakah/contracts';
-import { RequireModule, RequirePermission } from '../access/require.decorators.js';
+import { RequireModule, RequirePermission, TenantMember } from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
@@ -110,6 +110,20 @@ export class FulfilmentController {
     },
   ) {
     return this.quick.summary(actor().tenantId, q.date);
+  }
+
+  /** The team, to choose who made a sale. Needed by whoever takes payments, so it is open to them and no one else. */
+  @Get('sales-people')
+  @TenantMember()
+  salesPeople() {
+    const a = actor();
+    if (
+      !['accounting:quick_sale:create', 'accounting:payment:create'].some((p) =>
+        a.permissions.has(p),
+      )
+    )
+      throw new DomainError('FORBIDDEN', 403, 'You do not have permission to do this');
+    return this.quick.salesPeople(a.tenantId);
   }
 
   // ---- waybills

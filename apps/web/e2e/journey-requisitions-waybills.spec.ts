@@ -25,6 +25,17 @@ test.describe('requisitions and waybills', () => {
     await expect(page.getByRole('cell', { name: approver })).toBeVisible();
     const { ctx, page: theirs } = await acceptInvitation(browser, approver, 'Ngozi Approver');
 
+    // these tests are about someone else deciding. By default only the Owner does, so the Owner lets an Accountant decide too
+    const settingsAuth = await apiLogin(request, owner);
+    expect(
+      (
+        await request.put(`${API}/workflow/settings/requisition`, {
+          headers: settingsAuth,
+          data: { approverRoleId: null },
+        })
+      ).status(),
+    ).toBe(204);
+
     // ---- requisition
     await page.goto('/accounting/requisitions');
     await expect(page.getByText('No requisitions yet')).toBeVisible();

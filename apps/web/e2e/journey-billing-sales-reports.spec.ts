@@ -96,6 +96,7 @@ test.describe('quick sale and reports', () => {
     await expect(page.getByText('Change to give:')).toContainText('₦2,850.00');
     await expectAccessible(page);
 
+    await page.getByLabel('Sales person').selectOption({ label: 'Kabiru Kano' }); // optional: named on the receipt
     await page.getByRole('button', { name: /^Take payment/ }).click();
     await expect(page.getByRole('heading', { name: 'Sale recorded' })).toBeVisible();
     await expect(page.getByText(/RCT-00001/)).toBeVisible();
@@ -113,6 +114,12 @@ test.describe('quick sale and reports', () => {
 
     await page.getByRole('button', { name: 'New sale' }).click();
     await expect(page.getByTestId('day-total')).toHaveText('₦2,150.00');
+
+    // the receipt says who made the sale
+    await page.goto('/accounting/receipts');
+    await page.getByRole('link', { name: 'RCT-00001' }).click();
+    await expect(page.getByText('Sales person')).toBeVisible();
+    await expect(page.getByText('Kabiru Kano', { exact: true }).first()).toBeVisible();
 
     // the reports agree with the sale
     await page.getByRole('link', { name: 'Reports' }).click();

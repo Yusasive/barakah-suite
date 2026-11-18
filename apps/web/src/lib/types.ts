@@ -26,6 +26,8 @@ export interface InvoiceLine {
 }
 export interface Invoice {
   id: string;
+  /** The accounts receivable account the amount owed is recorded in, against the customer. */
+  receivableAccount?: { code: string; name: string } | null;
   number: string | null;
   status: string;
   /** Where the invoice is in approval, or null when approval does not apply to it. */
@@ -185,7 +187,13 @@ export interface BankAccount {
 }
 export interface QuickSaleResult {
   invoice: Invoice;
-  receipt: { id: string; number: string; method: string; amount: string };
+  receipt: {
+    id: string;
+    number: string;
+    method: string;
+    amount: string;
+    salesPerson?: { id: string; name: string } | null;
+  };
   tendered: string | null;
   change: string | null;
 }
@@ -433,6 +441,7 @@ export interface ReceiptRow {
   contact: { id: string; name: string };
 }
 export interface Receipt extends Omit<ReceiptRow, 'bank'> {
+  salesPerson?: { id: string; name: string } | null;
   bank?: { id: string; name: string } | null;
   reference: string | null;
   allocations: Array<{ invoiceId: string; invoice: string; amount: string }>;

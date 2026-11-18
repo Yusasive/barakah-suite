@@ -103,7 +103,14 @@ export class WorkflowService {
     const x = r.rows[0];
     const optional = WORKFLOWS[docType]?.optional;
     const defaultEnabled = optional ? optional.defaultOn : true;
-    if (!x) return { ...DEFAULT_SETTINGS, enabled: defaultEnabled };
+    if (!x) {
+      // a company that has not chosen: the workflow's own default approver, if it names one (requisitions: the Owner)
+      const role = WORKFLOWS[docType]?.defaultApproverRole;
+      const roleId = role
+        ? ((await tx.query(`SELECT id FROM roles WHERE key=$1`, [role])).rows[0]?.id ?? null)
+        : null;
+      return { ...DEFAULT_SETTINGS, approverRoleId: roleId, enabled: defaultEnabled };
+    }
     return {
       enabled: optional ? (x.enabled ?? defaultEnabled) : true,
       steps: x.steps,

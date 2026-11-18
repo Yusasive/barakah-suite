@@ -70,6 +70,12 @@ export function BillForm({ bill }: { bill?: Bill }) {
     },
   };
   const inventoryAccount = accounts.data?.accounts.find((a) => a.type === 'asset')?.id ?? '';
+  // where what the company owes the supplier is recorded: accounts payable, automatically, against the supplier
+  const payable = useApi<{ account: { code: string; name: string } | null }>(
+    '/accounting/payable-account',
+    undefined,
+    { enabled: can('accounting:bill:create') },
+  );
   const [contactId, setContactId] = useState(bill?.contact.id ?? '');
   const [billDate, setBillDate] = useState(bill?.billDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(bill?.dueDate ?? '');
@@ -230,7 +236,20 @@ export function BillForm({ bill }: { bill?: Bill }) {
             hint="Optional. Stops the same bill being entered twice."
             maxLength={100}
           />
+          {payable.data?.account && (
+            <TextField
+              label="Money owed is recorded in"
+              value={`${payable.data.account.code} ${payable.data.account.name}`}
+              readOnly
+              hint="Automatic. What you owe the supplier goes here, against their name, and shows in your payables."
+            />
+          )}
         </div>
+        <p className="muted small">
+          <Link className="link" href="/accounting/reports?r=payables-ageing">
+            See everything you owe suppliers
+          </Link>
+        </p>
         {suppliers.isSuccess && suppliers.data.contacts.length === 0 && (
           <p className="muted small">
             You have no suppliers yet.{' '}

@@ -38,6 +38,12 @@ export function SaleReceipt({
       <dl>
         <dt>Customer</dt>
         <dd>{inv.contact.name}</dd>
+        {sale.receipt.salesPerson && (
+          <>
+            <dt>Sales person</dt>
+            <dd>{sale.receipt.salesPerson.name}</dd>
+          </>
+        )}
         <dt>Invoice</dt>
         <dd>{inv.number}</dd>
       </dl>

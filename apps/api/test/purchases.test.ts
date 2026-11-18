@@ -737,8 +737,9 @@ describe('requisitions', () => {
 
   it('is raised, approved by someone else, and paid in one click that posts the expense', async () => {
     const c = await company();
+    // the accountant (who pays) raises it; the Owner alone approves
     const approver = await person(c, 'accountant');
-    const r = (await req(c).expect(201)).body;
+    const r = (await req(approver).expect(201)).body;
     expect(r).toMatchObject({ number: 'REQ-00001', state: 'draft', amount: '8500000' });
     const payBody = { accountId: c.exp[0], method: 'cash', paidDate: TODAY };
     const early = await http
@@ -747,8 +748,8 @@ describe('requisitions', () => {
       .send(payBody);
     expect(early.status).toBe(409);
     expect(early.body.code).toBe('INVALID_TRANSITION');
-    await wfAct(c.token, r.workflowId, 'submit').expect(200);
-    await wfAct(approver.token, r.workflowId, 'approve').expect(200);
+    await wfAct(approver.token, r.workflowId, 'submit').expect(200);
+    await wfAct(c.token, r.workflowId, 'approve').expect(200);
     const paid = (
       await http
         .post(`/accounting/requisitions/${r.id}/pay`)
@@ -775,10 +776,11 @@ describe('requisitions', () => {
 
   it('a rejected requisition cannot be paid, and paying with a bad account rolls everything back', async () => {
     const c = await company();
+    // the accountant (who pays) raises it; the Owner alone approves
     const approver = await person(c, 'accountant');
-    const r = (await req(c).expect(201)).body;
-    await wfAct(c.token, r.workflowId, 'submit').expect(200);
-    await wfAct(approver.token, r.workflowId, 'reject', { comment: 'Not budgeted' }).expect(200);
+    const r = (await req(approver).expect(201)).body;
+    await wfAct(approver.token, r.workflowId, 'submit').expect(200);
+    await wfAct(c.token, r.workflowId, 'reject', { comment: 'Not budgeted' }).expect(200);
     const payBody = { accountId: c.exp[0], method: 'cash', paidDate: TODAY };
     expect(
       (
@@ -788,9 +790,9 @@ describe('requisitions', () => {
           .send(payBody)
       ).status,
     ).toBe(409);
-    const ok = (await req(c, { title: 'Office chairs' }).expect(201)).body;
-    await wfAct(c.token, ok.workflowId, 'submit').expect(200);
-    await wfAct(approver.token, ok.workflowId, 'approve').expect(200);
+    const ok = (await req(approver, { title: 'Office chairs' }).expect(201)).body;
+    await wfAct(approver.token, ok.workflowId, 'submit').expect(200);
+    await wfAct(c.token, ok.workflowId, 'approve').expect(200);
     const revenue = (await rows(c, `SELECT id FROM accounts WHERE type='income' LIMIT 1`))[0]!.id;
     expect(
       (

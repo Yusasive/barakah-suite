@@ -379,21 +379,22 @@ describe('choosing the bank for money in and out', () => {
       await http.get('/accounting/supplier-payments').set(bearer(c.token)).expect(200)
     ).body.payments;
     expect(listed.find((x: { id: string }) => x.id === p.id).bank).toBe(b.name);
+    // the accountant raises the requisition; the Owner alone approves it
     const r = (
       await http
         .post('/accounting/requisitions')
-        .set(bearer(c.token))
+        .set(bearer(approver.token))
         .send({ title: 'Office supplies', amount: '5000' })
         .expect(201)
     ).body;
     await http
       .post(`/workflow/instances/${r.workflowId}/submit`)
-      .set(bearer(c.token))
+      .set(bearer(approver.token))
       .send({})
       .expect(200);
     await http
       .post(`/workflow/instances/${r.workflowId}/approve`)
-      .set(bearer(approver.token))
+      .set(bearer(c.token))
       .send({})
       .expect(200);
     await http

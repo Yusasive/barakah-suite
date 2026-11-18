@@ -20,6 +20,7 @@ import { blankLine, bpToPercent, type FormLine, previewTotals } from '@/lib/invo
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { BankSelect } from '@/components/bank-select';
+import { SalesPersonSelect } from '@/components/sales-person-select';
 import { SaleReceipt } from '@/components/sale-receipt';
 import type { Contact, Item, QuickSaleResult, QuickSaleSummary } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
@@ -42,6 +43,7 @@ export default function QuickSalePage() {
   const [method, setMethod] = useState('cash');
   const [bankId, setBankId] = useState('');
   const [contactId, setContactId] = useState('');
+  const [salesPersonId, setSalesPersonId] = useState('');
   const [tendered, setTendered] = useState('');
   const [reference, setReference] = useState('');
   const offline = useOffline();
@@ -114,6 +116,7 @@ export default function QuickSalePage() {
       lines: checks.map((c) => c.payload!),
       method,
       ...(contactId ? { contactId } : {}),
+      ...(salesPersonId ? { salesPersonId } : {}),
       ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
       ...(tenderKobo !== null ? { amountTendered: tenderKobo.toString() } : {}),
       ...(reference.trim() ? { reference: reference.trim() } : {}),
@@ -453,6 +456,7 @@ export default function QuickSalePage() {
                     ))}
                 </SelectField>
               )}
+            <SalesPersonSelect value={salesPersonId} onChange={setSalesPersonId} />
             {method !== 'cash' && (
               <TextField
                 label="Reference"

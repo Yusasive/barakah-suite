@@ -128,6 +128,9 @@ export default function DashboardPage() {
   const receivables = useApi<Ageing>('/accounting/reports/receivables-ageing', undefined, {
     enabled: reports,
   });
+  const payables = useApi<Ageing>('/accounting/reports/payables-ageing', undefined, {
+    enabled: reports,
+  });
   const profit = useApi<ProfitAndLoss>(
     '/accounting/reports/profit-and-loss',
     { from: monthStart(today), to: today },
@@ -167,13 +170,24 @@ export default function DashboardPage() {
       <SetupChecklist />
       <div className="stats">
         {reports && (
-          <Link className="stat-link" href="/accounting/reports">
+          <Link className="stat-link" href="/accounting/reports?r=receivables-ageing">
             <Stat
               label="Owed to you"
               icon="file-text"
               chip="gold"
               value={receivables.data ? <Money kobo={receivables.data.totals.net} /> : '…'}
               hint="Open customer invoices, less credit held"
+            />
+          </Link>
+        )}
+        {reports && (
+          <Link className="stat-link" href="/accounting/reports?r=payables-ageing">
+            <Stat
+              label="You owe suppliers"
+              icon="file-text"
+              chip="red"
+              value={payables.data ? <Money kobo={payables.data.totals.net} /> : '…'}
+              hint="Unpaid supplier bills, less credit held"
             />
           </Link>
         )}

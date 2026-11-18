@@ -248,6 +248,15 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
               <dt>Due date</dt>
               <dd>{showDate(inv.dueDate)}</dd>
             </>
+            {inv.receivableAccount && (
+              <>
+                <dt>Owed through</dt>
+                <dd>
+                  {inv.receivableAccount.code} {inv.receivableAccount.name}, against{' '}
+                  {inv.contact.name}
+                </dd>
+              </>
+            )}
           </dl>
           <div
             className="table-wrap stack lines"

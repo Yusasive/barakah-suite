@@ -635,6 +635,11 @@ export class SalesService implements OnModuleInit {
         [id],
       )
     ).rows;
+    const ar = (
+      await tx.query(
+        `SELECT a.code, a.name FROM account_mappings m JOIN accounts a ON a.id = m.account_id AND a.tenant_id = m.tenant_id WHERE m.key = 'AR_CONTROL'`,
+      )
+    ).rows[0];
     const settled = allocs.reduce((s, x) => s + BigInt(x.amount), 0n);
     const total = BigInt(i.total);
     return {
@@ -649,6 +654,8 @@ export class SalesService implements OnModuleInit {
         today: this.today(),
       }),
       contact: { id: i.contact_id, name: i.contact_name },
+      /** The account the amount owed is recorded in, against this customer. Automatic. */
+      receivableAccount: ar ? { code: ar.code as string, name: ar.name as string } : null,
       /** Where the invoice stands in approval, or null when it is not subject to it. */
       workflowId: (i.workflow_id as string | null) ?? null,
       approval: (i.wf_state as string | null) ?? null,
@@ -772,6 +779,16 @@ export class SalesService implements OnModuleInit {
     const amount = BigInt(i.amount);
     if (amount <= 0n) throw fail('INVALID_AMOUNT', 422, 'The amount must be above zero');
     const branchId = await this.branch(tx, i.branchId);
+    if (
+      i.salesPersonId &&
+      !(
+        await tx.query(
+          `SELECT 1 FROM tenant_users WHERE user_id=$1 AND tenant_id=$2 AND status='active'`,
+          [i.salesPersonId, a.tenantId],
+        )
+      ).rowCount
+    )
+      throw fail('SALES_PERSON_NOT_FOUND', 422, 'That sales person is not on your team');
     const id = randomUUID();
     const number = await this.nextNumber(tx, a.tenantId, 'receipt', 'RCT-');
     const entry = await this.posting.post(tx, a.tenantId, {
@@ -791,7 +808,7 @@ export class SalesService implements OnModuleInit {
       ),
     });
     await tx.query(
-      `INSERT INTO receipts (id, tenant_id, number, contact_id, branch_id, received_date, method, amount, reference, notes, entry_id, idempotency_key, created_by, bank_account_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+      `INSERT INTO receipts (id, tenant_id, number, contact_id, branch_id, received_date, method, amount, reference, notes, entry_id, idempotency_key, created_by, bank_account_id, sales_person_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
       [
         id,
         a.tenantId,
@@ -807,6 +824,7 @@ export class SalesService implements OnModuleInit {
         idempotencyKey ?? null,
         a.userId,
         i.method === 'cash' ? null : (i.bankAccountId ?? null),
+        i.salesPersonId ?? null,
       ],
     );
     let parts: Array<{ invoiceId: string; amount: bigint }>;
@@ -847,7 +865,7 @@ export class SalesService implements OnModuleInit {
   private async receiptIn(tx: Tx, id: string) {
     const r = (
       await tx.query(
-        `SELECT r.*, r.received_date::text AS d, c.name AS contact_name, ba.id AS bank_id, ba.name AS bank_name FROM receipts r JOIN contacts c ON c.id=r.contact_id AND c.tenant_id=r.tenant_id LEFT JOIN bank_accounts ba ON ba.tenant_id=r.tenant_id AND r.method <> 'cash' AND ((r.bank_account_id IS NOT NULL AND ba.id = r.bank_account_id) OR (r.bank_account_id IS NULL AND ba.is_default)) WHERE r.id=$1`,
+        `SELECT r.*, r.received_date::text AS d, c.name AS contact_name, ba.id AS bank_id, ba.name AS bank_name, su.name AS sales_person_name FROM receipts r LEFT JOIN users su ON su.id = r.sales_person_id JOIN contacts c ON c.id=r.contact_id AND c.tenant_id=r.tenant_id LEFT JOIN bank_accounts ba ON ba.tenant_id=r.tenant_id AND r.method <> 'cash' AND ((r.bank_account_id IS NOT NULL AND ba.id = r.bank_account_id) OR (r.bank_account_id IS NULL AND ba.is_default)) WHERE r.id=$1`,
         [id],
       )
     ).rows[0];
@@ -867,6 +885,10 @@ export class SalesService implements OnModuleInit {
       method: r.method,
       /** The bank account the money went into (the main one when none was named); null for cash. */
       bank: r.bank_id ? { id: r.bank_id as string, name: r.bank_name as string } : null,
+      /** Who made the sale, when someone was named. Printed on the receipt. */
+      salesPerson: r.sales_person_id
+        ? { id: r.sales_person_id as string, name: r.sales_person_name as string }
+        : null,
       amount: String(r.amount),
       reference: r.reference,
       allocations: al.map((x) => ({

@@ -241,6 +241,12 @@ export class AccountingController {
   ) {
     return this.stock.adjust(actor(), id, b);
   }
+  /** The accounts payable account every bill is recorded in, shown on the bill form so it is clear it is automatic. */
+  @Get('payable-account')
+  @RequirePermission('accounting:bill:create')
+  async payableAccount() {
+    return { account: await this.chart.mapped(actor().tenantId, 'AP_CONTROL') };
+  }
   /** Where the value of a stock correction can go: an expense for a loss, equity for opening stock. */
   @Get('stock-adjustment-accounts')
   @RequirePermission('accounting:item:edit')
@@ -250,8 +256,13 @@ export class AccountingController {
   /** Active income accounts an invoice line can earn into. Sales staff may not read the whole chart, only this. */
   @Get('revenue-accounts')
   @RequirePermission('accounting:invoice:create')
-  revenueAccounts() {
-    return this.chart.postable(actor().tenantId, 'income');
+  async revenueAccounts() {
+    const a = actor();
+    return {
+      ...(await this.chart.postable(a.tenantId, 'income')),
+      // where the amount a customer owes is recorded, shown on the form so it is clear it is automatic
+      receivable: await this.chart.mapped(a.tenantId, 'AR_CONTROL'),
+    };
   }
 
   // ---- contacts

@@ -207,6 +207,15 @@ test.describe('approvals and notifications', () => {
 
     // the owner raises a requisition and submits it (through the API: the requisition screen is a later slice)
     const auth = await apiLogin(request, owner);
+    // these tests are about someone else deciding. By default only the Owner does, so the Owner lets an Accountant decide too
+    expect(
+      (
+        await request.put(`${API}/workflow/settings/requisition`, {
+          headers: auth,
+          data: { approverRoleId: null },
+        })
+      ).status(),
+    ).toBe(204);
     const req = await request.post(`${API}/accounting/requisitions`, {
       headers: auth,
       data: { title: 'Generator fuel', amount: '8500000' },

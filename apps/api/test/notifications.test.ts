@@ -189,7 +189,7 @@ describe('formatting', () => {
 describe('approvals reach the right people', () => {
   beforeEach(settle);
 
-  it('a submitted requisition notifies approvers (not the author or people who cannot approve), in app and by e-mail', async () => {
+  it('a submitted requisition notifies the approver, the Owner (not the author, nor others who could once approve), in app and by e-mail', async () => {
     const c = await company();
     const accountant = await person(c.tenantId, 'accountant');
     const admin = await person(c.tenantId, 'admin');
@@ -203,16 +203,17 @@ describe('approvals reach the right people', () => {
     await publisher.tick();
     const expectedTitle = 'Approval needed: requisition "Generator fuel" (₦85,000.00)';
     expect(await titles(c)).toEqual([expectedTitle]);
-    expect(await titles(admin)).toEqual([expectedTitle]);
+    // requisitions are decided by the Owner alone, so an admin is not asked
+    expect(await titles(admin)).toEqual([]);
     for (const p of [accountant, sales, readOnly]) expect(await titles(p), p.email).toEqual([]);
     const note = (await feed(c.token)).data[0]!;
     expect(note).toMatchObject({ category: 'approvals', link: '/approvals', read: false });
     expect(note.body).toContain('is waiting for your decision');
 
     expect(mail.sent.length).toBe(sentBefore); // e-mail is queued, not sent, until the dispatcher runs
-    expect(await dispatcher.tick()).toMatchObject({ sent: 2 });
+    expect(await dispatcher.tick()).toMatchObject({ sent: 1 });
     expect(emailsTo(c.email)).toHaveLength(1);
-    expect(emailsTo(admin.email)).toHaveLength(1);
+    expect(emailsTo(admin.email)).toHaveLength(0);
     expect(emailsTo(c.email)[0]!.text).toContain('/approvals');
     const log = await owner.query(
       `SELECT status, body, provider_message_id FROM email_log WHERE tenant_id=$1 AND kind='notification'`,

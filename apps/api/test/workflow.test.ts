@@ -422,6 +422,12 @@ describe('who may do what', () => {
           code,
         ]);
     });
+    // this test is about branches, so any holder of the approve permission may decide (requisitions default to the Owner alone)
+    await http
+      .put('/workflow/settings/requisition')
+      .set(bearer(c.token))
+      .send({ approverRoleId: null })
+      .expect(204);
     const accountant = await person(c.tenantId, 'accountant');
     const kano = await person(c.tenantId, 'admin', [a]); // an Admin limited to Kano
     const inKano = await doc(c, accountant.userId, { branchId: a });
@@ -680,5 +686,31 @@ describe('companies are isolated', () => {
         tx.query(`DELETE FROM workflow_history WHERE instance_id=$1`, [id]),
       ),
     ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('requisitions: everyone raises, the Owner decides', () => {
+  it('any employee may raise and submit one, only the Owner may approve it, and a company can widen that', async () => {
+    const c = await company();
+    for (const role of ['sales', 'hr_officer', 'store_officer', 'accountant', 'admin']) {
+      const p = await person(c.tenantId, role);
+      const id = await doc(c, p.userId);
+      await act(p.token, id, 'submit').expect(200);
+      // not even an Admin or an Accountant can decide it
+      const admin = await person(c.tenantId, 'admin');
+      expect(code(await act(admin.token, id, 'approve').expect(403))).toBe('NOT_AN_APPROVER');
+      expect((await act(c.token, id, 'approve').expect(200)).body.state).toBe('approved');
+    }
+    // the Owner can let anyone with the approve permission decide instead, and then an Accountant may
+    await http
+      .put('/workflow/settings/requisition')
+      .set(bearer(c.token))
+      .send({ approverRoleId: null })
+      .expect(204);
+    const sales = await person(c.tenantId, 'sales');
+    const accountant = await person(c.tenantId, 'accountant');
+    const id = await doc(c, sales.userId);
+    await act(sales.token, id, 'submit').expect(200);
+    expect((await act(accountant.token, id, 'approve').expect(200)).body.state).toBe('approved');
   });
 });
