@@ -69,11 +69,20 @@ export async function logIn(page: Page, email: string, password = PASSWORD) {
 /** No serious or critical accessibility problem, by the same rules the design was checked with. */
 export async function expectAccessible(page: Page) {
   await expect(page).toHaveTitle(/.+/); // every page has a title, and a client-side navigation has finished setting it
-  const r = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 120)}`)).toEqual([]);
+  // Next swaps the title element while a client-side navigation settles, so a scan can land in the gap. That one finding is
+  // transient, never a real missing title (the line above proves the title is set), so it alone is retried.
+  let bad: string[] = [];
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await expect.poll(() => page.title(), { timeout: 10_000 }).not.toBe('');
+    const r = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    const found = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    bad = found.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 120)}`);
+    if (found.length === 0 || found.some((v) => v.id !== 'document-title')) break;
+    await page.waitForTimeout(400);
+  }
+  expect(bad).toEqual([]);
 }
 
 /** The page never scrolls sideways (design notes, section 5). */
