@@ -346,7 +346,10 @@ describe('what needs attention, and the filter choices', () => {
     const tag = `Al${P.stamp}`;
     const soon = await P.business(`${tag} Soon`);
     await P.asBusiness(soon.id, (db) =>
-      db.query(`UPDATE subscriptions SET trial_ends_at=$2 WHERE tenant_id=$1`, [soon.id, at(2)]),
+      db.query(`UPDATE subscriptions SET trial_ends_at=$2 WHERE tenant_id=$1`, [
+        soon.id,
+        at(1 / 1440),
+      ]),
     );
     const late = await P.business(`${tag} Late`);
     await P.asBusiness(late.id, (db) =>
