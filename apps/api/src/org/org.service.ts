@@ -17,7 +17,7 @@ import { assertCanGrant, actor, slug } from './org.guards.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 const INVITE_DAYS = 7;
-const LOGO_MAX_BYTES = 512 * 1024;
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 const sorted = (a: Iterable<string>) => [...new Set(a)].sort();
 
 type Actor = ReturnType<typeof actor>;
@@ -49,7 +49,7 @@ export class OrgService {
     const a = actor();
     const content = Buffer.from(file.dataBase64, 'base64');
     if (content.length > LOGO_MAX_BYTES)
-      throw fail('FILE_TOO_LARGE', 422, 'The logo is too large. Keep it under 512 KB');
+      throw fail('FILE_TOO_LARGE', 422, 'The logo is too large. Choose one up to 2 MB');
     const ok = checkUpload('image', { name: file.name, size: content.length, content });
     if (ok.mime !== 'image/png' && ok.mime !== 'image/jpeg')
       throw fail('TYPE_NOT_ALLOWED', 422, 'Use a PNG or JPEG image for the logo');

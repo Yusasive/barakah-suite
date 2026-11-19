@@ -8,7 +8,7 @@ import { messageFor } from '@/lib/messages';
 import { useBlobUrl } from '@/lib/use-blob-url';
 import { useSubmit } from '@/lib/use-submit';
 
-const MAX = 512 * 1024;
+const MAX = 2 * 1024 * 1024;
 
 const toBase64 = (f: File) =>
   new Promise<string>((resolve, reject) => {
@@ -18,7 +18,7 @@ const toBase64 = (f: File) =>
     r.readAsDataURL(f);
   });
 
-/** The business's logo: shown on invoices, receipts and the page customers open. PNG or JPEG, up to 512 KB. */
+/** The business's logo: shown on invoices, receipts and the page customers open. PNG or JPEG, up to 2 MB. */
 export function LogoCard({ hasLogo, canEdit }: { hasLogo: boolean; canEdit: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -36,7 +36,7 @@ export function LogoCard({ hasLogo, canEdit }: { hasLogo: boolean; canEdit: bool
     setProblem(null);
     if (!f) return;
     if (!/^image\/(png|jpeg)$/.test(f.type)) return setProblem('Use a PNG or JPEG image.');
-    if (f.size > MAX) return setProblem('That image is too large. Keep it under 512 KB.');
+    if (f.size > MAX) return setProblem('That image is too large. Choose one up to 2 MB.');
     await s.run(async () => {
       await api('/org/logo', {
         method: 'PUT',
@@ -64,7 +64,7 @@ export function LogoCard({ hasLogo, canEdit }: { hasLogo: boolean; canEdit: bool
         <div className="logo-actions">
           <p className="muted small">
             Shown at the top of your invoices, receipts and statements, and on the page your
-            customers open. A square or wide image on a plain background works best.
+            customers open. A square or wide PNG or JPEG image up to 2 MB works best.
           </p>
           {canEdit && (
             <div className="row-actions">

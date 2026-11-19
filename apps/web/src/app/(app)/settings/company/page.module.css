@@ -1,0 +1,5 @@
+.group {
+  display: grid;
+  gap: var(--s-5);
+  min-inline-size: 0;
+}

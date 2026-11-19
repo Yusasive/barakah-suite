@@ -14,6 +14,11 @@ const GROUPS = [
       { href: '/accounting/receipts', label: 'Receipts', permission: 'accounting:payment:read' },
       { href: '/accounting/customers', label: 'Customers', permission: 'accounting:contact:read' },
       { href: '/accounting/items', label: 'Items', permission: 'accounting:item:read' },
+      {
+        href: '/accounting/quick-sale',
+        label: 'Quick sale',
+        permission: 'accounting:quick_sale:create',
+      },
       { href: '/accounting/waybills', label: 'Waybills', permission: 'accounting:waybill:read' },
     ],
   },
@@ -36,16 +41,21 @@ const GROUPS = [
     ],
   },
   {
-    label: 'Money and reports',
+    label: 'Banking and reports',
     tabs: [
-      {
-        href: '/accounting/quick-sale',
-        label: 'POS / Quick sale',
-        permission: 'accounting:quick_sale:create',
-      },
       {
         href: '/accounting/banking',
         label: 'Banking',
+        permission: 'accounting:bank_reconciliation:read',
+      },
+      {
+        href: '/accounting/pos-transactions',
+        label: 'POS transactions',
+        permission: 'accounting:quick_sale:read',
+      },
+      {
+        href: '/accounting/virtual-bank-account',
+        label: 'Virtual account records',
         permission: 'accounting:bank_reconciliation:read',
       },
       {

@@ -37,7 +37,10 @@ import { RateLimit } from '../security/rate-limit.decorator.js';
 import { OrgService } from './org.service.js';
 
 const logoSchema = z
-  .object({ name: z.string().trim().min(1).max(200), dataBase64: z.string().min(1).max(740_000) })
+  .object({
+    name: z.string().trim().min(1).max(200),
+    dataBase64: z.string().min(1).max(2_796_204),
+  })
   .strict();
 
 const uuid = new ParseUUIDPipe();

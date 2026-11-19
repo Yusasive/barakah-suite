@@ -134,12 +134,20 @@ describe('the company logo', () => {
       Buffer.alloc(50),
     ]).toString('base64');
     expect((await put(c, 'logo.webp', webp).expect(422)).body.detail).toMatch(/PNG or JPEG/);
-    const big = Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.alloc(530 * 1024)]).toString(
-      'base64',
-    );
-    expect((await put(c, 'big.png', big).expect(422)).body.code).toBe('FILE_TOO_LARGE');
-    const huge = Buffer.alloc(700 * 1024).toString('base64'); // past even the request check
-    await put(c, 'huge.png', huge).expect(422);
+    const maxBytes = 2 * 1024 * 1024;
+    const atLimit = Buffer.concat([
+      Buffer.from(PNG, 'base64'),
+      Buffer.alloc(maxBytes - Buffer.from(PNG, 'base64').length),
+    ]).toString('base64');
+    await put(c, 'logo.png', atLimit).expect(204);
+    const overLimit = Buffer.concat([
+      Buffer.from(PNG, 'base64'),
+      Buffer.alloc(maxBytes + 1 - Buffer.from(PNG, 'base64').length),
+    ]).toString('base64');
+    expect((await put(c, 'big.png', overLimit).expect(422)).body.code).toBe('FILE_TOO_LARGE');
+    const huge = Buffer.alloc(2.4 * 1024 * 1024).toString('base64');
+    await put(c, 'huge.png', huge).expect(413);
+    await http.delete('/org/logo').set(bearer(c.token)).expect(204);
     await put(c, 'logo.png', '').expect(422);
     await get(c, '/org/logo').expect(404); // nothing was kept
   });

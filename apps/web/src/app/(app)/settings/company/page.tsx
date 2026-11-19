@@ -1,4 +1,5 @@
 'use client';
+import styles from './page.module.css';
 import {
   Alert,
   Button,
@@ -173,28 +174,44 @@ export default function CompanyPage() {
               )}
             </form>
           </Card>
-          <LogoCard hasLogo={q.data.hasLogo} canEdit={edit} />
-          {can('accounting:invoice:read') && <OnlinePaymentsCard canEdit={edit} />}
-          <AccountingMethodCard canEdit={edit} />
-          {can('accounting:invoice:approve') && (
-            <ApprovalSwitchCard
-              docType="sales_invoice"
-              title="Approve sales invoices before they are issued"
-              description="Sales staff draft an invoice and submit it. An approver (an accountant or owner) approves it, rejects it with a reason, or asks for corrections. Once approved, it is issued to the customer and can be paid. Nothing is posted to your books before then."
-              canEdit={edit}
-              isOwner={can('org:user:approve')}
-            />
-          )}
-          {can('accounting:bill:approve') && (
-            <ApprovalSwitchCard
-              docType="bill"
-              title="Approve purchase invoices before they are posted"
-              description="The supplier's invoice is entered and attached, then submitted. An approver checks the supplier, amount, tax and documents, then approves it, rejects it, or asks for corrections. Once approved it is posted to your books and can be paid."
-              canEdit={edit}
-              isOwner={can('org:user:approve')}
-            />
-          )}
-          <Card title="Set when the business was created">
+          <section className={styles.group} aria-labelledby="getting-paid-heading">
+            <h2 className="section-title" id="getting-paid-heading">
+              Getting paid
+            </h2>
+            <div className="cols-2">
+              <LogoCard hasLogo={q.data.hasLogo} canEdit={edit} />
+              {can('accounting:invoice:read') && <OnlinePaymentsCard canEdit={edit} />}
+            </div>
+          </section>
+          <section className={styles.group} aria-labelledby="books-controls-heading">
+            <h2 className="section-title" id="books-controls-heading">
+              Books and controls
+            </h2>
+            <AccountingMethodCard canEdit={edit} />
+            {(can('accounting:invoice:approve') || can('accounting:bill:approve')) && (
+              <div className="cols-2">
+                {can('accounting:invoice:approve') && (
+                  <ApprovalSwitchCard
+                    docType="sales_invoice"
+                    title="Approve sales invoices before they are issued"
+                    description="Sales staff draft an invoice and submit it. An approver (an accountant or owner) approves it, rejects it with a reason, or asks for corrections. Once approved, it is issued to the customer and can be paid. Nothing is posted to your books before then."
+                    canEdit={edit}
+                    isOwner={can('org:user:approve')}
+                  />
+                )}
+                {can('accounting:bill:approve') && (
+                  <ApprovalSwitchCard
+                    docType="bill"
+                    title="Approve purchase invoices before they are posted"
+                    description="The supplier's invoice is entered and attached, then submitted. An approver checks the supplier, amount, tax and documents, then approves it, rejects it, or asks for corrections. Once approved it is posted to your books and can be paid."
+                    canEdit={edit}
+                    isOwner={can('org:user:approve')}
+                  />
+                )}
+              </div>
+            )}
+          </section>
+          <Card title="Company foundation">
             <dl className="kv">
               <>
                 <dt>Country</dt>
