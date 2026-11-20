@@ -12,7 +12,7 @@ test.describe('company details and first-run setup', () => {
 
     // 1. the business details
     await page.getByRole('link', { name: 'Add details' }).click();
-    await expect(page.getByRole('heading', { name: 'Company' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Company', exact: true })).toBeVisible();
     await page.getByLabel('Address').fill('12 Allen Avenue, Ikeja');
     await page.getByLabel('State').selectOption('Lagos');
     await page.getByRole('button', { name: 'Save changes' }).click();
