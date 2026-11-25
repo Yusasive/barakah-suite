@@ -36,12 +36,16 @@
   align-items: center;
   min-block-size: 36px;
   padding-inline: var(--s-3);
+  border: 0;
   border-radius: var(--r-pill);
+  background: transparent;
+  font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--text-muted);
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition:
     background var(--dur-fast) var(--ease),
     color var(--dur-fast) var(--ease);

@@ -138,27 +138,45 @@ export default function PayrollReportsPage() {
         sub="Payroll register, department cost summary, Nigerian statutory remittance schedules (PAYE, Pension, NHF), and year-to-date totals."
       />
 
-      <div className="subnav report-nav">
-        {(
-          [
-            ['register', 'Payroll register'],
-            ['departments', 'Department summary'],
-            ['paye', 'PAYE schedule'],
-            ['pension', 'Pension schedule'],
-            ['nhf', 'NHF schedule'],
-            ['ytd', 'Year-to-date'],
-          ] as Array<[Tab, string]>
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            className={tab === k ? 'active' : undefined}
-            onClick={() => setTab(k)}
+      <nav className="subnav report-nav" aria-label="Payroll reports">
+        <div className="section-select">
+          <select
+            className="select"
+            aria-label="Payroll report"
+            value={tab}
+            onChange={(e) => setTab(e.target.value as Tab)}
           >
-            {label}
-          </button>
-        ))}
-      </div>
+            <option value="register">Payroll register</option>
+            <option value="departments">Department summary</option>
+            <option value="paye">PAYE schedule</option>
+            <option value="pension">Pension schedule</option>
+            <option value="nhf">NHF schedule</option>
+            <option value="ytd">Year-to-date</option>
+          </select>
+        </div>
+        <div className="subnav-items">
+          {(
+            [
+              ['register', 'Payroll register'],
+              ['departments', 'Department summary'],
+              ['paye', 'PAYE schedule'],
+              ['pension', 'Pension schedule'],
+              ['nhf', 'NHF schedule'],
+              ['ytd', 'Year-to-date'],
+            ] as Array<[Tab, string]>
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              className="subnav-item"
+              aria-current={tab === k ? 'page' : undefined}
+              onClick={() => setTab(k)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </nav>
 
       <Card>
         <div className="toolbar">
