@@ -32,7 +32,11 @@ export class DbService implements OnModuleDestroy {
   private readonly pool: pg.Pool;
 
   constructor(@Inject(ENV) env: Env) {
-    this.pool = new pg.Pool({ connectionString: env.DATABASE_APP_URL, max: 10 });
+    this.pool = new pg.Pool({
+      connectionString: env.DATABASE_APP_URL,
+      max: env.DB_POOL_MAX ?? 25,
+      idleTimeoutMillis: 30_000,
+    });
     survivePoolErrors(this.pool, 'app');
   }
 
@@ -71,17 +75,13 @@ export class DbService implements OnModuleDestroy {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query(`SELECT set_config('statement_timeout', $1, true)`, [
-        scope.job ? '300000' : '15000',
-      ]);
-      if (scope.tenantId)
-        await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [scope.tenantId]);
-      if (scope.userId)
-        await client.query(`SELECT set_config('app.user_id', $1, true)`, [scope.userId]);
-      if (scope.authEmail)
-        await client.query(`SELECT set_config('app.auth_email', $1, true)`, [
-          scope.authEmail.toLowerCase(),
-        ]);
+      // Batch all transaction-local GUC settings into a single round-trip instead of 2–4 sequential queries.
+      const cfg: Array<[string, string]> = [['statement_timeout', scope.job ? '300000' : '15000']];
+      if (scope.tenantId) cfg.push(['app.tenant_id', scope.tenantId]);
+      if (scope.userId) cfg.push(['app.user_id', scope.userId]);
+      if (scope.authEmail) cfg.push(['app.auth_email', scope.authEmail.toLowerCase()]);
+      const exprs = cfg.map((_, i) => `set_config($${i * 2 + 1}, $${i * 2 + 2}, true)`).join(', ');
+      await client.query(`SELECT ${exprs}`, cfg.flat());
       const result = await fn(client);
       await client.query('COMMIT');
       return result;

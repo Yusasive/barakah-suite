@@ -29,19 +29,23 @@ export function SetupChecklist() {
   const bankOk = can('accounting:bank_reconciliation:read') && can('accounting:account:create');
   const contactOk = can('accounting:contact:read') && can('accounting:contact:create');
   const invoiceOk = can('accounting:invoice:read') && can('accounting:invoice:create');
-  const profile = useApi<CompanyProfile>('/org/profile', undefined, { enabled: profileOk });
+  const profile = useApi<CompanyProfile>('/org/profile', undefined, {
+    enabled: profileOk && !hidden,
+    staleTime: 5 * 60_000,
+  });
   const banks = useApi<{ bankAccounts: BankAccount[] }>('/accounting/bank-accounts', undefined, {
-    enabled: bankOk,
+    enabled: bankOk && !hidden,
+    staleTime: 5 * 60_000,
   });
   const customers = useApi<{ contacts: Contact[] }>(
     '/accounting/contacts',
     { kind: 'customer', limit: 5 },
-    { enabled: contactOk },
+    { enabled: contactOk && !hidden, staleTime: 5 * 60_000 },
   );
   const invoices = useApi<{ invoices: InvoiceRow[] }>(
     '/accounting/invoices',
     { limit: 1 },
-    { enabled: invoiceOk },
+    { enabled: invoiceOk && !hidden, staleTime: 5 * 60_000 },
   );
 
   const items = [

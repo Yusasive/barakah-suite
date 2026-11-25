@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const profile = useApi<{ hasLogo: boolean }>('/org/profile', undefined, {
     enabled: can('org:settings:read'),
+    staleTime: 5 * 60_000,
   });
   const hasLogo = Boolean(profile.data?.hasLogo);
   const logoUrl = useBlobUrl(
@@ -41,27 +42,42 @@ export function AppShell({ children }: { children: ReactNode }) {
       root
         .querySelectorAll<HTMLTableElement>('.table-wrap.stack table, table.doc-lines')
         .forEach((t) => {
+          if (t.getAttribute('role') !== 'table') t.setAttribute('role', 'table');
           const heads = [...t.querySelectorAll('thead th')].map((h) =>
             h.querySelector('.visually-hidden') ? '' : (h.textContent?.trim() ?? ''),
           );
-          t.setAttribute('role', 'table');
-          t.querySelectorAll('thead, tbody, tfoot').forEach((g) =>
-            g.setAttribute('role', 'rowgroup'),
-          );
-          t.querySelectorAll('tr').forEach((tr) => tr.setAttribute('role', 'row'));
-          t.querySelectorAll('th').forEach((h) => h.setAttribute('role', 'columnheader'));
+          t.querySelectorAll('thead, tbody, tfoot').forEach((g) => {
+            if (g.getAttribute('role') !== 'rowgroup') g.setAttribute('role', 'rowgroup');
+          });
+          t.querySelectorAll('tr').forEach((tr) => {
+            if (tr.getAttribute('role') !== 'row') tr.setAttribute('role', 'row');
+          });
+          t.querySelectorAll('th').forEach((h) => {
+            if (h.getAttribute('role') !== 'columnheader') h.setAttribute('role', 'columnheader');
+          });
           t.querySelectorAll('tbody tr').forEach((tr) =>
             [...tr.children].forEach((td, i) => {
-              td.setAttribute('role', 'cell');
+              if (td.getAttribute('role') !== 'cell') td.setAttribute('role', 'cell');
               if (!td.hasAttribute('data-label')) td.setAttribute('data-label', heads[i] ?? '');
             }),
           );
         });
     };
+    let rafId: number | null = null;
+    const scheduleLabel = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        label();
+      });
+    };
     label();
-    const mo = new MutationObserver(label);
+    const mo = new MutationObserver(scheduleLabel);
     mo.observe(root, { childList: true, subtree: true });
-    return () => mo.disconnect();
+    return () => {
+      mo.disconnect();
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   }, [state.status, path]);
   useEffect(() => {
     if (state.status === 'anonymous') router.replace(`/login?next=${encodeURIComponent(path)}`);

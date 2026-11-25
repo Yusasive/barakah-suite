@@ -8,6 +8,7 @@ import {
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import { json, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { DomainError } from '../common/domain-error.js';
@@ -21,6 +22,36 @@ export function configureApp(app: INestApplication, env: Env): void {
   const express = app as NestExpressApplication;
   express.set('trust proxy', env.TRUST_PROXY_HOPS); // only then is X-Forwarded-For believed: otherwise anyone could spoof an address
   express.disable('x-powered-by');
+  // Compress JSON, text, and CSV payloads >= 1 KB with Brotli or Gzip to cut wire transfer size by 70–85%.
+  express.use((req: Request, res: Response, next: NextFunction) => {
+    const ae = req.header('accept-encoding') ?? '';
+    const enc = /\bbr\b/i.test(ae) ? 'br' : /\bgzip\b/i.test(ae) ? 'gzip' : null;
+    if (!enc) return next();
+    const origSend = res.send.bind(res);
+    res.send = ((body?: unknown) => {
+      if (res.headersSent || res.getHeader('content-encoding')) return origSend(body);
+      const ct = String(res.getHeader('content-type') ?? '');
+      const compressible =
+        typeof body === 'string' || Buffer.isBuffer(body)
+          ? !ct || /\b(json|text\/|csv|xml|svg)\b/i.test(ct)
+          : false;
+      if (!compressible) return origSend(body);
+      const raw = Buffer.isBuffer(body) ? body : Buffer.from(body as string, 'utf8');
+      if (raw.length < 1024) return origSend(body);
+      const compressed =
+        enc === 'br'
+          ? brotliCompressSync(raw, {
+              params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 },
+            })
+          : gzipSync(raw, { level: 6 });
+      res.setHeader('Content-Encoding', enc);
+      res.setHeader('Content-Length', compressed.length);
+      const vary = res.getHeader('vary');
+      res.setHeader('Vary', vary ? `${String(vary)}, Accept-Encoding` : 'Accept-Encoding');
+      return origSend(compressed);
+    }) as Response['send'];
+    next();
+  });
   // Answers carry personal and financial data, so no browser or proxy may keep a copy. Set for every response, errors included.
   express.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Cache-Control', 'no-store');

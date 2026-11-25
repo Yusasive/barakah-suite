@@ -9,7 +9,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { api, ApiError, refreshSession, setAccessToken, setSessionLostHandler } from './api';
+import {
+  api,
+  ApiError,
+  consumeBootstrapSession,
+  refreshSession,
+  setAccessToken,
+  setSessionLostHandler,
+} from './api';
 
 export interface Me {
   id: string;
@@ -69,16 +76,15 @@ interface SessionValue {
 const Ctx = createContext<SessionValue | null>(null);
 
 async function load(): Promise<{ me: Me; access: Access | null }> {
-  const me = await api<Me>('/me');
-  let access: Access | null = null;
-  if (me.tenant) {
-    try {
-      access = await api<Access>('/me/access');
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status >= 500) throw e; // no company yet is not an error here
-    }
-  }
-  return { me, access };
+  // Fetch /me and /me/access in parallel instead of sequentially; /me/access returns 403 when no company is selected yet.
+  const [me, access] = await Promise.all([
+    api<Me>('/me'),
+    api<Access>('/me/access').catch((e) => {
+      if (!(e instanceof ApiError) || e.status >= 500) throw e;
+      return null;
+    }),
+  ]);
+  return { me, access: me.tenant ? access : null };
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -95,8 +101,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (started.current) return; // React runs effects twice in development; refreshing twice would look like token theft
     started.current = true;
     (async () => {
-      const token = await refreshSession();
+      const token = await refreshSession({ bootstrap: true });
       if (!token) return setState({ status: 'anonymous' });
+      const hydrated = consumeBootstrapSession();
+      if (hydrated?.me) {
+        setState({
+          status: 'ready',
+          me: hydrated.me as Me,
+          access: (hydrated.access as Access | null) ?? null,
+        });
+        return;
+      }
       try {
         await reload();
       } catch {

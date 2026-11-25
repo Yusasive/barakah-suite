@@ -22,18 +22,14 @@ export class AccessController {
     const c = currentContext();
     if (!c?.tenantId || !c.userId || !c.permissions)
       throw new DomainError('NO_COMPANY_SELECTED', 403, 'Choose a company to continue');
-    const plan = await this.entitlements.snapshot(c.tenantId);
-    const role = c.roleId
-      ? await this.db.forTenant(
-          c.tenantId,
-          async (tx) =>
-            (await tx.query(`SELECT key, name FROM roles WHERE id=$1`, [c.roleId])).rows[0],
-        )
-      : undefined;
-    const company = await this.db.forTenant(
-      c.tenantId,
-      async (tx) => (await tx.query(`SELECT name FROM tenants LIMIT 1`)).rows[0],
-    );
+    const { plan, role, company } = await this.db.forTenant(c.tenantId, async (tx) => {
+      const plan = await this.entitlements.snapshotInTx(tx);
+      const role = c.roleId
+        ? (await tx.query(`SELECT key, name FROM roles WHERE id=$1`, [c.roleId])).rows[0]
+        : undefined;
+      const company = (await tx.query(`SELECT name FROM tenants LIMIT 1`)).rows[0];
+      return { plan, role, company };
+    });
     return {
       company: { id: c.tenantId, name: company?.name as string },
       role: role ? { key: role.key as string, name: role.name as string } : null,

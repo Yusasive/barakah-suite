@@ -8,6 +8,7 @@ import { PayrollModule } from './payroll/payroll.module.js';
 import { CrmModule } from './crm/crm.module.js';
 import { AssetsModule } from './assets/assets.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AccessModule } from './access/access.module.js';
 import { PermissionGuard } from './access/permission.guard.js';
 import { AuditModule } from './audit/audit.module.js';
@@ -52,6 +53,7 @@ import { HealthController } from './health/health.controller.js';
     CrmModule,
     AssetsModule,
     ProjectsModule,
+    DashboardModule,
     AttachmentsModule,
     EnquiriesModule,
     PlatformModule,

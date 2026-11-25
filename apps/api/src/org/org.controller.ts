@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   Body,
   Controller,
@@ -239,12 +240,18 @@ export class OrgController {
 
   @Get('logo')
   @RequirePermission('org:settings:read')
-  async logo(@Res({ passthrough: true }) res: Response) {
+  async logo(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const l = await this.org.getLogo();
     if (!l) throw new NotFoundException('No logo');
-    res.setHeader('Content-Type', l.mime);
+    const etag = `"logo-${createHash('sha256').update(l.content).digest('hex').slice(0, 16)}"`;
+    res.setHeader('ETag', etag);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('Cache-Control', 'private, max-age=300, must-revalidate');
+    if (req.header('if-none-match') === etag) {
+      res.status(304);
+      return;
+    }
+    res.setHeader('Content-Type', l.mime);
     return new StreamableFile(l.content);
   }
 

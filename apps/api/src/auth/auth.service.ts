@@ -744,7 +744,13 @@ export class AuthService {
   async refresh(
     token: string,
     meta: RequestMeta,
-  ): Promise<{ accessToken: string; expiresIn: number; refreshToken: string }> {
+  ): Promise<{
+    accessToken: string;
+    expiresIn: number;
+    refreshToken: string;
+    userId: string;
+    tenantId?: string;
+  }> {
     const found = await this.db.withoutTenant((tx) =>
       tx.query(`SELECT * FROM refresh_tokens WHERE token_hash=$1`, [sha256Hex(token)]),
     );
@@ -791,7 +797,13 @@ export class AuthService {
       tenantId: row.active_tenant_id ?? undefined,
       sessionId: row.family_id,
     });
-    return { accessToken: access.token, expiresIn: access.expiresIn, refreshToken: next };
+    return {
+      accessToken: access.token,
+      expiresIn: access.expiresIn,
+      refreshToken: next,
+      userId: row.user_id as string,
+      tenantId: (row.active_tenant_id as string | null) ?? undefined,
+    };
   }
 
   private revokeFamily(userId: string, familyId: string) {

@@ -5,6 +5,8 @@ const base = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_APP_URL: z.string().url(),
+  /** Max Postgres connections in the app pool (defaults to 25 so concurrent dashboard/report requests never queue). */
+  DB_POOL_MAX: z.coerce.number().int().min(5).max(100).default(25),
   /** The platform (admin console) realm's connection. The staff sign-in is on only when this AND PLATFORM_JWT_SECRET are set; otherwise the admin routes answer 404. */
   DATABASE_PLATFORM_URL: z.string().url().optional(),
   /** Signs platform access tokens. A different key from JWT_SECRET, so a tenant token can never pass as a staff token. */

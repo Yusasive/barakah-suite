@@ -34,6 +34,12 @@ export class EntitlementsService {
     return this.fromRow(row);
   }
 
+  /** Same as snapshot(), but reuses an existing tenant-scoped transaction so guards pay one transaction instead of two. */
+  async snapshotInTx(tx: Tx): Promise<Entitlements> {
+    const row = (await tx.query(SNAPSHOT_SQL)).rows[0];
+    return this.fromRow(row);
+  }
+
   fromRow(row: Record<string, any> | undefined): Entitlements {
     // No subscription at all should never happen. If it does, the company gets the core screens and nothing it can write to.
     if (!row)

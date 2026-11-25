@@ -11,5 +11,7 @@ const config: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
   transpilePackages: ['@barakah/ui'],
   typedRoutes: false,
+  images: { formats: ['image/avif', 'image/webp'] },
+  experimental: { optimizePackageImports: ['@barakah/ui', 'lucide-react'] },
 };
 export default config;

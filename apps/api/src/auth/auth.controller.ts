@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Inject, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
   emailOnlySchema,
@@ -10,6 +10,7 @@ import {
   tokenSchema,
 } from '@barakah/contracts';
 import { z } from 'zod';
+import { AccessService } from '../access/access.service.js';
 import { Public } from '../common/public.decorator.js';
 import { RateLimit } from '../security/rate-limit.decorator.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
@@ -30,6 +31,7 @@ const IDEMPOTENCY = /^[0-9a-f-]{36}$/i;
 export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(AccessService) private readonly access: AccessService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -103,7 +105,11 @@ export class AuthController {
   @RateLimit({ name: 'refresh', limit: 60, windowSeconds: 60, by: 'ip' })
   @Post('refresh')
   @HttpCode(200)
-  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Query('bootstrap') bootstrap?: string,
+  ) {
     assertAllowedOrigin(req, this.env);
     const token = readRefreshCookie(req);
     if (!token) {
@@ -113,6 +119,52 @@ export class AuthController {
     try {
       const r = await this.auth.refresh(token, meta(req));
       setRefreshCookie(res, r.refreshToken, this.env);
+      if (bootstrap === '1') {
+        const [me, resolved] = await Promise.all([
+          this.auth.me(r.userId, r.tenantId),
+          r.tenantId
+            ? this.access.resolveWithEntitlements(r.userId, r.tenantId)
+            : Promise.resolve(undefined),
+        ]);
+        const accessPayload =
+          resolved?.access &&
+          resolved.entitlements &&
+          resolved.access.membershipStatus === 'active' &&
+          resolved.access.tenantStatus === 'active'
+            ? {
+                company: {
+                  id: r.tenantId!,
+                  name: resolved.access.tenantName ?? me.tenant?.name ?? '',
+                },
+                role: resolved.access.roleKey
+                  ? {
+                      key: resolved.access.roleKey,
+                      name: resolved.access.roleName ?? resolved.access.roleKey,
+                    }
+                  : null,
+                permissions: [...resolved.access.permissions].sort(),
+                branchScope: resolved.access.branchScope,
+                plan: {
+                  key: resolved.entitlements.planKey,
+                  modules: [...resolved.entitlements.modules].sort(),
+                  features: resolved.entitlements.features,
+                  userLimit: resolved.entitlements.userLimit,
+                },
+                subscription: {
+                  status: resolved.entitlements.state?.status ?? null,
+                  readOnly: resolved.entitlements.readOnly,
+                  daysLeft: resolved.entitlements.state?.daysLeft ?? null,
+                  graceEndsAt: resolved.entitlements.state?.graceEndsAt ?? null,
+                },
+              }
+            : null;
+        return {
+          accessToken: r.accessToken,
+          expiresIn: r.expiresIn,
+          me,
+          access: accessPayload,
+        };
+      }
       return { accessToken: r.accessToken, expiresIn: r.expiresIn };
     } catch (e) {
       if ((e as { code?: string }).code !== 'REFRESH_RACE') clearRefreshCookie(res);

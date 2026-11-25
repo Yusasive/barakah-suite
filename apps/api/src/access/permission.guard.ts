@@ -43,14 +43,17 @@ export class PermissionGuard implements CanActivate {
     if (!rc.tenantId)
       throw new DomainError('NO_COMPANY_SELECTED', 403, 'Choose a company to continue');
 
-    const a = await this.access.resolve(rc.userId, rc.tenantId);
+    const { access: a, entitlements: plan } = await this.access.resolveWithEntitlements(
+      rc.userId,
+      rc.tenantId,
+    );
     if (!a || a.membershipStatus !== 'active')
       throw new DomainError('FORBIDDEN', 403, 'You do not have access to this company');
     if (a.tenantStatus !== 'active')
       throw new DomainError('TENANT_SUSPENDED', 403, 'This company is not active. Contact support');
+    if (!plan) throw new DomainError('FORBIDDEN', 403, 'You do not have access to this company');
 
     const module = this.reflector.getAllAndOverride<string | undefined>(MODULE_KEY, targets);
-    const plan = await this.entitlements.snapshot(rc.tenantId);
     // A lapsed trial or subscription can view and export, but not create or change anything, until it pays (PRD BILL-009).
     const method = ctx.switchToHttp().getRequest<{ method: string }>().method;
     if (

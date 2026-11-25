@@ -35,6 +35,7 @@ let accessToken: string | null = null;
 let onSessionLost: (() => void) | null = null;
 let inflight: Promise<string | null> | null = null;
 let lastRefresh: { at: number; token: string | null } | null = null;
+let lastBootstrap: { me?: unknown; access?: unknown } | null = null;
 /** True when the last attempt to renew the session failed because the network was down, not because the session ended. */
 let refreshWasOffline = false;
 
@@ -42,6 +43,11 @@ export const setAccessToken = (t: string | null) => {
   accessToken = t;
 };
 export const getAccessToken = () => accessToken;
+export const consumeBootstrapSession = () => {
+  const b = lastBootstrap;
+  lastBootstrap = null;
+  return b;
+};
 export const setSessionLostHandler = (fn: (() => void) | null) => {
   onSessionLost = fn;
 };
@@ -73,15 +79,18 @@ async function toError(res: Response): Promise<ApiError> {
 }
 
 /** Exchanges the refresh cookie for a new access token. Concurrent callers share one request; a result under 3 seconds old is reused. */
-export function refreshSession(): Promise<string | null> {
+export function refreshSession(opts?: { bootstrap?: boolean }): Promise<string | null> {
   if (inflight) return inflight;
   if (lastRefresh && Date.now() - lastRefresh.at < 3000) return Promise.resolve(lastRefresh.token);
+  const endpoint = opts?.bootstrap
+    ? `${API_URL}/auth/refresh?bootstrap=1`
+    : `${API_URL}/auth/refresh`;
   inflight = (async () => {
     refreshWasOffline = false;
     try {
       // 409 "just renewed, retry": another tab renewed the session a moment ago and its new cookie is in the shared jar.
       for (let attempt = 0; attempt < 4; attempt++) {
-        const res = await fetch(`${API_URL}/auth/refresh`, {
+        const res = await fetch(endpoint, {
           method: 'POST',
           credentials: 'include',
           headers: { 'content-type': 'application/json' },
@@ -93,11 +102,17 @@ export function refreshSession(): Promise<string | null> {
         }
         if (!res.ok) {
           accessToken = null;
+          lastBootstrap = null;
           lastRefresh = { at: Date.now(), token: null };
           return null;
         }
-        const j = (await res.json()) as { accessToken: string };
+        const j = (await res.json()) as {
+          accessToken: string;
+          me?: unknown;
+          access?: unknown;
+        };
         accessToken = j.accessToken;
+        lastBootstrap = j.me ? { me: j.me, access: j.access ?? null } : null;
         lastRefresh = { at: Date.now(), token: j.accessToken };
         return j.accessToken;
       }
@@ -210,6 +225,7 @@ export function __resetForTests() {
   accessToken = null;
   inflight = null;
   lastRefresh = null;
+  lastBootstrap = null;
   onSessionLost = null;
 }
 

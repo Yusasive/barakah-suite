@@ -17,7 +17,7 @@ import { SetupChecklist } from '@/components/setup-checklist';
 import { useApi } from '@/lib/queries';
 import { lagosToday, monthStart, showDate } from '@/lib/invoice-form';
 import { useSession } from '@/lib/session';
-import type { Ageing, CashAndBank, InvoiceRow, ProfitAndLoss } from '@/lib/types';
+import type { Ageing, InvoiceRow } from '@/lib/types';
 
 const greeting = (): string => {
   const h = Number(
@@ -118,6 +118,20 @@ function TrialBanner({ daysLeft, canChoose }: { daysLeft: number; canChoose: boo
   );
 }
 
+interface DashboardSummary {
+  receivables: { totals: Ageing['totals'] } | null;
+  payables: { totals: Ageing['totals'] } | null;
+  profit: { netProfit: string } | null;
+  cash: { total: string } | null;
+  overdueCount: number | null;
+  recentInvoices: InvoiceRow[] | null;
+  crmSummary: { overdueActivities: number; openLeads: number } | null;
+  lowStockCount: number | null;
+  pendingLeaveCount: number | null;
+  maintenanceDueCount: number | null;
+  overBudgetProjectsCount: number | null;
+}
+
 /** Real figures from the books, shown only to people allowed to see them. */
 export default function DashboardPage() {
   const { state, can, hasModule } = useSession();
@@ -130,52 +144,11 @@ export default function DashboardPage() {
   const hrMod = hasModule('hr') && can('hr:leave:read');
   const faMod = hasModule('assets') && can('assets:asset:read');
   const prjMod = hasModule('projects') && can('projects:project:read');
-  const receivables = useApi<Ageing>('/accounting/reports/receivables-ageing', undefined, {
-    enabled: reports,
+  const summary = useApi<DashboardSummary>('/dashboard/summary', {
+    from: monthStart(today),
+    to: today,
   });
-  const payables = useApi<Ageing>('/accounting/reports/payables-ageing', undefined, {
-    enabled: reports,
-  });
-  const profit = useApi<ProfitAndLoss>(
-    '/accounting/reports/profit-and-loss',
-    { from: monthStart(today), to: today },
-    { enabled: reports },
-  );
-  const cash = useApi<CashAndBank>('/accounting/cash-and-bank', undefined, { enabled: banks });
-  const overdue = useApi<{ invoices: InvoiceRow[] }>(
-    '/accounting/invoices',
-    { status: 'overdue', limit: 200 },
-    { enabled: invoices },
-  );
-  const recent = useApi<{ invoices: InvoiceRow[] }>(
-    '/accounting/invoices',
-    { limit: 5 },
-    { enabled: invoices },
-  );
-  const crmSummary = useApi<{ overdueActivities: number; openLeads: number }>(
-    '/crm/summary',
-    undefined,
-    { enabled: crm },
-  );
-  const lowStock = useApi<{ items: Array<{ id: string }> }>(
-    '/inventory/reports/low-stock',
-    undefined,
-    { enabled: invMod },
-  );
-  const pendingLeave = useApi<{ requests: Array<{ id: string }> }>(
-    '/hr/leave-requests',
-    { status: 'pending' },
-    { enabled: hrMod },
-  );
-  const maintDue = useApi<{ count: number }>('/assets/maintenance-due', undefined, {
-    enabled: faMod,
-  });
-  const projectsQ = useApi<{ projects: Array<{ id: string; overBudget: boolean }> }>(
-    '/projects',
-    { status: 'active' },
-    { enabled: prjMod },
-  );
-  const overBudgetProjects = (projectsQ.data?.projects ?? []).filter((p) => p.overBudget).length;
+  const d = summary.data;
   if (state.status !== 'ready') return null;
   const name = state.me.name.split(' ')[0];
   const sub = state.access?.subscription;
@@ -204,7 +177,7 @@ export default function DashboardPage() {
               label="Owed to you"
               icon="file-text"
               chip="gold"
-              value={receivables.data ? <Money kobo={receivables.data.totals.net} /> : '…'}
+              value={d?.receivables ? <Money kobo={d.receivables.totals.net} /> : '…'}
               hint="Open customer invoices, less credit held"
             />
           </Link>
@@ -215,7 +188,7 @@ export default function DashboardPage() {
               label="You owe suppliers"
               icon="file-text"
               chip="red"
-              value={payables.data ? <Money kobo={payables.data.totals.net} /> : '…'}
+              value={d?.payables ? <Money kobo={d.payables.totals.net} /> : '…'}
               hint="Unpaid supplier bills, less credit held"
             />
           </Link>
@@ -225,7 +198,7 @@ export default function DashboardPage() {
             <Stat
               label="Cash and bank"
               icon="wallet"
-              value={cash.data ? <Money kobo={cash.data.total} /> : '…'}
+              value={d?.cash ? <Money kobo={d.cash.total} /> : '…'}
               hint="All cash and bank accounts"
             />
           </Link>
@@ -234,12 +207,12 @@ export default function DashboardPage() {
           <Link className="stat-link" href="/accounting/reports">
             <Stat
               label={
-                profit.data && BigInt(profit.data.netProfit) < 0n
+                d?.profit && BigInt(d.profit.netProfit) < 0n
                   ? 'Loss this month'
                   : 'Profit this month'
               }
               icon="trending-up"
-              value={profit.data ? <Money kobo={profit.data.netProfit} /> : '…'}
+              value={d?.profit ? <Money kobo={d.profit.netProfit} /> : '…'}
               hint={`1 to ${showDate(today)}`}
             />
           </Link>
@@ -250,77 +223,87 @@ export default function DashboardPage() {
               label="Overdue invoices"
               icon="triangle-alert"
               chip="red"
-              value={overdue.data ? overdue.data.invoices.length : '…'}
-              tone={overdue.data && overdue.data.invoices.length > 0 ? 'danger' : undefined}
-              hint={
-                overdue.data && overdue.data.invoices.length === 0
-                  ? 'Nothing is late. Well done.'
-                  : 'Past their due date'
+              value={
+                d?.overdueCount !== undefined && d.overdueCount !== null ? d.overdueCount : '…'
               }
+              tone={d?.overdueCount && d.overdueCount > 0 ? 'danger' : undefined}
+              hint={d?.overdueCount === 0 ? 'Nothing is late. Well done.' : 'Past their due date'}
             />
           </Link>
         )}
-        {crm && crmSummary.data && crmSummary.data.overdueActivities > 0 && (
+        {crm && d?.crmSummary && d.crmSummary.overdueActivities > 0 && (
           <Link className="stat-link" href="/crm/activities">
             <Stat
               label="Overdue CRM tasks"
               icon="clock"
               chip="red"
               tone="danger"
-              value={crmSummary.data.overdueActivities}
+              value={d.crmSummary.overdueActivities}
               hint="Calls, meetings & follow-ups past due"
             />
           </Link>
         )}
-        {invMod && lowStock.data && lowStock.data.items.length > 0 && (
-          <Link className="stat-link" href="/inventory">
-            <Stat
-              label="Low-stock items"
-              icon="package"
-              chip="gold"
-              tone="danger"
-              value={lowStock.data.items.length}
-              hint="At or below reorder level"
-            />
-          </Link>
-        )}
-        {hrMod && pendingLeave.data && pendingLeave.data.requests.length > 0 && (
-          <Link className="stat-link" href="/hr/leave">
-            <Stat
-              label="Pending leave requests"
-              icon="calendar"
-              chip="gold"
-              value={pendingLeave.data.requests.length}
-              hint="Awaiting HR approval"
-            />
-          </Link>
-        )}
-        {faMod && maintDue.data && maintDue.data.count > 0 && (
-          <Link className="stat-link" href="/assets">
-            <Stat
-              label="Asset maintenance due"
-              icon="wrench"
-              chip="gold"
-              tone="danger"
-              value={maintDue.data.count}
-              hint="Due within 14 days or overdue"
-            />
-          </Link>
-        )}
-        {prjMod && overBudgetProjects > 0 && (
-          <Link className="stat-link" href="/projects">
-            <Stat
-              label="Over-budget projects"
-              icon="folder-kanban"
-              chip="red"
-              tone="danger"
-              value={overBudgetProjects}
-              hint="Active projects exceeding budget"
-            />
-          </Link>
-        )}
+        {invMod &&
+          d?.lowStockCount !== undefined &&
+          d.lowStockCount !== null &&
+          d.lowStockCount > 0 && (
+            <Link className="stat-link" href="/inventory">
+              <Stat
+                label="Low-stock items"
+                icon="package"
+                chip="gold"
+                tone="danger"
+                value={d.lowStockCount}
+                hint="At or below reorder level"
+              />
+            </Link>
+          )}
+        {hrMod &&
+          d?.pendingLeaveCount !== undefined &&
+          d.pendingLeaveCount !== null &&
+          d.pendingLeaveCount > 0 && (
+            <Link className="stat-link" href="/hr/leave">
+              <Stat
+                label="Pending leave requests"
+                icon="calendar"
+                chip="gold"
+                value={d.pendingLeaveCount}
+                hint="Awaiting HR approval"
+              />
+            </Link>
+          )}
+        {faMod &&
+          d?.maintenanceDueCount !== undefined &&
+          d.maintenanceDueCount !== null &&
+          d.maintenanceDueCount > 0 && (
+            <Link className="stat-link" href="/assets">
+              <Stat
+                label="Asset maintenance due"
+                icon="wrench"
+                chip="gold"
+                tone="danger"
+                value={d.maintenanceDueCount}
+                hint="Due within 14 days or overdue"
+              />
+            </Link>
+          )}
+        {prjMod &&
+          d?.overBudgetProjectsCount !== undefined &&
+          d.overBudgetProjectsCount !== null &&
+          d.overBudgetProjectsCount > 0 && (
+            <Link className="stat-link" href="/projects">
+              <Stat
+                label="Over-budget projects"
+                icon="folder-kanban"
+                chip="red"
+                tone="danger"
+                value={d.overBudgetProjectsCount}
+                hint="Active projects exceeding budget"
+              />
+            </Link>
+          )}
       </div>
-      {reports && receivables.data && <AgeingCard totals={receivables.data.totals} />}
+      {reports && d?.receivables && <AgeingCard totals={d.receivables.totals} />}
       {invoices && (
         <Card>
           <div className="card-head">
@@ -329,11 +312,11 @@ export default function DashboardPage() {
               View all
             </Link>
           </div>
-          {recent.isPending ? (
+          {summary.isPending ? (
             <Skeleton />
-          ) : recent.isError ? (
-            <Alert tone="danger">{recent.error.message}</Alert>
-          ) : recent.data.invoices.length === 0 ? (
+          ) : summary.isError ? (
+            <Alert tone="danger">{summary.error.message}</Alert>
+          ) : (d?.recentInvoices ?? []).length === 0 ? (
             <EmptyState
               title="No invoices yet"
               action={
@@ -365,7 +348,7 @@ export default function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {recent.data.invoices.map((i) => (
+                  {(d?.recentInvoices ?? []).map((i) => (
                     <tr key={i.id}>
                       <td>
                         <Link className="link" href={`/accounting/invoices/${i.id}`}>

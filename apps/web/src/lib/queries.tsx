@@ -15,7 +15,8 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 15_000,
+            staleTime: 30_000,
+            gcTime: 5 * 60_000,
             refetchOnWindowFocus: false,
             // A refusal (403, 404, 402) will not change by asking again; only network and server trouble is retried.
             retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
@@ -30,7 +31,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
 export function useApi<T>(
   path: string,
   query?: RequestOptions['query'],
-  opts: { enabled?: boolean; refetchMs?: number } = {},
+  opts: { enabled?: boolean; refetchMs?: number; staleTime?: number } = {},
 ): UseQueryResult<T, ApiError> {
   const { state } = useSession();
   const tenant = state.status === 'ready' ? (state.me.tenant?.id ?? 'none') : 'none';
@@ -39,5 +40,6 @@ export function useApi<T>(
     queryFn: () => api<T>(path, { query }),
     enabled: state.status === 'ready' && (opts.enabled ?? true),
     refetchInterval: opts.refetchMs,
+    staleTime: opts.staleTime,
   });
 }
