@@ -329,5 +329,6 @@ export const DEFAULT_SEQUENCES: Array<{ docType: string; prefix: string }> = [
   { docType: 'journal', prefix: 'JE-' },
   { docType: 'payroll', prefix: 'PR-' },
   { docType: 'waybill', prefix: 'WB-' },
+  { docType: 'stock_entry', prefix: 'SE-' },
   { docType: 'donation_receipt', prefix: 'DR-' },
 ];

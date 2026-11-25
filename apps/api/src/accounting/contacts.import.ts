@@ -1,4 +1,5 @@
 import { contactSchema } from '@barakah/contracts';
+import { looksScientific } from '../crm/crm.logic.js';
 import { parseCsv } from './banking.logic.js';
 import { phoneDigits } from './contacts.service.js';
 
@@ -12,7 +13,10 @@ type Field =
   | 'phone'
   | 'address'
   | 'taxId'
-  | 'paymentTermsDays';
+  | 'paymentTermsDays'
+  | 'contactType'
+  | 'tags'
+  | 'notes';
 /** Column titles people actually use, lower-cased with spaces and punctuation removed. */
 const ALIASES: Record<Field, string[]> = {
   name: [
@@ -32,6 +36,9 @@ const ALIASES: Record<Field, string[]> = {
   address: ['address', 'location', 'streetaddress'],
   taxId: ['taxid', 'tin', 'vatnumber', 'taxnumber', 'taxidentificationnumber'],
   paymentTermsDays: ['paymentterms', 'paymenttermsdays', 'terms', 'termsdays', 'creditdays'],
+  contactType: ['type', 'contacttype', 'kind'],
+  tags: ['tags', 'labels'],
+  notes: ['notes', 'note', 'remarks'],
 };
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -50,6 +57,9 @@ export interface ImportRow {
     address?: string;
     taxId?: string;
     paymentTermsDays?: number;
+    contactType?: 'person' | 'company';
+    tags?: string[];
+    notes?: string;
   };
 }
 
@@ -91,6 +101,14 @@ export function readContactsCsv(text: string): { rows: ImportRow[]; ignoredColum
         : undefined,
     };
     const parsed = contactSchema.safeParse(raw);
+    if (raw.phone && looksScientific(raw.phone))
+      return {
+        line,
+        name: raw.name,
+        status: 'invalid',
+        reason:
+          'The phone number looks like a spreadsheet number (such as 7.04E+13). Format the column as text and export again',
+      };
     if (!parsed.success) {
       const issue = parsed.error.issues[0]!;
       const where =
@@ -112,6 +130,25 @@ export function readContactsCsv(text: string): { rows: ImportRow[]; ignoredColum
     seenName.add(key);
     if (d.email) seenEmail.add(d.email);
     if (digits) seenPhone.add(digits);
+    const typeRaw = get('contactType').toLowerCase();
+    const contactType: 'person' | 'company' | undefined =
+      typeRaw === 'person' || typeRaw === 'individual'
+        ? 'person'
+        : typeRaw === 'company' || typeRaw === 'business'
+          ? 'company'
+          : undefined;
+    const tagsRaw = get('tags');
+    const tags = tagsRaw
+      ? [
+          ...new Set(
+            tagsRaw
+              .split(/[;,]/)
+              .map((t) => t.trim())
+              .filter(Boolean),
+          ),
+        ].slice(0, 20)
+      : undefined;
+    const notes = get('notes') || undefined;
     const data = {
       name: d.name,
       contactPerson: d.contactPerson,
@@ -120,6 +157,9 @@ export function readContactsCsv(text: string): { rows: ImportRow[]; ignoredColum
       address: d.address,
       taxId: d.taxId,
       paymentTermsDays: d.paymentTermsDays,
+      contactType,
+      tags,
+      notes,
     };
     return dup
       ? { line, name: raw.name, status: 'duplicate', reason: dup, data }

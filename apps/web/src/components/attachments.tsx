@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Card, Icon, useToast } from '@barakah/ui';
+import { Alert, Badge, Button, Card, Icon, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from './confirm';
@@ -7,7 +7,7 @@ import { api, apiFile, saveFile } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSubmit } from '@/lib/use-submit';
 
-export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const MAX = MAX_ATTACHMENT_BYTES;
 interface Att {
   id: string;
@@ -15,6 +15,8 @@ interface Att {
   size: number;
   uploadedAt: string;
   uploadedBy: string | null;
+  scanStatus?: 'pending' | 'clean' | 'infected' | 'failed';
+  scanResult?: string | null;
 }
 export const toBase64 = (f: File) =>
   new Promise<string>((resolve, reject) => {
@@ -54,7 +56,7 @@ export function Attachments({
   const choose = async (f: File | undefined) => {
     setProblem(null);
     if (!f) return;
-    if (f.size > MAX) return setProblem('That file is too large. Keep it under 5 MB.');
+    if (f.size > MAX) return setProblem('That file is too large. Keep it under 10 MB.');
     await s.run(async () => {
       await api(`/attachments/${type}/${id}`, {
         method: 'POST',
@@ -74,7 +76,7 @@ export function Attachments({
         <Alert tone="danger">{list.error.message}</Alert>
       ) : list.data.attachments.length === 0 ? (
         <p className="muted small">
-          No documents yet. PDF, images, Word, Excel or CSV, up to 5 MB.
+          No documents yet. PDF, images, Word, Excel or CSV, up to 10 MB.
         </p>
       ) : (
         <ul className="list" aria-label={title}>
@@ -82,25 +84,30 @@ export function Attachments({
             <li key={a.id}>
               <span>
                 <Icon name="paperclip" size="sm" /> {a.fileName}{' '}
+                {a.scanStatus === 'pending' && <Badge tone="warning">Scanning…</Badge>}
+                {a.scanStatus === 'infected' && <Badge tone="danger">Quarantined</Badge>}
+                {a.scanStatus === 'failed' && <Badge tone="warning">Scan failed</Badge>}{' '}
                 <span className="muted small">
                   {sizeText(a.size)}
                   {a.uploadedBy ? ` · ${a.uploadedBy}` : ''}
                 </span>
               </span>
               <span className="row-actions">
-                <Button
-                  small
-                  variant="secondary"
-                  aria-label={`Download ${a.fileName}`}
-                  onClick={() =>
-                    void s.run(async () => {
-                      const f = await apiFile(`/attachments/${type}/${id}/${a.id}`);
-                      saveFile(f.blob, a.fileName);
-                    })
-                  }
-                >
-                  <Icon name="download" size="sm" />
-                </Button>
+                {(!a.scanStatus || a.scanStatus === 'clean') && (
+                  <Button
+                    small
+                    variant="secondary"
+                    aria-label={`Download ${a.fileName}`}
+                    onClick={() =>
+                      void s.run(async () => {
+                        const f = await apiFile(`/attachments/${type}/${id}/${a.id}`);
+                        saveFile(f.blob, a.fileName);
+                      })
+                    }
+                  >
+                    <Icon name="download" size="sm" />
+                  </Button>
+                )}
                 {canAdd && (
                   <Button
                     small

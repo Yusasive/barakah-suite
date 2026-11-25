@@ -15,6 +15,11 @@ export const contactSchema = z
     taxId: optText(60),
     /** Customer or supplier category, such as Retail, Wholesale, Corporate, Distributor. */
     category: z.string().trim().max(60).nullable().optional(),
+    /** CRM: a person or a company. */
+    contactType: z.enum(['person', 'company']).optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    notes: z.string().trim().max(2000).nullable().optional(),
+    ownerId: z.string().uuid().nullable().optional(),
     isCustomer: z.boolean().optional(),
     isSupplier: z.boolean().optional(),
     creditLimit: kobo.nullable().optional(),
@@ -75,6 +80,8 @@ export const lineSchema = z
     taxRateBp: z.number().int().min(0).max(10_000).optional(),
     /** The catalogue item this line sells, when it was picked from the list. Its cost is saved with the sale so profit can be worked out. */
     itemId: z.string().uuid().optional(),
+    /** Optional alternate unit of measure; converted to the item's base UoM via `uom_conversions` when deducting/receiving stock (INV-003). */
+    uomId: z.string().uuid().optional(),
     /** The income account this line earns into. Blank uses the company's default sales revenue account. */
     revenueAccountId: z.string().uuid().optional(),
   })
@@ -86,6 +93,7 @@ export const invoiceSchema = z
     issueDate: date,
     dueDate: date.optional(),
     branchId: z.string().uuid().optional(),
+    projectId: z.string().uuid().nullable().optional(),
     notes: optText(1000),
     lines: z.array(lineSchema).min(1).max(200),
   })

@@ -19,6 +19,7 @@ export const expenseSchema = z
     method,
     bankAccountId: z.string().uuid().optional(),
     branchId: z.string().uuid().optional(),
+    projectId: z.string().uuid().nullable().optional(),
   })
   .strict();
 

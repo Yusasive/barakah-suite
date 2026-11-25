@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { LedgerModule } from '../core/ledger/ledger.module.js';
+import { InventoryModule } from '../inventory/inventory.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
 import { AccountingController } from './accounting.controller.js';
 import { PurchasesController } from './purchases.controller.js';
@@ -29,7 +30,7 @@ import { JournalsService } from './journals.service.js';
 import { SalesService } from './sales.service.js';
 
 @Module({
-  imports: [LedgerModule, ReportsModule, BillingModule],
+  imports: [LedgerModule, ReportsModule, BillingModule, InventoryModule],
   controllers: [
     AccountingController,
     PurchasesController,

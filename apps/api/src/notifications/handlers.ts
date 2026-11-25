@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { AttachmentsService } from '../attachments/attachments.service.js';
 import type { Tx } from '../db/db.service.js';
 import { WORKFLOWS } from '../workflow/definitions.js';
 import { WorkflowService } from '../workflow/workflow.service.js';
@@ -20,6 +21,7 @@ export class NotificationHandlers {
   constructor(
     @Inject(NotificationsService) private readonly notify: NotificationsService,
     @Inject(WorkflowService) private readonly workflow: WorkflowService,
+    @Optional() @Inject(AttachmentsService) private readonly attachments?: AttachmentsService,
   ) {}
 
   async handle(tx: Tx, e: QueuedEvent): Promise<void> {
@@ -27,6 +29,10 @@ export class NotificationHandlers {
     if (e.type === 'org.member.role_changed') return this.onRoleChanged(tx, e);
     if (e.type === 'org.invitation.accepted') return this.onInvitationAccepted(tx, e);
     if (e.type.startsWith('billing.')) return this.onBilling(tx, e);
+    if (e.type === 'inventory.low_stock') return this.onLowStock(tx, e);
+    if (e.type === 'attachment.uploaded') return this.onAttachmentUploaded(tx, e);
+    if (e.type === 'crm.activity_overdue') return this.onCrmActivityOverdue(tx, e);
+    if (e.type === 'assets.maintenance_due') return this.onAssetMaintenanceDue(tx, e);
     // Unknown types are consumed and ignored, so the queue never grows with events nobody listens to.
   }
 
@@ -167,6 +173,22 @@ export class NotificationHandlers {
     }
   }
 
+  private async onLowStock(tx: Tx, e: QueuedEvent): Promise<void> {
+    const p = e.payload;
+    for (const m of await membersWithPermission(tx, 'inventory:item:read')) {
+      await this.notify.create(tx, e.tenantId, {
+        userId: m.userId,
+        email: m.email,
+        category: 'reminders',
+        title: `Low stock: ${p.itemName}`,
+        body: `${p.itemName} is down to ${p.onHand}${p.unit ? ` ${p.unit}` : ''} (reorder level: ${p.reorderLevel}${p.unit ? ` ${p.unit}` : ''}).`,
+        link: '/inventory',
+        data: { itemId: p.itemId },
+        sourceEventId: e.id,
+      });
+    }
+  }
+
   private async onInvitationAccepted(tx: Tx, e: QueuedEvent): Promise<void> {
     const inviter = await userById(tx, e.payload.invitedBy);
     if (!inviter) return;
@@ -178,5 +200,62 @@ export class NotificationHandlers {
       link: '/settings/users',
       sourceEventId: e.id,
     });
+  }
+
+  private async onAttachmentUploaded(tx: Tx, e: QueuedEvent): Promise<void> {
+    if (!this.attachments) return;
+    const res = await this.attachments.scanIn(tx, e.aggregateId);
+    if (res.status === 'infected' && res.uploadedBy) {
+      const uploader = await userById(tx, res.uploadedBy);
+      if (!uploader) return;
+      await this.notify.create(tx, e.tenantId, {
+        userId: uploader.userId,
+        email: uploader.email,
+        category: 'security',
+        title: `File quarantined: ${res.fileName ?? 'document'}`,
+        body: `Malware was detected (${res.signature ?? 'threat'}). The file was quarantined and removed from storage.`,
+        link: '/notifications',
+        data: { attachmentId: e.aggregateId, signature: res.signature },
+        sourceEventId: e.id,
+      });
+    }
+  }
+
+  private async onCrmActivityOverdue(tx: Tx, e: QueuedEvent): Promise<void> {
+    const p = e.payload;
+    const owner = p.ownerId ? await userById(tx, p.ownerId) : null;
+    const recipients = owner ? [owner] : await membersWithPermission(tx, 'crm:lead:read');
+    for (const m of recipients) {
+      await this.notify.create(tx, e.tenantId, {
+        userId: m.userId,
+        email: m.email,
+        category: 'reminders',
+        title: `Overdue CRM task: ${p.subject ?? 'Follow-up'}`,
+        body: p.dueAt
+          ? `Was due on ${String(p.dueAt).slice(0, 10)}.`
+          : 'This follow-up is past due.',
+        link: '/crm/activities',
+        data: { activityId: e.aggregateId },
+        sourceEventId: e.id,
+      });
+    }
+  }
+
+  private async onAssetMaintenanceDue(tx: Tx, e: QueuedEvent): Promise<void> {
+    const p = e.payload;
+    for (const m of await membersWithPermission(tx, 'assets:asset:edit')) {
+      await this.notify.create(tx, e.tenantId, {
+        userId: m.userId,
+        email: m.email,
+        category: 'reminders',
+        title: `Maintenance due: ${p.assetCode ?? ''} ${p.assetName ?? 'Fixed asset'}`.trim(),
+        body: p.nextDueDate
+          ? `Scheduled maintenance is due on ${String(p.nextDueDate).slice(0, 10)}.`
+          : 'Scheduled maintenance is due.',
+        link: `/assets/${e.aggregateId}`,
+        data: { assetId: e.aggregateId },
+        sourceEventId: e.id,
+      });
+    }
   }
 }

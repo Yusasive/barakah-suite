@@ -2,6 +2,12 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ReportsModule } from './reports/reports.module.js';
 import { AccountingModule } from './accounting/accounting.module.js';
+import { InventoryModule } from './inventory/inventory.module.js';
+import { HrModule } from './hr/hr.module.js';
+import { PayrollModule } from './payroll/payroll.module.js';
+import { CrmModule } from './crm/crm.module.js';
+import { AssetsModule } from './assets/assets.module.js';
+import { ProjectsModule } from './projects/projects.module.js';
 import { AccessModule } from './access/access.module.js';
 import { PermissionGuard } from './access/permission.guard.js';
 import { AuditModule } from './audit/audit.module.js';
@@ -40,6 +46,12 @@ import { HealthController } from './health/health.controller.js';
     BillingModule,
     ReportsModule,
     AccountingModule,
+    InventoryModule,
+    HrModule,
+    PayrollModule,
+    CrmModule,
+    AssetsModule,
+    ProjectsModule,
     AttachmentsModule,
     EnquiriesModule,
     PlatformModule,

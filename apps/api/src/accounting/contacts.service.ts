@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { looksScientific, normalizePhoneE164 } from '../crm/crm.logic.js';
 import { readContactsCsv } from './contacts.import.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
@@ -74,6 +75,11 @@ const view = (c: any) => ({
   address: c.address,
   taxId: c.tax_id,
   category: c.category ?? null,
+  contactType: (c.contact_type as 'person' | 'company' | undefined) ?? 'company',
+  tags: (c.tags as string[] | undefined) ?? [],
+  notes: c.notes ?? null,
+  ownerId: c.owner_id ?? null,
+  phoneE164: c.phone_e164 ?? null,
   isCustomer: c.is_customer,
   isSupplier: c.is_supplier,
   creditLimit: c.credit_limit === null ? null : String(c.credit_limit),
@@ -117,6 +123,12 @@ export class ContactsService {
       const isSupplier = i.isSupplier ?? false;
       if (!isCustomer && !isSupplier)
         throw fail('NO_ROLE', 422, 'A contact must be a customer, a supplier or both');
+      if (i.phone && looksScientific(i.phone))
+        throw fail(
+          'INVALID_PHONE',
+          422,
+          'That phone number looks like a spreadsheet number (such as 7.04E+13). Type it in full',
+        );
       if (!i.force) {
         const dup = await this.similar(tx, i);
         if (dup.length)
@@ -129,8 +141,8 @@ export class ContactsService {
       }
       const id = randomUUID();
       await tx.query(
-        `INSERT INTO contacts (id, tenant_id, name, contact_person, email, phone, phone_digits, address, tax_id, is_customer, is_supplier, credit_limit, payment_terms_days, created_by, category)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        `INSERT INTO contacts (id, tenant_id, name, contact_person, email, phone, phone_digits, address, tax_id, is_customer, is_supplier, credit_limit, payment_terms_days, created_by, category, contact_type, tags, notes, owner_id, phone_e164)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
         [
           id,
           tenantId,
@@ -147,6 +159,11 @@ export class ContactsService {
           i.paymentTermsDays ?? 14,
           userId,
           i.category?.trim() || null,
+          i.contactType ?? 'company',
+          [...new Set((i.tags ?? []).map((t) => t.trim()).filter(Boolean))],
+          i.notes?.trim() || null,
+          i.ownerId ?? null,
+          normalizePhoneE164(i.phone),
         ],
       );
       await this.audit.record(tx, {
@@ -191,8 +208,8 @@ export class ContactsService {
         for (const r of ok) {
           const d = r.data!;
           await tx.query(
-            `INSERT INTO contacts (id, tenant_id, name, contact_person, email, phone, phone_digits, address, tax_id, is_customer, is_supplier, payment_terms_days, created_by)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            `INSERT INTO contacts (id, tenant_id, name, contact_person, email, phone, phone_digits, address, tax_id, is_customer, is_supplier, payment_terms_days, created_by, phone_e164, contact_type, tags, notes)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
             [
               randomUUID(),
               tenantId,
@@ -207,6 +224,10 @@ export class ContactsService {
               i.kind === 'supplier',
               d.paymentTermsDays ?? 14,
               userId,
+              normalizePhoneE164(d.phone),
+              d.contactType ?? 'company',
+              d.tags ?? [],
+              d.notes ?? null,
             ],
           );
         }
@@ -238,6 +259,12 @@ export class ContactsService {
       const cur = (await tx.query(`SELECT * FROM contacts WHERE id=$1 FOR UPDATE`, [id])).rows[0];
       if (!cur) throw fail('CONTACT_NOT_FOUND', 404, 'Contact not found');
       const { force, ...rest } = i;
+      if (rest.phone && looksScientific(rest.phone))
+        throw fail(
+          'INVALID_PHONE',
+          422,
+          'That phone number looks like a spreadsheet number (such as 7.04E+13). Type it in full',
+        );
       if (!force && (rest.name || rest.phone || rest.email)) {
         const dup = await this.similar(
           tx,
@@ -265,11 +292,18 @@ export class ContactsService {
         credit_limit: rest.creditLimit === undefined ? cur.credit_limit : rest.creditLimit,
         payment_terms_days: rest.paymentTermsDays ?? cur.payment_terms_days,
         is_active: rest.isActive ?? cur.is_active,
+        contact_type: rest.contactType ?? cur.contact_type,
+        tags:
+          rest.tags === undefined
+            ? cur.tags
+            : [...new Set(rest.tags.map((t) => t.trim()).filter(Boolean))],
+        notes: rest.notes === undefined ? cur.notes : rest.notes?.trim() || null,
+        owner_id: rest.ownerId === undefined ? cur.owner_id : rest.ownerId,
       };
       if (!next.is_customer && !next.is_supplier)
         throw fail('NO_ROLE', 422, 'A contact must be a customer, a supplier or both');
       await tx.query(
-        `UPDATE contacts SET name=$2, contact_person=$3, email=$4, phone=$5, phone_digits=$6, address=$7, tax_id=$8, is_customer=$9, is_supplier=$10, credit_limit=$11, payment_terms_days=$12, is_active=$13, updated_at=$14, category=$15 WHERE id=$1`,
+        `UPDATE contacts SET name=$2, contact_person=$3, email=$4, phone=$5, phone_digits=$6, address=$7, tax_id=$8, is_customer=$9, is_supplier=$10, credit_limit=$11, payment_terms_days=$12, is_active=$13, updated_at=$14, category=$15, contact_type=$16, tags=$17, notes=$18, owner_id=$19, phone_e164=$20 WHERE id=$1`,
         [
           id,
           next.name,
@@ -286,6 +320,11 @@ export class ContactsService {
           next.is_active,
           this.clock.now().toISOString(),
           next.category,
+          next.contact_type,
+          next.tags,
+          next.notes,
+          next.owner_id,
+          normalizePhoneE164(next.phone),
         ],
       );
       const changes: Record<string, unknown> = {};
@@ -324,6 +363,9 @@ export class ContactsService {
       kind?: 'customer' | 'supplier';
       category?: string;
       active?: boolean;
+      tag?: string;
+      ownerId?: string;
+      contactType?: 'person' | 'company';
       limit?: number;
       offset?: number;
     },
@@ -336,6 +378,9 @@ export class ContactsService {
             AND ($3::text IS NULL OR ($3 = 'customer' AND is_customer) OR ($3 = 'supplier' AND is_supplier))
             AND ($4::boolean IS NULL OR is_active = $4)
             AND ($7::text IS NULL OR lower(category) = lower($7))
+            AND ($8::text IS NULL OR $8 = ANY(tags))
+            AND ($9::uuid IS NULL OR owner_id = $9)
+            AND ($10::text IS NULL OR contact_type = $10)
           ORDER BY lower(name), id LIMIT $5 OFFSET $6`,
         [
           s || null,
@@ -345,6 +390,9 @@ export class ContactsService {
           Math.min(q.limit ?? 50, 200),
           q.offset ?? 0,
           q.category?.trim() || null,
+          q.tag?.trim() || null,
+          q.ownerId ?? null,
+          q.contactType ?? null,
         ],
       );
       // What each person owes us (receivable) or holds as unused credit, and the same for what we owe them, in one query for the page.

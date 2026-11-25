@@ -112,10 +112,10 @@ pnpm format                           # Prettier (CI runs format:check)
 
 The browser tests start their own servers on ports 3100 to 3102, so you can leave your development servers running. They never touch your development data.
 
-**Other commands**
+**Other commands** # stop Postgres and Redis (data is kept)
 
 ```bash
-pnpm db:down                          # stop Postgres and Redis (data is kept)
+pnpm db:down
 docker compose -f infra/docker/compose.yml down -v   # stop AND erase the local database, then repeat "First time only"
 ```
 

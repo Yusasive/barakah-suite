@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
-import { DbService } from '../db/db.service.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { BlobStorage } from '../files/blob-storage.js';
+import { MalwareScanner } from '../files/malware-scanner.js';
 import { actor } from '../org/org.guards.js';
 import { checkUpload } from '../files/upload-policy.js';
 
@@ -34,14 +36,36 @@ export const ATTACHABLE: Record<string, { table: string; read: string; write: st
     read: 'accounting:payment:read',
     write: 'accounting:payment:create',
   },
+  employee: {
+    table: 'employees',
+    read: 'hr:employee:read',
+    write: 'hr:employee:edit',
+  },
+  fixed_asset: {
+    table: 'fixed_assets',
+    read: 'assets:asset:read',
+    write: 'assets:asset:edit',
+  },
+  project: {
+    table: 'projects',
+    read: 'projects:project:read',
+    write: 'projects:project:edit',
+  },
+  item: {
+    table: 'items',
+    read: 'inventory:item:read',
+    write: 'inventory:item:edit',
+  },
 };
-export const MAX_ATTACHMENT_BASE64 = 7_200_000;
+export const MAX_ATTACHMENT_BASE64 = 14_000_000;
 
 @Injectable()
 export class AttachmentsService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(BlobStorage) private readonly storage: BlobStorage,
+    @Inject(MalwareScanner) private readonly scanner: MalwareScanner,
   ) {}
 
   private rule(type: string, mode: 'read' | 'write') {
@@ -58,7 +82,8 @@ export class AttachmentsService {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const rows = (
         await tx.query(
-          `SELECT t.id, t.file_name, t.mime, t.size_bytes, t.uploaded_at, u.name AS by
+          `SELECT t.id, t.file_name, t.mime, t.size_bytes, t.uploaded_at,
+                  t.scan_status, t.scan_result, u.name AS by
              FROM attachments t LEFT JOIN users u ON u.id = t.uploaded_by
             WHERE t.entity_type=$1 AND t.entity_id=$2 AND EXISTS (SELECT 1 FROM ${r.table} WHERE id=$2) ORDER BY t.uploaded_at`,
           [type, id],
@@ -72,6 +97,8 @@ export class AttachmentsService {
           size: x.size_bytes as number,
           uploadedAt: x.uploaded_at as string,
           uploadedBy: (x.by as string | null) ?? null,
+          scanStatus: (x.scan_status as 'pending' | 'clean' | 'infected' | 'failed') ?? 'clean',
+          scanResult: (x.scan_result as string | null) ?? null,
         })),
       };
     });
@@ -82,60 +109,144 @@ export class AttachmentsService {
     const a = actor();
     const content = Buffer.from(file.dataBase64, 'base64');
     const ok = checkUpload('attachment', { name: file.name, size: content.length, content });
-    if (content.length > 5 * 1024 * 1024)
-      throw fail('FILE_TOO_LARGE', 422, 'The file is too large. The limit is 5 MB');
-    return this.db.forTenant(a.tenantId, async (tx) => {
-      if (!(await tx.query(`SELECT 1 FROM ${r.table} WHERE id=$1`, [id])).rowCount)
-        throw fail('NOT_FOUND', 404, 'That record was not found');
-      const n = (
+    if (content.length > 10 * 1024 * 1024)
+      throw fail('FILE_TOO_LARGE', 422, 'The file is too large. The limit is 10 MB');
+
+    const attId = randomUUID();
+    const useS3 = this.storage.provider === 's3';
+    const storageKey = useS3 ? this.storage.buildKey(a.tenantId, type, id, attId, ok.ext) : null;
+    if (useS3 && storageKey) {
+      await this.storage.put(storageKey, content, ok.mime);
+    }
+
+    const scanStatus = this.scanner.enabled ? 'pending' : 'clean';
+    try {
+      return await this.db.forTenant(a.tenantId, async (tx) => {
+        if (!(await tx.query(`SELECT 1 FROM ${r.table} WHERE id=$1`, [id])).rowCount)
+          throw fail('NOT_FOUND', 404, 'That record was not found');
+        const n = (
+          await tx.query(
+            `SELECT count(*)::int AS n FROM attachments WHERE entity_type=$1 AND entity_id=$2`,
+            [type, id],
+          )
+        ).rows[0].n as number;
+        if (n >= 20)
+          throw fail('TOO_MANY_FILES', 422, 'Up to 20 documents can be attached to one record');
         await tx.query(
-          `SELECT count(*)::int AS n FROM attachments WHERE entity_type=$1 AND entity_id=$2`,
-          [type, id],
-        )
-      ).rows[0].n as number;
-      if (n >= 20)
-        throw fail('TOO_MANY_FILES', 422, 'Up to 20 documents can be attached to one record');
-      const attId = randomUUID();
-      await tx.query(
-        `INSERT INTO attachments (id, tenant_id, entity_type, entity_id, file_name, mime, size_bytes, content, uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [attId, a.tenantId, type, id, ok.safeName, ok.mime, content.length, content, a.userId],
-      );
-      await this.audit.record(tx, {
-        module: 'accounting',
-        action: 'document_attached',
-        entityType: type,
-        entityId: id,
-        summary: `Document ${ok.safeName} attached`,
+          `INSERT INTO attachments
+             (id, tenant_id, entity_type, entity_id, file_name, mime, size_bytes, content,
+              storage_provider, storage_key, scan_status, scanned_at, uploaded_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+          [
+            attId,
+            a.tenantId,
+            type,
+            id,
+            ok.safeName,
+            ok.mime,
+            content.length,
+            useS3 ? null : content,
+            this.storage.provider,
+            storageKey,
+            scanStatus,
+            scanStatus === 'clean' ? new Date().toISOString() : null,
+            a.userId,
+          ],
+        );
+        if (scanStatus === 'pending') {
+          await tx.query(
+            `INSERT INTO outbox_events (tenant_id, event_type, aggregate_type, aggregate_id, payload)
+             VALUES ($1, 'attachment.uploaded', 'attachment', $2, $3::jsonb)`,
+            [
+              a.tenantId,
+              attId,
+              JSON.stringify({
+                attachmentId: attId,
+                entityType: type,
+                entityId: id,
+                fileName: ok.safeName,
+                uploadedBy: a.userId,
+              }),
+            ],
+          );
+        }
+        await this.audit.record(tx, {
+          module: 'accounting',
+          action: 'document_attached',
+          entityType: type,
+          entityId: id,
+          summary: `Document ${ok.safeName} attached`,
+        });
+        return {
+          id: attId,
+          fileName: ok.safeName,
+          mime: ok.mime,
+          size: content.length,
+          scanStatus,
+        };
       });
-      return { id: attId, fileName: ok.safeName, mime: ok.mime, size: content.length };
-    });
+    } catch (err) {
+      if (useS3 && storageKey) {
+        await this.storage.delete(storageKey).catch(() => {});
+      }
+      throw err;
+    }
   }
 
   async download(type: string, id: string, attId: string) {
     const r = this.rule(type, 'read');
     const a = actor();
-    return this.db.forTenant(a.tenantId, async (tx) => {
+    const meta = await this.db.forTenant(a.tenantId, async (tx) => {
       const x = (
         await tx.query(
-          `SELECT file_name, mime, content FROM attachments WHERE id=$1 AND entity_type=$2 AND entity_id=$3 AND EXISTS (SELECT 1 FROM ${r.table} WHERE id=$3)`,
+          `SELECT file_name, mime, content, storage_provider, storage_key, scan_status
+             FROM attachments
+            WHERE id=$1 AND entity_type=$2 AND entity_id=$3 AND EXISTS (SELECT 1 FROM ${r.table} WHERE id=$3)`,
           [attId, type, id],
         )
       ).rows[0];
       if (!x) throw fail('NOT_FOUND', 404, 'Document not found');
+      if (x.scan_status === 'infected') {
+        throw fail(
+          'FILE_QUARANTINED',
+          409,
+          'This file was quarantined because malware was detected',
+        );
+      }
+      if (x.scan_status === 'pending') {
+        throw fail(
+          'FILE_SCAN_PENDING',
+          423,
+          'This file is still being scanned for malware. Please try again in a moment.',
+        );
+      }
+      if (x.scan_status === 'failed') {
+        throw fail('FILE_SCAN_FAILED', 503, 'Malware scanning failed for this file');
+      }
       return {
         fileName: x.file_name as string,
         mime: x.mime as string,
-        content: x.content as Buffer,
+        content: x.content as Buffer | null,
+        storageProvider: (x.storage_provider as 'db' | 's3') ?? 'db',
+        storageKey: (x.storage_key as string | null) ?? null,
       };
     });
+    const content =
+      meta.storageProvider === 's3' && meta.storageKey
+        ? await this.storage.get(meta.storageKey)
+        : meta.content;
+    if (!content) throw fail('NOT_FOUND', 404, 'Document content is no longer available');
+    return { fileName: meta.fileName, mime: meta.mime, content };
   }
 
   async remove(type: string, id: string, attId: string) {
     const r = this.rule(type, 'write');
     const a = actor();
-    await this.db.forTenant(a.tenantId, async (tx) => {
+    const deleted = await this.db.forTenant(a.tenantId, async (tx) => {
       const d = await tx.query(
-        `DELETE FROM attachments WHERE id=$1 AND entity_type=$2 AND entity_id=$3 AND EXISTS (SELECT 1 FROM ${r.table} WHERE id=$3) RETURNING file_name`,
+        `DELETE FROM attachments
+          WHERE id=$1 AND entity_type=$2 AND entity_id=$3 AND EXISTS (SELECT 1 FROM ${r.table} WHERE id=$3)
+          RETURNING file_name, storage_provider, storage_key`,
         [attId, type, id],
       );
       if (!d.rowCount) throw fail('NOT_FOUND', 404, 'Document not found');
@@ -146,6 +257,87 @@ export class AttachmentsService {
         entityId: id,
         summary: `Document ${d.rows[0].file_name} removed`,
       });
+      return d.rows[0] as {
+        file_name: string;
+        storage_provider: string | null;
+        storage_key: string | null;
+      };
     });
+    if (deleted.storage_provider === 's3' && deleted.storage_key) {
+      await this.storage.delete(deleted.storage_key).catch(() => {});
+    }
+  }
+
+  /**
+   * Scans a pending attachment inside a tenant transaction (called by the outbox worker on `attachment.uploaded`).
+   * Clean files are marked `clean`; infected files are quarantined (bytes deleted) and audited (DOC-002).
+   */
+  async scanIn(
+    tx: Tx,
+    attachmentId: string,
+  ): Promise<{
+    status: 'clean' | 'infected' | 'skipped';
+    signature: string | null;
+    fileName?: string;
+    uploadedBy?: string | null;
+  }> {
+    const row = (
+      await tx.query(
+        `SELECT id, file_name, entity_type, entity_id, content, storage_provider, storage_key, scan_status, uploaded_by
+           FROM attachments WHERE id=$1 FOR UPDATE`,
+        [attachmentId],
+      )
+    ).rows[0];
+    if (!row || row.scan_status !== 'pending') {
+      return { status: 'skipped', signature: null };
+    }
+    const bytes =
+      row.storage_provider === 's3' && row.storage_key
+        ? await this.storage.get(row.storage_key as string)
+        : (row.content as Buffer | null);
+    if (!bytes) {
+      await tx.query(
+        `UPDATE attachments SET scan_status='failed', scan_result='Missing blob', scanned_at=now() WHERE id=$1`,
+        [attachmentId],
+      );
+      return { status: 'skipped', signature: null };
+    }
+    const outcome = await this.scanner.scan(bytes);
+    if (outcome.clean) {
+      await tx.query(
+        `UPDATE attachments SET scan_status='clean', scan_result='OK', scanned_at=now() WHERE id=$1`,
+        [attachmentId],
+      );
+      return {
+        status: 'clean',
+        signature: null,
+        fileName: row.file_name as string,
+        uploadedBy: (row.uploaded_by as string | null) ?? null,
+      };
+    }
+    // Quarantine infected file: wipe bytes from DB & S3 and record security audit event
+    await tx.query(
+      `UPDATE attachments
+          SET scan_status='infected', scan_result=$2, content=NULL, scanned_at=now()
+        WHERE id=$1`,
+      [attachmentId, outcome.signature ?? 'Malware detected'],
+    );
+    if (row.storage_provider === 's3' && row.storage_key) {
+      await this.storage.delete(row.storage_key as string).catch(() => {});
+    }
+    await this.audit.record(tx, {
+      module: 'security',
+      action: 'attachment_quarantined',
+      category: 'security',
+      entityType: row.entity_type as string,
+      entityId: row.entity_id as string,
+      summary: `Quarantined infected file ${row.file_name} (${outcome.signature ?? 'malware'})`,
+    });
+    return {
+      status: 'infected',
+      signature: outcome.signature,
+      fileName: row.file_name as string,
+      uploadedBy: (row.uploaded_by as string | null) ?? null,
+    };
   }
 }

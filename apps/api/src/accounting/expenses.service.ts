@@ -111,8 +111,8 @@ export class ExpensesService implements OnModuleInit {
         branchId,
       });
       await tx.query(
-        `INSERT INTO expense_claims (id, tenant_id, claimant_id, category_id, amount, expense_date, description, merchant, paid_by, method, bank_account_id, branch_id, workflow_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        `INSERT INTO expense_claims (id, tenant_id, claimant_id, category_id, amount, expense_date, description, merchant, paid_by, method, bank_account_id, branch_id, project_id, workflow_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [
           id,
           a.tenantId,
@@ -126,6 +126,7 @@ export class ExpensesService implements OnModuleInit {
           i.method,
           i.bankAccountId ?? null,
           branchId,
+          i.projectId ?? null,
           w.id,
         ],
       );

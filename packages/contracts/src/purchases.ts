@@ -16,6 +16,7 @@ export const billSchema = z
     dueDate: date.optional(),
     supplierRef: text(100).min(1).optional(),
     branchId: z.string().uuid().optional(),
+    projectId: z.string().uuid().nullable().optional(),
     notes: text(1000).optional(),
     lines: z.array(billLineSchema).min(1).max(200),
   })
@@ -76,6 +77,7 @@ export const requisitionSchema = z
     payeeContactId: z.string().uuid().optional(),
     neededBy: date.optional(),
     branchId: z.string().uuid().optional(),
+    projectId: z.string().uuid().nullable().optional(),
     /** The employee the money is for, when it is not the person typing the requisition in. */
     requestedForId: z.string().uuid().optional(),
   })

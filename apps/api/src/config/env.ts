@@ -59,6 +59,17 @@ const base = z.object({
   EMAIL_FROM: z.string().min(5).optional(),
   AWS_REGION: z.string().default('af-south-1'),
   EMAIL_FILE: z.string().optional(),
+  /** Where attachment blobs are stored: 'db' (Postgres BYTEA, default for dev) or 's3' (AWS S3 / Cloudflare R2 / MinIO). */
+  ATTACHMENT_STORAGE: z.enum(['db', 's3']).default('db'),
+  S3_BUCKET: z.string().min(2).optional(),
+  /** Optional custom S3-compatible endpoint (e.g. Cloudflare R2 or MinIO). Omit for standard AWS S3. */
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_ACCESS_KEY_ID: z.string().min(4).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(8).optional(),
+  /** Malware scanner for uploaded attachments (DOC-002): 'none', 'eicar' (test/dev EICAR detector), or 'clamav' (ClamAV TCP daemon). */
+  MALWARE_SCANNER: z.enum(['none', 'eicar', 'clamav']).default('none'),
+  CLAMAV_HOST: z.string().default('127.0.0.1'),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
 });
 
 const schema = base.superRefine((v, ctx) => {
@@ -129,6 +140,16 @@ const schema = base.superRefine((v, ctx) => {
       path: ['PAYSTACK_SECRET_KEY'],
       message: 'required when PAYMENT_PROVIDER=paystack',
     });
+  if (v.ATTACHMENT_STORAGE === 's3') {
+    for (const key of ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+      if (!v[key])
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'required when ATTACHMENT_STORAGE=s3',
+        });
+    }
+  }
 });
 
 export type Env = z.infer<typeof schema>;
@@ -137,7 +158,16 @@ export type Env = z.infer<typeof schema>;
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // Hosting dashboards often leave an unfilled optional setting as an empty string. For these, empty means "not set", not "invalid".
   const env = { ...source };
-  for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'API_BASE_URL', 'ZEPTOMAIL_API_URL'])
+  for (const k of [
+    'GOOGLE_CLIENT_ID',
+    'GOOGLE_CLIENT_SECRET',
+    'API_BASE_URL',
+    'ZEPTOMAIL_API_URL',
+    'S3_BUCKET',
+    'S3_ENDPOINT',
+    'S3_ACCESS_KEY_ID',
+    'S3_SECRET_ACCESS_KEY',
+  ])
     if (env[k] === '') delete env[k];
   const parsed = schema.safeParse(env);
   if (!parsed.success) {

@@ -167,9 +167,14 @@ export class ProvisioningService {
       `INSERT INTO subscriptions (id, tenant_id, plan_version_id, status, trial_ends_at, grace_days) VALUES ($1,$2,$3,'trialing',$4,$5)`,
       [randomUUID(), t, version.rows[0].id, trialEnds.toISOString(), i.graceDays ?? 7],
     );
+    const mainBranchId = randomUUID();
     await tx.query(
       `INSERT INTO branches (id, tenant_id, code, name, is_default) VALUES ($1,$2,'MAIN','Main branch',true)`,
-      [randomUUID(), t],
+      [mainBranchId, t],
+    );
+    await tx.query(
+      `INSERT INTO warehouses (id, tenant_id, branch_id, code, name, is_default, is_active) VALUES ($1,$2,$3,'MAIN','Main warehouse',true,true)`,
+      [randomUUID(), t, mainBranchId],
     );
 
     return {

@@ -255,13 +255,14 @@ export class SalesService implements OnModuleInit {
     const branchId = await this.branch(tx, i.branchId);
     const id = randomUUID();
     await tx.query(
-      `INSERT INTO sales_invoices (id, tenant_id, contact_id, branch_id, issue_date, due_date, gross_total, discount_total, net_total, vat_total, total, notes, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      `INSERT INTO sales_invoices (id, tenant_id, contact_id, branch_id, project_id, issue_date, due_date, gross_total, discount_total, net_total, vat_total, total, notes, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
       [
         id,
         a.tenantId,
         i.contactId,
         branchId,
+        i.projectId ?? null,
         i.issueDate,
         due,
         t.gross.toString(),
@@ -518,17 +519,30 @@ export class SalesService implements OnModuleInit {
           `${c.name} would owe more than the credit limit of ${c.credit_limit} kobo`,
         );
     }
+    // The goods leave stock with the invoice first (blocking negative stock before consuming an invoice number),
+    // returning the exact weighted-average COGS for tracked stock items so the ledger matches stock_balances to the kobo.
+    const trackedCogs = await this.stock.forInvoice(
+      tx,
+      a.tenantId,
+      a.userId,
+      id,
+      inv.issue_d,
+      inv.warehouse_id ?? undefined,
+    );
     const number = await this.nextNumber(tx, a.tenantId, 'sales_invoice', 'INV-');
-    // What the goods cost, from the cost price copied onto each line when it was written. Lines with no known cost (services,
-    // items without a cost price) add nothing here.
-    const cost = BigInt(
+    // Any non-tracked items that still carry a static cost_price add their line cost alongside weighted-average stock COGS.
+    const untrackedCost = BigInt(
       (
         await tx.query(
-          `SELECT COALESCE(SUM(ROUND(unit_cost::numeric * quantity_milli / 1000)), 0) AS c FROM sales_invoice_lines WHERE invoice_id=$1 AND unit_cost IS NOT NULL`,
+          `SELECT COALESCE(SUM(ROUND(l.unit_cost::numeric * l.quantity_milli / 1000)), 0) AS c
+             FROM sales_invoice_lines l
+             LEFT JOIN items i ON i.id = l.item_id
+            WHERE l.invoice_id=$1 AND l.unit_cost IS NOT NULL AND NOT COALESCE(i.track_stock, false)`,
           [id],
         )
       ).rows[0].c,
     );
+    const cost = trackedCogs + untrackedCost;
     const entry = await this.posting.post(tx, a.tenantId, {
       entryDate: inv.issue_d,
       sourceType: 'sales_invoice',
@@ -549,8 +563,6 @@ export class SalesService implements OnModuleInit {
       `UPDATE sales_invoices SET status='issued', number=$2, entry_id=$3, issued_at=$4, issued_by=$5, version=version+1, updated_at=$4 WHERE id=$1`,
       [id, number, entry.id, this.clock.now().toISOString(), a.userId],
     );
-    // The goods leave stock with the invoice (and a company that blocks negative stock cannot sell what it does not have).
-    await this.stock.forInvoice(tx, a.tenantId, a.userId, id, inv.issue_d);
     if (inv.workflow_id) await this.wf.transitionSystem(tx, a.tenantId, inv.workflow_id, 'issue');
     await this.audit.record(tx, {
       module: 'accounting',

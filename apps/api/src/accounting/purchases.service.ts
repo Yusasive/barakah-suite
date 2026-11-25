@@ -217,13 +217,14 @@ export class PurchasesService implements OnModuleInit {
       const branchId = await resolveBranch(tx, i.branchId);
       const id = randomUUID();
       await tx.query(
-        `INSERT INTO bills (id, tenant_id, contact_id, supplier_ref, branch_id, bill_date, due_date, gross_total, discount_total, net_total, vat_total, total, notes, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        `INSERT INTO bills (id, tenant_id, contact_id, supplier_ref, branch_id, project_id, bill_date, due_date, gross_total, discount_total, net_total, vat_total, total, notes, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
         [
           id,
           a.tenantId,
           c.id,
           i.supplierRef ?? null,
           branchId,
+          i.projectId ?? null,
           i.billDate,
           due,
           t.gross.toString(),
@@ -413,7 +414,14 @@ export class PurchasesService implements OnModuleInit {
         `UPDATE bills SET status='posted', number=$2, entry_id=$3, posted_at=$4, posted_by=$5, version=version+1, updated_at=$4 WHERE id=$1`,
         [id, number, entry.id, this.clock.now().toISOString(), a.userId],
       );
-      await this.stock.forBill(tx, a.tenantId, a.userId, id, b.d);
+      await this.stock.forBill(
+        tx,
+        a.tenantId,
+        a.userId,
+        id,
+        b.d,
+        (b.warehouse_id as string | null) ?? undefined,
+      );
       if (b.workflow_id) await this.wf.transitionSystem(tx, a.tenantId, b.workflow_id, 'post');
       await this.audit.record(tx, {
         module: 'accounting',

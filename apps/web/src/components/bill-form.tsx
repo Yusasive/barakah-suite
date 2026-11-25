@@ -41,7 +41,13 @@ export function BillForm({ bill }: { bill?: Bill }) {
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
-  const { state, can } = useSession();
+  const { state, can, hasModule } = useSession();
+  const showProjects = hasModule('projects') && can('projects:project:read');
+  const prjQ = useApi<{ projects: Array<{ id: string; code: string; name: string }> }>(
+    '/projects',
+    { status: 'active' },
+    { enabled: showProjects },
+  );
   // the price list, offered as suggestions on the description. A bill is filled from the item's cost price, never its selling price.
   const catalogue = useApi<{ items: Item[] }>(
     '/accounting/items',
@@ -77,6 +83,7 @@ export function BillForm({ bill }: { bill?: Bill }) {
     { enabled: can('accounting:bill:create') },
   );
   const [contactId, setContactId] = useState(bill?.contact.id ?? '');
+  const [projectId, setProjectId] = useState('');
   const [billDate, setBillDate] = useState(bill?.billDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(bill?.dueDate ?? '');
   const [supplierRef, setSupplierRef] = useState(bill?.supplierRef ?? '');
@@ -143,6 +150,7 @@ export function BillForm({ bill }: { bill?: Bill }) {
         billDate,
         ...(dueDate ? { dueDate } : {}),
         ...(supplierRef.trim() ? { supplierRef: supplierRef.trim() } : {}),
+        ...(projectId ? { projectId } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         lines: checks.map((c, i) => {
           // goods you count in stock are recorded against the item, so the quantity bought is added to stock when the bill is posted
@@ -212,6 +220,20 @@ export function BillForm({ bill }: { bill?: Bill }) {
               </option>
             ))}
           </SelectField>
+          {showProjects && (
+            <SelectField
+              label="Project (optional)"
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
+              <option value="">Not linked to a project</option>
+              {(prjQ.data?.projects ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} — {p.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
           <TextField
             label="Bill date"
             type="date"

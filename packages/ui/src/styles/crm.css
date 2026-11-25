@@ -1,0 +1,70 @@
+/* CRM: the lead pipeline board. Colours come from tokens only, so light and dark mode both work. */
+.kanban {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(240px, 1fr);
+  gap: var(--s-3);
+  overflow-x: auto;
+  padding-block-end: var(--s-2);
+}
+.kanban-col {
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+  min-block-size: 220px;
+  padding: var(--s-3);
+  background: var(--green-50);
+  border: 1px dashed transparent;
+  border-radius: var(--r-lg);
+}
+.kanban-col[data-over='true'] {
+  border-color: var(--primary);
+}
+.kanban-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.kanban-head h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.kanban-total {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.kanban-card {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+  cursor: grab;
+}
+.kanban-card[draggable='true']:active {
+  cursor: grabbing;
+}
+.kanban-card strong {
+  overflow-wrap: anywhere;
+}
+.kanban-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.kanban-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: end;
+}
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}

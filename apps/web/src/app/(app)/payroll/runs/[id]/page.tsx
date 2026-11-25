@@ -1,0 +1,581 @@
+'use client';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Icon,
+  Modal,
+  Money,
+  PageHead,
+  parseNairaToKobo,
+  SelectField,
+  Skeleton,
+  Stat,
+  TextField,
+  useToast,
+} from '@barakah/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useState } from 'react';
+import { ConfirmDialog } from '@/components/confirm';
+import { api, apiFile, saveFile } from '@/lib/api';
+import {
+  fmtPeriod,
+  RUN_STATUS_TONE,
+  type PayrollRunDetail,
+  type PayrollRunItem,
+} from '@/lib/payroll-types';
+import { useApi } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+import { useSubmit } from '@/lib/use-submit';
+
+export default function PayrollRunDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { can } = useSession();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const s = useSubmit();
+
+  const [adjOpen, setAdjOpen] = useState(false);
+  const [adjEmpId, setAdjEmpId] = useState('');
+  const [adjKind, setAdjKind] = useState<'earning' | 'deduction'>('earning');
+  const [adjLabel, setAdjLabel] = useState('');
+  const [adjAmount, setAdjAmount] = useState('');
+  const [adjReason, setAdjReason] = useState('');
+
+  const [payOpen, setPayOpen] = useState(false);
+  const [payAccountId, setPayAccountId] = useState('');
+  const [payRef, setPayRef] = useState('');
+
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectNote, setRejectNote] = useState('');
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [bankFormat, setBankFormat] = useState<'nibss' | 'gtbank' | 'zenith' | 'access'>('nibss');
+  const [inspectSlip, setInspectSlip] = useState<PayrollRunItem | null>(null);
+
+  const q = useApi<PayrollRunDetail>(`/payroll/runs/${id}`);
+  const accQ = useApi<{
+    accounts: Array<{ id: string; code: string; name: string; subtype: string }>;
+  }>('/accounting/accounts');
+
+  const bankAccounts = (accQ.data?.accounts ?? []).filter((a) =>
+    ['bank', 'cash'].includes(a.subtype),
+  );
+
+  const act = (endpoint: string, message: string, body?: object) =>
+    void s.run(async () => {
+      await api(`/payroll/runs/${id}/${endpoint}`, { method: 'POST', body: body ?? {} });
+      toast(message);
+      await qc.invalidateQueries();
+    });
+
+  const addAdj = (e: React.FormEvent) => {
+    e.preventDefault();
+    const kobo = parseNairaToKobo(adjAmount);
+    if (!kobo || kobo <= 0n) return;
+    void s.run(async () => {
+      await api(`/payroll/runs/${id}/adjustments`, {
+        method: 'POST',
+        body: {
+          employeeId: adjEmpId,
+          kind: adjKind,
+          label: adjLabel,
+          amount: kobo.toString(),
+          reason: adjReason || null,
+        },
+      });
+      toast('Adjustment added and payroll recalculated');
+      setAdjOpen(false);
+      setAdjLabel('');
+      setAdjAmount('');
+      setAdjReason('');
+      await qc.invalidateQueries();
+    });
+  };
+
+  const removeAdj = (adjId: string) =>
+    void s.run(async () => {
+      await api(`/payroll/runs/${id}/adjustments/${adjId}`, { method: 'DELETE' });
+      toast('Adjustment removed');
+      await qc.invalidateQueries();
+    });
+
+  const downloadPayslip = (item: PayrollRunItem) =>
+    void s.run(async () => {
+      const f = await apiFile(`/payroll/payslips/${item.id}/pdf`);
+      saveFile(f.blob, f.fileName);
+    });
+
+  const downloadBankFile = () =>
+    void s.run(async () => {
+      const f = await apiFile(`/payroll/runs/${id}/bank-file`, { query: { format: bankFormat } });
+      saveFile(f.blob, f.fileName);
+      toast('Bank payment CSV downloaded');
+    });
+
+  const sendEmails = () =>
+    void s.run(async () => {
+      const res = await api<{ sent: number; skippedNoEmail: number }>(
+        `/payroll/runs/${id}/email-payslips`,
+        { method: 'POST', body: {} },
+      );
+      toast(
+        `Emailed ${res.sent} payslip${res.sent === 1 ? '' : 's'}${res.skippedNoEmail ? ` (${res.skippedNoEmail} without email skipped)` : ''}`,
+      );
+    });
+
+  if (q.isPending) return <Skeleton lines={8} />;
+  if (q.isError) return <Alert tone="danger">{q.error.message}</Alert>;
+
+  const run = q.data;
+  const editable = ['draft', 'calculated', 'rejected'].includes(run.status);
+  const missingBankStaff = run.items.filter((i) => !i.bankName || !i.bankAccountMasked);
+
+  return (
+    <>
+      <PageHead
+        title={`${run.number} — ${fmtPeriod(run.periodYear, run.periodMonth)}`}
+        sub={`${run.runType.replace('_', ' ')} · ${run.departmentName ?? run.branchName ?? 'All staff'} · Prepared by ${run.createdByName ?? '—'}`}
+        actions={
+          <div className="actions">
+            <Badge tone={RUN_STATUS_TONE[run.status] ?? 'neutral'}>
+              {run.status.replace('_', ' ')}
+            </Badge>
+            <Link href="/payroll" className="btn btn-ghost">
+              Back to runs
+            </Link>
+          </div>
+        }
+      />
+
+      {!run.statutoryVerified && (
+        <Alert tone="warning">
+          Calculated using unverified statutory rates ({run.statutoryTableName}). Have your
+          accountant or tax adviser verify the rates under{' '}
+          <Link href="/payroll/statutory" className="link">
+            Statutory Tables
+          </Link>{' '}
+          before filing.
+        </Alert>
+      )}
+      {missingBankStaff.length > 0 && (
+        <Alert tone="warning">
+          {missingBankStaff.length} employee{missingBankStaff.length === 1 ? ' is' : 's are'}{' '}
+          missing bank details ({missingBankStaff.map((x) => x.employeeName).join(', ')}). Update
+          their HR profile before uploading a bank transfer CSV.
+        </Alert>
+      )}
+      {(run.postingJournalId || run.paymentJournalId) && (
+        <Alert tone="info">
+          Ledger journals:{' '}
+          {run.postingJournalId && (
+            <Link href={`/accounting/journal-entries/${run.postingJournalId}`} className="link">
+              Payroll accrual journal
+            </Link>
+          )}
+          {run.postingJournalId && run.paymentJournalId && ' · '}
+          {run.paymentJournalId && (
+            <Link href={`/accounting/journal-entries/${run.paymentJournalId}`} className="link">
+              Salary payment journal
+            </Link>
+          )}
+        </Alert>
+      )}
+      {s.message && <Alert tone="danger">{s.message}</Alert>}
+
+      <div className="stats">
+        <Stat label="Employees" value={String(run.employeeCount)} />
+        <Stat label="Gross pay" value={<Money kobo={run.totalGross} />} />
+        <Stat label="Total deductions" value={<Money kobo={run.totalDeductions} />} />
+        <Stat label="Net pay" value={<Money kobo={run.totalNet} />} />
+        <Stat label="Employer pension" value={<Money kobo={run.totalPensionEmployer} />} />
+      </div>
+
+      <Card>
+        <div className="toolbar">
+          <div className="actions">
+            {editable && can('payroll:run:edit') && (
+              <>
+                <Button
+                  variant="secondary"
+                  loading={s.pending}
+                  onClick={() => act('recalculate', 'Payroll recalculated')}
+                >
+                  Recalculate
+                </Button>
+                <Button variant="secondary" onClick={() => setAdjOpen(true)}>
+                  <Icon name="plus" size="sm" /> Add adjustment
+                </Button>
+              </>
+            )}
+            {['draft', 'calculated'].includes(run.status) && can('payroll:run:create') && (
+              <Button loading={s.pending} onClick={() => act('submit', 'Submitted for approval')}>
+                Submit for approval
+              </Button>
+            )}
+            {run.status === 'pending_approval' && can('payroll:run:approve') && (
+              <>
+                <Button
+                  loading={s.pending}
+                  onClick={() => act('approve', 'Payroll approved and posted to ledger')}
+                >
+                  Approve &amp; post to ledger
+                </Button>
+                <Button variant="danger" onClick={() => setRejectOpen(true)}>
+                  Reject
+                </Button>
+              </>
+            )}
+            {run.status === 'rejected' && can('payroll:run:create') && (
+              <Button loading={s.pending} onClick={() => act('reopen', 'Payroll reopened')}>
+                Reopen
+              </Button>
+            )}
+            {run.status === 'posted' && can('payroll:run:approve') && (
+              <Button onClick={() => setPayOpen(true)}>Mark as paid</Button>
+            )}
+            {['approved', 'posted', 'paid'].includes(run.status) &&
+              can('payroll:payslip:export') && (
+                <Button variant="secondary" loading={s.pending} onClick={sendEmails}>
+                  <Icon name="mail" size="sm" /> Email payslips
+                </Button>
+              )}
+            {!['posted', 'paid', 'cancelled'].includes(run.status) && can('payroll:run:create') && (
+              <Button variant="ghost" onClick={() => setCancelOpen(true)}>
+                Cancel run
+              </Button>
+            )}
+          </div>
+
+          {can('payroll:run:export') && run.items.length > 0 && (
+            <div className="toolbar-end actions">
+              <SelectField
+                label="Bank format"
+                value={bankFormat}
+                onChange={(e) =>
+                  setBankFormat(e.target.value as 'nibss' | 'gtbank' | 'zenith' | 'access')
+                }
+              >
+                <option value="nibss">NIBSS / Standard</option>
+                <option value="gtbank">GTBank</option>
+                <option value="zenith">Zenith Bank</option>
+                <option value="access">Access Bank</option>
+              </SelectField>
+              <Button variant="secondary" loading={s.pending} onClick={downloadBankFile}>
+                <Icon name="download" size="sm" /> Export bank CSV
+              </Button>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      <Card>
+        <div className="card-head">
+          <h2>Payslips ({run.items.length})</h2>
+        </div>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Structure</th>
+                <th className="num-col">Gross</th>
+                <th className="num-col">PAYE</th>
+                <th className="num-col">Pension (8%)</th>
+                <th className="num-col">NHF</th>
+                <th className="num-col">Net pay</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {run.items.map((i) => (
+                <tr key={i.id}>
+                  <td>
+                    <strong>{i.employeeName}</strong>
+                    <div className="muted">
+                      {i.staffNo}
+                      {i.departmentName ? ` · ${i.departmentName}` : ''}
+                    </div>
+                  </td>
+                  <td>{i.structureName ?? '—'}</td>
+                  <td className="num-col">
+                    <Money kobo={i.grossPay} />
+                  </td>
+                  <td className="num-col">
+                    <Money kobo={i.paye} />
+                  </td>
+                  <td className="num-col">
+                    <Money kobo={i.pensionEmployee} />
+                  </td>
+                  <td className="num-col">
+                    <Money kobo={i.nhf} />
+                  </td>
+                  <td className="num-col">
+                    <strong>
+                      <Money kobo={i.netPay} />
+                    </strong>
+                  </td>
+                  <td className="num-col">
+                    <div className="actions">
+                      <Button small variant="ghost" onClick={() => setInspectSlip(i)}>
+                        View
+                      </Button>
+                      {can('payroll:payslip:export') && (
+                        <Button small variant="secondary" onClick={() => downloadPayslip(i)}>
+                          PDF
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {run.adjustments.length > 0 && (
+        <Card>
+          <div className="card-head">
+            <h2>One-off adjustments ({run.adjustments.length})</h2>
+          </div>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Employee</th>
+                  <th>Type</th>
+                  <th>Label</th>
+                  <th className="num-col">Amount</th>
+                  <th>Reason</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {run.adjustments.map((ad) => (
+                  <tr key={ad.id}>
+                    <td>
+                      {ad.employeeName} <span className="muted">({ad.staffNo})</span>
+                    </td>
+                    <td>
+                      <Badge tone={ad.kind === 'earning' ? 'success' : 'warning'}>{ad.kind}</Badge>
+                    </td>
+                    <td>{ad.label}</td>
+                    <td className="num-col">
+                      <Money kobo={ad.amount} />
+                    </td>
+                    <td>{ad.reason ?? '—'}</td>
+                    <td className="num-col">
+                      {editable && can('payroll:run:edit') && (
+                        <Button small variant="ghost" onClick={() => removeAdj(ad.id)}>
+                          Remove
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      <Modal open={adjOpen} onClose={() => setAdjOpen(false)} title="Add one-off adjustment">
+        <form onSubmit={addAdj}>
+          <div className="form-grid">
+            <SelectField
+              label="Employee"
+              value={adjEmpId}
+              onChange={(e) => setAdjEmpId(e.target.value)}
+              required
+            >
+              <option value="">Choose employee</option>
+              {run.items.map((i) => (
+                <option key={i.employeeId} value={i.employeeId}>
+                  {i.employeeName} ({i.staffNo})
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Kind"
+              value={adjKind}
+              onChange={(e) => setAdjKind(e.target.value as 'earning' | 'deduction')}
+            >
+              <option value="earning">Earning (bonus, overtime, arrears)</option>
+              <option value="deduction">Deduction (unpaid leave, loan, penalty)</option>
+            </SelectField>
+            <TextField
+              label="Label"
+              value={adjLabel}
+              onChange={(e) => setAdjLabel(e.target.value)}
+              placeholder="e.g. Performance bonus"
+              required
+            />
+            <TextField
+              label="Amount (NGN)"
+              value={adjAmount}
+              onChange={(e) => setAdjAmount(e.target.value)}
+              placeholder="25000.00"
+              required
+            />
+            <div className="full">
+              <TextField
+                label="Reason (optional)"
+                value={adjReason}
+                onChange={(e) => setAdjReason(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="form-actions">
+            <Button type="button" variant="ghost" onClick={() => setAdjOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={s.pending}>
+              Save &amp; recalculate
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={payOpen} onClose={() => setPayOpen(false)} title="Mark payroll as paid">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setPayOpen(false);
+            act('pay', 'Payroll paid and bank journal posted', {
+              paymentAccountId: payAccountId || undefined,
+              reference: payRef || undefined,
+            });
+          }}
+        >
+          <p className="muted">
+            Posts Debit Salaries Payable (<Money kobo={run.totalNet} />) and Credit Bank.
+          </p>
+          <div className="form-grid">
+            <SelectField
+              label="Payment bank / cash account"
+              value={payAccountId}
+              onChange={(e) => setPayAccountId(e.target.value)}
+            >
+              <option value="">Default Bank account (1110)</option>
+              {bankAccounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} — {a.name}
+                </option>
+              ))}
+            </SelectField>
+            <TextField
+              label="Transfer reference (optional)"
+              value={payRef}
+              onChange={(e) => setPayRef(e.target.value)}
+              placeholder="NIP batch ref"
+            />
+          </div>
+          <div className="form-actions">
+            <Button type="button" variant="ghost" onClick={() => setPayOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={s.pending}>
+              Confirm payment
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={rejectOpen} onClose={() => setRejectOpen(false)} title="Reject payroll run">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setRejectOpen(false);
+            act('reject', 'Payroll run rejected', { comment: rejectNote });
+          }}
+        >
+          <TextField
+            label="Reason for rejection"
+            value={rejectNote}
+            onChange={(e) => setRejectNote(e.target.value)}
+            required
+          />
+          <div className="form-actions">
+            <Button type="button" variant="ghost" onClick={() => setRejectOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={s.pending}>
+              Reject run
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        title="Cancel payroll run?"
+        confirmLabel="Cancel run"
+        danger
+        pending={s.pending}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={() => {
+          setCancelOpen(false);
+          act('cancel', 'Payroll run cancelled', { comment: 'Cancelled by user' });
+        }}
+      >
+        Cancelling this run frees the period so a fresh run can be created.
+      </ConfirmDialog>
+
+      <Modal
+        open={inspectSlip !== null}
+        onClose={() => setInspectSlip(null)}
+        title={inspectSlip ? `Payslip — ${inspectSlip.employeeName}` : 'Payslip'}
+        wide
+      >
+        {inspectSlip && (
+          <div className="stack">
+            <p className="muted">
+              {inspectSlip.staffNo} · {inspectSlip.departmentName ?? 'Unassigned'} · Bank:{' '}
+              {inspectSlip.bankName ?? '—'} {inspectSlip.bankAccountMasked ?? ''}
+            </p>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Type</th>
+                  <th className="num-col">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {inspectSlip.lines.map((l, idx) => (
+                  <tr key={`${l.code}-${idx}`}>
+                    <td>{l.label}</td>
+                    <td>
+                      <Badge
+                        tone={
+                          l.kind === 'earning'
+                            ? 'success'
+                            : l.kind === 'deduction'
+                              ? 'warning'
+                              : 'info'
+                        }
+                      >
+                        {l.kind.replace('_', ' ')}
+                      </Badge>
+                    </td>
+                    <td className="num-col">
+                      <Money kobo={l.amount} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="stats">
+              <Stat label="Gross pay" value={<Money kobo={inspectSlip.grossPay} />} />
+              <Stat label="Total deductions" value={<Money kobo={inspectSlip.totalDeductions} />} />
+              <Stat label="Net pay" value={<Money kobo={inspectSlip.netPay} />} />
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}

@@ -108,7 +108,7 @@ export class RequisitionsService {
         branchId,
       });
       await tx.query(
-        `INSERT INTO requisitions (id, tenant_id, number, title, purpose, amount, requester_id, payee_contact_id, needed_by, branch_id, workflow_id, requested_for_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        `INSERT INTO requisitions (id, tenant_id, number, title, purpose, amount, requester_id, payee_contact_id, needed_by, branch_id, project_id, workflow_id, requested_for_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
           id,
           a.tenantId,
@@ -120,6 +120,7 @@ export class RequisitionsService {
           i.payeeContactId ?? null,
           i.neededBy ?? null,
           branchId,
+          i.projectId ?? null,
           w.id,
           i.requestedForId ?? null,
         ],

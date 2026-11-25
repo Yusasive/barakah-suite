@@ -1,6 +1,13 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { BlobStorage } from '../files/blob-storage.js';
+import { MalwareScanner } from '../files/malware-scanner.js';
 import { AttachmentsController } from './attachments.controller.js';
 import { AttachmentsService } from './attachments.service.js';
 
-@Module({ controllers: [AttachmentsController], providers: [AttachmentsService] })
+@Global()
+@Module({
+  controllers: [AttachmentsController],
+  providers: [BlobStorage, MalwareScanner, AttachmentsService],
+  exports: [BlobStorage, MalwareScanner, AttachmentsService],
+})
 export class AttachmentsModule {}

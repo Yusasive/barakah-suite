@@ -29,6 +29,9 @@ const COLS =
 const isNameClash = (e: unknown) =>
   (e as { code?: string; constraint?: string })?.code === '23505' &&
   (e as { constraint?: string }).constraint === 'items_name_live';
+const isSkuClash = (e: unknown) =>
+  (e as { code?: string; constraint?: string })?.code === '23505' &&
+  (e as { constraint?: string }).constraint === 'items_sku_live';
 
 /** The price list. Items are retired rather than deleted, so the history of who sold what stays readable. */
 @Injectable()
@@ -67,6 +70,8 @@ export class ItemsService {
     } catch (e) {
       if (isNameClash(e))
         throw fail('DUPLICATE_ITEM', 409, 'You already have an item with this name');
+      if (isSkuClash(e))
+        throw fail('DUPLICATE_SKU', 409, 'Another active item already uses this SKU');
       throw e;
     }
   }
@@ -75,9 +80,10 @@ export class ItemsService {
     return this.write(() =>
       this.db.forTenant(tenantId, async (tx) => {
         const id = randomUUID();
+        const trackStock = i.trackStock ?? false;
         const r = await tx.query(
-          `INSERT INTO items (id, tenant_id, name, description, sku, unit, unit_price, cost_price, tax_rate_bp, created_by, track_stock)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11) RETURNING ${COLS}`,
+          `INSERT INTO items (id, tenant_id, name, description, sku, unit, unit_price, cost_price, tax_rate_bp, created_by, track_stock, item_type)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$10,$8,$9,$11,$12) RETURNING ${COLS}`,
           [
             id,
             tenantId,
@@ -89,7 +95,8 @@ export class ItemsService {
             i.taxRateBp ?? 0,
             userId,
             i.costPrice ?? null,
-            i.trackStock ?? false,
+            trackStock,
+            trackStock ? 'stock' : 'service',
           ],
         );
         await this.audit.record(tx, {
@@ -131,7 +138,9 @@ export class ItemsService {
           track_stock: i.trackStock ?? cur.track_stock,
         };
         const r = await tx.query(
-          `UPDATE items SET name=$2, description=$3, sku=$4, unit=$5, unit_price=$6, tax_rate_bp=$7, is_active=$8, cost_price=$9, track_stock=$10, updated_at=now()
+          `UPDATE items SET name=$2, description=$3, sku=$4, unit=$5, unit_price=$6, tax_rate_bp=$7, is_active=$8, cost_price=$9, track_stock=$10,
+                            item_type = CASE WHEN $10 THEN 'stock' WHEN item_type = 'stock' THEN 'service' ELSE item_type END,
+                            updated_at=now()
             WHERE id=$1 RETURNING ${COLS}`,
           [
             id,

@@ -18,6 +18,7 @@ import { api } from '@/lib/api';
 import { lagosToday } from '@/lib/invoice-form';
 import { METHOD_LABEL } from '@/lib/methods';
 import { useApi } from '@/lib/queries';
+import { useSession } from '@/lib/session';
 import type { Expense } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
@@ -26,10 +27,18 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
+  const { can, hasModule } = useSession();
+  const showProjects = hasModule('projects') && can('projects:project:read');
   const cats = useApi<{ categories: Array<{ id: string; code: string; name: string }> }>(
     '/accounting/expense-categories',
   );
+  const prjQ = useApi<{ projects: Array<{ id: string; code: string; name: string }> }>(
+    '/projects',
+    { status: 'active' },
+    { enabled: showProjects },
+  );
   const [categoryId, setCategoryId] = useState(expense?.category.id ?? '');
+  const [projectId, setProjectId] = useState('');
   const [amount, setAmount] = useState(
     expense ? formatNaira(expense.amount, { symbol: false }) : '',
   );
@@ -62,6 +71,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
         paidBy,
         method,
         ...(bankId && method !== 'cash' && paidBy === 'company' ? { bankAccountId: bankId } : {}),
+        ...(projectId ? { projectId } : {}),
       };
       const saved = expense
         ? await api<Expense>(`/accounting/expenses/${expense.id}`, { method: 'PATCH', body })
@@ -142,6 +152,20 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
               onChange={setBankId}
               onMethod={setMethod}
             />
+          )}
+          {showProjects && (
+            <SelectField
+              label="Project (optional)"
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
+              <option value="">Not linked to a project</option>
+              {(prjQ.data?.projects ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} — {p.name}
+                </option>
+              ))}
+            </SelectField>
           )}
         </div>
         <TextField

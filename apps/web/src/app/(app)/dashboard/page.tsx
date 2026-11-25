@@ -120,11 +120,16 @@ function TrialBanner({ daysLeft, canChoose }: { daysLeft: number; canChoose: boo
 
 /** Real figures from the books, shown only to people allowed to see them. */
 export default function DashboardPage() {
-  const { state, can } = useSession();
+  const { state, can, hasModule } = useSession();
   const today = lagosToday();
   const reports = can('reports:report:read') && can('accounting:invoice:read');
   const banks = can('accounting:bank_reconciliation:read');
   const invoices = can('accounting:invoice:read');
+  const crm = hasModule('crm') && can('crm:lead:read');
+  const invMod = hasModule('inventory') && can('inventory:item:read');
+  const hrMod = hasModule('hr') && can('hr:leave:read');
+  const faMod = hasModule('assets') && can('assets:asset:read');
+  const prjMod = hasModule('projects') && can('projects:project:read');
   const receivables = useApi<Ageing>('/accounting/reports/receivables-ageing', undefined, {
     enabled: reports,
   });
@@ -147,6 +152,30 @@ export default function DashboardPage() {
     { limit: 5 },
     { enabled: invoices },
   );
+  const crmSummary = useApi<{ overdueActivities: number; openLeads: number }>(
+    '/crm/summary',
+    undefined,
+    { enabled: crm },
+  );
+  const lowStock = useApi<{ items: Array<{ id: string }> }>(
+    '/inventory/reports/low-stock',
+    undefined,
+    { enabled: invMod },
+  );
+  const pendingLeave = useApi<{ requests: Array<{ id: string }> }>(
+    '/hr/leave-requests',
+    { status: 'pending' },
+    { enabled: hrMod },
+  );
+  const maintDue = useApi<{ count: number }>('/assets/maintenance-due', undefined, {
+    enabled: faMod,
+  });
+  const projectsQ = useApi<{ projects: Array<{ id: string; overBudget: boolean }> }>(
+    '/projects',
+    { status: 'active' },
+    { enabled: prjMod },
+  );
+  const overBudgetProjects = (projectsQ.data?.projects ?? []).filter((p) => p.overBudget).length;
   if (state.status !== 'ready') return null;
   const name = state.me.name.split(' ')[0];
   const sub = state.access?.subscription;
@@ -228,6 +257,65 @@ export default function DashboardPage() {
                   ? 'Nothing is late. Well done.'
                   : 'Past their due date'
               }
+            />
+          </Link>
+        )}
+        {crm && crmSummary.data && crmSummary.data.overdueActivities > 0 && (
+          <Link className="stat-link" href="/crm/activities">
+            <Stat
+              label="Overdue CRM tasks"
+              icon="clock"
+              chip="red"
+              tone="danger"
+              value={crmSummary.data.overdueActivities}
+              hint="Calls, meetings & follow-ups past due"
+            />
+          </Link>
+        )}
+        {invMod && lowStock.data && lowStock.data.items.length > 0 && (
+          <Link className="stat-link" href="/inventory">
+            <Stat
+              label="Low-stock items"
+              icon="package"
+              chip="gold"
+              tone="danger"
+              value={lowStock.data.items.length}
+              hint="At or below reorder level"
+            />
+          </Link>
+        )}
+        {hrMod && pendingLeave.data && pendingLeave.data.requests.length > 0 && (
+          <Link className="stat-link" href="/hr/leave">
+            <Stat
+              label="Pending leave requests"
+              icon="calendar"
+              chip="gold"
+              value={pendingLeave.data.requests.length}
+              hint="Awaiting HR approval"
+            />
+          </Link>
+        )}
+        {faMod && maintDue.data && maintDue.data.count > 0 && (
+          <Link className="stat-link" href="/assets">
+            <Stat
+              label="Asset maintenance due"
+              icon="wrench"
+              chip="gold"
+              tone="danger"
+              value={maintDue.data.count}
+              hint="Due within 14 days or overdue"
+            />
+          </Link>
+        )}
+        {prjMod && overBudgetProjects > 0 && (
+          <Link className="stat-link" href="/projects">
+            <Stat
+              label="Over-budget projects"
+              icon="folder-kanban"
+              chip="red"
+              tone="danger"
+              value={overBudgetProjects}
+              hint="Active projects exceeding budget"
             />
           </Link>
         )}

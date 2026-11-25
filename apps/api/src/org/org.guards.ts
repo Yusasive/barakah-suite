@@ -10,7 +10,9 @@ export function actor() {
     userId: c.userId,
     tenantId: c.tenantId,
     membershipId: c.membershipId,
+    roleId: c.roleId,
     roleKey: c.roleKey,
+    branchScope: c.branchScope,
     permissions: c.permissions ?? new Set<string>(),
   };
 }

@@ -59,7 +59,13 @@ export function InvoiceForm({
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
-  const { state, can } = useSession();
+  const { state, can, hasModule } = useSession();
+  const showProjects = hasModule('projects') && can('projects:project:read');
+  const prjQ = useApi<{ projects: Array<{ id: string; code: string; name: string }> }>(
+    '/projects',
+    { status: 'active' },
+    { enabled: showProjects },
+  );
   const customers = useApi<{ contacts: Contact[] }>('/accounting/contacts', {
     kind: 'customer',
     active: 'true',
@@ -75,6 +81,7 @@ export function InvoiceForm({
     (catalogue.data?.items ?? []).map((it) => [it.name.trim().toLowerCase(), it]),
   );
   const [contactId, setContactId] = useState(invoice?.contact.id ?? initialContactId ?? '');
+  const [projectId, setProjectId] = useState('');
   const [issueDate, setIssueDate] = useState(invoice?.issueDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? '');
   const [notes, setNotes] = useState(invoice?.notes ?? '');
@@ -133,6 +140,7 @@ export function InvoiceForm({
         contactId,
         issueDate,
         ...(dueDate ? { dueDate } : {}),
+        ...(projectId ? { projectId } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         lines: checks.map((c) => ({
           ...c.payload!,
@@ -210,6 +218,20 @@ export function InvoiceForm({
               </option>
             ))}
           </SelectField>
+          {showProjects && (
+            <SelectField
+              label="Project (optional)"
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
+              <option value="">Not linked to a project</option>
+              {(prjQ.data?.projects ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} — {p.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
           {(revenue.data?.accounts.length ?? 0) > 1 && (
             <SelectField
               label="Income account (sales)"
