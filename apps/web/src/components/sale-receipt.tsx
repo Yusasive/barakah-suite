@@ -1,5 +1,7 @@
 'use client';
 import { formatNaira } from '@barakah/ui';
+import { BRAND_LINE } from '@/lib/brand';
+import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { QuickSaleResult } from '@/lib/types';
 
@@ -21,6 +23,10 @@ export function SaleReceipt({
   methodLabel: Record<string, string>;
 }) {
   const { state } = useSession();
+  const brandQ = useApi<{ showBranding: boolean }>('/org/document-branding', undefined, {
+    enabled: state.status === 'ready',
+  });
+  const branding = brandQ.data?.showBranding;
   const company = state.status === 'ready' ? (state.me.tenant?.name ?? '') : '';
   const inv = sale.invoice;
   const when = new Date().toLocaleString('en-NG', {
@@ -101,7 +107,10 @@ export function SaleReceipt({
           </>
         )}
       </dl>
-      <footer>Thank you for your business.</footer>
+      <footer>
+        Thank you for your business.
+        {branding !== false && <span className="sale-receipt-brand">{BRAND_LINE}</span>}
+      </footer>
     </section>
   );
 }

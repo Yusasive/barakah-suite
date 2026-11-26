@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { useSubmit } from '@/lib/use-submit';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
 interface Result {
   committed: boolean;
@@ -19,8 +20,6 @@ interface Result {
   }>;
 }
 const MAX_BYTES = 400_000;
-const TEMPLATE =
-  'Name,Phone,Email,Address,Contact person\nAde Stores,0803 123 4567,ade@example.ng,"12 Market Road, Ibadan",Ade Bello\n';
 
 /** Add many people at once from a spreadsheet saved as CSV: choose the file, see what will happen, then confirm. */
 export function ContactsImport({
@@ -88,18 +87,7 @@ export function ContactsImport({
       {Boolean(check.error) && <Alert tone="danger">{messageFor(check.error)}</Alert>}
       {Boolean(save.error) && <Alert tone="danger">{messageFor(save.error)}</Alert>}
       <div className="import-pick">
-        <p className="muted small">
-          Save your spreadsheet as <b>CSV</b>. The first row holds the column titles; only{' '}
-          <b>Name</b> is required. Phone, Email, Address, Tax ID, Contact person and Payment terms
-          are used if present.{' '}
-          <a
-            className="link"
-            download={`${noun}-template.csv`}
-            href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`}
-          >
-            Download an example
-          </a>
-        </p>
+        <CsvTemplate {...TEMPLATES.contacts(noun)} />
         <input
           ref={file}
           type="file"

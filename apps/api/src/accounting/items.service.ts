@@ -139,7 +139,7 @@ export class ItemsService {
         };
         const r = await tx.query(
           `UPDATE items SET name=$2, description=$3, sku=$4, unit=$5, unit_price=$6, tax_rate_bp=$7, is_active=$8, cost_price=$9, track_stock=$10,
-                            item_type = CASE WHEN $10 THEN 'stock' WHEN item_type = 'stock' THEN 'service' ELSE item_type END,
+                            item_type = CASE WHEN $10 THEN (CASE WHEN item_type = 'consumable' THEN 'consumable' ELSE 'stock' END) WHEN item_type <> 'service' THEN 'service' ELSE item_type END,
                             updated_at=now()
             WHERE id=$1 RETURNING ${COLS}`,
           [

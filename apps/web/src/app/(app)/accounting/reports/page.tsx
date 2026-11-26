@@ -10,6 +10,7 @@ import {
   GeneralLedger,
   ProfitAndLoss,
   SalesAnalytics,
+  SalesByPerson,
   TrialBalance,
   VatSummary,
 } from '@/components/report-views';
@@ -49,6 +50,13 @@ const REPORTS: Array<{ key: string; label: string; path: string; kind: Kind; blu
     path: '/accounting/reports/sales-analytics',
     kind: 'range',
     blurb: 'Total sales, best and worst sellers, and profit after cost, for a period.',
+  },
+  {
+    key: 'sales-by-person',
+    label: 'Sales by sales person',
+    path: '/accounting/reports/sales-by-person',
+    kind: 'range',
+    blurb: 'What each sales person sold and collected in a period, and what is still owed.',
   },
   {
     key: 'balance-sheet',
@@ -111,6 +119,8 @@ function Reports() {
       : { asOf };
   const q = useApi<Record<string, any>>(path, query, { enabled: can('reports:report:read') });
   const exp = useSubmit();
+  /** This report as it is now, for "Back" on any document opened from it. */
+  const here = `/accounting/reports?r=${rep.key}`;
 
   if (!can('reports:report:read'))
     return <Alert tone="warning">You do not have permission to see reports. Ask the owner.</Alert>;
@@ -225,13 +235,14 @@ function Reports() {
             </p>
             {rep.key === 'profit-and-loss' && <ProfitAndLoss d={q.data} />}
             {rep.key === 'cash-flow' && <CashFlow d={q.data} />}
-            {rep.key === 'general-ledger' && <GeneralLedger d={q.data} />}
+            {rep.key === 'general-ledger' && <GeneralLedger d={q.data} from={here} />}
+            {rep.key === 'sales-by-person' && <SalesByPerson d={q.data} from={here} />}
             {rep.key === 'sales-analytics' && <SalesAnalytics d={q.data} />}
             {rep.key === 'balance-sheet' && <BalanceSheet d={q.data} />}
             {rep.key === 'trial-balance' && <TrialBalance d={q.data} />}
             {rep.key === 'vat-summary' && <VatSummary d={q.data} />}
-            {rep.key === 'receivables-ageing' && <Ageing d={q.data} who="Customer" />}
-            {rep.key === 'payables-ageing' && <Ageing d={q.data} who="Supplier" />}
+            {rep.key === 'receivables-ageing' && <Ageing d={q.data} who="Customer" from={here} />}
+            {rep.key === 'payables-ageing' && <Ageing d={q.data} who="Supplier" from={here} />}
           </>
         )}
       </Card>

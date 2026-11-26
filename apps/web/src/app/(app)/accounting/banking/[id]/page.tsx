@@ -35,6 +35,7 @@ import type {
   Suggestion,
 } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
 export default function BankAccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -227,6 +228,7 @@ function StatementSection({
               <Icon name="sparkles" size="sm" /> Match automatically
             </Button>
           </div>
+          <CsvTemplate {...TEMPLATES.bankStatement} />
           <label
             className={`dropzone${dragging ? ' dragging' : ''}`}
             htmlFor="stmt-file"

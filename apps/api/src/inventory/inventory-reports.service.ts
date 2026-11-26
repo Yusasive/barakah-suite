@@ -338,6 +338,57 @@ export class InventoryReportsService {
     });
   }
 
+  /**
+   * Expiry alert: every receipt of an item that carries an expiry date within `days` (or already past it), for items still on hand.
+   * Batches are not tracked one by one, so a received lot is shown until the item's stock runs out or the lot is a year past expiry.
+   */
+  async expiring(tenantId: string, days = 30) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const today = lagosDate(this.clock.now());
+      const r = await tx.query(
+        `WITH on_hand AS (
+           SELECT item_id, SUM(quantity_milli) AS q FROM stock_balances GROUP BY item_id
+         )
+         SELECT l.id, l.item_id, i.name, i.sku, i.unit, se.id AS entry_id, se.number, se.entry_date::text AS received,
+                l.base_quantity_milli, l.manufacture_date::text AS mfg, l.expiry_date::text AS expiry,
+                (l.expiry_date - $1::date) AS days_left, oh.q AS on_hand
+           FROM stock_entry_lines l
+           JOIN stock_entries se ON se.id = l.stock_entry_id
+           JOIN items i ON i.id = l.item_id
+           JOIN on_hand oh ON oh.item_id = l.item_id
+          WHERE l.expiry_date IS NOT NULL AND i.is_active AND oh.q > 0
+            AND l.expiry_date <= $1::date + $2::int
+            AND l.expiry_date >= $1::date - 365
+          ORDER BY l.expiry_date, lower(i.name)
+          LIMIT 500`,
+        [today, days],
+      );
+      return {
+        asOf: today,
+        days,
+        lots: r.rows.map((x) => {
+          const left = Number(x.days_left);
+          return {
+            lineId: x.id as string,
+            itemId: x.item_id as string,
+            itemName: x.name as string,
+            sku: (x.sku as string | null) ?? null,
+            unit: (x.unit as string | null) ?? null,
+            entryId: x.entry_id as string,
+            entryNumber: x.number as string,
+            receivedDate: x.received as string,
+            receivedMilli: String(x.base_quantity_milli),
+            onHandMilli: String(x.on_hand),
+            manufactureDate: (x.mfg as string | null) ?? null,
+            expiryDate: x.expiry as string,
+            daysLeft: left,
+            status: left < 0 ? 'expired' : left <= 7 ? 'critical' : 'soon',
+          };
+        }),
+      };
+    });
+  }
+
   /** Item profitability report: sold quantity, net revenue, COGS, gross profit and margin % (PRD 19.3). */
   async itemProfitability(tenantId: string, q: { from?: string; to?: string }) {
     return this.db.forTenant(tenantId, async (tx) => {

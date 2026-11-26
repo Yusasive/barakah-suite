@@ -16,7 +16,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, apiFile, isNetworkFailure, newIdempotencyKey, saveFile } from '@/lib/api';
 import { useOffline } from '@/lib/offline';
 import { VatToggle } from '@/components/vat-toggle';
-import { blankLine, bpToPercent, type FormLine, previewTotals } from '@/lib/invoice-form';
+import { ScanBox } from '@/components/barcode';
+import {
+  addScanned,
+  blankLine,
+  bpToPercent,
+  type FormLine,
+  previewTotals,
+} from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { BankSelect } from '@/components/bank-select';
@@ -278,6 +285,14 @@ export default function QuickSalePage() {
       )}
       <div className="cols-3-1">
         <Card title="Items">
+          {(catalogue.data?.items ?? []).some((it) => it.sku) && (
+            <ScanBox
+              items={catalogue.data!.items}
+              onItem={(it) =>
+                setLines((ls) => addScanned(ls, it, () => ({ ...blankLine(), unitPrice: '' })))
+              }
+            />
+          )}
           <div className="table-wrap" tabIndex={0} role="region" aria-label="Items sold">
             <table className="table doc-lines">
               <caption className="visually-hidden">Items sold</caption>

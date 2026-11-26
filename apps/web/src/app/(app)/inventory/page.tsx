@@ -19,6 +19,8 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Attachments } from '@/components/attachments';
+import { BarcodeLabels } from '@/components/barcode';
+import { ExpiryAlert } from '@/components/expiry-alert';
 import { ConfirmDialog } from '@/components/confirm';
 import { Pager, PartyCell, SearchBox } from '@/components/list-kit';
 import { api } from '@/lib/api';
@@ -27,6 +29,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useDebounced } from '@/lib/use-debounced';
 import { useSubmit } from '@/lib/use-submit';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
 const PAGE = 20;
 
@@ -66,6 +69,7 @@ export default function InventoryItemsPage() {
   const [inspectId, setInspectId] = useState<string | null>(null);
   const [retiring, setRetiring] = useState<InventoryItem | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [labels, setLabels] = useState<InventoryItem | null>(null);
 
   // Item form state
   const [name, setName] = useState('');
@@ -249,6 +253,8 @@ export default function InventoryItemsPage() {
           )
         }
       />
+
+      <ExpiryAlert />
 
       <div className="stats">
         <Stat
@@ -438,6 +444,16 @@ export default function InventoryItemsPage() {
                                 <Button small variant="ghost" onClick={() => openEdit(it)}>
                                   Edit
                                 </Button>
+                                {it.sku && (
+                                  <Button
+                                    small
+                                    variant="ghost"
+                                    aria-label={`Print barcode labels for ${it.name}`}
+                                    onClick={() => setLabels(it)}
+                                  >
+                                    Barcode
+                                  </Button>
+                                )}
                                 <Button small variant="ghost" onClick={() => setRetiring(it)}>
                                   Retire
                                 </Button>
@@ -480,6 +496,30 @@ export default function InventoryItemsPage() {
         Retired items are hidden from pickers and new stock entries. Existing invoices, bills and
         stock history stay intact, and you can restore the item later.
       </ConfirmDialog>
+
+      <Modal
+        open={labels !== null}
+        onClose={() => setLabels(null)}
+        title={labels ? `Barcode labels: ${labels.name}` : 'Barcode labels'}
+        wide
+      >
+        {labels && (
+          <BarcodeLabels
+            item={{
+              id: labels.id,
+              name: labels.name,
+              sku: labels.sku,
+              unitPrice: labels.unitPrice,
+              description: null,
+              unit: null,
+              costPrice: null,
+              taxRateBp: 0,
+              isActive: true,
+            }}
+            onClose={() => setLabels(null)}
+          />
+        )}
+      </Modal>
 
       <Modal
         open={inspectId !== null}
@@ -572,6 +612,11 @@ export default function InventoryItemsPage() {
               label="Item type"
               value={type}
               onChange={(e) => setType(e.target.value as 'stock' | 'service' | 'consumable')}
+              hint={
+                type === 'consumable'
+                  ? 'Counted in stock. Each time you receive it, you can record the manufacturing and expiry dates, and you are warned before it expires.'
+                  : undefined
+              }
             >
               <option value="stock">Stock item</option>
               <option value="service">Non-stock (Service)</option>
@@ -666,10 +711,7 @@ export default function InventoryItemsPage() {
         title="Import items and opening stock (CSV)"
         wide
       >
-        <p className="muted">
-          Choose a CSV file or paste rows below. Supported columns: Name, SKU, Type (stock, service,
-          consumable), Group, Unit, Sales Price, Cost Price, Reorder Level, Opening Stock.
-        </p>
+        <CsvTemplate {...TEMPLATES.inventory} />
         <div className="field">
           <label className="label" htmlFor="inv-csv-file">
             Upload CSV file

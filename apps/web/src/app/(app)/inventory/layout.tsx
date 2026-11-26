@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { Icon } from '@barakah/ui';
+import { BackLink } from '@/components/back-link';
 import { SectionSelect } from '@/components/list-kit';
 import { useSession } from '@/lib/session';
 
@@ -68,12 +68,9 @@ export default function InventoryLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </nav>
-      {showBack && (
-        <Link className="back-link" href="/inventory/entries">
-          <Icon name="chevron-right" size="sm" />
-          Back to Stock entries
-        </Link>
-      )}
+      <BackLink
+        fallback={showBack ? { href: '/inventory/entries', label: 'Back to Stock entries' } : null}
+      />
       {children}
     </>
   );

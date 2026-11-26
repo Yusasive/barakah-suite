@@ -6,6 +6,8 @@ import { useSession } from '@/lib/session';
 
 const TABS = [
   { href: '/settings/company', label: 'Company', permission: 'org:settings:read' },
+  { href: '/settings/invoices', label: 'Invoice settings', permission: 'org:settings:read' },
+  { href: '/settings/branches', label: 'Branches', permission: 'org:branch:read' },
   { href: '/settings/pos', label: 'POS integration', permission: 'org:settings:read' },
   {
     href: '/settings/virtual-bank-account',

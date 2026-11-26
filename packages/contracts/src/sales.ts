@@ -33,6 +33,20 @@ export const updateContactSchema = contactSchema
   .extend({ isActive: z.boolean().optional() })
   .strict();
 
+/** One site of a customer or supplier with many: an address documents can be sent to without a separate contact. */
+export const contactLocationSchema = z
+  .object({
+    label: text(120).min(1),
+    address: optText(400),
+    phone: optText(40),
+    contactPerson: optText(120),
+  })
+  .strict();
+export const updateContactLocationSchema = contactLocationSchema
+  .partial()
+  .extend({ isActive: z.boolean().optional() })
+  .strict();
+
 /** A product or service on the price list. An invoice line copies what it needs, so changing an item never alters a document already written. */
 export const itemSchema = z
   .object({
@@ -94,6 +108,10 @@ export const invoiceSchema = z
     dueDate: date.optional(),
     branchId: z.string().uuid().optional(),
     projectId: z.string().uuid().nullable().optional(),
+    /** Who made the sale. Printed on the invoice and counted in "Sales by sales person". */
+    salesPersonId: z.string().uuid().nullable().optional(),
+    /** One of the customer's locations, when they have several sites: the invoice is addressed there. */
+    locationId: z.string().uuid().nullable().optional(),
     notes: optText(1000),
     lines: z.array(lineSchema).min(1).max(200),
   })
@@ -170,6 +188,8 @@ export const waybillSchema = z
     invoiceId: z.string().uuid().optional(),
     contactId: z.string().uuid().optional(),
     branchId: z.string().uuid().optional(),
+    /** One of the customer's locations: its address is used when no delivery address is typed. */
+    locationId: z.string().uuid().optional(),
     deliveryAddress: optText(400),
     vehicle: optText(60),
     driver: optText(120),

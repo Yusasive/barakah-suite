@@ -32,6 +32,157 @@ import {
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
+import { withFrom } from '@/components/back-link';
+
+const PAY_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral' | 'info'> = {
+  paid: 'success',
+  partially_paid: 'warning',
+  unpaid: 'info',
+  overdue: 'danger',
+  draft: 'neutral',
+  cancelled: 'neutral',
+};
+const PAY_LABEL: Record<string, string> = {
+  paid: 'Paid',
+  partially_paid: 'Part paid',
+  unpaid: 'Awaiting payment',
+  overdue: 'Overdue',
+  draft: 'Draft',
+  cancelled: 'Cancelled',
+};
+const PAY_ORDER: Record<string, number> = {
+  overdue: 0,
+  partially_paid: 1,
+  unpaid: 2,
+  draft: 3,
+  cancelled: 4,
+  paid: 5,
+};
+
+/**
+ * The project's sales invoices, split for payment follow-up: what is still to be collected (overdue first), and what is paid.
+ * Drafts and cancelled invoices sit with the pending ones, as they bring in nothing yet.
+ */
+function ProjectInvoices({
+  project: p,
+  canEdit,
+  onLink,
+  onUnlink,
+}: {
+  project: ProjectDetail;
+  canEdit: boolean;
+  onLink: () => void;
+  onUnlink: (id: string) => void;
+}) {
+  const [tab, setTab] = useState<'pending' | 'paid'>('pending');
+  const all = p.linkedDocuments.invoices;
+  const paid = all.filter((d) => d.paymentStatus === 'paid');
+  const pending = all
+    .filter((d) => d.paymentStatus !== 'paid')
+    .sort(
+      (a, b) =>
+        (PAY_ORDER[a.paymentStatus] ?? 9) - (PAY_ORDER[b.paymentStatus] ?? 9) ||
+        a.dueDate.localeCompare(b.dueDate),
+    );
+  const outstanding = pending.reduce((t, d) => t + BigInt(d.balance), 0n);
+  const collected = all.reduce((t, d) => t + BigInt(d.paid), 0n);
+  const shown = tab === 'pending' ? pending : paid;
+  const back = `/projects/${p.id}`;
+  return (
+    <Card>
+      <div className="card-head">
+        <div>
+          <h2>Sales invoices</h2>
+          <p className="muted small">
+            Still to collect: <Money kobo={outstanding.toString()} /> · Collected:{' '}
+            <Money kobo={collected.toString()} />
+          </p>
+        </div>
+        {canEdit && (
+          <Button small variant="secondary" onClick={onLink}>
+            <Icon name="plus" size="sm" /> Link invoice
+          </Button>
+        )}
+      </div>
+      <div className="segmented" role="group" aria-label="Invoices by payment">
+        <button type="button" aria-pressed={tab === 'pending'} onClick={() => setTab('pending')}>
+          Pending payment ({pending.length})
+        </button>
+        <button type="button" aria-pressed={tab === 'paid'} onClick={() => setTab('paid')}>
+          Paid ({paid.length})
+        </button>
+      </div>
+      {shown.length === 0 ? (
+        <p className="muted">
+          {all.length === 0
+            ? 'No invoices linked yet.'
+            : tab === 'pending'
+              ? 'Nothing is waiting to be paid.'
+              : 'No invoice on this project is fully paid yet.'}
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Invoice</th>
+                <th>Customer</th>
+                <th>Due</th>
+                <th>Payment</th>
+                <th className="num-col">Total</th>
+                <th className="num-col">{tab === 'pending' ? 'Balance' : 'Paid'}</th>
+                <th>
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((d) => (
+                <tr key={d.id}>
+                  <td>
+                    <Link
+                      href={withFrom(`/accounting/invoices/${d.id}`, back, 'project')}
+                      className="link"
+                    >
+                      <strong>{d.number}</strong>
+                    </Link>
+                  </td>
+                  <td>
+                    <Link
+                      href={withFrom(`/accounting/customers/${d.contact.id}`, back, 'project')}
+                      className="link"
+                    >
+                      {d.contact.name}
+                    </Link>
+                  </td>
+                  <td>{showDate(d.dueDate)}</td>
+                  <td>
+                    <Badge tone={PAY_TONE[d.paymentStatus] ?? 'neutral'}>
+                      {PAY_LABEL[d.paymentStatus] ?? d.paymentStatus}
+                    </Badge>
+                  </td>
+                  <td className="num-col">
+                    <Money kobo={d.total} />
+                  </td>
+                  <td className="num-col">
+                    <Money kobo={tab === 'pending' ? d.balance : d.paid} />
+                  </td>
+                  <td className="num-col">
+                    {canEdit && (
+                      <Button small variant="ghost" onClick={() => onUnlink(d.id)}>
+                        Unlink
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -107,9 +258,12 @@ export default function ProjectDetailPage() {
     invoices: Array<{ id: string; number: string | null; contact: { id: string; name: string } }>;
   }>(
     '/accounting/invoices',
-    { limit: 100 },
+    // the project's own customer's invoices when it has one, so the right ones are offered
+    { limit: 100, ...(q.data?.clientId ? { contactId: q.data.clientId } : {}) },
     { enabled: linkOpen && docType === 'invoice' && can('accounting:invoice:read') },
   );
+  const linkedInvoiceIds = new Set(q.data?.linkedDocuments.invoices.map((d) => d.id) ?? []);
+  const linkableInvoices = (invQ.data?.invoices ?? []).filter((d) => !linkedInvoiceIds.has(d.id));
   const billQ = useApi<{
     bills: Array<{ id: string; number: string | null; contact: { id: string; name: string } }>;
   }>(
@@ -557,11 +711,30 @@ export default function ProjectDetailPage() {
         )}
       </Card>
 
+      <ProjectInvoices
+        project={p}
+        canEdit={canEdit}
+        onLink={() => {
+          setDocType('invoice');
+          setDocId('');
+          setLinkOpen(true);
+        }}
+        onUnlink={(invoiceId) => unlinkDoc('invoice', invoiceId)}
+      />
+
       <Card>
         <div className="card-head">
-          <h2>Linked ledger documents</h2>
+          <h2>Linked costs</h2>
           {canEdit && (
-            <Button small variant="secondary" onClick={() => setLinkOpen(true)}>
+            <Button
+              small
+              variant="secondary"
+              onClick={() => {
+                if (docType === 'invoice') setDocType('bill');
+                setDocId('');
+                setLinkOpen(true);
+              }}
+            >
               <Icon name="plus" size="sm" /> Link document
             </Button>
           )}
@@ -578,24 +751,13 @@ export default function ProjectDetailPage() {
             status: string;
             amount: string;
           }> = [
-            ...p.linkedDocuments.invoices.map((d) => ({
-              key: `inv-${d.id}`,
-              docType: 'invoice' as const,
-              id: d.id,
-              kind: 'Invoice',
-              label: d.number,
-              href: `/accounting/invoices/${d.id}`,
-              date: showDate(d.date),
-              status: d.status,
-              amount: d.amount,
-            })),
             ...p.linkedDocuments.bills.map((d) => ({
               key: `bill-${d.id}`,
               docType: 'bill' as const,
               id: d.id,
               kind: 'Bill',
               label: d.number,
-              href: `/accounting/bills/${d.id}`,
+              href: withFrom(`/accounting/bills/${d.id}`, `/projects/${p.id}`, 'project'),
               date: showDate(d.date),
               status: d.status,
               amount: d.amount,
@@ -606,7 +768,7 @@ export default function ProjectDetailPage() {
               id: d.id,
               kind: 'Expense',
               label: d.number ? `${d.number} — ${d.title}` : d.title,
-              href: `/accounting/expenses/${d.id}`,
+              href: withFrom(`/accounting/expenses/${d.id}`, `/projects/${p.id}`, 'project'),
               date: showDate(d.date),
               status: d.status,
               amount: d.amount,
@@ -617,7 +779,7 @@ export default function ProjectDetailPage() {
               id: d.id,
               kind: 'Requisition',
               label: `${d.number} — ${d.title}`,
-              href: `/accounting/requisitions/${d.id}`,
+              href: withFrom(`/accounting/requisitions/${d.id}`, `/projects/${p.id}`, 'project'),
               date: showDate(d.date),
               status: d.status,
               amount: d.amount,
@@ -628,16 +790,14 @@ export default function ProjectDetailPage() {
               id: d.id,
               kind: 'Payroll run',
               label: `Payroll ${d.period}`,
-              href: `/payroll/runs/${d.id}`,
+              href: withFrom(`/payroll/runs/${d.id}`, `/projects/${p.id}`, 'project'),
               date: d.period,
               status: d.status,
               amount: d.amount,
             })),
           ];
           return rows.length === 0 ? (
-            <p className="muted">
-              No invoices, bills, expenses, requisitions, or payroll runs linked yet.
-            </p>
+            <p className="muted">No bills, expenses, requisitions, or payroll runs linked yet.</p>
           ) : (
             <div className="table-wrap">
               <table className="table">
@@ -937,7 +1097,7 @@ export default function ProjectDetailPage() {
             >
               <option value="">Choose document</option>
               {docType === 'invoice' &&
-                (invQ.data?.invoices ?? []).map((d) => (
+                linkableInvoices.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.number ?? 'DRAFT'} — {d.contact.name}
                   </option>

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { Icon } from '@barakah/ui';
+import { BackLink } from '@/components/back-link';
 import { SectionSelect } from '@/components/list-kit';
 import { useSession } from '@/lib/session';
 
@@ -130,12 +130,8 @@ export default function AccountingLayout({ children }: { children: ReactNode }) 
           );
         })}
       </nav>
-      {back && (
-        <Link className="back-link" href={back.href}>
-          <Icon name="chevron-right" size="sm" />
-          {back.label}
-        </Link>
-      )}
+      {/* "from" on the link (a project, a report) wins over the section's own list */}
+      {path.split('/').length > 3 && <BackLink fallback={back} />}
       {children}
     </>
   );

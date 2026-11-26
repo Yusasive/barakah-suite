@@ -1,6 +1,28 @@
-import { Alert, Badge, formatNaira, Money } from '@barakah/ui';
+'use client';
+import { Alert, Badge, Button, formatNaira, Icon, Money } from '@barakah/ui';
+import Link from 'next/link';
+import { Fragment, useState } from 'react';
+import { withFrom } from '@/components/back-link';
 import { showDate } from '@/lib/invoice-form';
 import { milliText } from '@/lib/quantity';
+
+/** Where each kind of ledger entry's source document lives, so a line in a report opens the document behind it. */
+const SOURCE_PATH: Record<string, string> = {
+  sales_invoice: '/accounting/invoices',
+  receipt: '/accounting/receipts',
+  credit_note: '/accounting/credit-notes',
+  bill: '/accounting/bills',
+  expense: '/accounting/expenses',
+  expense_reimbursement: '/accounting/expenses',
+  supplier_payment: '/accounting/supplier-payments',
+  supplier_credit_note: '/accounting/supplier-credit-notes',
+  requisition: '/accounting/requisitions',
+  manual_journal: '/accounting/journals',
+  stock_entry: '/inventory/entries',
+  payroll_run: '/payroll/runs',
+};
+export const sourceHref = (type: string, id: string | null | undefined) =>
+  id && SOURCE_PATH[type] ? `${SOURCE_PATH[type]}/${id}` : null;
 
 /** How each report is drawn. The numbers arrive ready from the API (which builds the PDF and spreadsheet from the same result). */
 type Json = Record<string, any>;
@@ -301,8 +323,24 @@ export function VatSummary({ d }: { d: Json }) {
   );
 }
 
-export function Ageing({ d, who }: { d: Json; who: string }) {
+const BUCKET_LABEL: Record<string, string> = {
+  current: 'Not yet due',
+  d1_30: '1–30 days late',
+  d31_60: '31–60 days late',
+  d61_90: '61–90 days late',
+  over_90: 'Over 90 days late',
+};
+
+/**
+ * Who owes (or is owed), by how late. A customer's name opens their profile; each row opens to the invoices (or bills) behind
+ * its figures, each of which opens the document. "Back" on those pages returns here.
+ */
+export function Ageing({ d, who, from }: { d: Json; who: string; from: string }) {
   const cols = ['current', 'd1_30', 'd31_60', 'd61_90', 'over_90', 'total'] as const;
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const customers = who === 'Customer';
+  const docPath = customers ? '/accounting/invoices' : '/accounting/bills';
+  const label = customers ? 'receivables ageing' : 'payables ageing';
   return (
     <>
       <div className="table-wrap" tabIndex={0} role="region" aria-label={`${who} ageing`}>
@@ -327,16 +365,64 @@ export function Ageing({ d, who }: { d: Json; who: string }) {
                 </td>
               </tr>
             )}
-            {d.rows.map((r: Json) => (
-              <tr key={r.contactId}>
-                <td>{r.name}</td>
-                {cols.map((c) => (
-                  <td key={c} className="num-col">
-                    {r[c] !== '0' ? <Money kobo={r[c]} /> : ''}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {d.rows.map((r: Json) => {
+              const docs: Json[] = r.documents ?? [];
+              const isOpen = open[r.contactId] ?? false;
+              return (
+                <Fragment key={r.contactId}>
+                  <tr>
+                    <td>
+                      <span className="ageing-who">
+                        {docs.length > 0 && (
+                          <Button
+                            small
+                            variant="ghost"
+                            aria-expanded={isOpen}
+                            aria-label={`${isOpen ? 'Hide' : 'Show'} ${customers ? 'invoices' : 'bills'} for ${r.name}`}
+                            onClick={() => setOpen((o) => ({ ...o, [r.contactId]: !isOpen }))}
+                          >
+                            <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size="sm" />
+                          </Button>
+                        )}
+                        {customers ? (
+                          <Link
+                            className="link"
+                            href={withFrom(`/accounting/customers/${r.contactId}`, from, label)}
+                          >
+                            {r.name}
+                          </Link>
+                        ) : (
+                          r.name
+                        )}
+                      </span>
+                    </td>
+                    {cols.map((c) => (
+                      <td key={c} className="num-col">
+                        {r[c] !== '0' ? <Money kobo={r[c]} /> : ''}
+                      </td>
+                    ))}
+                  </tr>
+                  {isOpen &&
+                    docs.map((x) => (
+                      <tr key={x.id} className="ageing-doc">
+                        <td>
+                          <Link className="link" href={withFrom(`${docPath}/${x.id}`, from, label)}>
+                            {x.number}
+                          </Link>{' '}
+                          <span className="muted small">
+                            due {showDate(x.due)} · {BUCKET_LABEL[x.bucket] ?? x.bucket}
+                          </span>
+                        </td>
+                        {cols.map((c) => (
+                          <td key={c} className="num-col muted">
+                            {c === x.bucket || c === 'total' ? <Money kobo={x.outstanding} /> : ''}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                </Fragment>
+              );
+            })}
             <tr className="report-total">
               <td>Total</td>
               {cols.map((c) => (
@@ -356,6 +442,149 @@ export function Ageing({ d, who }: { d: Json; who: string }) {
           <Money kobo={d.totals.net} />
         </strong>
         .
+      </p>
+    </>
+  );
+}
+
+/** Sales, collections and what is still owed, for each sales person in the period. A row opens to its invoices. */
+export function SalesByPerson({ d, from }: { d: Json; from: string }) {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const people: Json[] = d.people ?? [];
+  const label = 'sales by sales person';
+  return (
+    <>
+      <div className="stats">
+        {(
+          [
+            [
+              'Sales',
+              d.totals.sales,
+              `${d.totals.invoices} invoice${d.totals.invoices === 1 ? '' : 's'}, VAT excluded`,
+            ],
+            ['Collected', d.totals.collected, 'Receipts in the period'],
+            ['Still owed', d.totals.outstanding, 'On invoices from the period'],
+          ] as const
+        ).map(([l, kobo, note]) => (
+          <div key={l} className="card stat">
+            <div className="top">
+              <span className="label">{l}</span>
+            </div>
+            <div className="value money">
+              <Money kobo={kobo} />
+            </div>
+            <span className="muted small">{note}</span>
+          </div>
+        ))}
+      </div>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Sales by sales person">
+        <table className="table">
+          <caption className="visually-hidden">Sales by sales person</caption>
+          <thead>
+            <tr>
+              <th>Sales person</th>
+              <th className="num-col">Invoices</th>
+              <th className="num-col">Sales</th>
+              <th className="num-col">Collected</th>
+              <th className="num-col">Still owed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {people.length === 0 && (
+              <tr>
+                <td colSpan={5} className="muted">
+                  No sales in this period.
+                </td>
+              </tr>
+            )}
+            {people.map((p) => {
+              const key = p.salesPersonId ?? 'none';
+              const isOpen = open[key] ?? false;
+              const inv: Json[] = p.recentInvoices ?? [];
+              return (
+                <Fragment key={key}>
+                  <tr>
+                    <td>
+                      <span className="ageing-who">
+                        {inv.length > 0 && (
+                          <Button
+                            small
+                            variant="ghost"
+                            aria-expanded={isOpen}
+                            aria-label={`${isOpen ? 'Hide' : 'Show'} invoices for ${p.name}`}
+                            onClick={() => setOpen((o) => ({ ...o, [key]: !isOpen }))}
+                          >
+                            <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size="sm" />
+                          </Button>
+                        )}
+                        {p.salesPersonId ? (
+                          <strong>{p.name}</strong>
+                        ) : (
+                          <span className="muted">{p.name}</span>
+                        )}
+                      </span>
+                    </td>
+                    <td className="num-col">{p.invoices}</td>
+                    <td className="num-col">
+                      <Money kobo={p.sales} />
+                    </td>
+                    <td className="num-col">
+                      <Money kobo={p.collected} />
+                    </td>
+                    <td className="num-col">
+                      {p.outstanding !== '0' ? <Money kobo={p.outstanding} /> : ''}
+                    </td>
+                  </tr>
+                  {isOpen &&
+                    inv.map((x) => (
+                      <tr key={x.id} className="ageing-doc">
+                        <td colSpan={2}>
+                          <Link
+                            className="link"
+                            href={withFrom(`/accounting/invoices/${x.id}`, from, label)}
+                          >
+                            {x.number}
+                          </Link>{' '}
+                          <span className="muted small">{showDate(x.date)} · </span>
+                          <Link
+                            className="link small"
+                            href={withFrom(`/accounting/customers/${x.contactId}`, from, label)}
+                          >
+                            {x.contactName}
+                          </Link>
+                        </td>
+                        <td className="num-col muted">
+                          <Money kobo={x.net} />
+                        </td>
+                        <td />
+                        <td className="num-col muted">
+                          {x.outstanding !== '0' ? <Money kobo={x.outstanding} /> : ''}
+                        </td>
+                      </tr>
+                    ))}
+                </Fragment>
+              );
+            })}
+            <tr className="report-total">
+              <td>Total</td>
+              <td className="num-col">{d.totals.invoices}</td>
+              <td className="num-col">
+                <Money kobo={d.totals.sales} />
+              </td>
+              <td className="num-col">
+                <Money kobo={d.totals.collected} />
+              </td>
+              <td className="num-col">
+                <Money kobo={d.totals.outstanding} />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        Sales are invoices issued in the period, credited to the sales person named on the invoice
+        (or on the quick sale). Collected is money received in the period on receipts that name the
+        sales person. Name a sales person on each invoice to fill this report.
       </p>
     </>
   );
@@ -586,7 +815,7 @@ export function CashFlow({ d }: { d: Json }) {
 }
 
 /** The general ledger: one account's entries with a running balance, or every account's, each under its own heading. */
-export function GeneralLedger({ d }: { d: Json }) {
+export function GeneralLedger({ d, from }: { d: Json; from: string }) {
   const accounts: Json[] = d.accounts ?? [{ ...d.account, ...d, rows: d.rows }];
   return (
     <>
@@ -614,9 +843,35 @@ export function GeneralLedger({ d }: { d: Json }) {
             {a.rows.map((r: Json, i: number) => (
               <tr key={`${r.entryNo}-${i}`}>
                 <td>{showDate(r.date)}</td>
-                <td>{r.entryNo}</td>
+                <td>
+                  {r.entryId ? (
+                    <Link
+                      className="link"
+                      href={withFrom(
+                        `/accounting/journal-entries/${r.entryId}`,
+                        from,
+                        'general ledger',
+                      )}
+                    >
+                      {r.entryNo}
+                    </Link>
+                  ) : (
+                    r.entryNo
+                  )}
+                </td>
                 <td>{String(r.type).replace(/_/g, ' ')}</td>
-                <td>{r.memo}</td>
+                <td>
+                  {(() => {
+                    const href = sourceHref(r.type, r.sourceId);
+                    return href ? (
+                      <Link className="link" href={withFrom(href, from, 'general ledger')}>
+                        {r.memo || 'Open document'}
+                      </Link>
+                    ) : (
+                      r.memo
+                    );
+                  })()}
+                </td>
                 <td className="num-col">{r.debit !== '0' ? <Money kobo={r.debit} /> : ''}</td>
                 <td className="num-col">{r.credit !== '0' ? <Money kobo={r.credit} /> : ''}</td>
                 <td className="num-col">

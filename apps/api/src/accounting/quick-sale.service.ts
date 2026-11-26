@@ -65,6 +65,7 @@ export class QuickSaleService {
             issueDate: today,
             dueDate: today,
             branchId: i.branchId,
+            ...(i.salesPersonId ? { salesPersonId: i.salesPersonId } : {}),
             lines: i.lines,
           },
           { skipApproval: true }, // paid on the spot: there is nothing to approve

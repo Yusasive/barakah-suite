@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Card, Money, PageHead, Skeleton, Stat } from '@barakah/ui';
 import { useParams } from 'next/navigation';
-import { showDate } from '@/lib/invoice-form';
+import { lagosToday, showDate } from '@/lib/invoice-form';
 import { fmtQty } from '@/lib/inventory-types';
 import { useApi } from '@/lib/queries';
 
@@ -38,6 +38,9 @@ export default function StockEntryDetailPage() {
       unitCost: string;
       value: string;
       note: string | null;
+      itemType?: 'stock' | 'service' | 'consumable';
+      manufactureDate?: string | null;
+      expiryDate?: string | null;
     }>;
   }>(`/inventory/stock-entries/${id}`);
 
@@ -49,6 +52,7 @@ export default function StockEntryDetailPage() {
     (s, l) => s + (BigInt(l.value) < 0n ? -BigInt(l.value) : BigInt(l.value)),
     0n,
   );
+  const hasDates = d.lines.some((l) => l.manufactureDate || l.expiryDate);
 
   return (
     <>
@@ -88,6 +92,8 @@ export default function StockEntryDetailPage() {
                 <th className="num-col">Base qty</th>
                 <th className="num-col">Unit cost</th>
                 <th className="num-col">Value</th>
+                {hasDates && <th>Manufactured</th>}
+                {hasDates && <th>Expires</th>}
               </tr>
             </thead>
             <tbody>
@@ -110,6 +116,24 @@ export default function StockEntryDetailPage() {
                   <td className="num-col">
                     <Money kobo={l.value} />
                   </td>
+                  {hasDates && <td>{l.manufactureDate ? showDate(l.manufactureDate) : '—'}</td>}
+                  {hasDates && (
+                    <td>
+                      {l.expiryDate ? (
+                        <>
+                          {showDate(l.expiryDate)}
+                          {l.expiryDate < lagosToday() && (
+                            <>
+                              {' '}
+                              <Badge tone="danger">Expired</Badge>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
               <tr className="report-total">
@@ -117,6 +141,7 @@ export default function StockEntryDetailPage() {
                 <td className="num-col">
                   <Money kobo={totalVal.toString()} />
                 </td>
+                {hasDates && <td colSpan={2} />}
               </tr>
             </tbody>
           </table>

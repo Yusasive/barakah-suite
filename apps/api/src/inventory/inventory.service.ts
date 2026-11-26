@@ -646,7 +646,8 @@ export class InventoryService {
 
   async createItem(a: InventoryActor, i: z.infer<typeof inventoryItemSchema>) {
     const itemType = i.itemType ?? (i.trackStock === false ? 'service' : 'stock');
-    const trackStock = itemType === 'stock';
+    // consumables are counted in stock too (with dates on each receipt); only services are not
+    const trackStock = itemType !== 'service';
     const reorderMilli = i.reorderLevel ? toMilli(i.reorderLevel) : 0n;
     try {
       return await this.db.forTenant(a.tenantId, async (tx) => {
@@ -719,7 +720,7 @@ export class InventoryService {
                 ? 'consumable'
                 : 'service'
             : cur.item_type);
-        const nextTrack = nextType === 'stock';
+        const nextTrack = nextType !== 'service';
         let unitText = i.unit !== undefined ? i.unit?.trim() || null : cur.unit;
         if (i.uomId) {
           const u = (await tx.query(`SELECT symbol FROM uoms WHERE id=$1 AND is_active`, [i.uomId]))
@@ -912,7 +913,7 @@ export class InventoryService {
         ).rows[0];
         if (!it) throw fail('ITEM_NOT_FOUND', 404, `Item on line ${idx + 1} not found`);
         if (!it.is_active) throw fail('ITEM_INACTIVE', 409, `Item "${it.name}" is inactive`);
-        if (!it.track_stock || it.item_type !== 'stock') {
+        if (!it.track_stock || it.item_type === 'service') {
           throw fail(
             'NOT_STOCK_ITEM',
             409,
@@ -932,6 +933,15 @@ export class InventoryService {
           );
         }
         const signedQty = isNeg ? -absMilli : absMilli;
+        // Pack dates belong to stock coming in; on anything going out they would describe nothing.
+        const incoming =
+          i.kind === 'receipt' || i.kind === 'opening' || (i.kind === 'adjustment' && !isNeg);
+        if ((l.manufactureDate || l.expiryDate) && !incoming)
+          throw fail(
+            'DATES_ON_OUTGOING',
+            422,
+            `Line ${idx + 1}: manufacturing and expiry dates are recorded only when stock comes in`,
+          );
         const factor = l.uomId
           ? await this.resolveConversionFactor(tx, l.itemId, l.uomId, it.uom_id as string | null)
           : 1000n;
@@ -1194,8 +1204,9 @@ export class InventoryService {
       for (const lr of lineRecords) {
         await tx.query(
           `INSERT INTO stock_entry_lines
-             (id, tenant_id, stock_entry_id, line_no, item_id, uom_id, quantity_milli, base_quantity_milli, unit_cost, value, note)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+             (id, tenant_id, stock_entry_id, line_no, item_id, uom_id, quantity_milli, base_quantity_milli, unit_cost, value, note,
+              manufacture_date, expiry_date)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
           [
             randomUUID(),
             a.tenantId,
@@ -1208,6 +1219,8 @@ export class InventoryService {
             lr.unitCost.toString(),
             lr.value.toString(),
             lr.note ?? null,
+            i.lines[lr.lineNo - 1]?.manufactureDate ?? null,
+            i.lines[lr.lineNo - 1]?.expiryDate ?? null,
           ],
         );
       }
@@ -1377,7 +1390,8 @@ export class InventoryService {
     const lines = await tx.query(
       `SELECT l.line_no, l.item_id, i.name AS item_name, i.sku, i.unit,
               l.uom_id, u.symbol AS uom_symbol,
-              l.quantity_milli, l.base_quantity_milli, l.unit_cost, l.value, l.note
+              l.quantity_milli, l.base_quantity_milli, l.unit_cost, l.value, l.note, i.item_type,
+              l.manufacture_date::text AS manufacture_date, l.expiry_date::text AS expiry_date
          FROM stock_entry_lines l
          JOIN items i ON i.id = l.item_id
          LEFT JOIN uoms u ON u.id = l.uom_id
@@ -1413,6 +1427,9 @@ export class InventoryService {
         unitCost: String(l.unit_cost),
         value: String(l.value),
         note: (l.note as string | null) ?? null,
+        itemType: l.item_type as 'stock' | 'service' | 'consumable',
+        manufactureDate: (l.manufacture_date as string | null) ?? null,
+        expiryDate: (l.expiry_date as string | null) ?? null,
       })),
     };
   }
@@ -1511,7 +1528,7 @@ export class InventoryService {
             d.costPrice ?? null,
             d.reorderLevelMilli,
             d.taxRateBp,
-            d.itemType === 'stock',
+            d.itemType !== 'service',
             a.userId,
           ],
         );

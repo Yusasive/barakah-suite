@@ -22,6 +22,7 @@ import {
   branchSchema,
   companyProfileSchema,
   companySettingsSchema,
+  documentSettingsSchema,
   createRoleSchema,
   inviteSchema,
   updateBranchSchema,
@@ -29,7 +30,11 @@ import {
   updateRoleSchema,
 } from '@barakah/contracts';
 import { z } from 'zod';
-import { AuthenticatedOnly, RequirePermission } from '../access/require.decorators.js';
+import {
+  AuthenticatedOnly,
+  RequirePermission,
+  TenantMember,
+} from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import { Public } from '../common/public.decorator.js';
@@ -253,6 +258,28 @@ export class OrgController {
     }
     res.setHeader('Content-Type', l.mime);
     return new StreamableFile(l.content);
+  }
+
+  /** Whether printed pages carry the Barakah footer: needed by everyone who prints, so open to every member. */
+  @Get('document-branding')
+  @TenantMember()
+  documentBranding() {
+    return this.org.getDocumentBranding();
+  }
+
+  @Get('document-settings')
+  @RequirePermission('org:settings:read')
+  documentSettings() {
+    return this.org.getDocumentSettings();
+  }
+
+  @Patch('document-settings')
+  @HttpCode(204)
+  @RequirePermission('org:settings:edit')
+  async updateDocumentSettings(
+    @Body(new ZodValidationPipe(documentSettingsSchema)) b: z.infer<typeof documentSettingsSchema>,
+  ) {
+    await this.org.updateDocumentSettings(b);
   }
 
   @Get('settings')

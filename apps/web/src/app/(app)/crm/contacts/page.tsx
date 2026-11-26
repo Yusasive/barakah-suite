@@ -22,6 +22,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useDebounced } from '@/lib/use-debounced';
 import { useSubmit } from '@/lib/use-submit';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
 export default function CrmContactsPage() {
   const { can } = useSession();
@@ -386,10 +387,7 @@ export default function CrmContactsPage() {
         title="Import contacts (CSV)"
         wide
       >
-        <p className="muted">
-          Columns: Name, Type (person/company), Contact Person, Phone, Email, Address, Tax ID, Tags,
-          Notes.
-        </p>
+        <CsvTemplate {...TEMPLATES.crmContacts} />
         <div className="field">
           <label className="label" htmlFor="contacts-csv-file">
             Upload CSV file

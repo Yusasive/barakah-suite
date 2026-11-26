@@ -24,7 +24,7 @@ import { showDate } from '@/lib/invoice-form';
 import { messageFor } from '@/lib/messages';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { Invitation, Member, RoleRow, Subscription } from '@/lib/types';
+import type { Branch, Invitation, Member, RoleRow, Subscription } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
 export default function UsersPage() {
@@ -41,6 +41,12 @@ export default function UsersPage() {
   });
   const [email, setEmail] = useState('');
   const [roleId, setRoleId] = useState('');
+  // A person can be kept to one branch, so each branch works on its own; with one branch there is nothing to choose.
+  const branchesQ = useApi<{ branches: Branch[] }>('/org/branches', undefined, {
+    enabled: can('org:branch:read'),
+  });
+  const branchList = (branchesQ.data?.branches ?? []).filter((b) => b.isActive);
+  const multiBranch = branchList.length > 1;
   const [inviting, setInviting] = useState(false);
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<'all' | 'active' | 'deactivated'>('all');
@@ -156,6 +162,7 @@ export default function UsersPage() {
               <tr>
                 <th>Name</th>
                 <th>Role</th>
+                {multiBranch && <th>Branch</th>}
                 <th>Status</th>
                 <th>Two-step</th>
                 <th>Last active</th>
@@ -211,6 +218,48 @@ export default function UsersPage() {
                         m.role.name
                       )}
                     </td>
+                    {multiBranch && (
+                      <td>
+                        {can('org:user:edit') && !self && m.status === 'active' ? (
+                          <select
+                            className="select"
+                            aria-label={`Branch for ${m.name}`}
+                            value={m.branchIds?.length === 1 ? m.branchIds[0] : ''}
+                            onChange={(e) => {
+                              const chosen = e.target.value;
+                              const label =
+                                branchList.find((b) => b.id === chosen)?.name ?? 'every branch';
+                              void act.run(async () => {
+                                await api(`/org/users/${m.id}`, {
+                                  method: 'PATCH',
+                                  body: { branchIds: chosen ? [chosen] : null },
+                                });
+                                await refresh();
+                                toast(`${m.name} now works in ${label}`);
+                              });
+                            }}
+                          >
+                            <option value="">All branches</option>
+                            {m.branchIds && m.branchIds.length > 1 && (
+                              <option value="" disabled>
+                                {m.branchIds.length} branches
+                              </option>
+                            )}
+                            {branchList.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : m.branchIds?.length ? (
+                          m.branchIds
+                            .map((id) => branchList.find((b) => b.id === id)?.name ?? '—')
+                            .join(', ')
+                        ) : (
+                          <span className="muted">All</span>
+                        )}
+                      </td>
+                    )}
                     <td>
                       <StatusBadge status={m.status === 'deactivated' ? 'cancelled' : m.status} />
                     </td>

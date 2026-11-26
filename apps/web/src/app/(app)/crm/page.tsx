@@ -36,6 +36,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useDebounced } from '@/lib/use-debounced';
 import { useSubmit } from '@/lib/use-submit';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
 export default function CrmPipelinePage() {
   const { can } = useSession();
@@ -721,9 +722,7 @@ export default function CrmPipelinePage() {
         title="Import leads (CSV)"
         wide
       >
-        <p className="muted">
-          Columns: Title, Name, Phone, Email, Source, Stage, Value (NGN), Close Date (YYYY-MM-DD).
-        </p>
+        <CsvTemplate {...TEMPLATES.leads} />
         <div className="field">
           <label className="label" htmlFor="leads-csv-file">
             Upload CSV file

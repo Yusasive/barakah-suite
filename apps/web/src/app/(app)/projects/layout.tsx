@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { SectionSelect } from '@/components/list-kit';
+import { BackLink } from '@/components/back-link';
 import { useSession } from '@/lib/session';
 
 const TABS = [
@@ -50,6 +51,7 @@ export default function ProjectsLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </nav>
+      <BackLink fallback={null} />
       {children}
     </>
   );

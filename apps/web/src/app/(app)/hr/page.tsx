@@ -25,6 +25,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useDebounced } from '@/lib/use-debounced';
 import { useSubmit } from '@/lib/use-submit';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
 const PAGE = 20;
 
@@ -610,10 +611,7 @@ export default function HrEmployeesPage() {
         title="Import employees (CSV)"
         wide
       >
-        <p className="muted">
-          Upload or paste a CSV with columns: Staff No, Full Name, Email, Phone, Gender, Department,
-          Designation, Employment Type, Hire Date (YYYY-MM-DD).
-        </p>
+        <CsvTemplate {...TEMPLATES.employees} />
         <div className="field">
           <label className="label" htmlFor="hr-csv-file">
             Upload CSV file

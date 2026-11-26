@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import QRCode from 'qrcode';
 import { collect, registerFonts, stampFooters } from '../reports/export.service.js';
 import { formatKobo } from '../reports/table-doc.js';
 
@@ -8,6 +9,7 @@ export interface DocColumn {
   align?: 'left' | 'right';
   weight: number;
 }
+export type DocTemplate = 'classic' | 'modern' | 'minimal';
 export interface DocLayout {
   /** The logo, PNG or JPEG, drawn at the top left when the business has one. */
   company: { name: string; lines: string[]; logo?: Buffer };
@@ -23,13 +25,25 @@ export interface DocLayout {
   totals: Array<{ label: string; value: bigint; strong?: boolean }>;
   payment?: { title: string; lines: string[] };
   notes?: string | null;
+  /** Terms and conditions, printed under the notes. */
+  terms?: string | null;
+  /** Labels under the signature lines, e.g. "Sales person: Ada Obi". */
   signatures?: string[];
+  /** How the page looks. Classic unless the company chose otherwise. */
+  template?: DocTemplate;
+  /** "Created with Barakah Suite" at the foot of every page. On unless the company turned it off. */
+  branding?: boolean;
+  /** Text carried by a QR code beside the payment details: the document's key facts, so a scan confirms them. */
+  qr?: string | null;
 }
 
 const INK = '#1a1a1a';
 const MUTED = '#6b6b6b';
 const BRAND = '#0b5d3b';
+const BRAND_SOFT = '#d6e9df';
 const RULE = '#d9dedc';
+/** Space kept clear at the foot of each page for the footer lines. */
+const FOOT = 64;
 
 export const naira = (kobo: bigint) => `NGN ${formatKobo(kobo)}`;
 /** 1500 thousandths prints as 1.5. */
@@ -40,7 +54,22 @@ export const qty = (milli: string | bigint) => {
   return frac ? `${whole}.${frac}` : `${whole}`;
 };
 
+async function qrPng(text: string): Promise<Buffer | null> {
+  try {
+    return await QRCode.toBuffer(text, {
+      type: 'png',
+      margin: 1,
+      width: 240,
+      errorCorrectionLevel: 'M',
+    });
+  } catch {
+    return null; // a QR code that cannot be made must never stop a document being produced
+  }
+}
+
 export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<Buffer> {
+  const template: DocTemplate = d.template ?? 'classic';
+  const qr = d.qr ? await qrPng(d.qr) : null;
   const doc = new PDFDocument({
     size: 'A4',
     margin: 40,
@@ -55,38 +84,53 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
   const done = collect(doc);
   const L = 40;
   const W = doc.page.width - 80;
+  const limit = () => doc.page.height - FOOT;
+  /** Starts a new page when the next `h` points would run into the footer. Text is always placed, never left to flow. */
+  const room = (y: number, h: number) => {
+    if (y + h <= limit()) return y;
+    doc.addPage();
+    return 50;
+  };
 
-  // header: the logo (if any) sits to the left, and the name and address move across to make room
+  // ------------------------------------------------------------------ header
+  const modern = template === 'modern';
+  const minimal = template === 'minimal';
+  if (modern) doc.rect(0, 0, doc.page.width, 112).fill(BRAND);
+  const nameColour = modern ? '#ffffff' : minimal ? INK : BRAND;
+  const subColour = modern ? BRAND_SOFT : MUTED;
+  const top = modern ? 32 : 40;
+  // the logo (if any) sits to the left, and the name and address move across to make room
   let textX = L;
   if (d.company.logo) {
     try {
-      doc.image(d.company.logo, L, 40, { fit: [64, 48] });
+      doc.image(d.company.logo, L, top, { fit: [64, 48] });
       textX = L + 76;
     } catch {
       /* a logo that cannot be drawn must never stop an invoice being produced */
     }
   }
+  const nameW = W * 0.6 - (textX - L);
   doc
     .font('b')
     .fontSize(15)
-    .fillColor(BRAND)
-    .text(d.company.name, textX, 40, { width: W * 0.6 - (textX - L), lineBreak: false });
-  doc.font('r').fontSize(8.5).fillColor(MUTED);
-  let y = 60;
+    .fillColor(nameColour)
+    .text(d.company.name, textX, top, { width: nameW, lineBreak: false, ellipsis: true });
+  doc.font('r').fontSize(8.5).fillColor(subColour);
+  let y = top + 20;
   for (const l of d.company.lines) {
-    doc.text(l, textX, y, { width: W * 0.6 - (textX - L), lineBreak: false });
+    doc.text(l, textX, y, { width: nameW, lineBreak: false, ellipsis: true });
     y += 11;
   }
   doc
     .font('b')
     .fontSize(20)
-    .fillColor(INK)
-    .text(d.kind, L + W * 0.55, 40, { width: W * 0.45, align: 'right', lineBreak: false });
+    .fillColor(modern ? '#ffffff' : INK)
+    .text(d.kind, L + W * 0.55, top, { width: W * 0.45, align: 'right', lineBreak: false });
   doc
     .font('s')
     .fontSize(11)
-    .fillColor(MUTED)
-    .text(d.number ?? 'DRAFT', L + W * 0.55, 66, {
+    .fillColor(subColour)
+    .text(d.number ?? 'DRAFT', L + W * 0.55, top + 26, {
       width: W * 0.45,
       align: 'right',
       lineBreak: false,
@@ -95,28 +139,28 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
     doc
       .font('s')
       .fontSize(8.5)
-      .fillColor(BRAND)
-      .text(d.status.toUpperCase().replace(/_/g, ' '), L + W * 0.55, 82, {
+      .fillColor(modern ? '#ffffff' : BRAND)
+      .text(d.status.toUpperCase().replace(/_/g, ' '), L + W * 0.55, top + 42, {
         width: W * 0.45,
         align: 'right',
         lineBreak: false,
       });
 
-  // party and meta
-  y = Math.max(y, 100) + 14;
-  doc
-    .moveTo(L, y)
-    .lineTo(L + W, y)
-    .lineWidth(0.6)
-    .strokeColor(RULE)
-    .stroke();
+  // ---------------------------------------------------------- party and meta
+  y = modern ? 124 : Math.max(y, 100) + 14;
+  if (!modern)
+    doc
+      .moveTo(L, y)
+      .lineTo(L + W, y)
+      .lineWidth(0.6)
+      .strokeColor(RULE)
+      .stroke();
   y += 10;
   doc
     .font('s')
     .fontSize(8)
     .fillColor(MUTED)
     .text(d.party.label.toUpperCase(), L, y, { width: W * 0.5, lineBreak: false });
-  doc.font('s').fontSize(10).fillColor(INK);
   let py = y + 13;
   d.party.lines.forEach((l, i) => {
     doc
@@ -147,7 +191,7 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
   }
   y = Math.max(py, my) + 14;
 
-  // lines
+  // ------------------------------------------------------------------- lines
   const total = d.columns.reduce((s, c) => s + c.weight, 0);
   const xs: number[] = [];
   const ws: number[] = [];
@@ -159,8 +203,12 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
     x += w;
   }
   const head = (yy: number) => {
-    doc.rect(L, yy, W, 20).fill(BRAND);
-    doc.font('s').fontSize(8.5).fillColor('#ffffff');
+    if (minimal) {
+      doc.font('s').fontSize(8.5).fillColor(INK);
+    } else {
+      doc.rect(L, yy, W, 20).fill(BRAND);
+      doc.font('s').fontSize(8.5).fillColor('#ffffff');
+    }
     d.columns.forEach((c, i) =>
       doc.text(c.label, xs[i]! + 5, yy + 6, {
         width: ws[i]! - 10,
@@ -168,85 +216,151 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
         lineBreak: false,
       }),
     );
-    return yy + 24;
-  };
-  y = head(y);
-  doc.fillColor(INK);
-  for (const r of d.rows) {
-    if (y > doc.page.height - 190) {
-      doc.addPage();
-      y = head(40);
-    }
-    doc.font('r').fontSize(9).fillColor(INK);
-    const h = Math.max(...r.map((c, i) => doc.heightOfString(c, { width: ws[i]! - 10 })), 11);
-    r.forEach((c, i) =>
-      doc.text(c, xs[i]! + 5, y, { width: ws[i]! - 10, align: d.columns[i]!.align ?? 'left' }),
-    );
-    y += h + 6;
-    doc
-      .moveTo(L, y - 3)
-      .lineTo(L + W, y - 3)
-      .lineWidth(0.4)
-      .strokeColor(RULE)
-      .stroke();
-  }
-
-  // totals
-  if (y > doc.page.height - 190) {
-    doc.addPage();
-    y = 50;
-  }
-  y += 6;
-  for (const t of d.totals) {
-    doc
-      .font(t.strong ? 'b' : 'r')
-      .fontSize(t.strong ? 11 : 9.5)
-      .fillColor(INK);
-    doc.text(t.label, L + W * 0.5, y, { width: W * 0.25, align: 'right', lineBreak: false });
-    doc.text(naira(t.value), L + W * 0.75, y, {
-      width: W * 0.25,
-      align: 'right',
-      lineBreak: false,
-    });
-    y += t.strong ? 20 : 15;
-    if (t.strong)
+    if (minimal)
       doc
-        .moveTo(L + W * 0.5, y - 5)
-        .lineTo(L + W, y - 5)
-        .lineWidth(0.6)
+        .moveTo(L, yy + 19)
+        .lineTo(L + W, yy + 19)
+        .lineWidth(0.8)
         .strokeColor(INK)
         .stroke();
+    return yy + 24;
+  };
+  if (d.columns.length) {
+    y = head(y);
+    for (const r of d.rows) {
+      doc.font('r').fontSize(9);
+      const h = Math.max(...r.map((c, i) => doc.heightOfString(c, { width: ws[i]! - 10 })), 11);
+      if (y + h + 6 > limit()) {
+        doc.addPage();
+        y = head(50);
+      }
+      doc.font('r').fontSize(9).fillColor(INK);
+      r.forEach((c, i) =>
+        doc.text(c, xs[i]! + 5, y, {
+          width: ws[i]! - 10,
+          height: h + 2,
+          align: d.columns[i]!.align ?? 'left',
+        }),
+      );
+      y += h + 6;
+      doc
+        .moveTo(L, y - 3)
+        .lineTo(L + W, y - 3)
+        .lineWidth(0.4)
+        .strokeColor(RULE)
+        .stroke();
+    }
   }
 
-  // payment details, notes, signatures
+  // ------------------------------------------------------------------ totals
+  if (d.totals.length) {
+    const h = d.totals.reduce((s, t) => s + (t.strong ? 20 : 15), 6);
+    y = room(y, h) + 6;
+    for (const t of d.totals) {
+      doc
+        .font(t.strong ? 'b' : 'r')
+        .fontSize(t.strong ? 11 : 9.5)
+        .fillColor(INK);
+      doc.text(t.label, L + W * 0.5, y, { width: W * 0.25, align: 'right', lineBreak: false });
+      doc.text(naira(t.value), L + W * 0.75, y, {
+        width: W * 0.25,
+        align: 'right',
+        lineBreak: false,
+      });
+      y += t.strong ? 20 : 15;
+      if (t.strong)
+        doc
+          .moveTo(L + W * 0.5, y - 5)
+          .lineTo(L + W, y - 5)
+          .lineWidth(0.6)
+          .strokeColor(INK)
+          .stroke();
+    }
+  }
+
+  // ------------------------------------------------- payment details and QR
   y += 8;
-  if (d.payment) {
-    doc
-      .font('s')
-      .fontSize(8)
-      .fillColor(MUTED)
-      .text(d.payment.title.toUpperCase(), L, y, { width: W * 0.5, lineBreak: false });
-    y += 12;
-    doc.font('r').fontSize(9).fillColor(INK);
-    for (const l of d.payment.lines) {
-      doc.text(l, L, y, { width: W * 0.6, lineBreak: false });
+  const QR = 78;
+  const payLines = d.payment?.lines ?? [];
+  if (d.payment || qr) {
+    doc.font('r').fontSize(9);
+    const payW = qr ? W - QR - 16 : W * 0.7;
+    const payH = payLines.reduce((s, l) => s + doc.heightOfString(l, { width: payW }) + 2, 12);
+    y = room(y, Math.max(payH, qr ? QR + 12 : 0));
+    const startY = y;
+    if (d.payment) {
+      doc
+        .font('s')
+        .fontSize(8)
+        .fillColor(MUTED)
+        .text(d.payment.title.toUpperCase(), L, y, { width: payW, lineBreak: false });
       y += 12;
+      doc.font('r').fontSize(9).fillColor(INK);
+      for (const l of payLines) {
+        const lh = doc.heightOfString(l, { width: payW });
+        doc.text(l, L, y, { width: payW, height: lh + 1 });
+        y += lh + 2;
+      }
+    }
+    if (qr) {
+      try {
+        doc.image(qr, L + W - QR, startY, { fit: [QR, QR] });
+        doc
+          .font('r')
+          .fontSize(6.5)
+          .fillColor(MUTED)
+          .text('Scan to check', L + W - QR, startY + QR + 1, {
+            width: QR,
+            align: 'center',
+            lineBreak: false,
+          });
+      } catch {
+        /* drawn or not, the document still goes out */
+      }
+      y = Math.max(y, startY + QR + 12);
     }
     y += 6;
   }
-  if (d.notes) {
-    doc.font('s').fontSize(8).fillColor(MUTED).text('NOTES', L, y, { lineBreak: false });
+
+  // ------------------------------------------------------- notes and terms
+  const block = (title: string, body: string) => {
+    doc.font('r').fontSize(9);
+    // a long block is written a paragraph at a time, so each piece is placed by us and never spills past the footer
+    const parts = body.split(/\n+/).filter((p) => p.trim());
+    y = room(y, 12 + doc.heightOfString(parts[0] ?? '', { width: W }));
+    doc.font('s').fontSize(8).fillColor(MUTED).text(title, L, y, { lineBreak: false });
     y += 12;
-    doc.font('r').fontSize(9).fillColor(INK).text(d.notes, L, y, { width: W });
-    y = doc.y + 8;
-  }
+    for (const p of parts) {
+      doc.font('r').fontSize(9).fillColor(INK);
+      const ph = doc.heightOfString(p, { width: W });
+      if (ph > limit() - 50) {
+        // one huge paragraph: let it run, then carry on below wherever it ended
+        y = room(y, 40);
+        doc.text(p, L, y, { width: W });
+        y = doc.y + 4;
+        continue;
+      }
+      y = room(y, ph);
+      doc.text(p, L, y, { width: W, height: ph + 1 });
+      y += ph + 3;
+    }
+    y += 6;
+  };
+  if (d.notes) block('NOTES', d.notes);
+  if (d.terms) block('TERMS AND CONDITIONS', d.terms);
+
+  // -------------------------------------------------------------- signatures
   if (d.signatures?.length) {
-    y = Math.max(y + 20, doc.page.height - 130);
+    const n = d.signatures.length;
+    // near the foot of the last page when there is room, so the lines sit where people expect to sign
+    y = room(y + 30, 40);
+    const sy = Math.max(y, limit() - 50);
     d.signatures.forEach((s, i) => {
-      const sx = L + (W / d.signatures!.length) * i;
+      const sx = L + (W / n) * i;
+      const sw = W / n - 24;
       doc
-        .moveTo(sx, y)
-        .lineTo(sx + W / d.signatures!.length - 20, y)
+        .moveTo(sx, sy)
+        .lineTo(sx + sw, sy)
         .lineWidth(0.6)
         .strokeColor(INK)
         .stroke();
@@ -254,7 +368,7 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
         .font('r')
         .fontSize(8)
         .fillColor(MUTED)
-        .text(s, sx, y + 4, { lineBreak: false });
+        .text(s, sx, sy + 4, { width: sw, lineBreak: false, ellipsis: true });
     });
   }
 
@@ -263,6 +377,8 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
     const r = doc.bufferedPageRange();
     for (let i = 0; i < r.count; i++) {
       doc.switchToPage(r.start + i);
+      const bottom = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0;
       doc.save();
       doc.rotate(-35, { origin: [doc.page.width / 2, doc.page.height / 2] });
       doc
@@ -276,11 +392,13 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
           lineBreak: false,
         });
       doc.restore();
+      doc.page.margins.bottom = bottom;
     }
   }
   stampFooters(
     doc,
-    `${d.kind} ${d.number ?? ''} · generated ${generatedAt.toISOString().slice(0, 10)} · Barakah Suite`,
+    `${d.kind} ${d.number ?? ''} · generated ${generatedAt.toISOString().slice(0, 10)}`,
+    { branding: d.branding !== false },
   );
   doc.end();
   return done;

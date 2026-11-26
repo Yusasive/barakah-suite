@@ -11,7 +11,28 @@ import { type DocLayout, qty, renderDocument } from './document-pdf.js';
 import { SalesService } from './sales.service.js';
 import { WaybillsService } from './waybills.service.js';
 import { formatKobo } from '../reports/table-doc.js';
+import { EntitlementsService } from '../access/entitlements.service.js';
+import { loadDocumentSettings } from './document-settings.js';
 import { fail } from './shared.js';
+
+/** What the QR code on a document says: enough for anyone who scans it to check the document is what it claims. */
+function qrText(
+  company: string,
+  kind: string,
+  number: string | null,
+  date: string,
+  amount: bigint,
+  extra: Record<string, bigint> = {},
+): string {
+  return [
+    `${company}`,
+    `${kind} ${number ?? 'DRAFT'}`,
+    `Date: ${date}`,
+    `Amount: NGN ${formatKobo(amount)}`,
+    ...Object.entries(extra).map(([k, v]) => `${k}: NGN ${formatKobo(v)}`),
+    'Barakah Suite',
+  ].join('\n');
+}
 
 const TOKEN_FORMAT =
   /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9_-]{20,64}$/i;
@@ -43,22 +64,48 @@ export class DocumentsService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
+    @Inject(EntitlementsService) private readonly entitlements: EntitlementsService,
   ) {}
 
+  /**
+   * The business as it prints on a document. A branch that runs on its own prints its own name, address and phone, and its own
+   * bank account for payment, instead of the head office's.
+   */
   private async company(
     tx: Tx,
+    branchId?: string | null,
   ): Promise<Company & { phone: string | null; email: string | null; address: string | null }> {
     const t = (await tx.query(`SELECT name, address, state, phone, email FROM tenants LIMIT 1`))
       .rows[0];
+    const br = branchId
+      ? (
+          await tx.query(
+            `SELECT name, is_default, address, phone, email, bank_account_id FROM branches WHERE id=$1`,
+            [branchId],
+          )
+        ).rows[0]
+      : undefined;
     const b = (
-      await tx.query(
-        `SELECT name, bank_name, account_number FROM bank_accounts WHERE is_default AND account_number IS NOT NULL`,
-      )
+      br?.bank_account_id
+        ? await tx.query(
+            `SELECT name, bank_name, account_number FROM bank_accounts WHERE id=$1 AND account_number IS NOT NULL`,
+            [br.bank_account_id],
+          )
+        : await tx.query(
+            `SELECT name, bank_name, account_number FROM bank_accounts WHERE is_default AND account_number IS NOT NULL`,
+          )
     ).rows[0];
+    if (br && !br.is_default && (br.address || br.phone || br.email)) {
+      t.address = br.address ?? t.address;
+      t.state = br.address ? null : t.state;
+      t.phone = br.phone ?? t.phone;
+      t.email = br.email ?? t.email;
+    }
     const logo = (await tx.query(`SELECT content FROM tenant_logos`)).rows[0]?.content as
       | Buffer
       | undefined;
     const lines = [
+      ...(br && !br.is_default ? [`${br.name} branch`] : []),
       [t.address, t.state].filter(Boolean).join(', '),
       [t.phone, t.email].filter(Boolean).join('  ·  '),
     ].filter(Boolean);
@@ -98,13 +145,45 @@ export class DocumentsService {
 
   // ----------------------------------------------------------------- layouts
 
+  /** The company's choices for printed documents (the defaults unless it pays), and the look they give. */
+  private async look(tx: Tx) {
+    const { settings } = await loadDocumentSettings(tx, this.entitlements);
+    return {
+      settings,
+      base: { template: settings.template, branding: settings.showBranding } as Pick<
+        DocLayout,
+        'template' | 'branding'
+      >,
+    };
+  }
+
   async invoiceLayout(tenantId: string, id: string): Promise<DocLayout> {
     const inv = await this.sales.get(tenantId, id);
     return this.db.forTenant(tenantId, async (tx) => {
-      const co = await this.company(tx);
+      const co = await this.company(tx, inv.branchId);
+      const { settings, base } = await this.look(tx);
       const discount = BigInt(inv.totals.discount);
       const settled = BigInt(inv.settled);
+      const full = await this.party(tx, inv.contact.id);
+      // addressed to one of the customer's sites: the site's address and contact replace the head office's
+      const party = inv.location
+        ? ([
+            full[0],
+            inv.location.label,
+            inv.location.address,
+            [inv.location.contactPerson, inv.location.phone].filter(Boolean).join('  ·  ') || null,
+            ...full.filter((l) => l.startsWith('Tax ID')),
+          ].filter(Boolean) as string[])
+        : full;
+      const issued = inv.status !== 'draft' && inv.status !== 'cancelled';
+      // typed payment details win; otherwise the (branch's or company's) bank account
+      const typed = settings.paymentDetails
+        ?.split(/\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const payLines = typed?.length ? typed : (co.bank?.lines ?? []);
       return {
+        ...base,
         company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'INVOICE',
         number: inv.number,
@@ -115,8 +194,14 @@ export class DocumentsService {
           ['Invoice date', inv.issueDate],
           ['Due date', inv.dueDate],
           ['Currency', inv.currency],
+          ...(inv.salesPerson
+            ? ([['Sales person', inv.salesPerson.name]] as Array<[string, string]>)
+            : []),
+          ...(inv.project
+            ? ([['Project', `${inv.project.code} ${inv.project.name}`]] as Array<[string, string]>)
+            : []),
         ],
-        party: { label: 'Bill to', lines: await this.party(tx, inv.contact.id) },
+        party: { label: inv.location ? 'Bill to (location)' : 'Bill to', lines: party },
         columns: [
           { label: '#', weight: 0.6 },
           { label: 'Description', weight: 5 },
@@ -146,13 +231,26 @@ export class DocumentsService {
             : []),
         ],
         payment:
-          co.bank && inv.status !== 'draft'
+          payLines.length && inv.status !== 'draft'
             ? {
-                title: co.bank.title,
-                lines: [...co.bank.lines, `Please quote ${inv.number} as the payment reference.`],
+                title: 'Payment details',
+                lines: [...payLines, `Please quote ${inv.number} as the payment reference.`],
               }
             : undefined,
         notes: inv.notes,
+        terms: settings.terms,
+        signatures: settings.showSignatures
+          ? [
+              `Sales person${inv.salesPerson ? `: ${inv.salesPerson.name}` : ''}`,
+              'Received by (name, signature, date)',
+            ]
+          : undefined,
+        qr:
+          settings.showQrCode && issued
+            ? qrText(co.name, 'Invoice', inv.number, inv.issueDate, BigInt(inv.totals.total), {
+                'Balance due': BigInt(inv.outstanding),
+              })
+            : null,
       };
     });
   }
@@ -160,9 +258,14 @@ export class DocumentsService {
   async receiptLayout(tenantId: string, id: string): Promise<DocLayout> {
     const r = await this.sales.getReceipt(tenantId, id);
     return this.db.forTenant(tenantId, async (tx) => {
-      const co = await this.company(tx);
+      const co = await this.company(tx, r.branchId);
+      const { settings, base } = await this.look(tx);
       const unallocated = BigInt(r.unallocated);
       return {
+        ...base,
+        qr: settings.showQrCode
+          ? qrText(co.name, 'Receipt', r.number, r.date, BigInt(r.amount))
+          : null,
         company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'RECEIPT',
         number: r.number,
@@ -194,8 +297,10 @@ export class DocumentsService {
     const c = await this.sales.getCreditNote(tenantId, id);
     return this.db.forTenant(tenantId, async (tx) => {
       const co = await this.company(tx);
+      const { base } = await this.look(tx);
       const lines = c.lines as Array<Record<string, any>>;
       return {
+        ...base,
         company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'CREDIT NOTE',
         number: c.number,
@@ -235,11 +340,13 @@ export class DocumentsService {
   async waybillLayout(tenantId: string, id: string): Promise<DocLayout> {
     const w = await this.waybills.get(tenantId, id);
     return this.db.forTenant(tenantId, async (tx) => {
-      const co = await this.company(tx);
+      const co = await this.company(tx, w.branchId);
+      const { base } = await this.look(tx);
       const party = await this.party(tx, w.contact.id);
       if (w.deliveryAddress) party.splice(1, 0, `Deliver to: ${w.deliveryAddress}`);
       const delivered = w.status === 'delivered' || w.status === 'partially_delivered';
       return {
+        ...base,
         company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'WAYBILL',
         number: w.number,
@@ -428,7 +535,8 @@ export class DocumentsService {
   async publicInvoice(token: string) {
     const { tenantId, invoiceId } = await this.resolve(token);
     const inv = await this.sales.get(tenantId, invoiceId);
-    const co = await this.db.forTenant(tenantId, (tx) => this.company(tx));
+    const co = await this.db.forTenant(tenantId, (tx) => this.company(tx, inv.branchId));
+    const { settings } = await this.db.forTenant(tenantId, (tx) => this.look(tx));
     const online = await this.db.forTenant(
       tenantId,
       async (tx) =>
@@ -467,7 +575,21 @@ export class DocumentsService {
       paid: inv.settled,
       balanceDue: inv.outstanding,
       notes: inv.notes,
-      payment: co.bank ? co.bank.lines : [],
+      payment: settings.paymentDetails
+        ? settings.paymentDetails
+            .split('\n')
+            .map((l) => l.trim())
+            .filter(Boolean)
+        : co.bank
+          ? co.bank.lines
+          : [],
+      terms: settings.terms,
+      salesPerson: inv.salesPerson?.name ?? null,
+      location: inv.location
+        ? [inv.location.label, inv.location.address].filter(Boolean).join(', ')
+        : null,
+      showSignatures: settings.showSignatures,
+      branding: settings.showBranding,
     };
   }
 

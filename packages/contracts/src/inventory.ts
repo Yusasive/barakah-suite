@@ -102,8 +102,15 @@ export const stockEntryLineSchema = z
     /** Unit cost in kobo per base unit (required for receipts, opening stock, and positive adjustments when value should be booked). */
     unitCost: kobo.optional(),
     note: optText(300),
+    /** The dates printed on the pack, for consumables coming in (receipts, opening stock, positive adjustments). */
+    manufactureDate: date.optional(),
+    expiryDate: date.optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => !v.expiryDate || !v.manufactureDate || v.expiryDate >= v.manufactureDate, {
+    message: 'The expiry date cannot be before the manufacturing date',
+    path: ['expiryDate'],
+  });
 
 export const stockEntrySchema = z
   .object({

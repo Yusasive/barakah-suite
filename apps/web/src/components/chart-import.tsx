@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { useSubmit } from '@/lib/use-submit';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
 interface Result {
   rows: Array<{
@@ -16,8 +17,6 @@ interface Result {
   }>;
   summary: { ok: number; invalid: number; duplicate: number };
 }
-const TEMPLATE =
-  'Code,Name,Type,Group,Parent ID\n1000,Current Assets,asset,Yes,\n1111,Cash in hand,asset,No,1000\n5000,Operating Expenses,expense,Yes,\n5310,Office rent,expense,No,5000\n';
 
 /** Adds accounts from a spreadsheet saved as CSV. Nothing is saved until the person has seen what would happen. */
 export function ChartImport({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -57,19 +56,8 @@ export function ChartImport({ open, onClose }: { open: boolean; onClose: () => v
     >
       {Boolean(check.error) && <Alert tone="danger">{messageFor(check.error)}</Alert>}
       {Boolean(save.error) && <Alert tone="danger">{messageFor(save.error)}</Alert>}
-      <p className="muted small">
-        Save your spreadsheet as <b>CSV</b> with the columns <b>Code</b>, <b>Name</b> and{' '}
-        <b>Type</b> (asset, liability, equity, income or expense). <b>Group</b> (yes or no) and{' '}
-        <b>Parent ID</b> (the code of the group an account sits under; indenting the name also
-        works) are optional. Codes already in your chart are skipped.{' '}
-        <a
-          className="link"
-          download="chart-template.csv"
-          href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`}
-        >
-          Download an example
-        </a>
-      </p>
+      <CsvTemplate {...TEMPLATES.chart} />
+      <p className="muted small">Codes already in your chart are skipped.</p>
       <input
         type="file"
         accept=".csv,text/csv"

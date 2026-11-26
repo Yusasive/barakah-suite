@@ -36,6 +36,17 @@ export interface Invoice {
   approvalsGiven?: number;
   approvalsRequired?: number;
   contact: { id: string; name: string };
+  branchId?: string | null;
+  branch?: { id: string; code: string; name: string } | null;
+  salesPerson?: { id: string; name: string } | null;
+  location?: {
+    id: string;
+    label: string;
+    address: string | null;
+    phone: string | null;
+    contactPerson: string | null;
+  } | null;
+  project?: { id: string; code: string; name: string } | null;
   issueDate: string;
   dueDate: string;
   currency: string;
@@ -480,6 +491,8 @@ export interface Statement {
     entryNo: number;
     type: string;
     document: string | null;
+    /** The document behind the line, to open it. */
+    sourceId?: string | null;
     memo: string | null;
     reversal: boolean;
     debit: string;
@@ -710,4 +723,28 @@ export interface ChartAccount {
   balance: string;
   /** Its own balance plus everything under it. */
   total: string;
+}
+
+/** One site of a customer or supplier with many locations. */
+export interface ContactLocation {
+  id: string;
+  label: string;
+  address: string | null;
+  phone: string | null;
+  contactPerson: string | null;
+  isActive: boolean;
+}
+
+export interface Branch {
+  id: string;
+  code: string;
+  name: string;
+  isDefault: boolean;
+  isActive: boolean;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  bankAccountId: string | null;
+  bankAccountName: string | null;
+  invoicePrefix: string | null;
 }

@@ -300,6 +300,24 @@ describe('separation of duties (PRD RBAC-007)', () => {
     expect((await act(c.token, id, 'approve').expect(200)).body.state).toBe('approved'); // someone else can
   });
 
+  it('the Owner may approve an expense they prepared themselves, but no one else may', async () => {
+    const c = await company();
+    const own = await doc(c, c.userId, { docType: 'expense', title: 'Fuel for the generator' });
+    await act(c.token, own, 'submit').expect(200);
+    expect((await act(c.token, own, 'approve').expect(200)).body.state).toBe('approved');
+
+    // the exemption is the Owner's alone, and for expenses only
+    const admin = await person(c.tenantId, 'admin');
+    const theirs = await doc(c, admin.userId, { docType: 'expense', title: 'Printer paper' });
+    await act(admin.token, theirs, 'submit').expect(200);
+    expect(code(await act(admin.token, theirs, 'approve').expect(403))).toBe(
+      'SEPARATION_OF_DUTIES',
+    );
+    const bill = await doc(c, c.userId, { docType: 'bill', title: 'Supplier bill' });
+    await act(c.token, bill, 'submit').expect(200);
+    expect(code(await act(c.token, bill, 'approve').expect(403))).toBe('SEPARATION_OF_DUTIES');
+  });
+
   it('the inbox shows people only what they may approve', async () => {
     const c = await company();
     const payroll = await person(c.tenantId, 'payroll_officer');

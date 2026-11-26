@@ -118,9 +118,12 @@ export class FulfilmentController {
   salesPeople() {
     const a = actor();
     if (
-      !['accounting:quick_sale:create', 'accounting:payment:create'].some((p) =>
-        a.permissions.has(p),
-      )
+      ![
+        'accounting:quick_sale:create',
+        'accounting:payment:create',
+        'accounting:invoice:create',
+        'reports:report:read',
+      ].some((p) => a.permissions.has(p))
     )
       throw new DomainError('FORBIDDEN', 403, 'You do not have permission to do this');
     return this.quick.salesPeople(a.tenantId);

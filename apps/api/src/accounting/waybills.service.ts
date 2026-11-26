@@ -149,26 +149,61 @@ export class WaybillsService {
       );
   }
 
+  /**
+   * The customer site a waybill goes to: the one chosen, or the invoice's. Its address is used when none is typed, so goods for
+   * one of a customer's many locations are addressed there without registering the site as a separate customer.
+   */
+  private async location(
+    tx: Tx,
+    contactId: string,
+    locationId: string | undefined | null,
+    invoiceId: string | null,
+  ): Promise<{ id: string; text: string } | null> {
+    let id = locationId ?? null;
+    if (!id && invoiceId)
+      id =
+        (await tx.query(`SELECT location_id FROM sales_invoices WHERE id=$1`, [invoiceId])).rows[0]
+          ?.location_id ?? null;
+    if (!id) return null;
+    const l = (
+      await tx.query(
+        `SELECT id, label, address, phone, contact_person FROM contact_locations WHERE id=$1 AND contact_id=$2 AND is_active`,
+        [id, contactId],
+      )
+    ).rows[0];
+    if (!l) throw fail('LOCATION_NOT_FOUND', 422, 'That location does not belong to this customer');
+    const text = [
+      l.label,
+      l.address,
+      [l.contact_person, l.phone].filter(Boolean).join(', ') || null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return { id: l.id as string, text };
+  }
+
   async create(a: Actor, i: Input) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const { invoice, lines } = await this.resolveLines(tx, i);
       const contactId = invoice?.contact_id ?? i.contactId!;
       await lockContact(tx, contactId, 'customer');
       const branchId = await resolveBranch(tx, i.branchId);
+      const loc = await this.location(tx, contactId, i.locationId, invoice?.id ?? null);
       const id = randomUUID();
       await tx.query(
-        `INSERT INTO waybills (id, tenant_id, invoice_id, contact_id, branch_id, delivery_address, vehicle, driver, notes, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        `INSERT INTO waybills (id, tenant_id, invoice_id, contact_id, branch_id, delivery_address, vehicle, driver, notes, created_by, location_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [
           id,
           a.tenantId,
           invoice?.id ?? null,
           contactId,
           branchId,
-          i.deliveryAddress ?? null,
+          i.deliveryAddress ?? loc?.text ?? null,
           i.vehicle ?? null,
           i.driver ?? null,
           i.notes ?? null,
           a.userId,
+          loc?.id ?? null,
         ],
       );
       await this.write(tx, a, id, i, lines);
@@ -196,18 +231,25 @@ export class WaybillsService {
         );
       const { invoice, lines } = await this.resolveLines(tx, i, id);
       const branchId = await resolveBranch(tx, i.branchId ?? w.branch_id ?? undefined);
+      const loc = await this.location(
+        tx,
+        w.contact_id,
+        i.locationId ?? w.location_id,
+        invoice?.id ?? null,
+      );
       await tx.query(`DELETE FROM waybill_lines WHERE waybill_id=$1`, [id]);
       await this.write(tx, a, id, i, lines);
       await tx.query(
-        `UPDATE waybills SET branch_id=$2, delivery_address=$3, vehicle=$4, driver=$5, notes=$6, version=version+1, updated_at=$7 WHERE id=$1`,
+        `UPDATE waybills SET branch_id=$2, delivery_address=$3, vehicle=$4, driver=$5, notes=$6, version=version+1, updated_at=$7, location_id=$8 WHERE id=$1`,
         [
           id,
           branchId,
-          i.deliveryAddress ?? null,
+          i.deliveryAddress ?? loc?.text ?? null,
           i.vehicle ?? null,
           i.driver ?? null,
           i.notes ?? null,
           this.clock.now().toISOString(),
+          loc?.id ?? null,
         ],
       );
       await this.audit.record(tx, {
@@ -394,6 +436,8 @@ export class WaybillsService {
       status: w.status,
       invoice: w.invoice_id ? { id: w.invoice_id, number: w.invoice_number } : null,
       contact: { id: w.contact_id, name: w.contact_name },
+      branchId: (w.branch_id as string | null) ?? null,
+      locationId: (w.location_id as string | null) ?? null,
       dispatchDate: w.dispatch_d,
       deliveryAddress: w.delivery_address,
       vehicle: w.vehicle,

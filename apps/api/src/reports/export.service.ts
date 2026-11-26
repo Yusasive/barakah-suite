@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { EntitlementsService } from '../access/entitlements.service.js';
+import { loadDocumentSettings } from '../accounting/document-settings.js';
+import { currentContext } from '../common/request-context.js';
+import { DbService } from '../db/db.service.js';
 import { cellText, type TableColumn, type TableDoc } from './table-doc.js';
 
 const FONT = (name: string) =>
@@ -28,24 +32,68 @@ export function collect(doc: PDFKit.PDFDocument): Promise<Buffer> {
   });
 }
 
-/** "Page 1 of 3" and a footer on every page. Call before end(), with bufferPages on. */
-export function stampFooters(doc: PDFKit.PDFDocument, left: string) {
+/** The line every document printed from the product carries, unless a paying company turns it off. */
+export const BRAND_LINE = 'Created with Barakah Suite (The Ethical Finance Engine for MSMEs)';
+
+/**
+ * "Page 1 of 3" and a footer on every page. Call before end(), with bufferPages on.
+ * The footer sits inside the bottom margin, where pdfkit would otherwise start a new (blank) page for each line of it: the
+ * margin is lifted while the footer is written, so a one-page document stays one page.
+ */
+export function stampFooters(
+  doc: PDFKit.PDFDocument,
+  left: string,
+  opts: { branding?: boolean } = {},
+) {
+  const branding = opts.branding !== false;
   const range = doc.bufferedPageRange();
   for (let i = 0; i < range.count; i++) {
     doc.switchToPage(range.start + i);
-    const y = doc.page.height - 30;
+    const bottom = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    const y = doc.page.height - (branding ? 40 : 30);
     doc.font('r').fontSize(7.5).fillColor(MUTED);
-    doc.text(left, 40, y, { width: doc.page.width - 160, lineBreak: false });
+    doc.text(left, 40, y, { width: doc.page.width - 160, lineBreak: false, ellipsis: true });
     doc.text(`Page ${i + 1} of ${range.count}`, doc.page.width - 120, y, {
       width: 80,
       align: 'right',
       lineBreak: false,
     });
+    if (branding)
+      doc
+        .font('s')
+        .fontSize(7.5)
+        .fillColor(BRAND)
+        .text(BRAND_LINE, 40, y + 12, {
+          width: doc.page.width - 80,
+          align: 'center',
+          lineBreak: false,
+        });
+    doc.page.margins.bottom = bottom;
   }
 }
 
 @Injectable()
 export class ExportService {
+  constructor(
+    @Inject(DbService) private readonly db: DbService,
+    @Inject(EntitlementsService) private readonly entitlements: EntitlementsService,
+  ) {}
+
+  /** Whether the company's documents carry the Barakah line: always, unless it pays and turned it off. */
+  private async branding(): Promise<boolean> {
+    const tenantId = currentContext()?.tenantId;
+    if (!tenantId) return true;
+    try {
+      return await this.db.forTenant(
+        tenantId,
+        async (tx) => (await loadDocumentSettings(tx, this.entitlements)).settings.showBranding,
+      );
+    } catch {
+      return true;
+    }
+  }
+
   async xlsx(d: TableDoc): Promise<Buffer> {
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Barakah Suite';
@@ -97,6 +145,7 @@ export class ExportService {
   }
 
   async pdf(d: TableDoc, generatedAt: Date): Promise<Buffer> {
+    const branding = await this.branding();
     const landscape = d.columns.length > 6;
     const doc = new PDFDocument({
       size: 'A4',
@@ -120,7 +169,7 @@ export class ExportService {
       x += w;
     }
     const align = (c: TableColumn) => (c.kind === 'money' || c.kind === 'int' ? 'right' : 'left');
-    const bottom = () => doc.page.height - 56;
+    const bottom = () => doc.page.height - 72;
 
     const header = () => {
       doc
@@ -206,10 +255,9 @@ export class ExportService {
         y = doc.y + 4;
       }
     }
-    stampFooters(
-      doc,
-      `Generated ${generatedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC by Barakah Suite`,
-    );
+    stampFooters(doc, `Generated ${generatedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, {
+      branding,
+    });
     doc.end();
     return done;
   }

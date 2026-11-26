@@ -11,7 +11,8 @@ import type {
   updateProjectSchema,
   updateProjectTaskSchema,
 } from '@barakah/contracts';
-import { fail } from '../accounting/shared.js';
+import { fail, lagosDate } from '../accounting/shared.js';
+import { Clock } from '../common/clock.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import type { TableDoc } from '../reports/table-doc.js';
@@ -60,6 +61,7 @@ export class ProjectsService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(Clock) private readonly clock: Clock,
   ) {}
 
   private async companyName(tenantId: string) {
@@ -281,8 +283,11 @@ export class ProjectsService {
         [id],
       ),
       tx.query(
-        `SELECT id, number, issue_date::text AS date, net_total AS amount, status
-           FROM sales_invoices WHERE project_id=$1 ORDER BY issue_date DESC`,
+        `SELECT i.id, i.number, i.issue_date::text AS date, i.due_date::text AS due, i.net_total AS amount, i.total,
+                i.status, c.id AS contact_id, c.name AS contact_name,
+                COALESCE((SELECT SUM(a.amount) FROM allocations a WHERE a.invoice_id = i.id), 0) AS paid
+           FROM sales_invoices i JOIN contacts c ON c.id = i.contact_id
+          WHERE i.project_id=$1 ORDER BY i.issue_date DESC`,
         [id],
       ),
       tx.query(
@@ -349,6 +354,7 @@ export class ProjectsService {
       }
     }
 
+    const today = lagosDate(this.clock.now());
     const f = finMap.get(id) ?? { revenue: 0n, cost: 0n };
     const budget = BigInt(x.budget);
     const cmp = budgetComparison(budget, f.cost);
@@ -417,13 +423,35 @@ export class ProjectsService {
         notes: (ts.notes as string | null) ?? null,
       })),
       linkedDocuments: {
-        invoices: linkedInv.rows.map((d) => ({
-          id: d.id as string,
-          number: (d.number as string | null) ?? 'DRAFT',
-          date: d.date as string,
-          amount: String(d.amount),
-          status: d.status as string,
-        })),
+        invoices: linkedInv.rows.map((d) => {
+          const total = BigInt(d.total);
+          const paid = BigInt(d.paid);
+          const balance = d.status === 'issued' ? total - paid : 0n;
+          // For payment follow-up: what is still owed, and how late it is.
+          const payment =
+            d.status !== 'issued'
+              ? (d.status as 'draft' | 'cancelled')
+              : balance <= 0n
+                ? 'paid'
+                : (d.due as string) < today
+                  ? 'overdue'
+                  : paid > 0n
+                    ? 'partially_paid'
+                    : 'unpaid';
+          return {
+            id: d.id as string,
+            number: (d.number as string | null) ?? 'DRAFT',
+            date: d.date as string,
+            dueDate: d.due as string,
+            amount: String(d.amount),
+            total: total.toString(),
+            paid: paid.toString(),
+            balance: balance.toString(),
+            status: d.status as string,
+            paymentStatus: payment,
+            contact: { id: d.contact_id as string, name: d.contact_name as string },
+          };
+        }),
         bills: linkedBills.rows.map((d) => ({
           id: d.id as string,
           number: (d.number as string | null) ?? 'DRAFT',

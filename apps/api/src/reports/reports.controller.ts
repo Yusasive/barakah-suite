@@ -86,6 +86,18 @@ export class ReportsController {
     return this.out.respond(res, a, q.format, r.json, async () => r.doc);
   }
 
+  @Get('sales-by-person')
+  @RequirePermission('reports:report:read')
+  @RateLimit(EXPORT_LIMIT)
+  async salesByPerson(
+    @Query(new ZodValidationPipe(rangeQuery)) q: z.infer<typeof rangeQuery>,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = actor();
+    const r = await this.reports.salesByPerson(a.tenantId, q);
+    return this.out.respond(res, a, q.format, r.json, async () => r.doc);
+  }
+
   @Get('cash-flow')
   @RequirePermission('reports:report:read')
   @RateLimit(EXPORT_LIMIT)

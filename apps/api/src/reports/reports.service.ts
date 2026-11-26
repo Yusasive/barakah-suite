@@ -601,6 +601,161 @@ export class ReportsService {
     });
   }
 
+  // ------------------------------------------------------- sales by sales person
+  /**
+   * What each sales person sold in a period (invoices issued, VAT excluded, less nothing), what they collected (receipts naming
+   * them), and what is still owed on their invoices. Sales with no one named are shown together as "Not assigned".
+   */
+  async salesByPerson(tenantId: string, q: { from?: string; to?: string }) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const co = await this.company(tx);
+      const to = q.to ?? this.today();
+      const from = q.from ?? fiscalYearStart(to, co.fyStart);
+      this.checkRange(from, to);
+      const inv = await tx.query(
+        `SELECT i.id, i.number, i.issue_date::text AS date, i.net_total, i.total, i.contact_id, c.name AS contact_name,
+                i.sales_person_id, u.name AS person,
+                i.total - COALESCE((SELECT SUM(a.amount) FROM allocations a WHERE a.invoice_id = i.id), 0) AS outstanding
+           FROM sales_invoices i
+           JOIN contacts c ON c.id = i.contact_id
+           LEFT JOIN users u ON u.id = i.sales_person_id
+          WHERE i.status = 'issued' AND i.issue_date BETWEEN $1::date AND $2::date
+          ORDER BY i.issue_date DESC, i.number DESC`,
+        [from, to],
+      );
+      const rec = await tx.query(
+        `SELECT r.sales_person_id, u.name AS person, COUNT(*)::int AS n, SUM(r.amount) AS amount
+           FROM receipts r LEFT JOIN users u ON u.id = r.sales_person_id
+          WHERE r.received_date BETWEEN $1::date AND $2::date
+          GROUP BY r.sales_person_id, u.name`,
+        [from, to],
+      );
+      type Row = {
+        id: string | null;
+        name: string;
+        invoices: number;
+        sales: bigint;
+        outstanding: bigint;
+        collected: bigint;
+        receipts: number;
+        recent: Array<Record<string, string>>;
+      };
+      const rows = new Map<string, Row>();
+      const row = (id: string | null, name: string | null): Row => {
+        const k = id ?? '';
+        let r = rows.get(k);
+        if (!r)
+          rows.set(
+            k,
+            (r = {
+              id,
+              name: id ? (name ?? 'Former team member') : 'Not assigned',
+              invoices: 0,
+              sales: 0n,
+              outstanding: 0n,
+              collected: 0n,
+              receipts: 0,
+              recent: [],
+            }),
+          );
+        return r;
+      };
+      for (const x of inv.rows) {
+        const r = row(x.sales_person_id, x.person);
+        r.invoices += 1;
+        r.sales += BigInt(x.net_total);
+        const o = BigInt(x.outstanding);
+        if (o > 0n) r.outstanding += o;
+        if (r.recent.length < 50)
+          r.recent.push({
+            id: x.id,
+            number: x.number,
+            date: x.date,
+            contactId: x.contact_id,
+            contactName: x.contact_name,
+            net: String(x.net_total),
+            outstanding: (o > 0n ? o : 0n).toString(),
+          });
+      }
+      for (const x of rec.rows) {
+        const r = row(x.sales_person_id, x.person);
+        r.collected += BigInt(x.amount);
+        r.receipts += x.n as number;
+      }
+      // the named people first, biggest sellers on top; the unassigned last
+      const list = [...rows.values()].sort((p, q2) =>
+        !p.id !== !q2.id
+          ? p.id
+            ? -1
+            : 1
+          : q2.sales > p.sales
+            ? 1
+            : q2.sales < p.sales
+              ? -1
+              : p.name.localeCompare(q2.name),
+      );
+      const sum = (f: (r: Row) => bigint) => list.reduce((t, r) => t + f(r), 0n);
+      const json = {
+        from,
+        to,
+        people: list.map((r) => ({
+          salesPersonId: r.id,
+          name: r.name,
+          invoices: r.invoices,
+          sales: s(r.sales),
+          outstanding: s(r.outstanding),
+          receipts: r.receipts,
+          collected: s(r.collected),
+          recentInvoices: r.recent,
+        })),
+        totals: {
+          invoices: list.reduce((t, r) => t + r.invoices, 0),
+          sales: s(sum((r) => r.sales)),
+          outstanding: s(sum((r) => r.outstanding)),
+          collected: s(sum((r) => r.collected)),
+        },
+      };
+      const doc: TableDoc = {
+        company: co.name,
+        title: 'Sales by sales person',
+        subtitle: `${from} to ${to}. Sales exclude VAT; collected is money received`,
+        slug: `sales-by-sales-person-${from}-to-${to}`,
+        columns: [
+          { key: 'name', label: 'Sales person', weight: 4 },
+          { key: 'invoices', label: 'Invoices', weight: 1.5 },
+          { key: 'sales', label: 'Sales', kind: 'money', weight: 3 },
+          { key: 'collected', label: 'Collected', kind: 'money', weight: 3 },
+          { key: 'outstanding', label: 'Still owed', kind: 'money', weight: 3 },
+        ],
+        rows: [
+          ...list.map((r) => ({
+            cells: {
+              name: r.name,
+              invoices: String(r.invoices),
+              sales: r.sales,
+              collected: r.collected,
+              outstanding: r.outstanding,
+            },
+          })),
+          {
+            style: 'total' as const,
+            cells: {
+              name: 'Total',
+              invoices: String(json.totals.invoices),
+              sales: sum((r) => r.sales),
+              collected: sum((r) => r.collected),
+              outstanding: sum((r) => r.outstanding),
+            },
+          },
+        ],
+        notes: [
+          'Sales are invoices issued in the period, credited to the sales person named on the invoice. Collected is receipts in the period that name the sales person. Still owed is what remains unpaid on their invoices from the period.',
+        ],
+      };
+      return { json, doc };
+    });
+  }
+
   // ----------------------------------------------------------- general ledger
   async generalLedger(tenantId: string, accountId: string, q: { from?: string; to?: string }) {
     return this.db.forTenant(tenantId, async (tx) => {
@@ -621,7 +776,7 @@ export class ReportsService {
       const sign = a.type === 'asset' || a.type === 'expense' ? 1n : -1n;
       const opening = sign * (BigInt(open.d) - BigInt(open.c));
       const r = await tx.query(
-        `SELECT je.entry_date::text AS date, je.entry_no, je.source_type, COALESCE(jl.memo, je.memo) AS memo, jl.debit, jl.credit FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id WHERE jl.account_id=$1 AND je.entry_date BETWEEN $2::date AND $3::date ORDER BY je.entry_date, je.entry_no, jl.line_no`,
+        `SELECT je.id AS entry_id, je.source_id, je.entry_date::text AS date, je.entry_no, je.source_type, COALESCE(jl.memo, je.memo) AS memo, jl.debit, jl.credit FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id WHERE jl.account_id=$1 AND je.entry_date BETWEEN $2::date AND $3::date ORDER BY je.entry_date, je.entry_no, jl.line_no`,
         [accountId, from, to],
       );
       const moves = r.rows.map((x) => ({ debit: BigInt(x.debit), credit: BigInt(x.credit) }));
@@ -633,6 +788,8 @@ export class ReportsService {
         openingBalance: s(opening),
         closingBalance: s(run.closing),
         rows: r.rows.map((x, i) => ({
+          entryId: x.entry_id as string,
+          sourceId: (x.source_id as string | null) ?? null,
           date: x.date,
           entryNo: Number(x.entry_no),
           type: x.source_type,
@@ -807,7 +964,7 @@ export class ReportsService {
         ).rows.map((x) => [x.account_id as string, BigInt(x.n)]),
       );
       const lines = await tx.query(
-        `SELECT jl.account_id, je.entry_date::text AS date, je.entry_no, je.source_type, COALESCE(jl.memo, je.memo) AS memo, jl.debit, jl.credit
+        `SELECT jl.account_id, je.id AS entry_id, je.source_id, je.entry_date::text AS date, je.entry_no, je.source_type, COALESCE(jl.memo, je.memo) AS memo, jl.debit, jl.credit
            FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id JOIN accounts a ON a.id = jl.account_id
           WHERE je.entry_date BETWEEN $1::date AND $2::date ORDER BY a.code, je.entry_date, je.entry_no, jl.line_no LIMIT $3`,
         [from, to, CAP + 1],
@@ -835,6 +992,8 @@ export class ReportsService {
             totalDebit: mv.reduce((t, m) => t + m.debit, 0n),
             totalCredit: mv.reduce((t, m) => t + m.credit, 0n),
             rows: moves.map((x, i) => ({
+              entryId: x.entry_id as string,
+              sourceId: (x.source_id as string | null) ?? null,
               date: x.date as string,
               entryNo: Number(x.entry_no),
               type: x.source_type as string,

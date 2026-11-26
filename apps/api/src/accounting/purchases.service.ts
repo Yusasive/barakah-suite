@@ -1173,7 +1173,7 @@ export class PurchasesService implements OnModuleInit {
       const date = asOf ?? this.today();
       const bills = (
         await tx.query(
-          `SELECT b.contact_id, c.name, b.due_date::text AS due, b.total - COALESCE((SELECT SUM(a.amount) FROM payables_allocations a WHERE a.bill_id=b.id AND a.created_at::date <= $1::date),0) AS outstanding FROM bills b JOIN contacts c ON c.id=b.contact_id AND c.tenant_id=b.tenant_id WHERE b.posted_at::date <= $1::date AND (b.status='posted' OR (b.status='cancelled' AND b.cancelled_at::date > $1::date))`,
+          `SELECT b.id, b.number, b.supplier_ref, b.bill_date::text AS issued, b.contact_id, c.name, b.due_date::text AS due, b.total - COALESCE((SELECT SUM(a.amount) FROM payables_allocations a WHERE a.bill_id=b.id AND a.created_at::date <= $1::date),0) AS outstanding FROM bills b JOIN contacts c ON c.id=b.contact_id AND c.tenant_id=b.tenant_id WHERE b.posted_at::date <= $1::date AND (b.status='posted' OR (b.status='cancelled' AND b.cancelled_at::date > $1::date))`,
           [date],
         )
       ).rows;
@@ -1183,6 +1183,14 @@ export class PurchasesService implements OnModuleInit {
         buckets: Record<string, bigint>;
         total: bigint;
         credit: bigint;
+        docs: Array<{
+          id: string;
+          number: string;
+          issued: string;
+          due: string;
+          bucket: string;
+          outstanding: string;
+        }>;
       };
       const by = new Map<string, Row>();
       const row = (id: string, name: string) => {
@@ -1196,6 +1204,7 @@ export class PurchasesService implements OnModuleInit {
               buckets: Object.fromEntries(BUCKETS.map((b) => [b, 0n])),
               total: 0n,
               credit: 0n,
+              docs: [],
             }),
           );
         return r;
@@ -1204,8 +1213,17 @@ export class PurchasesService implements OnModuleInit {
         const o = BigInt(x.outstanding);
         if (o <= 0n) continue;
         const r = row(x.contact_id, x.name);
-        r.buckets[ageingBucket(x.due, date)]! += o;
+        const bucket = ageingBucket(x.due, date);
+        r.buckets[bucket]! += o;
         r.total += o;
+        r.docs.push({
+          id: x.id,
+          number: x.number ?? x.supplier_ref ?? 'Bill',
+          issued: x.issued,
+          due: x.due,
+          bucket,
+          outstanding: o.toString(),
+        });
       }
       const credit = (
         await tx.query(
@@ -1234,6 +1252,7 @@ export class PurchasesService implements OnModuleInit {
           total: r.total.toString(),
           unappliedCredit: r.credit.toString(),
           net: (r.total - r.credit).toString(),
+          documents: r.docs.sort((p, q) => p.due.localeCompare(q.due)),
         })),
         totals: {
           ...str(Object.fromEntries(BUCKETS.map((b) => [b, sum((r) => r.buckets[b]!)]))),

@@ -1,4 +1,5 @@
 import { Alert, formatNaira, Money, StatusBadge } from '@barakah/ui';
+import { BRAND_LINE } from '@/lib/brand';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PayOnline } from '@/components/pay-online';
@@ -36,6 +37,11 @@ interface PublicInvoice {
   balanceDue: string;
   notes: string | null;
   payment: string[];
+  terms?: string | null;
+  salesPerson?: string | null;
+  location?: string | null;
+  showSignatures?: boolean;
+  branding?: boolean;
 }
 
 const qty = (milli: string) => {
@@ -217,8 +223,27 @@ export default async function PublicInvoicePage({
           <p style={{ whiteSpace: 'pre-wrap' }}>{inv.notes}</p>
         </section>
       )}
+      {inv.terms && (
+        <section className="card">
+          <h2>Terms and conditions</h2>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{inv.terms}</p>
+        </section>
+      )}
+      {inv.showSignatures && (
+        <section className="doc-signatures" aria-label="Signatures">
+          <div>
+            <span className="doc-sign-line" />
+            Sales person{inv.salesPerson ? `: ${inv.salesPerson}` : ''}
+          </div>
+          <div>
+            <span className="doc-sign-line" />
+            Received by (name, signature, date)
+          </div>
+        </section>
+      )}
       <footer className="muted small public-foot">
         {[inv.company.address, inv.company.phone, inv.company.email].filter(Boolean).join(' · ')}
+        {inv.branding !== false && <span className="public-brand">{BRAND_LINE}</span>}
       </footer>
     </main>
   );

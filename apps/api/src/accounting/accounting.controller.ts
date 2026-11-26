@@ -21,6 +21,8 @@ import {
   applyCreditSchema,
   cancelSchema,
   contactSchema,
+  contactLocationSchema,
+  updateContactLocationSchema,
   creditNoteSchema,
   invoiceSchema,
   receiptSchema,
@@ -311,6 +313,33 @@ export class AccountingController {
     @Body(new ZodValidationPipe(updateContactSchema)) b: z.infer<typeof updateContactSchema>,
   ) {
     return this.contacts.update(actor().tenantId, id, b);
+  }
+  @Get('contacts/:id/locations')
+  @RequirePermission('accounting:contact:read')
+  contactLocations(
+    @Param('id', uuid) id: string,
+    @Query(new ZodValidationPipe(z.object({ all: z.enum(['true', 'false']).optional() }).strict()))
+    q: { all?: 'true' | 'false' },
+  ) {
+    return this.contacts.locations(actor().tenantId, id, q.all === 'true');
+  }
+  @Post('contacts/:id/locations')
+  @RequirePermission('accounting:contact:edit')
+  addContactLocation(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(contactLocationSchema)) b: z.infer<typeof contactLocationSchema>,
+  ) {
+    return this.contacts.addLocation(actor().tenantId, id, b);
+  }
+  @Patch('contacts/:id/locations/:locationId')
+  @RequirePermission('accounting:contact:edit')
+  updateContactLocation(
+    @Param('id', uuid) id: string,
+    @Param('locationId', uuid) locationId: string,
+    @Body(new ZodValidationPipe(updateContactLocationSchema))
+    b: z.infer<typeof updateContactLocationSchema>,
+  ) {
+    return this.contacts.updateLocation(actor().tenantId, id, locationId, b);
   }
   @Get('contacts/:id/statement')
   @RequirePermission('accounting:contact:read')

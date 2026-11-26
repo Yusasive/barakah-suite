@@ -1,4 +1,5 @@
 'use client';
+import { ContactLocations } from './contact-locations';
 import { Alert, Button, Modal, TextField, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
@@ -50,6 +51,10 @@ export function ContactModal({
       wide
     >
       {open && <ContactForm kind={kind} contact={contact} onClose={onClose} />}
+      {/* suppliers have no page of their own, so their sites are managed here */}
+      {open && contact && kind === 'supplier' && (
+        <ContactLocations contactId={contact.id} name={contact.name} bare />
+      )}
     </Modal>
   );
 }

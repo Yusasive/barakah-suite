@@ -25,7 +25,18 @@ interface LineDraft {
   uomId: string;
   quantity: string;
   unitCost: string;
+  /** Only for consumables coming in: the dates printed on the pack. */
+  manufactureDate: string;
+  expiryDate: string;
 }
+const blank = (): LineDraft => ({
+  itemId: '',
+  uomId: '',
+  quantity: '1',
+  unitCost: '',
+  manufactureDate: '',
+  expiryDate: '',
+});
 
 const toKobo = (naira: string): bigint => parseNairaToKobo(naira) ?? 0n;
 
@@ -50,21 +61,20 @@ export default function NewStockEntryPage() {
   const [toWarehouseId, setToWarehouseId] = useState('');
   const [contraAccountId, setContraAccountId] = useState('');
   const [note, setNote] = useState('');
-  const [lines, setLines] = useState<LineDraft[]>([
-    { itemId: '', uomId: '', quantity: '1', unitCost: '' },
-  ]);
+  const [lines, setLines] = useState<LineDraft[]>([blank()]);
 
-  const itemsQ = useApi<{ items: InventoryItem[] }>('/inventory/items', {
-    itemType: 'stock',
-    limit: 200,
-  });
+  // stock items and consumables are both counted; services are not
+  const itemsQ = useApi<{ items: InventoryItem[] }>('/inventory/items', { limit: 200 });
   const whQ = useApi<{ warehouses: Warehouse[] }>('/inventory/warehouses');
   const uomsQ = useApi<{ uoms: Uom[] }>('/inventory/uoms');
   const accQ = useApi<{
     accounts: Array<{ id: string; code: string; name: string; type: string }>;
   }>('/accounting/accounts');
 
-  const stockItems = itemsQ.data?.items ?? [];
+  const stockItems = (itemsQ.data?.items ?? []).filter(
+    (it) => it.itemType !== 'service' && it.isActive !== false,
+  );
+  const typeOf = (id: string) => stockItems.find((x) => x.id === id)?.itemType;
   const warehouses = whQ.data?.warehouses ?? [];
   const uoms = uomsQ.data?.uoms ?? [];
   const accounts = (accQ.data?.accounts ?? []).filter((a) =>
@@ -72,6 +82,17 @@ export default function NewStockEntryPage() {
   );
 
   const needsUnitCost = kind === 'receipt' || kind === 'opening' || kind === 'adjustment';
+  // Stock coming in may carry pack dates; consumables are the items that have them.
+  const incoming = (l: LineDraft) =>
+    kind === 'receipt' ||
+    kind === 'opening' ||
+    (kind === 'adjustment' && !l.quantity.trim().startsWith('-'));
+  const datesFor = (l: LineDraft) => incoming(l) && typeOf(l.itemId) === 'consumable';
+  const showDates = lines.some(datesFor);
+  const today = lagosToday();
+  const badDates = lines.some(
+    (l) => datesFor(l) && l.manufactureDate && l.expiryDate && l.expiryDate < l.manufactureDate,
+  );
   const totalEstimated = lines.reduce(
     (sum, l) => sum + estimateLineKobo(l.quantity, l.unitCost),
     0n,
@@ -80,14 +101,14 @@ export default function NewStockEntryPage() {
   const updateLine = (idx: number, patch: Partial<LineDraft>) =>
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
 
-  const addLine = () =>
-    setLines((prev) => [...prev, { itemId: '', uomId: '', quantity: '1', unitCost: '' }]);
+  const addLine = () => setLines((prev) => [...prev, blank()]);
 
   const removeLine = (idx: number) =>
     setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (badDates) return;
     void s.run(async () => {
       const body = {
         kind,
@@ -101,6 +122,8 @@ export default function NewStockEntryPage() {
           uomId: l.uomId || undefined,
           quantity: l.quantity.trim(),
           unitCost: needsUnitCost && l.unitCost.trim() ? toKobo(l.unitCost).toString() : undefined,
+          ...(datesFor(l) && l.manufactureDate ? { manufactureDate: l.manufactureDate } : {}),
+          ...(datesFor(l) && l.expiryDate ? { expiryDate: l.expiryDate } : {}),
         })),
       };
       const res = await api<{ id: string; number: string }>('/inventory/stock-entries', {
@@ -120,6 +143,9 @@ export default function NewStockEntryPage() {
         sub="Record stock receipts, issues, warehouse transfers, adjustments or opening balances."
       />
       {s.message && <Alert tone="danger">{s.message}</Alert>}
+      {badDates && (
+        <Alert tone="danger">An expiry date cannot be before the manufacturing date.</Alert>
+      )}
 
       <form onSubmit={submit}>
         <Card>
@@ -231,6 +257,8 @@ export default function NewStockEntryPage() {
                   <th className="num-col">{kind === 'adjustment' ? 'Qty (+/-)' : 'Quantity'}</th>
                   {needsUnitCost && <th className="num-col">Unit cost (NGN)</th>}
                   {needsUnitCost && <th className="num-col">Line value</th>}
+                  {showDates && <th>Manufactured</th>}
+                  {showDates && <th>Expires</th>}
                   <th>
                     <span className="visually-hidden">Remove</span>
                   </th>
@@ -260,6 +288,7 @@ export default function NewStockEntryPage() {
                         {stockItems.map((it) => (
                           <option key={it.id} value={it.id}>
                             {it.name} {it.sku ? `(${it.sku})` : ''}
+                            {it.itemType === 'consumable' ? ' · consumable' : ''}
                           </option>
                         ))}
                       </select>
@@ -306,6 +335,44 @@ export default function NewStockEntryPage() {
                         <Money kobo={estimateLineKobo(l.quantity, l.unitCost).toString()} />
                       </td>
                     )}
+                    {showDates &&
+                      (datesFor(l) ? (
+                        <>
+                          <td>
+                            <input
+                              className="input"
+                              type="date"
+                              aria-label={`Manufacturing date on line ${idx + 1}`}
+                              value={l.manufactureDate}
+                              max={today}
+                              onChange={(e) => updateLine(idx, { manufactureDate: e.target.value })}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="input"
+                              type="date"
+                              aria-label={`Expiry date on line ${idx + 1}`}
+                              value={l.expiryDate}
+                              min={l.manufactureDate || undefined}
+                              aria-invalid={Boolean(
+                                l.manufactureDate &&
+                                  l.expiryDate &&
+                                  l.expiryDate < l.manufactureDate,
+                              )}
+                              onChange={(e) => updateLine(idx, { expiryDate: e.target.value })}
+                            />
+                            {l.expiryDate && l.expiryDate < today && (
+                              <span className="field-error small">Already expired</span>
+                            )}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="muted small">—</td>
+                          <td className="muted small">—</td>
+                        </>
+                      ))}
                     <td>
                       {lines.length > 1 && (
                         <Button
@@ -327,6 +394,7 @@ export default function NewStockEntryPage() {
                     <td className="num-col">
                       <Money kobo={totalEstimated.toString()} />
                     </td>
+                    {showDates && <td colSpan={2} />}
                     <td />
                   </tr>
                 )}

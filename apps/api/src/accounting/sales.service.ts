@@ -129,14 +129,16 @@ export class SalesService implements OnModuleInit {
     tenantId: string,
     docType: string,
     defaultPrefix: string,
+    /** A sequence of its own (a branch's numbering); '' is the company-wide one. */
+    scope = '',
   ): Promise<string> {
     await tx.query(
-      `INSERT INTO document_sequences (tenant_id, doc_type, scope, prefix) VALUES ($1,$2,'',$3) ON CONFLICT DO NOTHING`,
-      [tenantId, docType, defaultPrefix],
+      `INSERT INTO document_sequences (tenant_id, doc_type, scope, prefix) VALUES ($1,$2,$4,$3) ON CONFLICT DO NOTHING`,
+      [tenantId, docType, defaultPrefix, scope],
     );
     const r = await tx.query(
-      `UPDATE document_sequences SET next_value = next_value + 1 WHERE tenant_id=$1 AND doc_type=$2 AND scope='' RETURNING prefix, next_value - 1 AS n`,
-      [tenantId, docType],
+      `UPDATE document_sequences SET next_value = next_value + 1 WHERE tenant_id=$1 AND doc_type=$2 AND scope=$3 RETURNING prefix, next_value - 1 AS n`,
+      [tenantId, docType, scope],
     );
     return `${r.rows[0].prefix}${String(r.rows[0].n).padStart(5, '0')}`;
   }
@@ -163,6 +165,30 @@ export class SalesService implements OnModuleInit {
     if (id && ctx && ctx.branchScope !== 'all' && !ctx.branchScope.includes(id))
       throw fail('BRANCH_FORBIDDEN', 403, 'You do not work in that branch');
     return id;
+  }
+
+  /** The sales person must be someone in the company, and the location one of this customer's own. */
+  private async checkSaleDetails(
+    tx: Tx,
+    contactId: string,
+    i: { salesPersonId?: string | null; locationId?: string | null },
+  ) {
+    if (i.salesPersonId) {
+      const ok = await tx.query(
+        `SELECT 1 FROM tenant_users WHERE user_id=$1 AND status='active' AND deactivated_at IS NULL`,
+        [i.salesPersonId],
+      );
+      if (!ok.rowCount)
+        throw fail('SALES_PERSON_NOT_FOUND', 422, 'That sales person is not on your team');
+    }
+    if (i.locationId) {
+      const ok = await tx.query(
+        `SELECT 1 FROM contact_locations WHERE id=$1 AND contact_id=$2 AND is_active`,
+        [i.locationId, contactId],
+      );
+      if (!ok.rowCount)
+        throw fail('LOCATION_NOT_FOUND', 422, 'That location does not belong to this customer');
+    }
   }
 
   private async settledOf(tx: Tx, invoiceId: string): Promise<bigint> {
@@ -253,10 +279,11 @@ export class SalesService implements OnModuleInit {
     if (t.total <= 0n) throw fail('ZERO_INVOICE', 422, 'An invoice must be for more than zero');
     const due = await this.dueDate(c, i.issueDate, i.dueDate);
     const branchId = await this.branch(tx, i.branchId);
+    await this.checkSaleDetails(tx, i.contactId, i);
     const id = randomUUID();
     await tx.query(
-      `INSERT INTO sales_invoices (id, tenant_id, contact_id, branch_id, project_id, issue_date, due_date, gross_total, discount_total, net_total, vat_total, total, notes, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+      `INSERT INTO sales_invoices (id, tenant_id, contact_id, branch_id, project_id, issue_date, due_date, gross_total, discount_total, net_total, vat_total, total, notes, created_by, sales_person_id, location_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
       [
         id,
         a.tenantId,
@@ -272,6 +299,8 @@ export class SalesService implements OnModuleInit {
         t.total.toString(),
         i.notes ?? null,
         a.userId,
+        i.salesPersonId ?? null,
+        i.locationId ?? null,
       ],
     );
     await this.writeLines(tx, a.tenantId, id, lines);
@@ -386,10 +415,23 @@ export class SalesService implements OnModuleInit {
       if (t.total <= 0n) throw fail('ZERO_INVOICE', 422, 'An invoice must be for more than zero');
       const due = await this.dueDate(c, i.issueDate, i.dueDate);
       const branchId = await this.branch(tx, i.branchId ?? cur.branch_id ?? undefined);
+      // the customer may have changed: a location kept from before must still be theirs
+      const next = {
+        salesPersonId: i.salesPersonId !== undefined ? i.salesPersonId : cur.sales_person_id,
+        locationId:
+          i.locationId !== undefined
+            ? i.locationId
+            : i.contactId === cur.contact_id
+              ? cur.location_id
+              : null,
+        projectId: i.projectId !== undefined ? i.projectId : cur.project_id,
+      };
+      await this.checkSaleDetails(tx, i.contactId, next);
       await tx.query(`DELETE FROM sales_invoice_lines WHERE invoice_id=$1`, [id]);
       await this.writeLines(tx, a.tenantId, id, lines);
       await tx.query(
-        `UPDATE sales_invoices SET contact_id=$2, branch_id=$3, issue_date=$4, due_date=$5, gross_total=$6, discount_total=$7, net_total=$8, vat_total=$9, total=$10, notes=$11, version=version+1, updated_at=$12 WHERE id=$1`,
+        `UPDATE sales_invoices SET contact_id=$2, branch_id=$3, issue_date=$4, due_date=$5, gross_total=$6, discount_total=$7, net_total=$8, vat_total=$9, total=$10, notes=$11, version=version+1, updated_at=$12,
+                sales_person_id=$13, location_id=$14, project_id=$15 WHERE id=$1`,
         [
           id,
           i.contactId,
@@ -403,6 +445,9 @@ export class SalesService implements OnModuleInit {
           t.total.toString(),
           i.notes ?? null,
           this.clock.now().toISOString(),
+          next.salesPersonId ?? null,
+          next.locationId ?? null,
+          next.projectId ?? null,
         ],
       );
       if (cur.workflow_id)
@@ -529,7 +574,15 @@ export class SalesService implements OnModuleInit {
       inv.issue_d,
       inv.warehouse_id ?? undefined,
     );
-    const number = await this.nextNumber(tx, a.tenantId, 'sales_invoice', 'INV-');
+    // A branch with its own prefix numbers its invoices on its own (IKJ-00001); the rest share the company's sequence. The
+    // counter belongs to the prefix, not the branch, so a prefix handed to another branch carries on and never repeats a number.
+    const own = inv.branch_id
+      ? ((await tx.query(`SELECT invoice_prefix FROM branches WHERE id=$1`, [inv.branch_id]))
+          .rows[0]?.invoice_prefix as string | null | undefined)
+      : null;
+    const number = own
+      ? await this.nextNumber(tx, a.tenantId, 'sales_invoice', `${own}-`, `prefix:${own}`)
+      : await this.nextNumber(tx, a.tenantId, 'sales_invoice', 'INV-');
     // Any non-tracked items that still carry a static cost_price add their line cost alongside weighted-average stock COGS.
     const untrackedCost = BigInt(
       (
@@ -631,9 +684,17 @@ export class SalesService implements OnModuleInit {
     const i = (
       await tx.query(
         `SELECT i.*, i.issue_date::text AS issue_d, i.due_date::text AS due_d, c.name AS contact_name,
-                w.state AS wf_state, w.approvals AS wf_approvals, w.required_approvals AS wf_required
+                w.state AS wf_state, w.approvals AS wf_approvals, w.required_approvals AS wf_required,
+                sp.name AS sales_person_name, loc.label AS location_label, loc.address AS location_address,
+                loc.phone AS location_phone, loc.contact_person AS location_person,
+                b.code AS branch_code, b.name AS branch_name, p.code AS project_code, p.name AS project_name
            FROM sales_invoices i JOIN contacts c ON c.id = i.contact_id AND c.tenant_id = i.tenant_id
-           LEFT JOIN workflow_instances w ON w.id = i.workflow_id AND w.tenant_id = i.tenant_id WHERE i.id=$1`,
+           LEFT JOIN workflow_instances w ON w.id = i.workflow_id AND w.tenant_id = i.tenant_id
+           LEFT JOIN users sp ON sp.id = i.sales_person_id
+           LEFT JOIN contact_locations loc ON loc.id = i.location_id
+           LEFT JOIN branches b ON b.id = i.branch_id
+           LEFT JOIN projects p ON p.id = i.project_id
+          WHERE i.id=$1`,
         [id],
       )
     ).rows[0];
@@ -674,6 +735,32 @@ export class SalesService implements OnModuleInit {
       approvalsGiven: i.wf_approvals ? (i.wf_approvals as unknown[]).length : 0,
       approvalsRequired: (i.wf_required as number | null) ?? 0,
       branchId: i.branch_id,
+      branch: i.branch_id
+        ? {
+            id: i.branch_id as string,
+            code: i.branch_code as string,
+            name: i.branch_name as string,
+          }
+        : null,
+      salesPerson: i.sales_person_id
+        ? { id: i.sales_person_id as string, name: i.sales_person_name as string }
+        : null,
+      location: i.location_id
+        ? {
+            id: i.location_id as string,
+            label: i.location_label as string,
+            address: (i.location_address as string | null) ?? null,
+            phone: (i.location_phone as string | null) ?? null,
+            contactPerson: (i.location_person as string | null) ?? null,
+          }
+        : null,
+      project: i.project_id
+        ? {
+            id: i.project_id as string,
+            code: i.project_code as string,
+            name: i.project_name as string,
+          }
+        : null,
       issueDate: i.issue_d,
       dueDate: i.due_d,
       currency: i.currency,
@@ -893,6 +980,7 @@ export class SalesService implements OnModuleInit {
       id: r.id,
       number: r.number,
       contact: { id: r.contact_id, name: r.contact_name },
+      branchId: (r.branch_id as string | null) ?? null,
       date: r.d,
       method: r.method,
       /** The bank account the money went into (the main one when none was named); null for cash. */
@@ -1213,7 +1301,7 @@ export class SalesService implements OnModuleInit {
       const date = asOf ?? this.today();
       const inv = (
         await tx.query(
-          `SELECT i.id, i.contact_id, c.name AS contact_name, i.due_date::text AS due,
+          `SELECT i.id, i.number, i.issue_date::text AS issued, i.contact_id, c.name AS contact_name, i.due_date::text AS due,
                   i.total - COALESCE((SELECT SUM(a.amount) FROM allocations a WHERE a.invoice_id=i.id AND a.created_at::date <= $1::date),0) AS outstanding
              FROM sales_invoices i JOIN contacts c ON c.id=i.contact_id AND c.tenant_id=i.tenant_id
             WHERE i.issued_at::date <= $1::date AND (i.status = 'issued' OR (i.status = 'cancelled' AND i.cancelled_at::date > $1::date))`,
@@ -1226,6 +1314,14 @@ export class SalesService implements OnModuleInit {
         buckets: Record<string, bigint>;
         total: bigint;
         credit: bigint;
+        docs: Array<{
+          id: string;
+          number: string;
+          issued: string;
+          due: string;
+          bucket: string;
+          outstanding: string;
+        }>;
       };
       const byContact = new Map<string, Row>();
       const row = (id: string, name: string): Row => {
@@ -1237,6 +1333,7 @@ export class SalesService implements OnModuleInit {
             buckets: Object.fromEntries(BUCKETS.map((b) => [b, 0n])),
             total: 0n,
             credit: 0n,
+            docs: [],
           };
           byContact.set(id, r);
         }
@@ -1246,8 +1343,17 @@ export class SalesService implements OnModuleInit {
         const o = BigInt(x.outstanding);
         if (o <= 0n) continue;
         const r = row(x.contact_id, x.contact_name);
-        r.buckets[ageingBucket(x.due, date)]! += o;
+        const bucket = ageingBucket(x.due, date);
+        r.buckets[bucket]! += o;
         r.total += o;
+        r.docs.push({
+          id: x.id,
+          number: x.number,
+          issued: x.issued,
+          due: x.due,
+          bucket,
+          outstanding: o.toString(),
+        });
       }
       // Customer credit: money received or credited that has not been applied to an invoice.
       const credit = (
@@ -1277,6 +1383,7 @@ export class SalesService implements OnModuleInit {
           total: r.total.toString(),
           unappliedCredit: r.credit.toString(),
           net: (r.total - r.credit).toString(),
+          documents: r.docs.sort((p, q) => p.due.localeCompare(q.due)),
         })),
         totals: {
           ...str(Object.fromEntries(BUCKETS.map((b) => [b, sum((r) => r.buckets[b]!)]))),

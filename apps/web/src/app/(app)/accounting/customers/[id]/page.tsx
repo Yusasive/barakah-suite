@@ -14,6 +14,9 @@ import {
 } from '@barakah/ui';
 import Link from 'next/link';
 import { use, useState } from 'react';
+import { withFrom } from '@/components/back-link';
+import { ContactLocations } from '@/components/contact-locations';
+import { sourceHref } from '@/components/report-views';
 import { ContactModal } from '@/components/contact-modal';
 import { apiFile, saveFile } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
@@ -127,6 +130,7 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
           </ul>
         </Card>
       </div>
+      <ContactLocations contactId={k.id} name={k.name} />
       <h2 className="section-title">Statement</h2>
       <div className="toolbar">
         <TextField
@@ -196,7 +200,21 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
                     </Badge>
                     {r.reversal ? <span className="muted small"> (reversed)</span> : ''}
                   </td>
-                  <td>{r.document ?? '—'}</td>
+                  <td>
+                    {(() => {
+                      const href = r.document ? sourceHref(r.type, r.sourceId) : null;
+                      return href ? (
+                        <Link
+                          className="link"
+                          href={withFrom(href, `/accounting/customers/${k.id}`, k.name)}
+                        >
+                          {r.document}
+                        </Link>
+                      ) : (
+                        (r.document ?? '—')
+                      );
+                    })()}
+                  </td>
                   <td className="num-col out">{r.debit !== '0' ? <Money kobo={r.debit} /> : ''}</td>
                   <td className="num-col in">
                     {r.credit !== '0' ? <Money kobo={r.credit} /> : ''}

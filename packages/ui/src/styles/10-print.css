@@ -150,3 +150,128 @@
     text-align: end;
   }
 }
+
+/* "Created with Barakah Suite" at the foot of every printed page (hidden on screen), on the till receipt, and on the
+   customer's invoice page. */
+.print-brand {
+  display: none;
+}
+.sale-receipt-brand,
+.public-brand {
+  display: block;
+  margin-block-start: 6px;
+  font-size: 0.85em;
+}
+@media print {
+  .print-brand {
+    display: block;
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    margin: 0;
+    padding-block: 4px;
+    text-align: center;
+    font-size: 9px;
+    color: #0b5d3b;
+    background: #fff;
+  }
+  /* the till receipt carries its own line; the page footer would print on a slip of its own */
+  body.printing-receipt .print-brand {
+    display: none !important;
+  }
+  .main {
+    padding-block-end: 18px;
+  }
+}
+
+/* Signature spaces on the customer's invoice page. */
+.doc-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-6);
+  margin-block: var(--s-6) var(--s-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.doc-sign-line {
+  display: block;
+  block-size: 40px;
+  border-block-end: 1px solid var(--ink);
+  margin-block-end: var(--s-1);
+}
+
+/* Barcode labels: a grid of small labels on screen, and alone on the paper when "Print labels" is used. */
+.barcode-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-block-start: var(--s-3);
+}
+.barcode-label {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  font-size: 11px;
+  break-inside: avoid;
+}
+.barcode-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.barcode {
+  display: block;
+  inline-size: 100%;
+  block-size: 40px;
+}
+.barcode-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.scan-box {
+  max-inline-size: 420px;
+  margin-block-end: var(--s-3);
+}
+@media print {
+  body.printing-labels * {
+    visibility: hidden !important;
+  }
+  body.printing-labels dialog[open] {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-inline-size: none;
+    max-block-size: none;
+    inline-size: 100%;
+    background: #fff;
+    box-shadow: none;
+  }
+  body.printing-labels .barcode-sheet,
+  body.printing-labels .barcode-sheet * {
+    visibility: visible !important;
+  }
+  body.printing-labels .barcode-sheet {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 100%;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4mm;
+    margin: 0;
+  }
+  body.printing-labels .barcode-label {
+    border-color: #bbb;
+  }
+  body.printing-labels .print-brand {
+    display: none !important;
+  }
+}

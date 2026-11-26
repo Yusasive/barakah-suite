@@ -18,7 +18,7 @@ import { api } from '@/lib/api';
 import { milliText, toMilliExact } from '@/lib/quantity';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { DeliveryStatus, InvoiceRow, Waybill } from '@/lib/types';
+import type { ContactLocation, DeliveryStatus, InvoiceRow, Waybill } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
 function NewWaybill() {
@@ -33,6 +33,13 @@ function NewWaybill() {
   });
   const [qty, setQty] = useState<Record<number, string>>({});
   const [address, setAddress] = useState('');
+  const [locationId, setLocationId] = useState('');
+  const contactId = invoices.data?.invoices.find((i) => i.id === invoiceId)?.contact.id;
+  const locations = useApi<{ locations: ContactLocation[] }>(
+    `/accounting/contacts/${contactId}/locations`,
+    undefined,
+    { enabled: Boolean(contactId) },
+  );
   const [vehicle, setVehicle] = useState('');
   const [driver, setDriver] = useState('');
   const [notes, setNotes] = useState('');
@@ -67,6 +74,7 @@ function NewWaybill() {
         method: 'POST',
         body: {
           invoiceId,
+          ...(locationId ? { locationId } : {}),
           ...(address.trim() ? { deliveryAddress: address.trim() } : {}),
           ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}),
           ...(driver.trim() ? { driver: driver.trim() } : {}),
@@ -103,6 +111,7 @@ function NewWaybill() {
               onChange={(e) => {
                 setInvoiceId(e.target.value);
                 setQty({});
+                setLocationId('');
               }}
               required
               error={tried && !invoiceId ? 'Choose the invoice these goods are for.' : undefined}
@@ -114,6 +123,22 @@ function NewWaybill() {
                 </option>
               ))}
             </SelectField>
+            {(locations.data?.locations.length ?? 0) > 0 && (
+              <SelectField
+                label="Deliver to location"
+                value={locationId}
+                onChange={(e) => setLocationId(e.target.value)}
+                hint="The customer’s site. Its address is used unless you type one below."
+              >
+                <option value="">The invoice’s address</option>
+                {locations.data!.locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.label}
+                    {l.address ? ` — ${l.address}` : ''}
+                  </option>
+                ))}
+              </SelectField>
+            )}
             <TextField
               label="Delivery address"
               value={address}

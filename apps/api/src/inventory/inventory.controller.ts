@@ -82,6 +82,14 @@ const ledgerQuery = z
   .strict();
 
 const profitQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
+const expiringQuery = z
+  .object({
+    days: z
+      .string()
+      .regex(/^\d{1,3}$/)
+      .optional(),
+  })
+  .strict();
 
 function idemKey(k?: string) {
   if (k !== undefined && !/^[A-Za-z0-9_-]{8,100}$/.test(k))
@@ -309,6 +317,13 @@ export class InventoryController {
   @RequirePermission('inventory:item:read')
   lowStock() {
     return this.reports.lowStock(actor().tenantId);
+  }
+
+  /** Consumables expiring within `days` (default 30) or already expired, while still in stock. */
+  @Get('reports/expiring')
+  @RequirePermission('inventory:item:read')
+  expiring(@Query(new ZodValidationPipe(expiringQuery)) q: z.infer<typeof expiringQuery>) {
+    return this.reports.expiring(actor().tenantId, q.days ? Number(q.days) : 30);
   }
 
   @Get('reports/item-profitability')

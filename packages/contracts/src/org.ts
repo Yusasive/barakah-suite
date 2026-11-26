@@ -38,6 +38,22 @@ export const acceptInvitationSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+const branchDetails = {
+  /** Printed on documents from this branch in place of the company's address. */
+  address: z.string().trim().max(300).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  email: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
+  /** The bank account customers of this branch pay into, shown on its invoices. */
+  bankAccountId: z.string().uuid().nullable().optional(),
+  /** Its own invoice numbers, e.g. IKJ gives IKJ-00001. Blank shares the company's numbering. */
+  invoicePrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9][A-Z0-9-]{0,9}$/, 'Use up to 10 letters, numbers or dashes')
+    .nullable()
+    .optional(),
+};
 export const branchSchema = z.object({
   code: z
     .string()
@@ -45,9 +61,10 @@ export const branchSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9_-]{2,12}$/, 'Use 2 to 12 letters or numbers'),
   name,
+  ...branchDetails,
 });
 export const updateBranchSchema = z
-  .object({ name: name.optional(), isActive: z.boolean().optional() })
+  .object({ name: name.optional(), isActive: z.boolean().optional(), ...branchDetails })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 
 const phone = z
@@ -63,6 +80,26 @@ export const companyProfileSchema = z
     phone: phone.nullable().optional(),
     email: email.nullable().optional(),
   })
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
+
+export const DOCUMENT_TEMPLATES = ['classic', 'modern', 'minimal'] as const;
+export type DocumentTemplate = (typeof DOCUMENT_TEMPLATES)[number];
+/** How the company's printed documents look. Only a paying company may change these; others print with the defaults. */
+export const documentSettingsSchema = z
+  .object({
+    template: z.enum(DOCUMENT_TEMPLATES).optional(),
+    /** Terms and conditions printed at the foot of every invoice. */
+    terms: z.string().trim().max(2000).nullable().optional(),
+    /** Payment details (account numbers, instructions) printed on every invoice. Blank uses the default bank account. */
+    paymentDetails: z.string().trim().max(1000).nullable().optional(),
+    /** Two signature spaces on invoices: the sales person and the receiver. */
+    showSignatures: z.boolean().optional(),
+    /** "Created with Barakah Suite" at the foot of each page. */
+    showBranding: z.boolean().optional(),
+    /** A QR code on invoices and receipts that carries the document's key facts. */
+    showQrCode: z.boolean().optional(),
+  })
+  .strict()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
 
 export const companySettingsSchema = z

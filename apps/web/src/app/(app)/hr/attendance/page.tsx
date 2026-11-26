@@ -21,6 +21,7 @@ import type { AttendanceRecord, Employee } from '@/lib/hr-types';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
 const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {
   present: 'success',
@@ -311,10 +312,7 @@ export default function HrAttendancePage() {
         title="Bulk attendance upload (CSV)"
         wide
       >
-        <p className="muted">
-          Upload or paste a CSV with columns: Staff No, Date (YYYY-MM-DD), Status (present, late,
-          absent, half_day, on_leave), Clock In (HH:MM), Clock Out (HH:MM), Note.
-        </p>
+        <CsvTemplate {...TEMPLATES.attendance} />
         <div className="field">
           <label className="label" htmlFor="att-csv-file">
             Upload CSV file

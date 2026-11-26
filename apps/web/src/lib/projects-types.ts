@@ -81,7 +81,20 @@ export interface ProjectDetail extends Omit<ProjectSummary, 'totalTasks' | 'done
     notes: string | null;
   }>;
   linkedDocuments: {
-    invoices: Array<{ id: string; number: string; date: string; amount: string; status: string }>;
+    invoices: Array<{
+      id: string;
+      number: string;
+      date: string;
+      dueDate: string;
+      amount: string;
+      total: string;
+      paid: string;
+      balance: string;
+      status: string;
+      /** For payment follow-up: what is still owed on it. */
+      paymentStatus: 'draft' | 'cancelled' | 'paid' | 'partially_paid' | 'unpaid' | 'overdue';
+      contact: { id: string; name: string };
+    }>;
     bills: Array<{ id: string; number: string; date: string; amount: string; status: string }>;
     expenses: Array<{
       id: string;

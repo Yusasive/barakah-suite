@@ -1,5 +1,5 @@
 import { documentTotals, lineAmounts, toMilli } from '@barakah/contracts';
-import { isQuantity, parseNairaToKobo } from '@barakah/ui';
+import { formatNaira, isQuantity, parseNairaToKobo } from '@barakah/ui';
 
 /** The invoice form's state and its arithmetic. The sums come from the same code the API posts with. */
 export interface FormLine {
@@ -120,4 +120,31 @@ export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A scanned item into the sale's lines: one more of it when it is already there, otherwise into the first empty line, otherwise
+ * a new line, priced from the item.
+ */
+export function addScanned(
+  lines: FormLine[],
+  item: { name: string; unitPrice: string; taxRateBp: number },
+  blank: () => FormLine = blankLine,
+): FormLine[] {
+  const name = item.name.trim().toLowerCase();
+  const same = lines.find((l) => l.description.trim().toLowerCase() === name);
+  if (same) {
+    const q = Number(same.quantity);
+    const next = Number.isFinite(q) && q >= 0 ? String(Math.round((q + 1) * 1000) / 1000) : '1';
+    return lines.map((l) => (l.key === same.key ? { ...l, quantity: next } : l));
+  }
+  const filled = {
+    description: item.name,
+    quantity: '1',
+    unitPrice: formatNaira(item.unitPrice, { symbol: false }),
+    vatPercent: bpToPercent(item.taxRateBp),
+  };
+  const empty = lines.find((l) => !l.description.trim() && !l.unitPrice.trim());
+  if (empty) return lines.map((l) => (l.key === empty.key ? { ...l, ...filled } : l));
+  return [...lines, { ...blank(), ...filled }];
 }

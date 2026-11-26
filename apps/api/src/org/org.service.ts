@@ -14,6 +14,15 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { Logger } from '../logger/logger.js';
 import { checkUpload } from '../files/upload-policy.js';
 import { assertCanGrant, actor, slug } from './org.guards.js';
+import { type DocumentSettings, loadDocumentSettings } from '../accounting/document-settings.js';
+
+interface BranchDetails {
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  bankAccountId?: string | null;
+  invoicePrefix?: string | null;
+}
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 const INVITE_DAYS = 7;
@@ -797,7 +806,10 @@ export class OrgService {
     const a = actor();
     return this.db.forTenant(a.tenantId, async (tx) => {
       const r = await tx.query(
-        `SELECT id, code, name, is_default, is_active FROM branches ORDER BY is_default DESC, code`,
+        `SELECT b.id, b.code, b.name, b.is_default, b.is_active, b.address, b.phone, b.email,
+                b.bank_account_id, ba.name AS bank_account_name, b.invoice_prefix
+           FROM branches b LEFT JOIN bank_accounts ba ON ba.id = b.bank_account_id
+          ORDER BY b.is_default DESC, b.code`,
       );
       return {
         branches: r.rows.map((x) => ({
@@ -806,23 +818,66 @@ export class OrgService {
           name: x.name,
           isDefault: x.is_default,
           isActive: x.is_active,
+          address: x.address ?? null,
+          phone: x.phone ?? null,
+          email: x.email ?? null,
+          bankAccountId: x.bank_account_id ?? null,
+          bankAccountName: x.bank_account_name ?? null,
+          invoicePrefix: x.invoice_prefix ?? null,
         })),
       };
     });
   }
 
-  async createBranch(input: { code: string; name: string }) {
+  /** The bank account named for a branch must be the company's own, and a branch's invoice prefix must be its own. */
+  private async checkBranchDetails(tx: Tx, id: string | null, input: BranchDetails): Promise<void> {
+    if (input.bankAccountId) {
+      const ok = await tx.query(`SELECT 1 FROM bank_accounts WHERE id=$1`, [input.bankAccountId]);
+      if (!ok.rowCount)
+        throw fail('BANK_ACCOUNT_NOT_FOUND', 422, 'That bank account was not found');
+    }
+    if (input.invoicePrefix) {
+      if (input.invoicePrefix === 'INV')
+        throw fail(
+          'PREFIX_TAKEN',
+          409,
+          'INV is the company-wide invoice prefix. Choose another for this branch, such as its code',
+        );
+      const clash = await tx.query(
+        `SELECT 1 FROM branches WHERE invoice_prefix=$1 AND ($2::uuid IS NULL OR id <> $2)`,
+        [input.invoicePrefix, id],
+      );
+      if (clash.rowCount)
+        throw fail(
+          'PREFIX_TAKEN',
+          409,
+          'Another branch already numbers its invoices with that prefix',
+        );
+    }
+  }
+
+  async createBranch(input: { code: string; name: string } & BranchDetails) {
     const a = actor();
     return this.db.forTenant(a.tenantId, async (tx) => {
       if ((await tx.query(`SELECT 1 FROM branches WHERE code=$1`, [input.code])).rowCount)
         throw fail('BRANCH_CODE_TAKEN', 409, 'A branch with this code already exists');
+      await this.checkBranchDetails(tx, null, input);
       const id = randomUUID();
-      await tx.query(`INSERT INTO branches (id, tenant_id, code, name) VALUES ($1,$2,$3,$4)`, [
-        id,
-        a.tenantId,
-        input.code,
-        input.name,
-      ]);
+      await tx.query(
+        `INSERT INTO branches (id, tenant_id, code, name, address, phone, email, bank_account_id, invoice_prefix)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          id,
+          a.tenantId,
+          input.code,
+          input.name,
+          input.address || null,
+          input.phone || null,
+          input.email || null,
+          input.bankAccountId ?? null,
+          input.invoicePrefix || null,
+        ],
+      );
       await this.audit.record(tx, {
         module: 'org',
         action: 'branch_created',
@@ -835,31 +890,49 @@ export class OrgService {
     });
   }
 
-  async updateBranch(id: string, input: { name?: string; isActive?: boolean }) {
+  async updateBranch(id: string, input: { name?: string; isActive?: boolean } & BranchDetails) {
     const a = actor();
     await this.db.forTenant(a.tenantId, async (tx) => {
-      const r = await tx.query(
-        `SELECT name, is_default, is_active FROM branches WHERE id=$1 FOR UPDATE`,
-        [id],
-      );
+      const r = await tx.query(`SELECT * FROM branches WHERE id=$1 FOR UPDATE`, [id]);
       const b = r.rows[0];
       if (!b) throw fail('BRANCH_NOT_FOUND', 404, 'Branch not found');
       if (input.isActive === false && b.is_default)
         throw fail('DEFAULT_BRANCH', 409, 'The default branch cannot be deactivated');
+      await this.checkBranchDetails(tx, id, input);
+      const pick = <T>(v: T | undefined, cur: T) => (v === undefined ? cur : v);
+      const next = {
+        name: input.name ?? b.name,
+        is_active: input.isActive ?? b.is_active,
+        address: pick(input.address, b.address) || null,
+        phone: pick(input.phone, b.phone) || null,
+        email: pick(input.email, b.email) || null,
+        bank_account_id: pick(input.bankAccountId, b.bank_account_id) ?? null,
+        invoice_prefix: pick(input.invoicePrefix, b.invoice_prefix) || null,
+      };
       await tx.query(
-        `UPDATE branches SET name=COALESCE($2,name), is_active=COALESCE($3,is_active), updated_at=now() WHERE id=$1`,
-        [id, input.name ?? null, input.isActive ?? null],
+        `UPDATE branches SET name=$2, is_active=$3, address=$4, phone=$5, email=$6, bank_account_id=$7, invoice_prefix=$8,
+                updated_at=now() WHERE id=$1`,
+        [
+          id,
+          next.name,
+          next.is_active,
+          next.address,
+          next.phone,
+          next.email,
+          next.bank_account_id,
+          next.invoice_prefix,
+        ],
       );
+      const changes: Record<string, { from: unknown; to: unknown }> = {};
+      for (const k of Object.keys(next) as Array<keyof typeof next>)
+        if ((b[k] ?? null) !== next[k]) changes[k] = { from: b[k] ?? null, to: next[k] };
       await this.audit.record(tx, {
         module: 'org',
         action: 'branch_updated',
         entityType: 'branch',
         entityId: id,
         summary: `Branch ${b.name} changed`,
-        changes: {
-          name: { from: b.name, to: input.name ?? b.name },
-          isActive: { from: b.is_active, to: input.isActive ?? b.is_active },
-        },
+        changes,
       });
     });
   }
@@ -928,6 +1001,55 @@ export class OrgService {
           entityType: 'tenant',
           entityId: a.tenantId,
           summary: 'Company profile changed',
+          changes,
+        });
+    });
+  }
+
+  async getDocumentBranding() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => ({
+      showBranding: (await loadDocumentSettings(tx, this.entitlements)).settings.showBranding,
+    }));
+  }
+
+  /** How printed documents look, what the company saved, and whether it may change it (paid plans only). */
+  async getDocumentSettings() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await loadDocumentSettings(tx, this.entitlements);
+      return { ...r.stored, canCustomise: r.paying, effective: r.settings };
+    });
+  }
+
+  async updateDocumentSettings(input: Partial<DocumentSettings>) {
+    const a = actor();
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await loadDocumentSettings(tx, this.entitlements);
+      if (!r.paying)
+        throw fail(
+          'PLAN_REQUIRED',
+          402,
+          'Invoice settings are part of the paid plans. Choose a plan to set your own template, terms and footer',
+        );
+      const next: DocumentSettings = { ...r.stored };
+      for (const [k, v] of Object.entries(input) as Array<[keyof DocumentSettings, unknown]>) {
+        if (v === undefined) continue;
+        (next as unknown as Record<string, unknown>)[k] =
+          typeof v === 'string' ? v.trim() || null : v;
+      }
+      await tx.query(`UPDATE tenant_settings SET document_settings=$1::jsonb, updated_at=now()`, [
+        JSON.stringify(next),
+      ]);
+      const changes: Record<string, { from: unknown; to: unknown }> = {};
+      for (const k of Object.keys(next) as Array<keyof DocumentSettings>)
+        if (r.stored[k] !== next[k]) changes[k] = { from: r.stored[k], to: next[k] };
+      if (Object.keys(changes).length)
+        await this.audit.record(tx, {
+          module: 'org',
+          action: 'setting_changed',
+          entityType: 'tenant_settings',
+          summary: 'Invoice settings changed',
           changes,
         });
     });

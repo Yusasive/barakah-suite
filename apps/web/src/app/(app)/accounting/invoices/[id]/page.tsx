@@ -238,8 +238,43 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
           <dl className="kv">
             <>
               <dt>Customer</dt>
-              <dd>{inv.contact.name}</dd>
+              <dd>
+                <Link className="link" href={`/accounting/customers/${inv.contact.id}`}>
+                  {inv.contact.name}
+                </Link>
+              </dd>
             </>
+            {inv.location && (
+              <>
+                <dt>Location</dt>
+                <dd>
+                  {inv.location.label}
+                  {inv.location.address ? `, ${inv.location.address}` : ''}
+                </dd>
+              </>
+            )}
+            {inv.salesPerson && (
+              <>
+                <dt>Sales person</dt>
+                <dd>{inv.salesPerson.name}</dd>
+              </>
+            )}
+            {inv.branch && (
+              <>
+                <dt>Branch</dt>
+                <dd>{inv.branch.name}</dd>
+              </>
+            )}
+            {inv.project && (
+              <>
+                <dt>Project</dt>
+                <dd>
+                  <Link className="link" href={`/projects/${inv.project.id}`}>
+                    {inv.project.code} {inv.project.name}
+                  </Link>
+                </dd>
+              </>
+            )}
             <>
               <dt>Invoice date</dt>
               <dd>{showDate(inv.issueDate)}</dd>

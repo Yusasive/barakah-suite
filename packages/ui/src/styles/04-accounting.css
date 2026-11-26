@@ -972,3 +972,149 @@ dialog.modal.wide {
     text-align: start;
   }
 }
+
+/* Report rows that open to the documents behind them (ageing, sales by sales person). */
+.ageing-who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.ageing-doc td:first-child {
+  padding-inline-start: calc(var(--s-6) + var(--s-2));
+}
+.ageing-doc td {
+  font-size: var(--text-sm);
+  background: var(--surface);
+}
+
+/* The template download above every file import. */
+.csv-template {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  margin-block-end: var(--s-3);
+}
+.csv-template p {
+  margin: 0;
+}
+
+/* The standing reminder about consumables near or past their expiry date. */
+.expiry-alert {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.expiry-alert p {
+  margin: 0;
+}
+.expiry-alert .table-wrap {
+  inline-size: 100%;
+}
+
+/* Settings > Invoice settings: the three templates as pickable cards with a tiny drawing of each. */
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--s-4);
+}
+.plain-fieldset:disabled .template-pick {
+  cursor: default;
+}
+.template-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s-3);
+}
+.template-pick {
+  position: relative;
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-radius: var(--r-md, 12px);
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: pointer;
+}
+.template-pick.on {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.template-pick input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.template-pick:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.template-text {
+  display: grid;
+  gap: 2px;
+}
+.template-thumb {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  block-size: 96px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.template-thumb span {
+  display: block;
+  block-size: 6px;
+  border-radius: 2px;
+  background: #e3e8e5;
+}
+.template-thumb .tt-head {
+  block-size: 14px;
+  inline-size: 55%;
+  background: #0b5d3b;
+}
+.template-thumb .short {
+  inline-size: 60%;
+}
+.template-thumb-modern {
+  padding-block-start: 0;
+}
+.template-thumb-modern .tt-head {
+  inline-size: calc(100% + 20px);
+  margin-inline: -10px;
+  block-size: 26px;
+  border-radius: 8px 8px 0 0;
+}
+.template-thumb-minimal .tt-head {
+  background: #1a1a1a;
+  block-size: 10px;
+}
+.check .block {
+  display: block;
+}
+
+/* A customer's or supplier's other sites. */
+.location-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.location-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-3);
+  padding-block: var(--s-2);
+  border-block-end: 1px solid var(--border);
+}
+.location-list li:last-child {
+  border-block-end: 0;
+}
+.location-list .block-line {
+  display: block;
+}
+.location-form {
+  margin-block-end: var(--s-3);
+}

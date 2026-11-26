@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import {
+  addScanned,
   blankLine,
   bpToPercent,
   type FormLine,
@@ -27,7 +28,9 @@ import { messageFor } from '@/lib/messages';
 import { VatToggle } from '@/components/vat-toggle';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
-import type { Contact, Invoice, Item } from '@/lib/types';
+import { ScanBox } from '@/components/barcode';
+import { SalesPersonSelect } from '@/components/sales-person-select';
+import type { Branch, Contact, ContactLocation, Invoice, Item } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
 const milliToText = (m: string) => {
@@ -60,11 +63,21 @@ export function InvoiceForm({
   const toast = useToast();
   const qc = useQueryClient();
   const { state, can, hasModule } = useSession();
+  const allowedBranch = (id: string) =>
+    state.status !== 'ready' ||
+    !state.access ||
+    state.access.branchScope === 'all' ||
+    state.access.branchScope.includes(id);
   const showProjects = hasModule('projects') && can('projects:project:read');
-  const prjQ = useApi<{ projects: Array<{ id: string; code: string; name: string }> }>(
-    '/projects',
-    { status: 'active' },
-    { enabled: showProjects },
+  const prjQ = useApi<{
+    projects: Array<{ id: string; code: string; name: string; clientId: string | null }>;
+  }>('/projects', { status: 'active' }, { enabled: showProjects });
+  const branchesQ = useApi<{ branches: Branch[] }>('/org/branches', undefined, {
+    enabled: can('org:branch:read'),
+  });
+  // a company with one branch never sees the choice
+  const branches = (branchesQ.data?.branches ?? []).filter(
+    (b) => b.isActive && (state.status !== 'ready' || allowedBranch(b.id)),
   );
   const customers = useApi<{ contacts: Contact[] }>('/accounting/contacts', {
     kind: 'customer',
@@ -81,7 +94,28 @@ export function InvoiceForm({
     (catalogue.data?.items ?? []).map((it) => [it.name.trim().toLowerCase(), it]),
   );
   const [contactId, setContactId] = useState(invoice?.contact.id ?? initialContactId ?? '');
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(invoice?.project?.id ?? '');
+  // true once the person picks a project themselves: from then on, changing the customer never overrides it
+  const [projectTouched, setProjectTouched] = useState(Boolean(invoice?.project));
+  const [salesPersonId, setSalesPersonId] = useState(invoice?.salesPerson?.id ?? '');
+  const [locationId, setLocationId] = useState(invoice?.location?.id ?? '');
+  const [branchId, setBranchId] = useState(invoice?.branchId ?? '');
+  const locationsQ = useApi<{ locations: ContactLocation[] }>(
+    `/accounting/contacts/${contactId}/locations`,
+    undefined,
+    { enabled: Boolean(contactId) },
+  );
+  const locations = locationsQ.data?.locations ?? [];
+  // The customer's project follows the customer: one active project for them is chosen for the person; with several, theirs
+  // are listed first and the person chooses.
+  const projects = prjQ.data?.projects ?? [];
+  const customerProjects = contactId ? projects.filter((p) => p.clientId === contactId) : [];
+  const otherProjects = projects.filter((p) => !contactId || p.clientId !== contactId);
+  useEffect(() => {
+    if (projectTouched || !prjQ.data) return;
+    const theirs = prjQ.data.projects.filter((p) => contactId && p.clientId === contactId);
+    setProjectId(theirs.length === 1 ? theirs[0]!.id : '');
+  }, [contactId, prjQ.data, projectTouched]);
   const [issueDate, setIssueDate] = useState(invoice?.issueDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? '');
   const [notes, setNotes] = useState(invoice?.notes ?? '');
@@ -140,7 +174,14 @@ export function InvoiceForm({
         contactId,
         issueDate,
         ...(dueDate ? { dueDate } : {}),
-        ...(projectId ? { projectId } : {}),
+        ...(projectId ? { projectId } : invoice?.project ? { projectId: null } : {}),
+        ...(salesPersonId
+          ? { salesPersonId }
+          : invoice?.salesPerson
+            ? { salesPersonId: null }
+            : {}),
+        ...(locationId ? { locationId } : invoice?.location ? { locationId: null } : {}),
+        ...(branchId ? { branchId } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         lines: checks.map((c) => ({
           ...c.payload!,
@@ -200,7 +241,10 @@ export function InvoiceForm({
           <SelectField
             label="Customer"
             value={contactId}
-            onChange={(e) => setContactId(e.target.value)}
+            onChange={(e) => {
+              setContactId(e.target.value);
+              setLocationId('');
+            }}
             required
             error={tried && missingCustomer ? 'Choose who this invoice is for.' : undefined}
             hint={
@@ -218,18 +262,87 @@ export function InvoiceForm({
               </option>
             ))}
           </SelectField>
+          {locations.length > 0 && (
+            <SelectField
+              label="Customer location"
+              value={locationId}
+              onChange={(e) => setLocationId(e.target.value)}
+              hint="This customer has several sites. The invoice is addressed to the one chosen."
+            >
+              <option value="">Main address</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                  {l.address ? ` — ${l.address}` : ''}
+                </option>
+              ))}
+            </SelectField>
+          )}
           {showProjects && (
             <SelectField
               label="Project (optional)"
               value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
+              onChange={(e) => {
+                setProjectId(e.target.value);
+                setProjectTouched(true);
+              }}
+              hint={
+                customerProjects.length === 1 && projectId === customerProjects[0]!.id
+                  ? 'Chosen for you: this customer’s project.'
+                  : customerProjects.length > 1
+                    ? 'This customer has more than one project. Choose one.'
+                    : undefined
+              }
             >
               <option value="">Not linked to a project</option>
-              {(prjQ.data?.projects ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} — {p.name}
-                </option>
-              ))}
+              {customerProjects.length > 0 ? (
+                <>
+                  <optgroup label="This customer’s projects">
+                    {customerProjects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} — {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {otherProjects.length > 0 && (
+                    <optgroup label="Other projects">
+                      {otherProjects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.code} — {p.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </>
+              ) : (
+                otherProjects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))
+              )}
+            </SelectField>
+          )}
+          <SalesPersonSelect
+            value={salesPersonId}
+            onChange={setSalesPersonId}
+            hint="Optional. Printed on the invoice and counted in Sales by sales person."
+          />
+          {branches.length > 1 && (
+            <SelectField
+              label="Branch"
+              value={branches.find((b) => b.id === branchId)?.isDefault ? '' : branchId}
+              onChange={(e) => setBranchId(e.target.value)}
+              hint="The branch's address, bank account and numbering are used on the invoice."
+            >
+              <option value="">{branches.find((b) => b.isDefault)?.name ?? 'Main branch'}</option>
+              {branches
+                .filter((b) => !b.isDefault)
+                .map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
             </SelectField>
           )}
           {(revenue.data?.accounts.length ?? 0) > 1 && (
@@ -300,6 +413,12 @@ export function InvoiceForm({
           </span>
           Items
         </h2>
+        {(catalogue.data?.items ?? []).some((it) => it.sku) && (
+          <ScanBox
+            items={catalogue.data!.items}
+            onItem={(it) => setLines((ls) => addScanned(ls, it))}
+          />
+        )}
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Invoice items">
           <table className="table doc-lines">
             <caption className="visually-hidden">Invoice items</caption>

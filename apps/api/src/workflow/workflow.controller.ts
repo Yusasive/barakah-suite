@@ -29,6 +29,7 @@ function actor(): WorkflowActor {
     permissions: c.permissions,
     branchScope: c.branchScope,
     roleId: c.roleId,
+    roleKey: c.roleKey,
   };
 }
 

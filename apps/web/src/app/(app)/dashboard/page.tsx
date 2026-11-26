@@ -13,6 +13,7 @@ import {
   formatNaira,
 } from '@barakah/ui';
 import Link from 'next/link';
+import { ExpiryAlert } from '@/components/expiry-alert';
 import { SetupChecklist } from '@/components/setup-checklist';
 import { useApi } from '@/lib/queries';
 import { lagosToday, monthStart, showDate } from '@/lib/invoice-form';
@@ -170,6 +171,7 @@ export default function DashboardPage() {
         <TrialBanner daysLeft={sub.daysLeft} canChoose={can('billing:subscription:create')} />
       )}
       <SetupChecklist />
+      <ExpiryAlert from="/dashboard" />
       <div className="stats">
         {reports && (
           <Link className="stat-link" href="/accounting/reports?r=receivables-ageing">

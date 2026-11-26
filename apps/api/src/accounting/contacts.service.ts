@@ -88,6 +88,15 @@ const view = (c: any) => ({
   createdAt: c.created_at,
 });
 
+const locationView = (x: Record<string, any>) => ({
+  id: x.id as string,
+  label: x.label as string,
+  address: (x.address as string | null) ?? null,
+  phone: (x.phone as string | null) ?? null,
+  contactPerson: (x.contact_person as string | null) ?? null,
+  isActive: x.is_active as boolean,
+});
+
 @Injectable()
 export class ContactsService {
   constructor(
@@ -434,6 +443,114 @@ export class ContactsService {
     return this.db.forTenant(tenantId, (tx) => this.getIn(tx, id));
   }
 
+  // ------------------------------------------------------------ locations
+
+  /** A contact's sites (branches, warehouses, offices), so one customer or supplier with many locations stays one contact. */
+  async locations(tenantId: string, contactId: string, includeInactive = false) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT id, label, address, phone, contact_person, is_active FROM contact_locations
+          WHERE contact_id=$1 AND ($2 OR is_active) ORDER BY is_active DESC, lower(label)`,
+        [contactId, includeInactive],
+      );
+      return { locations: r.rows.map(locationView) };
+    });
+  }
+
+  async addLocation(
+    tenantId: string,
+    contactId: string,
+    i: { label: string; address?: string; phone?: string; contactPerson?: string },
+  ) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const c = (await tx.query(`SELECT name FROM contacts WHERE id=$1`, [contactId])).rows[0];
+      if (!c) throw fail('CONTACT_NOT_FOUND', 404, 'Contact not found');
+      const id = randomUUID();
+      try {
+        await tx.query(
+          `INSERT INTO contact_locations (id, tenant_id, contact_id, label, address, phone, contact_person)
+           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+          [
+            id,
+            tenantId,
+            contactId,
+            i.label.trim(),
+            i.address || null,
+            i.phone || null,
+            i.contactPerson || null,
+          ],
+        );
+      } catch (e) {
+        if ((e as { constraint?: string }).constraint === 'contact_locations_label_idx')
+          throw fail('DUPLICATE_LOCATION', 409, `${c.name} already has a location with that name`);
+        throw e;
+      }
+      await this.audit.record(tx, {
+        module: 'accounting',
+        action: 'contact_location_added',
+        entityType: 'contact',
+        entityId: contactId,
+        summary: `Location ${i.label.trim()} added to ${c.name}`,
+      });
+      const row = (await tx.query(`SELECT * FROM contact_locations WHERE id=$1`, [id])).rows[0];
+      return locationView(row);
+    });
+  }
+
+  async updateLocation(
+    tenantId: string,
+    contactId: string,
+    id: string,
+    i: {
+      label?: string;
+      address?: string;
+      phone?: string;
+      contactPerson?: string;
+      isActive?: boolean;
+    },
+  ) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const cur = (
+        await tx.query(`SELECT * FROM contact_locations WHERE id=$1 AND contact_id=$2 FOR UPDATE`, [
+          id,
+          contactId,
+        ])
+      ).rows[0];
+      if (!cur) throw fail('LOCATION_NOT_FOUND', 404, 'Location not found');
+      try {
+        await tx.query(
+          `UPDATE contact_locations SET label=$2, address=$3, phone=$4, contact_person=$5, is_active=$6, updated_at=now() WHERE id=$1`,
+          [
+            id,
+            i.label?.trim() ?? cur.label,
+            i.address !== undefined ? i.address || null : cur.address,
+            i.phone !== undefined ? i.phone || null : cur.phone,
+            i.contactPerson !== undefined ? i.contactPerson || null : cur.contact_person,
+            i.isActive ?? cur.is_active,
+          ],
+        );
+      } catch (e) {
+        if ((e as { constraint?: string }).constraint === 'contact_locations_label_idx')
+          throw fail(
+            'DUPLICATE_LOCATION',
+            409,
+            'This contact already has a location with that name',
+          );
+        throw e;
+      }
+      await this.audit.record(tx, {
+        module: 'accounting',
+        action: 'contact_location_updated',
+        entityType: 'contact',
+        entityId: contactId,
+        summary: `Location ${cur.label} changed`,
+      });
+      return locationView(
+        (await tx.query(`SELECT * FROM contact_locations WHERE id=$1`, [id])).rows[0],
+      );
+    });
+  }
+
   /** Every receivable movement for a contact, with a running balance, straight from the ledger (ACC-022). */
   async statement(tenantId: string, id: string, from?: string, to?: string) {
     return this.db.forTenant(tenantId, async (tx) => {
@@ -447,7 +564,7 @@ export class ContactsService {
           )
         : 0n;
       const r = await tx.query(
-        `SELECT je.entry_date::text AS date, je.entry_no, je.source_type, je.memo, je.reversal_of_id IS NOT NULL AS is_reversal, jl.debit, jl.credit,
+        `SELECT je.entry_date::text AS date, je.entry_no, je.source_type, je.source_id, je.memo, je.reversal_of_id IS NOT NULL AS is_reversal, jl.debit, jl.credit,
                 COALESCE(si.number, rc.number, cn.number) AS document
            FROM journal_lines jl
            JOIN account_mappings am ON am.account_id = jl.account_id AND am.key = 'AR_CONTROL'
@@ -467,6 +584,7 @@ export class ContactsService {
           entryNo: Number(x.entry_no),
           type: x.source_type,
           document: x.document,
+          sourceId: (x.source_id as string | null) ?? null,
           memo: x.memo,
           reversal: x.is_reversal,
           debit: String(x.debit),

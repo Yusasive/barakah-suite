@@ -1,4 +1,5 @@
 'use client';
+import { PrintBrand } from './print-brand';
 import { Alert, Icon, LogoMark, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -184,6 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Alert>
           )}
           {children}
+          <PrintBrand />
         </div>
       </div>
     </div>
