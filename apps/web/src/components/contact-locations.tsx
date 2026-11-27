@@ -135,7 +135,7 @@ export function ContactLocations({
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setEditing(null)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

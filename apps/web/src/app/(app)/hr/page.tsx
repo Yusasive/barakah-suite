@@ -244,7 +244,7 @@ export default function HrEmployeesPage() {
         actions={
           <div className="actions">
             {can('hr:employee:export') && (
-              <Button variant="secondary" loading={s.pending} onClick={exportCsv}>
+              <Button allowReadOnly variant="secondary" loading={s.pending} onClick={exportCsv}>
                 <Icon name="download" size="sm" /> Export CSV
               </Button>
             )}
@@ -315,6 +315,7 @@ export default function HrEmployeesPage() {
           </SelectField>
           {filtered && (
             <Button
+              allowReadOnly
               variant="ghost"
               small
               onClick={() => {
@@ -386,7 +387,12 @@ export default function HrEmployeesPage() {
                       </td>
                       <td>
                         <div className="actions">
-                          <Button small variant="ghost" onClick={() => setInspectEmp(e)}>
+                          <Button
+                            allowReadOnly
+                            small
+                            variant="ghost"
+                            onClick={() => setInspectEmp(e)}
+                          >
                             View
                           </Button>
                           {canEdit && (
@@ -607,7 +613,7 @@ export default function HrEmployeesPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

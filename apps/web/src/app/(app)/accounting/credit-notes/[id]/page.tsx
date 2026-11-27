@@ -66,6 +66,7 @@ export default function CreditNotePage({ params }: { params: Promise<{ id: strin
             )}
             {c.status === 'issued' && can('accounting:credit_note:export') && (
               <Button
+                allowReadOnly
                 variant="secondary"
                 onClick={() =>
                   void act.run(async () => {
@@ -90,7 +91,11 @@ export default function CreditNotePage({ params }: { params: Promise<{ id: strin
       <div className="cols-3-1">
         <Card title="Credited items">
           <p className="muted small">
-            <strong>Customer:</strong> {c.contact.name} · <strong>Invoice:</strong>{' '}
+            <strong>Customer:</strong>{' '}
+            <Link className="link" href={`/accounting/customers/${c.contact.id}`}>
+              {c.contact.name}
+            </Link>{' '}
+            · <strong>Invoice:</strong>{' '}
             <Link className="link" href={`/accounting/invoices/${c.invoice.id}`}>
               {c.invoice.number}
             </Link>{' '}

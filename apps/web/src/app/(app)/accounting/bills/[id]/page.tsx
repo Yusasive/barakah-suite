@@ -152,7 +152,7 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
             required
           />
           <div className="modal-actions">
-            <Button variant="ghost" onClick={() => setCancelling(false)}>
+            <Button allowReadOnly variant="ghost" onClick={() => setCancelling(false)}>
               Keep it
             </Button>
             <Button
@@ -180,7 +180,11 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
           <dl className="kv">
             <>
               <dt>Supplier</dt>
-              <dd>{b.contact.name}</dd>
+              <dd>
+                <Link className="link" href={`/accounting/suppliers/${b.contact.id}`}>
+                  {b.contact.name}
+                </Link>
+              </dd>
             </>
             <>
               <dt>Bill date</dt>

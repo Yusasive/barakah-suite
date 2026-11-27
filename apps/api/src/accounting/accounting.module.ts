@@ -26,6 +26,8 @@ import {
   InvoicePaymentsController,
   PublicInvoicePaymentsController,
 } from './invoice-payments.controller.js';
+import { ImportsController } from './imports.controller.js';
+import { ImportsService } from './imports.service.js';
 import { JournalsService } from './journals.service.js';
 import { SalesService } from './sales.service.js';
 
@@ -33,6 +35,7 @@ import { SalesService } from './sales.service.js';
   imports: [LedgerModule, ReportsModule, BillingModule, InventoryModule],
   controllers: [
     AccountingController,
+    ImportsController,
     PurchasesController,
     ExpensesController,
     ChartController,
@@ -58,6 +61,7 @@ import { SalesService } from './sales.service.js';
     BankingService,
     DocumentsService,
     JournalsService,
+    ImportsService,
   ],
   exports: [ContactsService, SalesService, PurchasesService, RequisitionsService, BankingService],
 })

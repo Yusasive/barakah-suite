@@ -13,7 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   createPayrollRunSchema,
   payPayrollRunSchema,
@@ -38,6 +38,15 @@ import { PayrollService } from './payroll.service.js';
 const uuid = new ParseUUIDPipe();
 const parse = <T extends z.ZodTypeAny>(schema: T, value: unknown): z.infer<T> =>
   new ZodValidationPipe(schema).transform(value) as z.infer<T>;
+
+/** Everyone in the run, only those not yet sent, or chosen payslips. */
+const emailPayslipsBody = z
+  .object({
+    itemIds: z.array(z.string().uuid()).min(1).max(500).optional(),
+    onlyUnsent: z.boolean().optional(),
+  })
+  .strict()
+  .default({});
 
 @Controller('payroll')
 @RequireModule('payroll')
@@ -235,8 +244,11 @@ export class PayrollController {
   @Post('runs/:id/email-payslips')
   @HttpCode(200)
   @RequirePermission('payroll:payslip:export')
-  emailPayslips(@Param('id', uuid) id: string) {
-    return this.svc.emailPayslips(actor(), id);
+  emailPayslips(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(emailPayslipsBody)) body: z.infer<typeof emailPayslipsBody>,
+  ) {
+    return this.svc.emailPayslips(actor(), id, body);
   }
 
   @Get('runs/:id/bank-file')

@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Badge,
@@ -64,11 +65,22 @@ export default function StockEntriesPage() {
         title="Stock entries"
         sub="Receipts, issues, warehouse transfers, adjustments and opening stock."
         actions={
-          can('inventory:stock_entry:create') && (
-            <Link href="/inventory/entries/new" className={buttonClass('primary')}>
-              <Icon name="plus" size="sm" /> New stock entry
-            </Link>
-          )
+          <div className="actions">
+            <ExportCsv
+              preset="stockEntries"
+              query={{
+                kind: kind || undefined,
+                warehouseId: warehouseId || undefined,
+                from: from || undefined,
+                to: to || undefined,
+              }}
+            />
+            {can('inventory:stock_entry:create') && (
+              <Link href="/inventory/entries/new" className={buttonClass('primary')}>
+                <Icon name="plus" size="sm" /> New stock entry
+              </Link>
+            )}
+          </div>
         }
       />
 
@@ -124,6 +136,7 @@ export default function StockEntriesPage() {
           />
           {filtered && (
             <Button
+              allowReadOnly
               variant="ghost"
               small
               onClick={() => {

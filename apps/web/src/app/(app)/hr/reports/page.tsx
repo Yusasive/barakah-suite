@@ -153,6 +153,7 @@ function HrReportsView() {
             )}
             <div className="toolbar-end">
               <Button
+                allowReadOnly
                 small
                 variant="secondary"
                 loading={exp.pending}
@@ -169,6 +170,7 @@ function HrReportsView() {
                 <Icon name="download" size="sm" /> Excel
               </Button>
               <Button
+                allowReadOnly
                 small
                 variant="secondary"
                 loading={exp.pending}

@@ -80,7 +80,7 @@ function EditAccountForm({ b, onClose }: { b: BankAccount; onClose: () => void }
             : 'Choose the bank and type the account number to add them.'}
         </p>
         <div className="modal-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending} disabled={blocked}>

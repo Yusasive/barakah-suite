@@ -630,7 +630,7 @@ function ReconcileSection({ id }: { id: string }) {
                       </Badge>
                     </td>
                     <td className="num-col">
-                      <Button small variant="secondary" onClick={() => setView(r.id)}>
+                      <Button allowReadOnly small variant="secondary" onClick={() => setView(r.id)}>
                         Open
                       </Button>
                     </td>
@@ -741,7 +741,7 @@ function ReconView({ id, onClose }: { id: string; onClose: () => void }) {
           </ul>
         )}
       <div className="modal-actions">
-        <Button variant="ghost" onClick={onClose}>
+        <Button allowReadOnly variant="ghost" onClick={onClose}>
           Close
         </Button>
         {finished && can('accounting:bank_reconciliation:approve') && (

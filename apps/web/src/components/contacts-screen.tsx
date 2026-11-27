@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Button,
@@ -55,14 +56,20 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
             : 'People and businesses you buy from.'
         }
         actions={
-          can('accounting:contact:create') && (
-            <>
-              <Button variant="secondary" onClick={() => setImporting(true)}>
-                Import from a file
-              </Button>
-              <Button onClick={() => setAdding(true)}>Add {noun}</Button>
-            </>
-          )
+          <div className="actions">
+            <ExportCsv
+              preset={kind === 'customer' ? 'customers' : 'suppliers'}
+              query={{ search, kind, category, active: inactive ? 'false' : 'true' }}
+            />
+            {can('accounting:contact:create') && (
+              <>
+                <Button variant="secondary" onClick={() => setImporting(true)}>
+                  Import from a file
+                </Button>
+                <Button onClick={() => setAdding(true)}>Add {noun}</Button>
+              </>
+            )}
+          </div>
         }
       />
       <ContactModal kind={kind} open={adding} onClose={() => setAdding(false)} />
@@ -154,7 +161,9 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
                         <PartyCell name={c.name} id={`contact-${c.id}`} />
                       </Link>
                     ) : (
-                      <PartyCell name={c.name} id={`contact-${c.id}`} />
+                      <Link className="link" href={`/accounting/suppliers/${c.id}`}>
+                        <PartyCell name={c.name} id={`contact-${c.id}`} />
+                      </Link>
                     )}
                   </td>
                   <td>{c.category ?? '—'}</td>

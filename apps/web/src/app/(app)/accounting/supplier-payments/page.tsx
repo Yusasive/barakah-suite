@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Button,
@@ -39,11 +40,14 @@ export default function SupplierPaymentsPage() {
         title="Payments to suppliers"
         sub="Each payment is approved by someone other than its author before it is paid."
         actions={
-          can('accounting:payment:create') && (
-            <Link className={buttonClass('primary')} href="/accounting/supplier-payments/new">
-              New payment
-            </Link>
-          )
+          <div className="actions">
+            <ExportCsv preset="supplierPayments" query={{ search: term }} />
+            {can('accounting:payment:create') && (
+              <Link className={buttonClass('primary')} href="/accounting/supplier-payments/new">
+                New payment
+              </Link>
+            )}
+          </div>
         }
       />
       <div className="toolbar">
@@ -94,7 +98,9 @@ export default function SupplierPaymentsPage() {
                       </Link>
                     </td>
                     <td>
-                      <PartyCell name={p.contact.name} />
+                      <Link className="link" href={`/accounting/suppliers/${p.contact.id}`}>
+                        <PartyCell name={p.contact.name} />
+                      </Link>
                     </td>
                     <td>{showDate(p.date)}</td>
                     <td>{METHOD_LABEL[p.method] ?? p.method}</td>

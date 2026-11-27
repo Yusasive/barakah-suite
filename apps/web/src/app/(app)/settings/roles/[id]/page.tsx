@@ -374,7 +374,7 @@ export default function RolePage({ params }: { params: Promise<{ id: string }> }
               : 'The role is removed for good. Nobody holds it, so no one loses access.'}
           </p>
           <div className="modal-actions">
-            <Button variant="ghost" onClick={() => setConfirming(false)}>
+            <Button allowReadOnly variant="ghost" onClick={() => setConfirming(false)}>
               Keep it
             </Button>
             <Button

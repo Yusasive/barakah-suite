@@ -1,4 +1,6 @@
 'use client';
+import { ImportCsv } from '@/components/csv-import';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   buttonClass,
@@ -50,11 +52,15 @@ export default function JournalEntriesPage() {
         title="Journal entries"
         sub="Every posting in your books. Invoices, receipts and payments post on their own; a manual journal is for an adjustment, and needs approval before it posts."
         actions={
-          can('accounting:journal:create') && (
-            <Link className={buttonClass('primary')} href="/accounting/journals/new">
-              New journal
-            </Link>
-          )
+          <div className="actions">
+            <ExportCsv preset="journalEntries" query={{ search: term }} />
+            <ImportCsv kind="journals" label="Import opening balances" />
+            {can('accounting:journal:create') && (
+              <Link className={buttonClass('primary')} href="/accounting/journals/new">
+                New journal
+              </Link>
+            )}
+          </div>
         }
       />
       {docs.data && docs.data.journals.length > 0 && (

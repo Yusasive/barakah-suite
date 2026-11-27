@@ -113,6 +113,7 @@ export default function HrLeavePage() {
         <div className="toolbar">
           <div className="actions">
             <Button
+              allowReadOnly
               small
               variant={view === 'list' ? 'primary' : 'secondary'}
               onClick={() => setView('list')}
@@ -120,6 +121,7 @@ export default function HrLeavePage() {
               List view
             </Button>
             <Button
+              allowReadOnly
               small
               variant={view === 'calendar' ? 'primary' : 'secondary'}
               onClick={() => setView('calendar')}
@@ -367,7 +369,7 @@ export default function HrLeavePage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -405,7 +407,7 @@ export default function HrLeavePage() {
             required={deciding?.action === 'reject'}
           />
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setDeciding(null)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setDeciding(null)}>
               Cancel
             </Button>
             <Button

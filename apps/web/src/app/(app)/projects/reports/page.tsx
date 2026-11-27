@@ -84,10 +84,20 @@ export default function ProjectsReportsPage() {
           </SelectField>
           {can('projects:project:export') && (
             <div className="toolbar-end actions">
-              <Button variant="secondary" loading={s.pending} onClick={() => download('xlsx')}>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={s.pending}
+                onClick={() => download('xlsx')}
+              >
                 <Icon name="download" size="sm" /> Excel
               </Button>
-              <Button variant="secondary" loading={s.pending} onClick={() => download('pdf')}>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={s.pending}
+                onClick={() => download('pdf')}
+              >
                 <Icon name="download" size="sm" /> PDF
               </Button>
             </div>

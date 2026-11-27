@@ -11,7 +11,11 @@ import {
   Query,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { RequirePermission, TenantMember } from '../access/require.decorators.js';
+import {
+  AllowWhenReadOnly,
+  RequirePermission,
+  TenantMember,
+} from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
@@ -71,6 +75,7 @@ export class NotificationsController {
   }
 
   @Post('read')
+  @AllowWhenReadOnly() // marking notifications read is not a business change: allowed while view-only
   @HttpCode(200)
   @TenantMember()
   async read(@Body(new ZodValidationPipe(readBody)) b: z.infer<typeof readBody>) {
@@ -83,6 +88,7 @@ export class NotificationsController {
   }
 
   @Post('read-all')
+  @AllowWhenReadOnly() // marking notifications read is not a business change: allowed while view-only
   @HttpCode(200)
   @TenantMember()
   async readAll() {
@@ -104,6 +110,7 @@ export class NotificationsController {
   }
 
   @Put('preferences')
+  @AllowWhenReadOnly() // marking notifications read is not a business change: allowed while view-only
   @HttpCode(204)
   @TenantMember()
   async setPrefs(@Body(new ZodValidationPipe(prefsBody)) b: z.infer<typeof prefsBody>) {

@@ -254,6 +254,7 @@ function InventoryReportsView() {
             {(rep.key === 'balance' || rep.key === 'ledger') && (
               <div className="toolbar-end">
                 <Button
+                  allowReadOnly
                   small
                   variant="secondary"
                   loading={exp.pending}
@@ -270,6 +271,7 @@ function InventoryReportsView() {
                   <Icon name="download" size="sm" /> Excel
                 </Button>
                 <Button
+                  allowReadOnly
                   small
                   variant="secondary"
                   loading={exp.pending}

@@ -1,6 +1,6 @@
 'use client';
 import { PrintBrand } from './print-brand';
-import { Alert, Icon, LogoMark, ThemeToggle } from '@barakah/ui';
+import { Alert, Icon, LogoMark, ReadOnlyProvider, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -14,6 +14,9 @@ import { NotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
 
 /** The signed-in frame: sidebar built from the person's access, top bar, trial and lapse notices. */
+/** Screens that work while the company is view-only: billing (to pay), the person's own profile, their notifications. */
+const VIEW_ONLY_EXEMPT = ['/billing', '/profile', '/notifications'];
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, can, hasModule, logout } = useSession();
   const path = usePathname();
@@ -93,6 +96,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { me, access } = state;
   const items = visibleNav(can, hasModule);
   const sub = access?.subscription;
+  // View-only after a lapse: every change is locked on screen, as the server refuses it anyway. Paying to come back, the
+  // person's own profile and their notifications stay open.
+  const locked = Boolean(sub?.readOnly) && !VIEW_ONLY_EXEMPT.some((p) => path.startsWith(p));
 
   return (
     <div className={`shell${open ? ' open' : ''}`}>
@@ -168,7 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </div>
         </header>
-        <div className="main" id="main">
+        <div className={`main${locked ? ' read-only' : ''}`} id="main">
           <OfflineBanner />
           {sub?.readOnly && (
             <Alert tone="warning">
@@ -176,7 +182,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               {sub.status === 'expired'
                 ? 'trial or subscription has ended'
                 : 'subscription payment is overdue'}
-              , so Barakah Suite is view-only for now. You can still look at and export everything.{' '}
+              , so Barakah Suite is view-only for now. You can still look at, print and export
+              everything; buttons that would change records are faded until you renew.{' '}
               {can('billing:subscription:create') && (
                 <Link className="link" href="/billing">
                   Choose a plan
@@ -184,7 +191,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </Alert>
           )}
-          {children}
+          <ReadOnlyProvider value={locked}>{children}</ReadOnlyProvider>
           <PrintBrand />
         </div>
       </div>

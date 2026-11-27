@@ -85,7 +85,11 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
         </div>
         <div>
           <span className="muted small">Supplier</span>
-          <strong>{p.contact.name}</strong>
+          <strong>
+            <Link className="link" href={`/accounting/suppliers/${p.contact.id}`}>
+              {p.contact.name}
+            </Link>
+          </strong>
         </div>
         <div>
           <span className="muted small">Date</span>

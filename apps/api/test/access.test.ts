@@ -62,6 +62,14 @@ let db: DbService;
 let tokens: TokenService;
 let n = 0;
 const entitlements = { modules: 'all' as 'all' | Set<string> };
+const snap = () => ({
+  planKey: 'test',
+  modules: entitlements.modules === 'all' ? { has: () => true } : entitlements.modules,
+  features: {},
+  userLimit: null,
+  state: 'active',
+  readOnly: false,
+});
 
 beforeAll(async () => {
   Object.assign(process.env, testEnv());
@@ -71,14 +79,8 @@ beforeAll(async () => {
     .overrideProvider(EntitlementsService)
     .useValue({
       modulesFor: async () => entitlements.modules,
-      snapshot: async () => ({
-        planKey: 'test',
-        modules: entitlements.modules === 'all' ? { has: () => true } : entitlements.modules,
-        features: {},
-        userLimit: null,
-        state: 'active',
-        readOnly: false,
-      }),
+      snapshot: async () => snap(),
+      snapshotInTx: async () => snap(),
     })
     .compile();
   app = mod.createNestApplication();

@@ -1,4 +1,6 @@
 'use client';
+import { ImportCsv } from '@/components/csv-import';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Button,
@@ -61,11 +63,15 @@ export default function BillsPage() {
         title="Bills"
         sub="What suppliers have billed you, and what is still unpaid."
         actions={
-          can('accounting:bill:create') && (
-            <Link className={buttonClass('primary')} href="/accounting/bills/new">
-              Record a bill
-            </Link>
-          )
+          <div className="actions">
+            <ExportCsv preset="bills" query={{ status, from, to, search: term }} />
+            <ImportCsv kind="bills" />
+            {can('accounting:bill:create') && (
+              <Link className={buttonClass('primary')} href="/accounting/bills/new">
+                Record a bill
+              </Link>
+            )}
+          </div>
         }
       />
       <div className="toolbar">
@@ -103,6 +109,7 @@ export default function BillsPage() {
         />
         {filtered && (
           <Button
+            allowReadOnly
             variant="ghost"
             onClick={reset(() => {
               setSearch('');
@@ -160,7 +167,9 @@ export default function BillsPage() {
                       </Link>
                     </td>
                     <td>
-                      <PartyCell name={i.contact.name} />
+                      <Link className="link" href={`/accounting/suppliers/${i.contact.id}`}>
+                        <PartyCell name={i.contact.name} />
+                      </Link>
                     </td>
                     <td>{showDate(i.billDate)}</td>
                     <td>{showDate(i.dueDate)}</td>

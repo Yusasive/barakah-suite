@@ -95,6 +95,7 @@ export function Attachments({
               <span className="row-actions">
                 {(!a.scanStatus || a.scanStatus === 'clean') && (
                   <Button
+                    allowReadOnly
                     small
                     variant="secondary"
                     aria-label={`Download ${a.fileName}`}

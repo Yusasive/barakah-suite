@@ -1,0 +1,326 @@
+'use client';
+import { Alert, Badge, Button, Icon, Modal, Money, useToast } from '@barakah/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
+import { api } from '@/lib/api';
+import { messageFor } from '@/lib/messages';
+import { useSession } from '@/lib/session';
+import { useSubmit } from '@/lib/use-submit';
+
+interface Result {
+  committed: boolean;
+  summary: {
+    rows: number;
+    ok: number;
+    invalid: number;
+    duplicate: number;
+    documents: number;
+    created: number;
+  };
+  ignoredColumns: string[];
+  rows: Array<{
+    line: number;
+    label: string;
+    status: 'ok' | 'invalid' | 'duplicate';
+    reason: string | null;
+  }>;
+  documents: Array<{
+    ref: string;
+    label: string;
+    lines: number;
+    total: string;
+    status: 'ok' | 'invalid' | 'duplicate';
+  }>;
+  results: Array<{ ref: string; id?: string; number?: string | null; error?: string }>;
+}
+
+/** The importers on the accounting screens: what they bring in, and what "finalise" means for each. */
+const KINDS = {
+  items: {
+    endpoint: '/accounting/imports/items',
+    permission: 'accounting:item:create',
+    title: 'Import items',
+    noun: ['item', 'items'],
+    template: TEMPLATES.priceList,
+    finalise: null,
+    note: 'Items already on your price list (same name) are skipped.',
+  },
+  invoices: {
+    endpoint: '/accounting/imports/invoices',
+    permission: 'accounting:invoice:create',
+    title: 'Import invoices',
+    noun: ['invoice', 'invoices'],
+    template: TEMPLATES.invoices,
+    finalise: {
+      label: 'Issue them now: they go into the books and into each customer’s balance',
+      permission: 'accounting:invoice:approve',
+      hint: 'For moving open invoices over from another system. Left unticked, they come in as drafts you can check and issue.',
+    },
+    note: 'Customers must already exist (import them first). Invoices imported before are skipped.',
+  },
+  bills: {
+    endpoint: '/accounting/imports/bills',
+    permission: 'accounting:bill:create',
+    title: 'Import bills',
+    noun: ['bill', 'bills'],
+    template: TEMPLATES.bills,
+    finalise: {
+      label: 'Post them now: they go into the books and into what you owe each supplier',
+      permission: 'accounting:bill:approve',
+      hint: 'For moving unpaid bills over from another system. Left unticked, they come in as drafts.',
+    },
+    note: 'Suppliers must already exist. A bill whose reference is already recorded for that supplier is skipped.',
+  },
+  journals: {
+    endpoint: '/accounting/imports/journals',
+    permission: 'accounting:journal:create',
+    title: 'Import opening balances or journals',
+    noun: ['journal', 'journals'],
+    template: TEMPLATES.journals,
+    finalise: null,
+    note: 'Each journal must balance. They come in as drafts and go through approval before they are posted, like any manual journal.',
+  },
+} as const;
+export type ImportKind = keyof typeof KINDS;
+
+/** "Import CSV" on a list, with its dialog: choose the file, see what would happen, then confirm. */
+export function ImportCsv({ kind, label = 'Import CSV' }: { kind: ImportKind; label?: string }) {
+  const k = KINDS[kind];
+  const { can } = useSession();
+  const [open, setOpen] = useState(false);
+  if (!can(k.permission)) return null;
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        <Icon name="plus" size="sm" /> {label}
+      </Button>
+      {open && <ImportDialog kind={kind} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void }) {
+  const k = KINDS[kind];
+  const { can } = useSession();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [csv, setCsv] = useState('');
+  const [finalise, setFinalise] = useState(false);
+  const [preview, setPreview] = useState<Result | null>(null);
+  const [done, setDone] = useState<Result | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const check = useSubmit();
+  const save = useSubmit();
+  const [one, many] = k.noun;
+  const run = (text: string, fin: boolean) =>
+    void check.run(async () => {
+      setPreview(
+        await api<Result>(k.endpoint, {
+          method: 'POST',
+          body: { csv: text, commit: false, finalise: fin },
+        }),
+      );
+    });
+  const choose = async (f: File | undefined) => {
+    setPreview(null);
+    setDone(null);
+    setReadError(null);
+    if (!f) return;
+    if (f.size > 850_000)
+      return setReadError('That file is too large. Split it into files of up to 2,000 rows.');
+    const text = await f.text();
+    setCsv(text);
+    run(text, finalise);
+  };
+  const commit = () =>
+    void save.run(async () => {
+      const r = await api<Result>(k.endpoint, {
+        method: 'POST',
+        body: { csv, commit: true, finalise },
+      });
+      await qc.invalidateQueries();
+      setDone(r);
+      const failed = r.results.filter((x) => x.error).length;
+      toast(
+        `${r.summary.created} ${r.summary.created === 1 ? one : many} imported${failed ? `, ${failed} could not be` : ''}`,
+        failed ? 'danger' : undefined,
+      );
+    });
+  const docs = kind !== 'items';
+  const readyCount = docs
+    ? (preview?.documents.filter((d) => d.status === 'ok').length ?? 0)
+    : (preview?.summary.ok ?? 0);
+  const problems = preview?.rows.filter((r) => r.status !== 'ok') ?? [];
+
+  return (
+    <Modal open onClose={onClose} wide title={k.title} sub="Nothing is saved until you confirm.">
+      {readError && <Alert tone="danger">{readError}</Alert>}
+      {Boolean(check.error) && <Alert tone="danger">{messageFor(check.error)}</Alert>}
+      {Boolean(save.error) && <Alert tone="danger">{messageFor(save.error)}</Alert>}
+      {done ? (
+        <>
+          <Alert tone={done.results.some((r) => r.error) ? 'warning' : 'success'}>
+            {done.summary.created} {done.summary.created === 1 ? one : many} imported.
+          </Alert>
+          {done.results.some((r) => r.error) && (
+            <ul className="todo-list">
+              {done.results
+                .filter((r) => r.error)
+                .map((r) => (
+                  <li key={r.ref}>
+                    <strong>{r.ref}</strong>: {r.error}
+                  </li>
+                ))}
+            </ul>
+          )}
+          <div className="modal-actions">
+            <Button allowReadOnly onClick={onClose}>
+              Done
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <CsvTemplate {...k.template} />
+          <p className="muted small">{k.note}</p>
+          {k.finalise && can(k.finalise.permission) && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={finalise}
+                onChange={(e) => {
+                  setFinalise(e.target.checked);
+                  if (csv) run(csv, e.target.checked);
+                }}
+              />
+              <span>
+                {k.finalise.label}
+                <span className="muted small block">{k.finalise.hint}</span>
+              </span>
+            </label>
+          )}
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            aria-label={`CSV file of ${many}`}
+            onChange={(e) => void choose(e.target.files?.[0])}
+          />
+          {preview && (
+            <>
+              <p role="status">
+                <b>{readyCount}</b> {readyCount === 1 ? one : many} ready
+                {docs && ` (${preview.summary.ok} rows)`}
+                {preview.summary.invalid > 0 && (
+                  <>
+                    , <b>{preview.summary.invalid}</b> row{preview.summary.invalid === 1 ? '' : 's'}{' '}
+                    with problems
+                  </>
+                )}
+                {preview.summary.duplicate > 0 && <>, {preview.summary.duplicate} already there</>}.
+                {preview.ignoredColumns.length > 0 && (
+                  <span className="muted small">
+                    {' '}
+                    Not used: {preview.ignoredColumns.join(', ')}.
+                  </span>
+                )}
+              </p>
+              {docs && preview.documents.length > 0 && (
+                <div className="table-wrap" tabIndex={0} role="region" aria-label={`${many} found`}>
+                  <table className="table compact">
+                    <caption className="visually-hidden">{many} found in the file</caption>
+                    <thead>
+                      <tr>
+                        <th>Ref</th>
+                        <th>
+                          {kind === 'invoices'
+                            ? 'Customer'
+                            : kind === 'bills'
+                              ? 'Supplier'
+                              : 'Memo'}
+                        </th>
+                        <th className="num-col">Lines</th>
+                        <th className="num-col">{kind === 'journals' ? 'Debits' : 'Before VAT'}</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.documents.slice(0, 100).map((d) => (
+                        <tr key={d.ref}>
+                          <td className="mono">{d.ref}</td>
+                          <td>{d.label}</td>
+                          <td className="num-col">{d.lines}</td>
+                          <td className="num-col">
+                            <Money kobo={d.total} />
+                          </td>
+                          <td>
+                            <StatusBadge status={d.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {problems.length > 0 && (
+                <div
+                  className="table-wrap"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Rows that need attention"
+                >
+                  <table className="table compact">
+                    <caption className="visually-hidden">Rows that need attention</caption>
+                    <thead>
+                      <tr>
+                        <th>Line</th>
+                        <th>Row</th>
+                        <th>Why</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {problems.slice(0, 100).map((r) => (
+                        <tr key={`${r.line}-${r.label}`}>
+                          <td>{r.line}</td>
+                          <td>{r.label}</td>
+                          <td>
+                            <StatusBadge status={r.status} /> {r.reason}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+          <div className="modal-actions">
+            <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              loading={save.pending}
+              disabled={!preview || readyCount === 0 || check.pending}
+              onClick={commit}
+            >
+              {readyCount > 0
+                ? `Import ${readyCount} ${readyCount === 1 ? one : many}${
+                    k.finalise && finalise ? (kind === 'invoices' ? ' and issue' : ' and post') : ''
+                  }`
+                : 'Import'}
+            </Button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function StatusBadge({ status }: { status: 'ok' | 'invalid' | 'duplicate' }) {
+  return (
+    <Badge tone={status === 'ok' ? 'success' : status === 'duplicate' ? 'warning' : 'danger'}>
+      {status === 'ok' ? 'Ready' : status === 'duplicate' ? 'Already there' : 'Fix this'}
+    </Badge>
+  );
+}

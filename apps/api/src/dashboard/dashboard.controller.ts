@@ -89,6 +89,7 @@ export class DashboardController {
       pendingLeave,
       maintDue,
       activeProjects,
+      sellers,
     ] = await Promise.all([
       canReports ? this.sales.ageing(tenantId, today) : Promise.resolve(null),
       canReports ? this.purchases.ageing(tenantId, today) : Promise.resolve(null),
@@ -116,7 +117,13 @@ export class DashboardController {
       canProjects
         ? this.projects.listProjects(tenantId, { status: 'active', limit: 200 }, branchScope)
         : Promise.resolve(null),
+      // the sales people ranked by what they sold this month (from the Sales by sales person report)
+      canReports
+        ? this.reports.salesByPerson(tenantId, { from, to: today }).then((r) => r.json)
+        : Promise.resolve(null),
     ]);
+    const named = sellers ? sellers.people.filter((p) => p.salesPersonId) : [];
+    const totalSales = named.reduce((t, p) => t + BigInt(p.sales), 0n);
 
     return {
       receivables: receivables ? { totals: receivables.totals } : null,
@@ -134,6 +141,23 @@ export class DashboardController {
       lowStockCount: lowStock ? lowStock.items.length : null,
       pendingLeaveCount: pendingLeave ? pendingLeave.requests.length : null,
       maintenanceDueCount: maintDue ? maintDue.count : null,
+      topSellers: sellers
+        ? {
+            from,
+            to: today,
+            people: named.slice(0, 5).map((p, i) => ({
+              rank: i + 1,
+              salesPersonId: p.salesPersonId,
+              name: p.name,
+              invoices: p.invoices,
+              sales: p.sales,
+              collected: p.collected,
+              // share of the named sales people's total, in whole percent
+              share: totalSales > 0n ? Number((BigInt(p.sales) * 100n) / totalSales) : 0,
+            })),
+            unassignedSales: sellers.people.find((p) => !p.salesPersonId)?.sales ?? '0',
+          }
+        : null,
       overBudgetProjectsCount: activeProjects
         ? activeProjects.projects.filter((p) => p.overBudget).length
         : null,

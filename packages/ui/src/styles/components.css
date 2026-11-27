@@ -742,3 +742,28 @@ dialog.modal::backdrop {
     block-size: 48px;
   }
 }
+
+/* View-only (a lapsed trial or subscription): every action that would change something is faded and cannot be pressed.
+   The server refuses those changes anyway; this says so before anyone tries. Reading, exporting and printing stay live. */
+.btn.btn-locked,
+.btn.btn-locked:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.6);
+  box-shadow: none;
+}
+/* links styled as buttons that open a form to add or change a record */
+.read-only a.btn[href$='/new'],
+.read-only a.btn[href*='/new?'],
+.read-only a.btn[href$='/edit'],
+.read-only a.btn[href*='/edit?'] {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+  pointer-events: none;
+  cursor: not-allowed;
+}
+.read-only input[type='file'],
+.read-only .dropzone {
+  opacity: 0.45;
+  pointer-events: none;
+}

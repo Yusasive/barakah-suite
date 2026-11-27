@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Badge,
@@ -210,7 +211,13 @@ export default function RecruitmentPage() {
       </Card>
 
       <Card>
-        <h2>Applicants</h2>
+        <div className="card-head">
+          <h2>Applicants</h2>
+          <ExportCsv
+            preset="applicants"
+            query={{ status: appStatus, jobId: appJob, search: term.trim() }}
+          />
+        </div>
         <div className="toolbar">
           <SearchBox
             value={search}

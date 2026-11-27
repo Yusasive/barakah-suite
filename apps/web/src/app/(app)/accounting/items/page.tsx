@@ -1,4 +1,6 @@
 'use client';
+import { ImportCsv } from '@/components/csv-import';
+import { ExportCsv } from '@/components/list-export';
 import { Alert, Button, EmptyState, Money, PageHead, Skeleton, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -49,7 +51,16 @@ export default function ItemsPage() {
         title="Items"
         sub="Products and services you sell. Pick them when you write an invoice; you can always type something else."
         actions={
-          can('accounting:item:create') && <Button onClick={() => setAdding(true)}>Add item</Button>
+          <div className="actions">
+            <ExportCsv
+              preset="items"
+              query={{ search: term, active: retired ? 'false' : 'true' }}
+            />
+            <ImportCsv kind="items" />
+            {can('accounting:item:create') && (
+              <Button onClick={() => setAdding(true)}>Add item</Button>
+            )}
+          </div>
         }
       />
       <ItemModal open={adding} onClose={() => setAdding(false)} />

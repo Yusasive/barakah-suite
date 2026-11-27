@@ -65,6 +65,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
         actions={
           can('accounting:invoice:export') && (
             <Button
+              allowReadOnly
               variant="secondary"
               onClick={() =>
                 void act.run(async () => {
@@ -88,7 +89,11 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
         </div>
         <div>
           <span className="muted small">Customer</span>
-          <strong>{r.contact.name}</strong>
+          <strong>
+            <Link className="link" href={`/accounting/customers/${r.contact.id}`}>
+              {r.contact.name}
+            </Link>
+          </strong>
         </div>
         <div>
           <span className="muted small">Date</span>

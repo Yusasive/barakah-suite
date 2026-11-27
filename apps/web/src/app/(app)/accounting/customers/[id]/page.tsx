@@ -143,10 +143,10 @@ export default function CustomerPage({ params }: { params: Promise<{ id: string 
         {can('accounting:contact:export') && (
           <>
             <div className="toolbar-end">
-              <Button variant="secondary" onClick={() => download('pdf')}>
+              <Button allowReadOnly variant="secondary" onClick={() => download('pdf')}>
                 <Icon name="file-text" size="sm" /> Download PDF
               </Button>
-              <Button variant="secondary" onClick={() => download('xlsx')}>
+              <Button allowReadOnly variant="secondary" onClick={() => download('xlsx')}>
                 <Icon name="file-text" size="sm" /> Download Excel
               </Button>
             </div>

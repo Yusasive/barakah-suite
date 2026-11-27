@@ -192,7 +192,7 @@ export default function BankingPage() {
               />
             </div>
             <div className="modal-actions">
-              <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
+              <Button allowReadOnly type="button" variant="ghost" onClick={() => setAdding(false)}>
                 Cancel
               </Button>
               <Button
@@ -433,7 +433,7 @@ export default function BankingPage() {
               />
             </div>
             <div className="modal-actions">
-              <Button type="button" variant="ghost" onClick={() => setMoving(false)}>
+              <Button allowReadOnly type="button" variant="ghost" onClick={() => setMoving(false)}>
                 Cancel
               </Button>
               <Button type="submit" loading={trS.pending}>

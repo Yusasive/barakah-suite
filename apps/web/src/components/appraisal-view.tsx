@@ -773,7 +773,7 @@ function VerifyModal({ kpi, onClose }: { kpi: Kpi | null; onClose: () => void })
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -901,7 +901,7 @@ export function PlanModal({
           </div>
         </div>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>
@@ -973,7 +973,7 @@ function RecommendModal({
           itself.
         </p>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>

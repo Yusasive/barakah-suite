@@ -325,6 +325,7 @@ export default function ProfilePage() {
                 </pre>
                 <div className="modal-actions">
                   <Button
+                    allowReadOnly
                     variant="secondary"
                     onClick={() =>
                       void navigator.clipboard

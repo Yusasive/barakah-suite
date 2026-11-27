@@ -205,7 +205,11 @@ export class PurchasesService implements OnModuleInit {
       );
   }
 
-  async createBill(a: Actor, i: z.infer<typeof billSchema>) {
+  /**
+   * `skipApproval` is for importing historical bills that are posted straight away by someone who may approve bills; it keeps
+   * them out of the approval queue. Ordinary bills always follow the company's approval setting.
+   */
+  async createBill(a: Actor, i: z.infer<typeof billSchema>, opts: { skipApproval?: boolean } = {}) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const c = await lockContact(tx, i.contactId, 'supplier');
       if (!c.is_active) throw fail('CONTACT_INACTIVE', 422, 'This supplier is inactive');
@@ -237,7 +241,7 @@ export class PurchasesService implements OnModuleInit {
         ],
       );
       await this.writeLines(tx, a.tenantId, id, lines);
-      if (await this.wf.isEnabled(tx, 'bill')) {
+      if (!opts.skipApproval && (await this.wf.isEnabled(tx, 'bill'))) {
         const w = await this.wf.create(tx, a, {
           docType: 'bill',
           docId: id,

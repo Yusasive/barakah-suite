@@ -445,7 +445,7 @@ export default function AssetDetailPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setEditOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setEditOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -503,7 +503,12 @@ export default function AssetDetailPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setTransferOpen(false)}>
+            <Button
+              allowReadOnly
+              type="button"
+              variant="ghost"
+              onClick={() => setTransferOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -569,7 +574,7 @@ export default function AssetDetailPage() {
             )}
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setMaintOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setMaintOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -623,7 +628,12 @@ export default function AssetDetailPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setDisposeOpen(false)}>
+            <Button
+              allowReadOnly
+              type="button"
+              variant="ghost"
+              onClick={() => setDisposeOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" variant="danger" loading={s.pending}>

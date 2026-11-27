@@ -316,7 +316,7 @@ export default function InventorySetupPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setGrpOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setGrpOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -345,7 +345,7 @@ export default function InventorySetupPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setUomOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setUomOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -396,7 +396,7 @@ export default function InventorySetupPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setConvOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setConvOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

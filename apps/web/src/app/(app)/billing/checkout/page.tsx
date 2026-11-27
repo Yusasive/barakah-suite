@@ -130,7 +130,9 @@ function Checkout() {
               <Alert tone="success">
                 Done. You are now on <strong>{result.planName}</strong>. Nothing is charged.
               </Alert>
-              <Button onClick={() => router.push('/billing')}>Back to plan and billing</Button>
+              <Button allowReadOnly onClick={() => router.push('/billing')}>
+                Back to plan and billing
+              </Button>
             </>
           )}
         </Card>

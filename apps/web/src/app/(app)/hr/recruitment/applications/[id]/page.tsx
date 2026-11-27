@@ -512,7 +512,7 @@ function ScheduleModal({
           </label>
         </div>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending} disabled={panel.length === 0}>
@@ -636,7 +636,7 @@ function HireModal({ application: a, onClose }: { application: Application; onCl
           </SelectField>
         </div>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>

@@ -311,7 +311,7 @@ export default function HrSetupPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setDeptOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setDeptOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -331,7 +331,7 @@ export default function HrSetupPage() {
             required
           />
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setDesigOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setDesigOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -364,7 +364,7 @@ export default function HrSetupPage() {
             Paid leave
           </label>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setLtOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setLtOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -404,7 +404,7 @@ export default function HrSetupPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setShiftOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setShiftOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

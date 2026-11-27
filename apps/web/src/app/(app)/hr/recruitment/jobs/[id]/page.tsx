@@ -149,7 +149,7 @@ export default function JobPage() {
             aria-label="Application link"
             onFocus={(e) => e.target.select()}
           />
-          <Button variant="secondary" onClick={copy}>
+          <Button allowReadOnly variant="secondary" onClick={copy}>
             Copy link
           </Button>
           {j.status !== 'draft' && (

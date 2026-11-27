@@ -101,10 +101,10 @@ export function BarcodeLabels({ item, onClose }: { item: Item; onClose: () => vo
           onChange={(e) => setCopies(e.target.value)}
         />
         <div className="toolbar-end">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Close
           </Button>
-          <Button type="button" onClick={print}>
+          <Button allowReadOnly type="button" onClick={print}>
             <Icon name="file-text" size="sm" /> Print labels
           </Button>
         </div>

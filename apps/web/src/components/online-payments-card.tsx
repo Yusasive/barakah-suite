@@ -172,7 +172,12 @@ export function OnlinePaymentsCard({ canEdit }: { canEdit: boolean }) {
                       Check account
                     </Button>
                     {changing && (
-                      <Button type="button" variant="ghost" onClick={() => setChanging(false)}>
+                      <Button
+                        allowReadOnly
+                        type="button"
+                        variant="ghost"
+                        onClick={() => setChanging(false)}
+                      >
                         Cancel
                       </Button>
                     )}

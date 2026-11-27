@@ -88,7 +88,11 @@ export default function SupplierCreditNotePage({ params }: { params: Promise<{ i
         </div>
         <div>
           <span className="muted small">Supplier</span>
-          <strong>{c.contact.name}</strong>
+          <strong>
+            <Link className="link" href={`/accounting/suppliers/${c.contact.id}`}>
+              {c.contact.name}
+            </Link>
+          </strong>
         </div>
         <div>
           <span className="muted small">Bill</span>

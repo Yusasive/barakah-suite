@@ -68,11 +68,9 @@ export default function PayrollRunsPage() {
     year: yearFilter || undefined,
   });
   const deptsQ = useApi<{ departments: Array<{ id: string; name: string }> }>('/hr/departments');
-  const prjQ = useApi<{ projects: Array<{ id: string; code: string; name: string }> }>(
-    '/projects',
-    { status: 'active' },
-    { enabled: open && can('projects:project:read') },
-  );
+  const prjQ = useApi<{
+    projects: Array<{ id: string; code: string; name: string; status: string }>;
+  }>('/projects', { limit: 200 }, { enabled: open && can('projects:project:read') });
 
   const runs = q.data?.runs ?? [];
   const activeRuns = runs.filter((r) => r.status !== 'cancelled');
@@ -233,11 +231,13 @@ export default function PayrollRunsPage() {
                 onChange={(e) => setProjectId(e.target.value)}
               >
                 <option value="">Not linked to a project</option>
-                {(prjQ.data?.projects ?? []).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.code} — {p.name}
-                  </option>
-                ))}
+                {(prjQ.data?.projects ?? [])
+                  .filter((p) => !['completed', 'cancelled'].includes(p.status))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
               </SelectField>
             )}
             <SelectField
@@ -269,7 +269,7 @@ export default function PayrollRunsPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

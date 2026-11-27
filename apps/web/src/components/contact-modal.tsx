@@ -204,7 +204,7 @@ function ContactForm({
           </p>
         )}
         <div className="modal-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending} disabled={f.name.trim().length < 2}>

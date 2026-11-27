@@ -119,6 +119,7 @@ export default function MyPayslipsPage() {
                     <td className="num-col">
                       {can('payroll:payslip:export') && (
                         <Button
+                          allowReadOnly
                           small
                           variant="secondary"
                           loading={s.pending}

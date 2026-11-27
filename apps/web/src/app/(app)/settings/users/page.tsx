@@ -373,7 +373,12 @@ export default function UsersPage() {
               </SelectField>
             </div>
             <div className="modal-actions">
-              <Button type="button" variant="ghost" onClick={() => setInviting(false)}>
+              <Button
+                allowReadOnly
+                type="button"
+                variant="ghost"
+                onClick={() => setInviting(false)}
+              >
                 Cancel
               </Button>
               <Button type="submit" loading={invite.pending} disabled={!email.trim() || !roleId}>

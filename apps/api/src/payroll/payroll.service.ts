@@ -825,6 +825,9 @@ export class PayrollService implements OnModuleInit {
         totalDeductions: String(i.total_deductions),
         netPay: String(i.net_pay),
         lines: i.lines_json as PayslipLine[],
+        payslipEmailedAt: i.payslip_emailed_at
+          ? new Date(i.payslip_emailed_at).toISOString()
+          : null,
       })),
       adjustments: adjs.rows.map((ad) => ({
         id: ad.id as string,
@@ -1572,38 +1575,42 @@ export class PayrollService implements OnModuleInit {
         this.assertBranchAllowed(a.branchScope, (x.branch_id as string | null) ?? null);
       }
 
-      const companyLines: string[] = [];
-      if (x.company_address) companyLines.push(x.company_address as string);
-      if (x.company_phone) companyLines.push(x.company_phone as string);
-      if (x.company_email) companyLines.push(x.company_email as string);
-
-      const pdf = await renderPayslipPdf(
-        {
-          company: { name: x.company_name as string, lines: companyLines },
-          runNumber: x.run_number as string,
-          runStatus: x.run_status as string,
-          runType: x.run_type as string,
-          periodYear: Number(x.period_year),
-          periodMonth: Number(x.period_month),
-          employeeName: x.employee_name as string,
-          staffNo: x.staff_no as string,
-          departmentName: (x.department_name as string | null) ?? null,
-          designationName: (x.designation_name as string | null) ?? null,
-          structureName: (x.structure_name as string | null) ?? null,
-          bankName: (x.bank_name as string | null) ?? null,
-          bankAccountName: (x.bank_account_name as string | null) ?? null,
-          bankAccountLast4: (x.bank_account_last4 as string | null) ?? null,
-          grossPay: BigInt(x.gross_pay),
-          totalDeductions: BigInt(x.total_deductions),
-          netPay: BigInt(x.net_pay),
-          pensionEmployer: BigInt(x.pension_employer),
-          lines: x.lines_json as PayslipLine[],
-        },
-        this.clock.now(),
-      );
-      const filename = `payslip-${x.run_number}-${x.staff_no}.pdf`.replace(/[^A-Za-z0-9._-]/g, '-');
-      return { pdf, filename };
+      return this.renderSlip(x);
     });
+  }
+
+  /** A payslip row (with run and company columns) as its PDF and file name. */
+  private async renderSlip(x: Record<string, any>): Promise<{ pdf: Buffer; filename: string }> {
+    const companyLines: string[] = [];
+    if (x.company_address) companyLines.push(x.company_address as string);
+    if (x.company_phone) companyLines.push(x.company_phone as string);
+    if (x.company_email) companyLines.push(x.company_email as string);
+    const pdf = await renderPayslipPdf(
+      {
+        company: { name: x.company_name as string, lines: companyLines },
+        runNumber: x.run_number as string,
+        runStatus: x.run_status as string,
+        runType: x.run_type as string,
+        periodYear: Number(x.period_year),
+        periodMonth: Number(x.period_month),
+        employeeName: x.employee_name as string,
+        staffNo: x.staff_no as string,
+        departmentName: (x.department_name as string | null) ?? null,
+        designationName: (x.designation_name as string | null) ?? null,
+        structureName: (x.structure_name as string | null) ?? null,
+        bankName: (x.bank_name as string | null) ?? null,
+        bankAccountName: (x.bank_account_name as string | null) ?? null,
+        bankAccountLast4: (x.bank_account_last4 as string | null) ?? null,
+        grossPay: BigInt(x.gross_pay),
+        totalDeductions: BigInt(x.total_deductions),
+        netPay: BigInt(x.net_pay),
+        pensionEmployer: BigInt(x.pension_employer),
+        lines: x.lines_json as PayslipLine[],
+      },
+      this.clock.now(),
+    );
+    const filename = `payslip-${x.run_number}-${x.staff_no}.pdf`.replace(/[^A-Za-z0-9._-]/g, '-');
+    return { pdf, filename };
   }
 
   async myPayslips(tenantId: string, userId: string) {
@@ -1694,8 +1701,15 @@ export class PayrollService implements OnModuleInit {
     });
   }
 
-  /** Emails payslip summaries to all staff in a posted or paid payroll run who have an email address (PAY-009). */
-  async emailPayslips(a: PayrollActor, runId: string) {
+  /**
+   * Emails each employee their payslip, with the PDF attached (PAY-009). The whole run, only those not yet sent, or chosen
+   * payslips. Each send stands alone: one address that bounces does not stop the others, and is reported back.
+   */
+  async emailPayslips(
+    a: PayrollActor,
+    runId: string,
+    opts: { itemIds?: string[]; onlyUnsent?: boolean } = {},
+  ) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const run = (
         await tx.query(
@@ -1716,55 +1730,82 @@ export class PayrollService implements OnModuleInit {
       }
 
       const items = await tx.query(
-        `SELECT i.id, i.employee_name, i.staff_no, i.gross_pay, i.total_deductions, i.net_pay, e.email
+        `SELECT i.*, r.number AS run_number, r.status AS run_status, r.run_type, r.period_year, r.period_month,
+                t.name AS company_name, t.address AS company_address, t.phone AS company_phone, t.email AS company_email,
+                COALESCE(NULLIF(trim(e.email), ''), u.email) AS to_email
            FROM payroll_run_items i
+           JOIN payroll_runs r ON r.id = i.run_id
+           JOIN tenants t ON t.id = i.tenant_id
            JOIN employees e ON e.id = i.employee_id
+           LEFT JOIN users u ON u.id = e.user_id
           WHERE i.run_id=$1
+            AND ($2::uuid[] IS NULL OR i.id = ANY($2::uuid[]))
+            AND (NOT $3::boolean OR i.payslip_emailed_at IS NULL)
           ORDER BY lower(i.employee_name)`,
-        [runId],
+        [runId, opts.itemIds?.length ? opts.itemIds : null, opts.onlyUnsent === true],
       );
+      if (opts.itemIds?.length && items.rowCount !== new Set(opts.itemIds).size)
+        throw fail('PAYSLIP_NOT_FOUND', 404, 'Payslip not found in this run');
 
       const fmt = (kobo: string) =>
         `NGN ${(Number(kobo) / 100).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      const period = `${run.period_year}-${String(run.period_month).padStart(2, '0')}`;
+      const period = new Date(
+        Date.UTC(Number(run.period_year), Number(run.period_month) - 1, 1),
+      ).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
       let sent = 0;
-      let skippedNoEmail = 0;
+      const skippedNoEmail: string[] = [];
+      const failed: string[] = [];
 
       for (const item of items.rows) {
-        const email = (item.email as string | null)?.trim();
+        const email = (item.to_email as string | null)?.trim();
         if (!email) {
-          skippedNoEmail++;
+          skippedNoEmail.push(item.employee_name as string);
           continue;
         }
-        await this.mail.send({
-          to: email,
-          kind: 'notification',
-          brand: { name: run.company_name as string },
-          subject: `Payslip for ${period} (${run.number})`,
-          text: [
-            `Hello ${item.employee_name},`,
-            '',
-            `Your payslip for ${period} (${run.number}) is ready.`,
-            `Gross pay: ${fmt(String(item.gross_pay))}`,
-            `Total deductions: ${fmt(String(item.total_deductions))}`,
-            `Net pay: ${fmt(String(item.net_pay))}`,
-            '',
-            'Sign in to Barakah Suite to download your PDF payslip.',
-          ].join('\n'),
-          token: item.id as string,
-        });
-        sent++;
+        try {
+          const { pdf, filename } = await this.renderSlip(item);
+          await this.mail.send({
+            to: email,
+            kind: 'notification',
+            brand: { name: run.company_name as string },
+            subject: `Your payslip for ${period}`,
+            text: [
+              `Hello ${item.employee_name},`,
+              '',
+              `Your payslip for ${period} (${run.number}) from ${run.company_name} is attached.`,
+              '',
+              `Gross pay: ${fmt(String(item.gross_pay))}`,
+              `Total deductions: ${fmt(String(item.total_deductions))}`,
+              `Net pay: ${fmt(String(item.net_pay))}`,
+              '',
+              'If anything on it looks wrong, please speak to whoever runs payroll.',
+            ].join('\n'),
+            token: item.id as string,
+            attachments: [{ filename, contentType: 'application/pdf', content: pdf }],
+          });
+          await tx.query(`UPDATE payroll_run_items SET payslip_emailed_at = now() WHERE id=$1`, [
+            item.id,
+          ]);
+          sent++;
+        } catch {
+          // the provider's words can carry the address; name only the employee
+          failed.push(item.employee_name as string);
+        }
       }
 
-      await this.audit.record(tx, {
-        module: 'payroll',
-        action: 'payslips_emailed',
-        entityType: 'payroll_run',
-        entityId: runId,
-        summary: `Emailed ${sent} payslip${sent === 1 ? '' : 's'} for ${run.number}`,
-      });
+      if (sent > 0)
+        await this.audit.record(tx, {
+          module: 'payroll',
+          action: 'payslips_emailed',
+          entityType: 'payroll_run',
+          entityId: runId,
+          summary:
+            items.rowCount === 1 && sent === 1
+              ? `Emailed ${items.rows[0].employee_name}'s payslip for ${run.number}`
+              : `Emailed ${sent} payslip${sent === 1 ? '' : 's'} for ${run.number}`,
+        });
 
-      return { sent, skippedNoEmail };
+      return { sent, skippedNoEmail: skippedNoEmail.length, noEmail: skippedNoEmail, failed };
     });
   }
 }

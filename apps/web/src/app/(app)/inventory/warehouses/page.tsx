@@ -280,7 +280,7 @@ export default function WarehousesPage() {
             Make this the default warehouse
           </label>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

@@ -150,7 +150,7 @@ export function ContactsImport({
         </>
       )}
       <div className="modal-actions">
-        <Button type="button" variant="ghost" onClick={close}>
+        <Button allowReadOnly type="button" variant="ghost" onClick={close}>
           Cancel
         </Button>
         <Button

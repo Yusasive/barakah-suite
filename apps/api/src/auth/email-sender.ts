@@ -16,6 +16,14 @@ export interface EmailMessage {
   html?: string;
   /** The secret link token. Never logged in production. */
   token: string;
+  /** Files sent with the message, such as a payslip PDF. Small (a few hundred KB at most). */
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  filename: string;
+  contentType: string;
+  content: Buffer;
 }
 
 /** The port every e-mail provider implements (SES, Resend, ...). Business code depends only on this. */
@@ -52,7 +60,15 @@ export class FileEmailSender extends EmailSender {
   }
   async send(msg: EmailMessage): Promise<void> {
     const { appendFile } = await import('node:fs/promises');
-    await appendFile(this.file, `${JSON.stringify({ at: new Date().toISOString(), ...msg })}\n`);
+    const attachments = msg.attachments?.map((f) => ({
+      filename: f.filename,
+      contentType: f.contentType,
+      bytes: f.content.length,
+    }));
+    await appendFile(
+      this.file,
+      `${JSON.stringify({ at: new Date().toISOString(), ...msg, attachments })}\n`,
+    );
   }
 }
 
@@ -96,6 +112,17 @@ export class SesEmailSender extends EmailSender {
               Text: { Data: msg.text, Charset: 'UTF-8' },
               Html: { Data: msg.html ?? renderEmailHtml(msg), Charset: 'UTF-8' },
             },
+            ...(msg.attachments?.length
+              ? {
+                  Attachments: msg.attachments.map((f) => ({
+                    FileName: f.filename,
+                    ContentType: f.contentType,
+                    ContentDisposition: 'ATTACHMENT',
+                    ContentTransferEncoding: 'BASE64',
+                    RawContent: f.content,
+                  })),
+                }
+              : {}),
           },
         },
       }),
@@ -133,6 +160,15 @@ export class ResendEmailSender extends EmailSender {
         subject: msg.subject,
         text: msg.text,
         html: msg.html ?? renderEmailHtml(msg),
+        ...(msg.attachments?.length
+          ? {
+              attachments: msg.attachments.map((f) => ({
+                filename: f.filename,
+                content: f.content.toString('base64'),
+                content_type: f.contentType,
+              })),
+            }
+          : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -183,6 +219,15 @@ export class ZeptoMailEmailSender extends EmailSender {
         subject: msg.subject,
         textbody: msg.text,
         htmlbody: msg.html ?? renderEmailHtml(msg),
+        ...(msg.attachments?.length
+          ? {
+              attachments: msg.attachments.map((f) => ({
+                name: f.filename,
+                mime_type: f.contentType,
+                content: f.content.toString('base64'),
+              })),
+            }
+          : {}),
       }),
       signal: AbortSignal.timeout(10_000),
     });

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from './icon';
 import { formatNaira, type Kobo } from '../money';
 
@@ -56,34 +56,7 @@ export function StatusBadge({ status }: { status: string }) {
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-type Variant = 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger' | 'light';
-export const buttonClass = (variant: Variant = 'primary', small = false) =>
-  `btn btn-${variant}${small ? ' btn-sm' : ''}`;
-
-export function Button({
-  variant = 'primary',
-  small,
-  loading,
-  children,
-  disabled,
-  ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: Variant;
-  small?: boolean;
-  loading?: boolean;
-}) {
-  return (
-    <button
-      {...rest}
-      className={buttonClass(variant, small)}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
-    >
-      {loading && <span className="spinner" aria-hidden="true" />}
-      {children}
-    </button>
-  );
-}
+export { Button, buttonClass, READ_ONLY_REASON, ReadOnlyProvider, useReadOnly } from './button';
 
 export function PageHead({
   title,

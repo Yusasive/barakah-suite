@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import { Alert, buttonClass, EmptyState, Money, PageHead, Skeleton } from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -30,11 +31,14 @@ export default function ReceiptsPage() {
         title="Receipts"
         sub="Money customers have paid you."
         actions={
-          can('accounting:payment:create') && (
-            <Link className={buttonClass('primary')} href="/accounting/receipts/new">
-              New receipt
-            </Link>
-          )
+          <div className="actions">
+            <ExportCsv preset="receipts" query={{ search: term }} />
+            {can('accounting:payment:create') && (
+              <Link className={buttonClass('primary')} href="/accounting/receipts/new">
+                New receipt
+              </Link>
+            )}
+          </div>
         }
       />
       <div className="toolbar">
@@ -80,7 +84,9 @@ export default function ReceiptsPage() {
                       </Link>
                     </td>
                     <td>
-                      <PartyCell name={r.contact.name} />
+                      <Link className="link" href={`/accounting/customers/${r.contact.id}`}>
+                        <PartyCell name={r.contact.name} />
+                      </Link>
                     </td>
                     <td>{showDate(r.date)}</td>
                     <td>{METHOD_LABEL[r.method] ?? r.method}</td>

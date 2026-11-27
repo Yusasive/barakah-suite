@@ -36,7 +36,7 @@ export function ConfirmDialog({
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="muted">{children}</div>
         <div className="modal-actions">
-          <Button variant="ghost" onClick={onClose}>
+          <Button allowReadOnly variant="ghost" onClick={onClose}>
             {keepLabel}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} loading={pending} onClick={onConfirm}>

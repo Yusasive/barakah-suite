@@ -51,7 +51,13 @@ export default function ProjectsLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </nav>
-      <BackLink fallback={null} />
+      <BackLink
+        fallback={
+          /^\/projects\/(?!reports)[^/]+/.test(path)
+            ? { href: '/projects', label: 'Back to projects' }
+            : null
+        }
+      />
       {children}
     </>
   );

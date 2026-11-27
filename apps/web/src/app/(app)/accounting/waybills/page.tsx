@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import { Alert, EmptyState, PageHead, SelectField, Skeleton, StatusBadge } from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -67,6 +68,7 @@ export default function WaybillsPage() {
       <PageHead
         title="Waybills"
         sub="Goods sent to customers. Start one from an issued invoice, so you never send more than was sold."
+        actions={<ExportCsv preset="waybills" query={{ status }} />}
       />
       <SummaryCards onPick={setStatus} />
       <div className="toolbar">
@@ -109,7 +111,9 @@ export default function WaybillsPage() {
                     </Link>
                   </td>
                   <td>
-                    <PartyCell name={w.contact.name} />
+                    <Link className="link" href={`/accounting/customers/${w.contact.id}`}>
+                      <PartyCell name={w.contact.name} />
+                    </Link>
                   </td>
                   <td>
                     {w.invoice ? (

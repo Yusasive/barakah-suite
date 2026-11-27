@@ -95,7 +95,12 @@ describe('GET /me/access', () => {
     expect(a.role.key).toBe('read_only');
     expect(a.permissions).toContain('accounting:invoice:read');
     expect(a.permissions).not.toContain('accounting:invoice:create');
-    expect(a.permissions.every((p: string) => /:(read|export)$/.test(p))).toBe(true); // may look and export, never change
+    // may look and export, never change; the one thing they do is their own HR self-service
+    expect(
+      a.permissions
+        .filter((p: string) => !p.startsWith('hr:self:'))
+        .every((p: string) => /:(read|export)$/.test(p)),
+    ).toBe(true);
   });
 
   it('says when the company has lapsed to view-only', async () => {

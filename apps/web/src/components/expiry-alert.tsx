@@ -63,7 +63,13 @@ export function ExpiryAlert({ from = '/inventory' }: { from?: string }) {
           while still in stock. Sell or use them first, or take expired stock out with a stock
           issue.
         </p>
-        <Button small variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Button
+          allowReadOnly
+          small
+          variant="ghost"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
           {open ? 'Hide' : 'Show'} the batches
         </Button>
         {open && (

@@ -43,7 +43,15 @@ export function ageingDoc(company: string, title: string, slugPrefix: string, j:
   };
 }
 
-export function statementDoc(company: string, j: Json): TableDoc {
+export function statementDoc(
+  company: string,
+  j: Json,
+  labels: { charges: string; payments: string; closing: string } = {
+    charges: 'Charges',
+    payments: 'Payments',
+    closing: 'Closing balance (amount owing)',
+  },
+): TableDoc {
   return {
     company,
     title: `Statement: ${j.contact.name}`,
@@ -54,8 +62,8 @@ export function statementDoc(company: string, j: Json): TableDoc {
       { key: 'document', label: 'Document', weight: 2 },
       { key: 'type', label: 'Type', weight: 2 },
       { key: 'memo', label: 'Details', weight: 5 },
-      { key: 'debit', label: 'Charges', kind: 'money', weight: 2 },
-      { key: 'credit', label: 'Payments', kind: 'money', weight: 2 },
+      { key: 'debit', label: labels.charges, kind: 'money', weight: 2 },
+      { key: 'credit', label: labels.payments, kind: 'money', weight: 2 },
       { key: 'balance', label: 'Balance', kind: 'money', weight: 2 },
     ],
     rows: [
@@ -73,7 +81,7 @@ export function statementDoc(company: string, j: Json): TableDoc {
       })),
       {
         style: 'total' as const,
-        cells: { memo: 'Closing balance (amount owing)', balance: k(j.closingBalance) },
+        cells: { memo: labels.closing, balance: k(j.closingBalance) },
       },
     ],
   };

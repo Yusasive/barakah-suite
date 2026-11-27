@@ -390,10 +390,20 @@ function Appraisals() {
         </label>
         {can('hr:appraisal:export') && (
           <div className="toolbar-end">
-            <Button variant="secondary" loading={s.pending} onClick={() => download('xlsx')}>
+            <Button
+              allowReadOnly
+              variant="secondary"
+              loading={s.pending}
+              onClick={() => download('xlsx')}
+            >
               Export Excel
             </Button>
-            <Button variant="secondary" loading={s.pending} onClick={() => download('pdf')}>
+            <Button
+              allowReadOnly
+              variant="secondary"
+              loading={s.pending}
+              onClick={() => download('pdf')}
+            >
               Export PDF
             </Button>
           </div>
@@ -749,7 +759,7 @@ function CycleModal({ onClose }: { onClose: () => void }) {
           </label>
         </div>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>
@@ -985,7 +995,7 @@ function TemplateModal({ template, onClose }: { template?: Template; onClose: ()
           <Icon name="plus" size="sm" /> Add a criterion
         </Button>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending} disabled={criteria.length > 0 && total !== 100}>
@@ -1275,7 +1285,7 @@ function KpiModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>
@@ -1411,7 +1421,7 @@ function PlanUpdate({ plan, onClose }: { plan: Plan; onClose: () => void }) {
           onChange={(e) => setNote(e.target.value)}
         />
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>

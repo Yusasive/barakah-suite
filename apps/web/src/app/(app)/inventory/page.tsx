@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Badge,
@@ -241,16 +242,28 @@ export default function InventoryItemsPage() {
         title="Inventory items"
         sub="Stock items, services and consumables with weighted average cost, reorder levels and warehouse balances."
         actions={
-          canCreate && (
-            <div className="actions">
-              <Button variant="secondary" onClick={() => setImportOpen(true)}>
-                <Icon name="download" size="sm" /> Import CSV
-              </Button>
-              <Button onClick={openNew}>
-                <Icon name="plus" size="sm" /> Add item
-              </Button>
-            </div>
-          )
+          <div className="actions">
+            <ExportCsv
+              preset="inventoryItems"
+              query={{
+                search: term,
+                itemType: itemType || undefined,
+                itemGroupId: groupId || undefined,
+                lowStockOnly: lowStockOnly ? 'true' : undefined,
+                active: showRetired ? 'false' : 'true',
+              }}
+            />
+            {canCreate && (
+              <div className="actions">
+                <Button variant="secondary" onClick={() => setImportOpen(true)}>
+                  <Icon name="download" size="sm" /> Import CSV
+                </Button>
+                <Button onClick={openNew}>
+                  <Icon name="plus" size="sm" /> Add item
+                </Button>
+              </div>
+            )}
+          </div>
         }
       />
 
@@ -338,6 +351,7 @@ export default function InventoryItemsPage() {
           </label>
           {filtered && (
             <Button
+              allowReadOnly
               variant="ghost"
               small
               onClick={() => {
@@ -682,7 +696,7 @@ export default function InventoryItemsPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

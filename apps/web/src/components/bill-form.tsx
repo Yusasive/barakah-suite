@@ -37,17 +37,15 @@ const milliToText = (m: string) => {
 const blank = (): Line => ({ ...blankLine(), accountId: '' });
 
 /** Records or edits a draft supplier bill. The totals shown use the same arithmetic the ledger posts with. */
-export function BillForm({ bill }: { bill?: Bill }) {
+export function BillForm({ bill, initialContactId }: { bill?: Bill; initialContactId?: string }) {
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
   const { state, can, hasModule } = useSession();
   const showProjects = hasModule('projects') && can('projects:project:read');
-  const prjQ = useApi<{ projects: Array<{ id: string; code: string; name: string }> }>(
-    '/projects',
-    { status: 'active' },
-    { enabled: showProjects },
-  );
+  const prjQ = useApi<{
+    projects: Array<{ id: string; code: string; name: string; status: string }>;
+  }>('/projects', { limit: 200 }, { enabled: showProjects });
   // the price list, offered as suggestions on the description. A bill is filled from the item's cost price, never its selling price.
   const catalogue = useApi<{ items: Item[] }>(
     '/accounting/items',
@@ -82,7 +80,7 @@ export function BillForm({ bill }: { bill?: Bill }) {
     undefined,
     { enabled: can('accounting:bill:create') },
   );
-  const [contactId, setContactId] = useState(bill?.contact.id ?? '');
+  const [contactId, setContactId] = useState(bill?.contact.id ?? initialContactId ?? '');
   const [projectId, setProjectId] = useState('');
   const [billDate, setBillDate] = useState(bill?.billDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(bill?.dueDate ?? '');
@@ -227,11 +225,13 @@ export function BillForm({ bill }: { bill?: Bill }) {
               onChange={(e) => setProjectId(e.target.value)}
             >
               <option value="">Not linked to a project</option>
-              {(prjQ.data?.projects ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} — {p.name}
-                </option>
-              ))}
+              {(prjQ.data?.projects ?? [])
+                .filter((p) => !['completed', 'cancelled'].includes(p.status))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
             </SelectField>
           )}
           <TextField

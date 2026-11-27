@@ -118,7 +118,7 @@ describe('provisioning a company', () => {
       Object.keys(DEFAULT_MAPPINGS).length,
     );
     expect((await q('SELECT count(*)::int n FROM fiscal_periods')).rows[0].n).toBe(12);
-    expect((await q('SELECT count(*)::int n FROM document_sequences')).rows[0].n).toBe(8);
+    expect((await q('SELECT count(*)::int n FROM document_sequences')).rows[0].n).toBe(9);
     expect((await q('SELECT negative_stock_policy p FROM tenant_settings')).rows[0].p).toBe(
       'block',
     );

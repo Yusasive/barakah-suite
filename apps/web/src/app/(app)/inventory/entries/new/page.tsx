@@ -403,7 +403,12 @@ export default function NewStockEntryPage() {
           </div>
 
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => router.push('/inventory/entries')}>
+            <Button
+              allowReadOnly
+              type="button"
+              variant="ghost"
+              onClick={() => router.push('/inventory/entries')}
+            >
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

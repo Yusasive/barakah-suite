@@ -122,7 +122,7 @@ function EditRequisition({
             maxLength={1000}
           />
           <div className="modal-actions">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending} disabled={!ok}>

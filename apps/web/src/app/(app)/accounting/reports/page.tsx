@@ -214,10 +214,20 @@ function Reports() {
           )}
           {can('reports:report:export') && (
             <div className="toolbar-end">
-              <Button variant="secondary" loading={exp.pending} onClick={() => download('xlsx')}>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={exp.pending}
+                onClick={() => download('xlsx')}
+              >
                 Export Excel
               </Button>
-              <Button variant="secondary" loading={exp.pending} onClick={() => download('pdf')}>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={exp.pending}
+                onClick={() => download('pdf')}
+              >
                 Export PDF
               </Button>
             </div>

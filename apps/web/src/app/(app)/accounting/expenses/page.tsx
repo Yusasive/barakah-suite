@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   buttonClass,
@@ -42,11 +43,14 @@ export default function ExpensesPage() {
             : 'Your expenses.'
         }
         actions={
-          can('accounting:expense:create') && (
-            <Link className={buttonClass('primary')} href="/accounting/expenses/new">
-              New expense
-            </Link>
-          )
+          <div className="actions">
+            <ExportCsv preset="expenses" query={{ state }} />
+            {can('accounting:expense:create') && (
+              <Link className={buttonClass('primary')} href="/accounting/expenses/new">
+                New expense
+              </Link>
+            )}
+          </div>
         }
       />
       <div className="toolbar">

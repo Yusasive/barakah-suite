@@ -758,7 +758,7 @@ function LeaveModal({
           one), then HR.
         </p>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>
@@ -842,7 +842,7 @@ function ProgressModal({ kpi, onClose }: { kpi: Kpi | null; onClose: () => void 
           </div>
           <p className="muted small">Add evidence (reports, photos) from the appraisal page.</p>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -929,7 +929,7 @@ function FeedbackModal({
           </div>
         </div>
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>
@@ -992,7 +992,7 @@ function TeamLeaveModal({
           required={!approve}
         />
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" variant={approve ? 'primary' : 'danger'} loading={s.pending}>

@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { BackLink } from '@/components/back-link';
 import { useSession } from '@/lib/session';
 
 const TABS = [
@@ -36,6 +37,13 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
+      <BackLink
+        fallback={
+          path.startsWith('/settings/roles/')
+            ? { href: '/settings/roles', label: 'Back to roles' }
+            : null
+        }
+      />
       {children}
     </>
   );

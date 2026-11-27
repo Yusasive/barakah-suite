@@ -293,7 +293,7 @@ export default function HrAttendancePage() {
             <TextField label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

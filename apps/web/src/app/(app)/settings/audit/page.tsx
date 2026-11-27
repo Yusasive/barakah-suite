@@ -117,6 +117,7 @@ export default function AuditPage() {
         <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         {filtered && (
           <Button
+            allowReadOnly
             variant="ghost"
             onClick={() => {
               setFrom('');
@@ -130,6 +131,7 @@ export default function AuditPage() {
         {can('org:audit_log:export') && (
           <div className="toolbar-end">
             <Button
+              allowReadOnly
               variant="secondary"
               disabled={!rangeOk}
               loading={exp.pending}
@@ -191,6 +193,7 @@ export default function AuditPage() {
                     </td>
                     <td className="row-actions">
                       <Button
+                        allowReadOnly
                         small
                         variant="ghost"
                         aria-haspopup="dialog"
@@ -208,6 +211,7 @@ export default function AuditPage() {
             <span>Showing the latest {rows.length}</span>
             {cursor && (
               <Button
+                allowReadOnly
                 small
                 variant="secondary"
                 loading={more.pending}

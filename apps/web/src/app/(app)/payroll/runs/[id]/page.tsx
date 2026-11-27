@@ -115,14 +115,21 @@ export default function PayrollRunDetailPage() {
       toast('Bank payment CSV downloaded');
     });
 
-  const sendEmails = () =>
+  /** Emails payslips with the PDF attached: chosen ones, or everyone not yet sent (everyone, the first time). */
+  const sendEmails = (body: { itemIds?: string[]; onlyUnsent?: boolean }) =>
     void s.run(async () => {
-      const res = await api<{ sent: number; skippedNoEmail: number }>(
+      const res = await api<{ sent: number; noEmail: string[]; failed: string[] }>(
         `/payroll/runs/${id}/email-payslips`,
-        { method: 'POST', body: {} },
+        { method: 'POST', body },
       );
+      await qc.invalidateQueries();
+      const notes = [
+        res.noEmail.length ? `no email address for ${res.noEmail.join(', ')}` : '',
+        res.failed.length ? `could not send to ${res.failed.join(', ')}` : '',
+      ].filter(Boolean);
       toast(
-        `Emailed ${res.sent} payslip${res.sent === 1 ? '' : 's'}${res.skippedNoEmail ? ` (${res.skippedNoEmail} without email skipped)` : ''}`,
+        `Emailed ${res.sent} payslip${res.sent === 1 ? '' : 's'}${notes.length ? `; ${notes.join('; ')}` : ''}`,
+        res.failed.length || (res.sent === 0 && notes.length) ? 'danger' : undefined,
       );
     });
 
@@ -131,6 +138,8 @@ export default function PayrollRunDetailPage() {
 
   const run = q.data;
   const editable = ['draft', 'calculated', 'rejected'].includes(run.status);
+  const emailable = ['approved', 'posted', 'paid'].includes(run.status);
+  const unsent = run.items.filter((i) => !i.payslipEmailedAt).length;
   const missingBankStaff = run.items.filter((i) => !i.bankName || !i.bankAccountMasked);
 
   return (
@@ -236,12 +245,20 @@ export default function PayrollRunDetailPage() {
             {run.status === 'posted' && can('payroll:run:approve') && (
               <Button onClick={() => setPayOpen(true)}>Mark as paid</Button>
             )}
-            {['approved', 'posted', 'paid'].includes(run.status) &&
-              can('payroll:payslip:export') && (
-                <Button variant="secondary" loading={s.pending} onClick={sendEmails}>
-                  <Icon name="mail" size="sm" /> Email payslips
-                </Button>
-              )}
+            {emailable && can('payroll:payslip:export') && run.items.length > 0 && (
+              <Button
+                variant="secondary"
+                loading={s.pending}
+                onClick={() => sendEmails(unsent > 0 ? { onlyUnsent: true } : {})}
+              >
+                <Icon name="mail" size="sm" />{' '}
+                {unsent === run.items.length
+                  ? 'Email payslips to staff'
+                  : unsent > 0
+                    ? `Email the ${unsent} not yet sent`
+                    : 'Resend all payslips'}
+              </Button>
+            )}
             {!['posted', 'paid', 'cancelled'].includes(run.status) && can('payroll:run:create') && (
               <Button variant="ghost" onClick={() => setCancelOpen(true)}>
                 Cancel run
@@ -263,7 +280,12 @@ export default function PayrollRunDetailPage() {
                 <option value="zenith">Zenith Bank</option>
                 <option value="access">Access Bank</option>
               </SelectField>
-              <Button variant="secondary" loading={s.pending} onClick={downloadBankFile}>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={s.pending}
+                onClick={downloadBankFile}
+              >
                 <Icon name="download" size="sm" /> Export bank CSV
               </Button>
             </div>
@@ -274,6 +296,13 @@ export default function PayrollRunDetailPage() {
       <Card>
         <div className="card-head">
           <h2>Payslips ({run.items.length})</h2>
+          {can('payroll:payslip:export') && run.items.length > 0 && (
+            <span className="muted small">
+              {emailable
+                ? `${run.items.length - unsent} of ${run.items.length} emailed to staff`
+                : 'Payslips can be emailed to staff once the run is approved'}
+            </span>
+          )}
         </div>
         <div className="table-wrap">
           <table className="table">
@@ -298,6 +327,15 @@ export default function PayrollRunDetailPage() {
                       {i.staffNo}
                       {i.departmentName ? ` · ${i.departmentName}` : ''}
                     </div>
+                    {i.payslipEmailedAt && (
+                      <div className="muted small">
+                        <Icon name="mail" size="sm" /> Emailed{' '}
+                        {new Date(i.payslipEmailedAt).toLocaleDateString('en-GB', {
+                          day: 'numeric',
+                          month: 'short',
+                        })}
+                      </div>
+                    )}
                   </td>
                   <td>{i.structureName ?? '—'}</td>
                   <td className="num-col">
@@ -319,12 +357,28 @@ export default function PayrollRunDetailPage() {
                   </td>
                   <td className="num-col">
                     <div className="actions">
-                      <Button small variant="ghost" onClick={() => setInspectSlip(i)}>
+                      <Button allowReadOnly small variant="ghost" onClick={() => setInspectSlip(i)}>
                         View
                       </Button>
                       {can('payroll:payslip:export') && (
-                        <Button small variant="secondary" onClick={() => downloadPayslip(i)}>
+                        <Button
+                          allowReadOnly
+                          small
+                          variant="secondary"
+                          onClick={() => downloadPayslip(i)}
+                        >
                           PDF
+                        </Button>
+                      )}
+                      {emailable && can('payroll:payslip:export') && (
+                        <Button
+                          small
+                          variant="ghost"
+                          disabled={s.pending}
+                          aria-label={`${i.payslipEmailedAt ? 'Resend' : 'Email'} payslip to ${i.employeeName}`}
+                          onClick={() => sendEmails({ itemIds: [i.id] })}
+                        >
+                          {i.payslipEmailedAt ? 'Resend' : 'Email'}
                         </Button>
                       )}
                     </div>
@@ -429,7 +483,7 @@ export default function PayrollRunDetailPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setAdjOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setAdjOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -474,7 +528,7 @@ export default function PayrollRunDetailPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setPayOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setPayOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -499,7 +553,12 @@ export default function PayrollRunDetailPage() {
             required
           />
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setRejectOpen(false)}>
+            <Button
+              allowReadOnly
+              type="button"
+              variant="ghost"
+              onClick={() => setRejectOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" variant="danger" loading={s.pending}>

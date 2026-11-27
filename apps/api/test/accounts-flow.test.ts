@@ -884,8 +884,11 @@ describe('sales person on a receipt', () => {
         .expect(201)
     ).body;
     expect(r.salesPerson.id).toBe(c.userId);
+    // read-only staff see the sales-by-person report, so they may see the names; ordinary staff may not
     const reader = await person(c, 'read_only');
-    expect((await http.get('/accounting/sales-people').set(bearer(reader.token))).status).toBe(403);
+    expect((await http.get('/accounting/sales-people').set(bearer(reader.token))).status).toBe(200);
+    const staff = await person(c, 'staff');
+    expect((await http.get('/accounting/sales-people').set(bearer(staff.token))).status).toBe(403);
   });
 });
 

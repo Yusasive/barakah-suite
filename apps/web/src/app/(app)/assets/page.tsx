@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Badge,
@@ -146,11 +147,21 @@ export default function AssetsRegisterPage() {
         title="Asset register"
         sub="Track equipment, vehicles, furniture and property from capitalisation through monthly depreciation, maintenance, transfers and disposal."
         actions={
-          can('assets:asset:create') && (
-            <Button onClick={() => setOpen(true)}>
-              <Icon name="plus" size="sm" /> Register asset
-            </Button>
-          )
+          <div className="actions">
+            <ExportCsv
+              preset="assets"
+              query={{
+                search: term || undefined,
+                status: status || undefined,
+                categoryId: catFilter || undefined,
+              }}
+            />
+            {can('assets:asset:create') && (
+              <Button onClick={() => setOpen(true)}>
+                <Icon name="plus" size="sm" /> Register asset
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -401,7 +412,7 @@ export default function AssetsRegisterPage() {
             )}
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

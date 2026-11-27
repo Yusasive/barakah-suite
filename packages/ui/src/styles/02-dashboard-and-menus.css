@@ -544,3 +544,60 @@
 .offline-banner:empty {
   display: none;
 }
+
+/* Dashboard: sales people ranked by this month's sales */
+.leaderboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.leaderboard li {
+  display: grid;
+  grid-template-columns: 32px minmax(140px, 2fr) 3fr auto;
+  align-items: center;
+  gap: var(--s-3);
+}
+.leader-rank {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: var(--surface);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+.leaderboard li.leader .leader-rank {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.leader-name {
+  display: grid;
+}
+.leaderboard .bar {
+  display: block;
+  block-size: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  overflow: hidden;
+}
+.leaderboard .bar > span {
+  display: block;
+  block-size: 100%;
+  background: var(--primary);
+  border-radius: inherit;
+}
+.leader-amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .leaderboard li {
+    grid-template-columns: 28px 1fr auto;
+  }
+  .leaderboard .bar {
+    display: none;
+  }
+}

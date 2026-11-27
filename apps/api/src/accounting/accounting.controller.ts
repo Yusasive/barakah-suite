@@ -360,6 +360,31 @@ export class AccountingController {
     );
   }
 
+  /** The supplier side: what we owe them, bill by bill and payment by payment. */
+  @Get('contacts/:id/supplier-statement')
+  @RequirePermission('accounting:contact:read')
+  async supplierStatement(
+    @Param('id', uuid) id: string,
+    @Query(new ZodValidationPipe(rangeQuery)) q: z.infer<typeof rangeQuery>,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = actor();
+    const j = await this.contacts.supplierStatement(a.tenantId, id, q.from, q.to);
+    return this.out.respond(
+      res,
+      a,
+      q.format,
+      j,
+      async () =>
+        statementDoc(await this.reports.companyName(a.tenantId), j, {
+          charges: 'Bills',
+          payments: 'Payments',
+          closing: 'Closing balance (we owe)',
+        }),
+      'accounting:contact:export',
+    );
+  }
+
   // ---- invoices
   @Get('invoices')
   @RequirePermission('accounting:invoice:read')

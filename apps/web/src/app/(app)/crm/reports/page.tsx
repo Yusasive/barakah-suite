@@ -136,10 +136,20 @@ export default function CrmReportsPage() {
           <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           {can('crm:lead:export') && (
             <div className="toolbar-end actions">
-              <Button variant="secondary" loading={s.pending} onClick={() => download('xlsx')}>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={s.pending}
+                onClick={() => download('xlsx')}
+              >
                 <Icon name="download" size="sm" /> Excel
               </Button>
-              <Button variant="secondary" loading={s.pending} onClick={() => download('pdf')}>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={s.pending}
+                onClick={() => download('pdf')}
+              >
                 <Icon name="download" size="sm" /> PDF
               </Button>
             </div>

@@ -79,6 +79,7 @@ export default function ChartPage() {
           <>
             {can('accounting:account:export') && (
               <Button
+                allowReadOnly
                 variant="secondary"
                 loading={act.pending}
                 onClick={() =>

@@ -223,6 +223,23 @@ describe('expense approval', () => {
         .expect(201)
     ).body;
 
+  it('the Owner may approve and post an expense they prepared themselves; an admin may not', async () => {
+    const c = await company();
+    const own = await claim(c);
+    await attach(c, 'expense', own.id).expect(201);
+    await act(c, own.workflowId, 'submit').expect(200);
+    expect((await act(c, own.workflowId, 'approve').expect(200)).body.state).toBe('posted');
+    expect(await entries(c, 'expense', own.id)).toBe(1);
+
+    const admin = await person(c, 'admin');
+    const theirs = await claim(admin);
+    await attach(admin, 'expense', theirs.id).expect(201);
+    await act(admin, theirs.workflowId, 'submit').expect(200);
+    expect((await act(admin, theirs.workflowId, 'approve').expect(403)).body.code).toBe(
+      'SEPARATION_OF_DUTIES',
+    );
+  });
+
   it('company-paid: receipt required, approved by someone else, posted on approval', async () => {
     const c = await company();
     const sales = await person(c, 'sales');

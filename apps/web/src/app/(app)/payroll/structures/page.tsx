@@ -455,7 +455,7 @@ export default function PayrollStructuresPage() {
             </label>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setCompOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setCompOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -506,7 +506,12 @@ export default function PayrollStructuresPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setStructOpen(false)}>
+            <Button
+              allowReadOnly
+              type="button"
+              variant="ghost"
+              onClick={() => setStructOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" disabled={selectedCompIds.length === 0} loading={s.pending}>
@@ -561,7 +566,12 @@ export default function PayrollStructuresPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setAssignOpen(false)}>
+            <Button
+              allowReadOnly
+              type="button"
+              variant="ghost"
+              onClick={() => setAssignOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

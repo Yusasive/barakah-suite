@@ -131,6 +131,20 @@ interface DashboardSummary {
   pendingLeaveCount: number | null;
   maintenanceDueCount: number | null;
   overBudgetProjectsCount: number | null;
+  topSellers: {
+    from: string;
+    to: string;
+    people: Array<{
+      rank: number;
+      salesPersonId: string;
+      name: string;
+      invoices: number;
+      sales: string;
+      collected: string;
+      share: number;
+    }>;
+    unassignedSales: string;
+  } | null;
 }
 
 /** Real figures from the books, shown only to people allowed to see them. */
@@ -306,6 +320,7 @@ export default function DashboardPage() {
           )}
       </div>
       {reports && d?.receivables && <AgeingCard totals={d.receivables.totals} />}
+      {reports && d?.topSellers && <TopSellers t={d.topSellers} />}
       {invoices && (
         <Card>
           <div className="card-head">
@@ -357,7 +372,11 @@ export default function DashboardPage() {
                           {i.number ?? 'Draft'}
                         </Link>
                       </td>
-                      <td>{i.contact.name}</td>
+                      <td>
+                        <Link className="link" href={`/accounting/customers/${i.contact.id}`}>
+                          {i.contact.name}
+                        </Link>
+                      </td>
                       <td className={i.status === 'overdue' ? 'due-late' : undefined}>
                         {showDate(i.dueDate)}
                       </td>
@@ -376,5 +395,59 @@ export default function DashboardPage() {
         </Card>
       )}
     </>
+  );
+}
+
+/** The sales people ranked by what they sold this month, leader first, with a link to the full report. */
+function TopSellers({ t }: { t: NonNullable<DashboardSummary['topSellers']> }) {
+  const lead = t.people[0];
+  return (
+    <Card>
+      <div className="card-head">
+        <h2>Top sales people this month</h2>
+        <Link className="link small" href="/accounting/reports?r=sales-by-person">
+          Full report
+        </Link>
+      </div>
+      {t.people.length === 0 ? (
+        <p className="muted">
+          No sales with a sales person yet this month. Name the sales person on each invoice or
+          quick sale to rank them here.
+        </p>
+      ) : (
+        <ol className="leaderboard">
+          {t.people.map((p) => (
+            <li key={p.salesPersonId} className={p.rank === 1 ? 'leader' : undefined}>
+              <span className="leader-rank" aria-label={`Rank ${p.rank}`}>
+                {p.rank === 1 ? <Icon name="trending-up" size="sm" /> : p.rank}
+              </span>
+              <span className="leader-name">
+                <strong>{p.name}</strong>
+                <span className="muted small">
+                  {p.invoices} invoice{p.invoices === 1 ? '' : 's'} · collected{' '}
+                  <Money kobo={p.collected} />
+                </span>
+              </span>
+              <span className="bar" aria-hidden="true">
+                <span
+                  style={{
+                    inlineSize: `${lead && BigInt(lead.sales) > 0n ? Number((BigInt(p.sales) * 100n) / BigInt(lead.sales)) : 0}%`,
+                  }}
+                />
+              </span>
+              <span className="leader-amount">
+                <Money kobo={p.sales} />
+                <span className="muted small"> {p.share}%</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {BigInt(t.unassignedSales) > 0n && (
+        <p className="muted small">
+          <Money kobo={t.unassignedSales} /> of this month’s sales have no sales person named.
+        </p>
+      )}
+    </Card>
   );
 }

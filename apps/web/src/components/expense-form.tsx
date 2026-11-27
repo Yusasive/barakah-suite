@@ -32,11 +32,9 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
   const cats = useApi<{ categories: Array<{ id: string; code: string; name: string }> }>(
     '/accounting/expense-categories',
   );
-  const prjQ = useApi<{ projects: Array<{ id: string; code: string; name: string }> }>(
-    '/projects',
-    { status: 'active' },
-    { enabled: showProjects },
-  );
+  const prjQ = useApi<{
+    projects: Array<{ id: string; code: string; name: string; status: string }>;
+  }>('/projects', { limit: 200 }, { enabled: showProjects });
   const [categoryId, setCategoryId] = useState(expense?.category.id ?? '');
   const [projectId, setProjectId] = useState('');
   const [amount, setAmount] = useState(
@@ -160,11 +158,13 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
               onChange={(e) => setProjectId(e.target.value)}
             >
               <option value="">Not linked to a project</option>
-              {(prjQ.data?.projects ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} — {p.name}
-                </option>
-              ))}
+              {(prjQ.data?.projects ?? [])
+                .filter((p) => !['completed', 'cancelled'].includes(p.status))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
             </SelectField>
           )}
         </div>

@@ -182,7 +182,7 @@ export default function CrmContactsPage() {
         actions={
           <div className="actions">
             {canExport && (
-              <Button variant="secondary" loading={s.pending} onClick={exportCsv}>
+              <Button allowReadOnly variant="secondary" loading={s.pending} onClick={exportCsv}>
                 <Icon name="download" size="sm" /> Export CSV
               </Button>
             )}
@@ -368,7 +368,7 @@ export default function CrmContactsPage() {
             </label>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

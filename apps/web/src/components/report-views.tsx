@@ -375,6 +375,7 @@ export function Ageing({ d, who, from }: { d: Json; who: string; from: string })
                       <span className="ageing-who">
                         {docs.length > 0 && (
                           <Button
+                            allowReadOnly
                             small
                             variant="ghost"
                             aria-expanded={isOpen}
@@ -384,16 +385,16 @@ export function Ageing({ d, who, from }: { d: Json; who: string; from: string })
                             <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size="sm" />
                           </Button>
                         )}
-                        {customers ? (
-                          <Link
-                            className="link"
-                            href={withFrom(`/accounting/customers/${r.contactId}`, from, label)}
-                          >
-                            {r.name}
-                          </Link>
-                        ) : (
-                          r.name
-                        )}
+                        <Link
+                          className="link"
+                          href={withFrom(
+                            `/accounting/${customers ? 'customers' : 'suppliers'}/${r.contactId}`,
+                            from,
+                            label,
+                          )}
+                        >
+                          {r.name}
+                        </Link>
                       </span>
                     </td>
                     {cols.map((c) => (
@@ -508,6 +509,7 @@ export function SalesByPerson({ d, from }: { d: Json; from: string }) {
                       <span className="ageing-who">
                         {inv.length > 0 && (
                           <Button
+                            allowReadOnly
                             small
                             variant="ghost"
                             aria-expanded={isOpen}
@@ -518,7 +520,15 @@ export function SalesByPerson({ d, from }: { d: Json; from: string }) {
                           </Button>
                         )}
                         {p.salesPersonId ? (
-                          <strong>{p.name}</strong>
+                          <>
+                            <span
+                              className="leader-rank"
+                              aria-label={`Rank ${people.indexOf(p) + 1}`}
+                            >
+                              {people.indexOf(p) + 1}
+                            </span>
+                            <strong>{p.name}</strong>
+                          </>
                         ) : (
                           <span className="muted">{p.name}</span>
                         )}

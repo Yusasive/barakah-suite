@@ -116,7 +116,7 @@ export function ChartImport({ open, onClose }: { open: boolean; onClose: () => v
         </>
       )}
       <div className="modal-actions">
-        <Button type="button" variant="ghost" onClick={close}>
+        <Button allowReadOnly type="button" variant="ghost" onClick={close}>
           Cancel
         </Button>
         <Button

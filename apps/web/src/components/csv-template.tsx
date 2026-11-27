@@ -16,7 +16,7 @@ const cell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` :
  */
 export function templateCsv(columns: TemplateColumn[], rows: string[][]): string {
   const lines = [columns.map((c) => cell(c.title)), ...rows.map((r) => r.map(cell))];
-  return `﻿${lines.map((l) => l.join(',')).join('\r\n')}\r\n`;
+  return `\uFEFF${lines.map((l) => l.join(',')).join('\r\n')}\r\n`;
 }
 
 /**
@@ -238,6 +238,131 @@ export const TEMPLATES = {
     example: [
       ['2026-11-02', 'Transfer from Bola Ventures', 'TRF-1029', '', '120000.00', '370000.00'],
       ['2026-11-03', 'Shop rent', 'CHQ-0012', '80000.00', '', '290000.00'],
+    ],
+  },
+  priceList: {
+    fileName: 'items-template.csv',
+    columns: [
+      { title: 'Name', required: true },
+      { title: 'SKU', note: '(or barcode)' },
+      { title: 'Unit' },
+      { title: 'Sales Price', required: true, note: '(naira)' },
+      { title: 'Cost Price', note: '(naira)' },
+      { title: 'VAT Rate', note: '(%)' },
+      { title: 'Description' },
+      { title: 'Track Stock', note: '(Yes for goods you count)' },
+    ],
+    example: [
+      ['Rice 50kg', 'RICE-50', 'bag', '90000', '72000', '0', '', 'Yes'],
+      ['Delivery within Lagos', '', 'trip', '5000', '', '7.5', '', 'No'],
+    ],
+  },
+  invoices: {
+    fileName: 'invoices-template.csv',
+    columns: [
+      { title: 'Invoice Ref', required: true, note: '(rows with the same ref are one invoice)' },
+      { title: 'Customer', required: true, note: '(exactly as on your customer list)' },
+      { title: 'Invoice Date', required: true, note: '(YYYY-MM-DD)' },
+      { title: 'Due Date', note: '(blank: their payment terms)' },
+      { title: 'Description', required: true },
+      { title: 'Quantity', note: '(blank: 1)' },
+      { title: 'Unit Price', required: true, note: '(naira)' },
+      { title: 'Discount %' },
+      { title: 'VAT %', note: '(blank: none)' },
+      { title: 'Notes' },
+    ],
+    example: [
+      [
+        'OLD-1001',
+        'Ade Stores',
+        '2026-10-01',
+        '2026-10-31',
+        'Rice 50kg',
+        '10',
+        '90000',
+        '',
+        '0',
+        'From the old system',
+      ],
+      [
+        'OLD-1001',
+        'Ade Stores',
+        '2026-10-01',
+        '2026-10-31',
+        'Delivery',
+        '1',
+        '5000',
+        '',
+        '7.5',
+        '',
+      ],
+      ['OLD-1002', 'Bola Ventures', '2026-10-05', '', 'Consulting', '1', '250000', '10', '7.5', ''],
+    ],
+  },
+  bills: {
+    fileName: 'bills-template.csv',
+    columns: [
+      {
+        title: 'Bill Ref',
+        required: true,
+        note: '(the supplier’s invoice number; same ref, one bill)',
+      },
+      { title: 'Supplier', required: true, note: '(exactly as on your supplier list)' },
+      { title: 'Bill Date', required: true, note: '(YYYY-MM-DD)' },
+      { title: 'Due Date', note: '(blank: their payment terms)' },
+      { title: 'Account Code', required: true, note: '(from your chart of accounts)' },
+      { title: 'Description', required: true },
+      { title: 'Quantity', note: '(blank: 1)' },
+      { title: 'Unit Price', required: true, note: '(naira)' },
+      { title: 'VAT %', note: '(blank: none)' },
+      { title: 'Notes' },
+    ],
+    example: [
+      [
+        'RNT-0410',
+        'Adeola Properties',
+        '2026-10-01',
+        '2026-10-15',
+        '6200',
+        'Shop rent, October',
+        '1',
+        '350000',
+        '0',
+        '',
+      ],
+      [
+        'RNT-0410',
+        'Adeola Properties',
+        '2026-10-01',
+        '2026-10-15',
+        '6200',
+        'Service charge',
+        '1',
+        '40000',
+        '7.5',
+        '',
+      ],
+    ],
+  },
+  journals: {
+    fileName: 'opening-balances-template.csv',
+    columns: [
+      {
+        title: 'Reference',
+        required: true,
+        note: '(rows with the same reference are one journal)',
+      },
+      { title: 'Date', required: true, note: '(YYYY-MM-DD)' },
+      { title: 'Account Code', required: true },
+      { title: 'Debit', note: '(naira)' },
+      { title: 'Credit', note: '(naira)' },
+      { title: 'Line Memo' },
+      { title: 'Memo', note: '(for the whole journal)' },
+    ],
+    example: [
+      ['OB-2026', '2026-01-01', '1100', '250000', '', 'Cash on hand', 'Opening balances'],
+      ['OB-2026', '2026-01-01', '1110', '1800000', '', 'Bank', 'Opening balances'],
+      ['OB-2026', '2026-01-01', '3100', '', '2050000', 'Owner’s capital', 'Opening balances'],
     ],
   },
 } satisfies Record<string, unknown>;

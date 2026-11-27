@@ -58,10 +58,13 @@ export async function receivableBalance(tx: Tx, contactId: string, upTo?: string
 }
 
 /** The ledger balance of one contact's payable: positive means we owe them, negative means they hold our prepayment. */
-export async function payableBalance(tx: Tx, contactId: string): Promise<bigint> {
+export async function payableBalance(tx: Tx, contactId: string, upTo?: string): Promise<bigint> {
   const r = await tx.query(
-    `SELECT COALESCE(SUM(jl.credit - jl.debit), 0) AS bal FROM journal_lines jl JOIN account_mappings am ON am.account_id = jl.account_id AND am.key = 'AP_CONTROL' WHERE jl.contact_id = $1`,
-    [contactId],
+    `SELECT COALESCE(SUM(jl.credit - jl.debit), 0) AS bal FROM journal_lines jl
+       JOIN account_mappings am ON am.account_id = jl.account_id AND am.key = 'AP_CONTROL'
+       JOIN journal_entries je ON je.id = jl.entry_id
+      WHERE jl.contact_id = $1 AND ($2::date IS NULL OR je.entry_date <= $2::date)`,
+    [contactId, upTo ?? null],
   );
   return BigInt(r.rows[0].bal);
 }
@@ -589,6 +592,63 @@ export class ContactsService {
           reversal: x.is_reversal,
           debit: String(x.debit),
           credit: String(x.credit),
+          balance: bal.toString(),
+        };
+      });
+      return {
+        contact: { id: c.id, name: c.name },
+        from: from ?? null,
+        to: to ?? null,
+        openingBalance: opening.toString(),
+        closingBalance: bal.toString(),
+        rows,
+      };
+    });
+  }
+
+  /**
+   * What we owe one supplier, movement by movement, from the payable control account: bills raise it, payments and supplier
+   * credit notes bring it down. The mirror of the customer statement.
+   */
+  async supplierStatement(tenantId: string, id: string, from?: string, to?: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const c = (await tx.query(`SELECT id, name FROM contacts WHERE id=$1`, [id])).rows[0];
+      if (!c) throw fail('CONTACT_NOT_FOUND', 404, 'Contact not found');
+      const opening = from
+        ? await payableBalance(
+            tx,
+            id,
+            new Date(Date.parse(from) - 86_400_000).toISOString().slice(0, 10),
+          )
+        : 0n;
+      const r = await tx.query(
+        `SELECT je.entry_date::text AS date, je.entry_no, je.source_type, je.source_id, je.memo,
+                je.reversal_of_id IS NOT NULL AS is_reversal, jl.debit, jl.credit,
+                COALESCE(b.number, b.supplier_ref, sp.number, scn.number) AS document
+           FROM journal_lines jl
+           JOIN account_mappings am ON am.account_id = jl.account_id AND am.key = 'AP_CONTROL'
+           JOIN journal_entries je ON je.id = jl.entry_id
+           LEFT JOIN bills b ON je.source_type = 'bill' AND b.id = je.source_id
+           LEFT JOIN supplier_payments sp ON je.source_type IN ('supplier_payment','payment') AND sp.id = je.source_id
+           LEFT JOIN supplier_credit_notes scn ON je.source_type = 'supplier_credit_note' AND scn.id = je.source_id
+          WHERE jl.contact_id = $1 AND ($2::date IS NULL OR je.entry_date >= $2::date) AND ($3::date IS NULL OR je.entry_date <= $3::date)
+          ORDER BY je.entry_date, je.entry_no, jl.line_no`,
+        [id, from ?? null, to ?? null],
+      );
+      let bal = opening;
+      const rows = r.rows.map((x) => {
+        // what we owe goes up with a credit (a bill) and down with a debit (a payment)
+        bal += BigInt(x.credit) - BigInt(x.debit);
+        return {
+          date: x.date,
+          entryNo: Number(x.entry_no),
+          type: x.source_type,
+          document: x.document,
+          sourceId: (x.source_id as string | null) ?? null,
+          memo: x.memo,
+          reversal: x.is_reversal,
+          debit: String(x.credit),
+          credit: String(x.debit),
           balance: bal.toString(),
         };
       });

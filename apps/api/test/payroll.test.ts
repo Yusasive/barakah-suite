@@ -243,8 +243,23 @@ describe('Payroll module (M4-S3)', () => {
     expect(pdf.headers['content-type']).toContain('application/pdf');
 
     const emailed = (await post(c, `/payroll/runs/${run.id}/email-payslips`, {}).expect(200)).body;
-    expect(emailed).toMatchObject({ sent: 1, skippedNoEmail: 0 });
-    expect(mail.last('notification', 'musa@example.ng')).toBeTruthy();
+    expect(emailed).toMatchObject({ sent: 1, skippedNoEmail: 0, failed: [] });
+    const slipMail = mail.last('notification', 'musa@example.ng')!;
+    expect(slipMail.attachments).toHaveLength(1);
+    expect(slipMail.attachments![0]!.contentType).toBe('application/pdf');
+    expect(slipMail.attachments![0]!.content.subarray(0, 4).toString()).toBe('%PDF');
+    const afterSend = (await get(c, `/payroll/runs/${run.id}`).expect(200)).body;
+    expect(afterSend.items[0].payslipEmailedAt).toBeTruthy();
+    // only those not yet sent: nobody left
+    expect(
+      (await post(c, `/payroll/runs/${run.id}/email-payslips`, { onlyUnsent: true }).expect(200))
+        .body.sent,
+    ).toBe(0);
+    // one employee again, on request
+    expect(
+      (await post(c, `/payroll/runs/${run.id}/email-payslips`, { itemIds: [itemId] }).expect(200))
+        .body.sent,
+    ).toBe(1);
 
     const csv = await get(c, `/payroll/runs/${run.id}/bank-file?format=nibss`).expect(200);
     expect(csv.headers['content-type']).toContain('text/csv');

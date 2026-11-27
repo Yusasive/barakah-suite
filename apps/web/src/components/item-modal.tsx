@@ -170,7 +170,7 @@ function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
           <TextField label="Description" value={f.description} onChange={set('description')} />
         </div>
         <div className="modal-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>

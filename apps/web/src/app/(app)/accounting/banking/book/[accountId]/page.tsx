@@ -58,10 +58,10 @@ export default function CashBookPage({ params }: { params: Promise<{ accountId: 
         {can('reports:report:export') && (
           <>
             <div className="toolbar-end">
-              <Button variant="secondary" onClick={() => download('pdf')}>
+              <Button allowReadOnly variant="secondary" onClick={() => download('pdf')}>
                 <Icon name="file-text" size="sm" /> Download PDF
               </Button>
-              <Button variant="secondary" onClick={() => download('xlsx')}>
+              <Button allowReadOnly variant="secondary" onClick={() => download('xlsx')}>
                 <Icon name="file-text" size="sm" /> Download Excel
               </Button>
             </div>

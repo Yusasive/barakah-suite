@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { SectionSelect } from '@/components/list-kit';
+import { BackLink } from '@/components/back-link';
 import { useSession } from '@/lib/session';
 
 const TABS = [
@@ -25,6 +26,17 @@ const TABS = [
   { href: '/hr/performance', label: 'Performance', permission: 'hr:appraisal:read', exact: false },
   { href: '/hr/reports', label: 'Reports', permission: 'hr:employee:read', exact: false },
 ];
+
+/** Where "Back" goes from a page below one of the HR sections. */
+function backTo(path: string) {
+  if (path.startsWith('/hr/employees/')) return { href: '/hr', label: 'Back to employees' };
+  if (path.startsWith('/hr/recruitment/'))
+    return { href: '/hr/recruitment', label: 'Back to recruitment' };
+  if (path.startsWith('/hr/performance/'))
+    return { href: '/hr/performance?tab=appraisals', label: 'Back to appraisals' };
+  if (path.startsWith('/hr/me/')) return { href: '/hr/me', label: 'Back to My HR' };
+  return null;
+}
 
 export default function HrLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -67,6 +79,7 @@ export default function HrLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </nav>
+      <BackLink fallback={backTo(path)} />
       {children}
     </>
   );

@@ -274,7 +274,7 @@ export default function CrmPipelinePage() {
         actions={
           <div className="actions">
             {canExport && (
-              <Button variant="secondary" loading={s.pending} onClick={exportCsv}>
+              <Button allowReadOnly variant="secondary" loading={s.pending} onClick={exportCsv}>
                 <Icon name="download" size="sm" /> Export CSV
               </Button>
             )}
@@ -325,6 +325,7 @@ export default function CrmPipelinePage() {
           </SelectField>
           <div className="toolbar-end actions">
             <Button
+              allowReadOnly
               small
               variant={view === 'kanban' ? 'primary' : 'secondary'}
               onClick={() => setView('kanban')}
@@ -332,6 +333,7 @@ export default function CrmPipelinePage() {
               Kanban
             </Button>
             <Button
+              allowReadOnly
               small
               variant={view === 'list' ? 'primary' : 'secondary'}
               onClick={() => setView('list')}
@@ -609,7 +611,7 @@ export default function CrmPipelinePage() {
             <TextField label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setLeadOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setLeadOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -629,7 +631,7 @@ export default function CrmPipelinePage() {
             required
           />
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setLosing(null)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setLosing(null)}>
               Cancel
             </Button>
             <Button type="submit" variant="danger" loading={s.pending}>
@@ -678,7 +680,12 @@ export default function CrmPipelinePage() {
               )}
             </div>
             <div className="form-actions">
-              <Button type="button" variant="ghost" onClick={() => setConverting(null)}>
+              <Button
+                allowReadOnly
+                type="button"
+                variant="ghost"
+                onClick={() => setConverting(null)}
+              >
                 Cancel
               </Button>
               <Button type="submit" loading={s.pending}>

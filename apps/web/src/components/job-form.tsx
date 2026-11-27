@@ -258,7 +258,7 @@ export function JobForm({ job, open, onClose }: { job?: Job; open: boolean; onCl
           </Button>
         )}
         <div className="form-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>

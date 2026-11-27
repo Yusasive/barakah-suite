@@ -225,11 +225,12 @@ export default function QuickSalePage() {
           </dl>
           <div className="actions" style={{ display: 'flex', gap: 12 }}>
             <Button onClick={again}>New sale</Button>
-            <Button variant="secondary" onClick={() => setPrinting(true)}>
+            <Button allowReadOnly variant="secondary" onClick={() => setPrinting(true)}>
               Print receipt
             </Button>
             {can('accounting:payment:export') && (
               <Button
+                allowReadOnly
                 variant="secondary"
                 onClick={() =>
                   void s.run(async () => {
@@ -496,6 +497,7 @@ export default function QuickSalePage() {
               </p>
               {can('accounting:payment:export') && summary.data.sales > 0 && (
                 <Button
+                  allowReadOnly
                   small
                   variant="secondary"
                   loading={s.pending}

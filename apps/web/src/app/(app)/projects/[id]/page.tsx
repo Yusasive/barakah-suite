@@ -912,7 +912,7 @@ export default function ProjectDetailPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setEditOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setEditOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -955,7 +955,7 @@ export default function ProjectDetailPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setBlOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setBlOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -1004,7 +1004,7 @@ export default function ProjectDetailPage() {
             </label>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setTaskOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setTaskOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -1060,7 +1060,7 @@ export default function ProjectDetailPage() {
             <TextField label="Notes" value={tsNotes} onChange={(e) => setTsNotes(e.target.value)} />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setTsOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setTsOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -1130,7 +1130,7 @@ export default function ProjectDetailPage() {
             </SelectField>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setLinkOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setLinkOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

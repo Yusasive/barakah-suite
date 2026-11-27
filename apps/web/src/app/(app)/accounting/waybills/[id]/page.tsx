@@ -88,6 +88,7 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
             {sent && edit && <Button onClick={() => setPanel('deliver')}>Confirm delivery</Button>}
             {w.status !== 'cancelled' && can('accounting:waybill:export') && (
               <Button
+                allowReadOnly
                 variant="secondary"
                 onClick={() =>
                   void act.run(async () => {
@@ -179,7 +180,7 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
             </table>
           </div>
           <div className="modal-actions">
-            <Button variant="ghost" onClick={() => setPanel('none')}>
+            <Button allowReadOnly variant="ghost" onClick={() => setPanel('none')}>
               Not yet
             </Button>
             <Button
@@ -219,7 +220,7 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
             required
           />
           <div className="modal-actions">
-            <Button variant="ghost" onClick={() => setPanel('none')}>
+            <Button allowReadOnly variant="ghost" onClick={() => setPanel('none')}>
               Keep it
             </Button>
             <Button
@@ -245,7 +246,11 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
       <section className="approval-summary" aria-label="Summary">
         <div>
           <span className="muted small">Customer</span>
-          <strong>{w.contact.name}</strong>
+          <strong>
+            <Link className="link" href={`/accounting/customers/${w.contact.id}`}>
+              {w.contact.name}
+            </Link>
+          </strong>
         </div>
         {w.invoice && (
           <div>

@@ -728,9 +728,10 @@ export class ReportsService {
           { key: 'outstanding', label: 'Still owed', kind: 'money', weight: 3 },
         ],
         rows: [
-          ...list.map((r) => ({
+          ...list.map((r, i) => ({
             cells: {
-              name: r.name,
+              // ranked by sales; the unassigned row has no rank
+              name: r.id ? `${i + 1}. ${r.name}` : r.name,
               invoices: String(r.invoices),
               sales: r.sales,
               collected: r.collected,

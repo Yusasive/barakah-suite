@@ -137,7 +137,12 @@ export default function AssetsDepreciationPage() {
                     <td>{r.createdByName ?? '—'}</td>
                     <td>
                       <div className="actions">
-                        <Button small variant="ghost" onClick={() => setSelectedRunId(r.id)}>
+                        <Button
+                          allowReadOnly
+                          small
+                          variant="ghost"
+                          onClick={() => setSelectedRunId(r.id)}
+                        >
                           Breakdown
                         </Button>
                         {r.journalId && (
@@ -183,7 +188,7 @@ export default function AssetsDepreciationPage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

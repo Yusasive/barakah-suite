@@ -1,4 +1,5 @@
 'use client';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Badge,
@@ -131,24 +132,32 @@ export default function ProjectsPage() {
         sub="Manage client projects, budgets by category, tasks, timesheets, and live profitability rolled up from linked ledger documents."
         actions={
           <div className="actions">
-            {can('projects:project:approve') && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setCeilingNaira(
-                    ceilQ.data ? (Number(ceilQ.data.ceiling) / 100).toFixed(0) : '1000000000',
-                  );
-                  setCeilOpen(true);
-                }}
-              >
-                Budget ceiling
-              </Button>
-            )}
-            {can('projects:project:create') && (
-              <Button onClick={() => setOpen(true)}>
-                <Icon name="plus" size="sm" /> New project
-              </Button>
-            )}
+            <ExportCsv
+              preset="projects"
+              query={{ search: term || undefined, status: statusFilter || undefined }}
+            />
+            {
+              <div className="actions">
+                {can('projects:project:approve') && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setCeilingNaira(
+                        ceilQ.data ? (Number(ceilQ.data.ceiling) / 100).toFixed(0) : '1000000000',
+                      );
+                      setCeilOpen(true);
+                    }}
+                  >
+                    Budget ceiling
+                  </Button>
+                )}
+                {can('projects:project:create') && (
+                  <Button onClick={() => setOpen(true)}>
+                    <Icon name="plus" size="sm" /> New project
+                  </Button>
+                )}
+              </div>
+            }
           </div>
         }
       />
@@ -329,7 +338,7 @@ export default function ProjectsPage() {
             </div>
           </div>
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
@@ -351,7 +360,7 @@ export default function ProjectsPage() {
             required
           />
           <div className="form-actions">
-            <Button type="button" variant="ghost" onClick={() => setCeilOpen(false)}>
+            <Button allowReadOnly type="button" variant="ghost" onClick={() => setCeilOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>

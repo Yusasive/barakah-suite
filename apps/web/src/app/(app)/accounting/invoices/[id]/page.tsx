@@ -159,6 +159,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             {(inv.status !== 'draft' || can('accounting:invoice:export')) &&
               can('accounting:invoice:export') && (
                 <Button
+                  allowReadOnly
                   variant="secondary"
                   onClick={() =>
                     void act.run(async () => {
@@ -222,6 +223,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
               onFocus={(e) => e.currentTarget.select()}
             />
             <Button
+              allowReadOnly
               variant="secondary"
               onClick={() =>
                 void navigator.clipboard.writeText(shareUrl).then(() => toast('Link copied'))
@@ -548,7 +550,7 @@ function PaymentPanel({
           />
         </div>
         <div className="modal-actions">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button allowReadOnly type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" loading={s.pending}>
@@ -583,7 +585,7 @@ function CancelPanel({
         required
       />
       <div className="modal-actions">
-        <Button variant="ghost" onClick={onCancel}>
+        <Button allowReadOnly variant="ghost" onClick={onCancel}>
           Keep it
         </Button>
         <Button

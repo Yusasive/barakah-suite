@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { SectionSelect } from '@/components/list-kit';
+import { BackLink } from '@/components/back-link';
 import { useSession } from '@/lib/session';
 
 const TABS = [
@@ -26,6 +27,13 @@ const TABS = [
     exact: false,
   },
 ];
+
+/** Where "Back" goes from a page below the register. */
+function backTo(path: string) {
+  if (/^\/assets\/(?!categories|depreciation|reports)[^/]+/.test(path))
+    return { href: '/assets', label: 'Back to the asset register' };
+  return null;
+}
 
 export default function AssetsLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -66,6 +74,7 @@ export default function AssetsLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </nav>
+      <BackLink fallback={backTo(path)} />
       {children}
     </>
   );

@@ -1,6 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Alert, Button, Money, StatusBadge, TextField, ToastProvider, useToast } from '../index';
+import {
+  Alert,
+  Button,
+  Money,
+  READ_ONLY_REASON,
+  ReadOnlyProvider,
+  StatusBadge,
+  TextField,
+  ToastProvider,
+  useToast,
+} from '../index';
 
 describe('components', () => {
   it('a text field is labelled, and an error replaces the hint and is announced', () => {
@@ -71,5 +81,29 @@ describe('components', () => {
     fireEvent.click(screen.getByText('go'));
     expect(screen.getByText('Saved')).toBeInTheDocument();
     expect(screen.getByText('Saved').parentElement).toHaveAttribute('aria-live', 'polite');
+  });
+});
+
+describe('view-only (a lapsed subscription)', () => {
+  it('fades and disables buttons that change things, and leaves reading ones alone', () => {
+    render(
+      <ReadOnlyProvider value>
+        <Button>Save invoice</Button>
+        <Button allowReadOnly>Export PDF</Button>
+      </ReadOnlyProvider>,
+    );
+    const save = screen.getByRole('button', { name: 'Save invoice' });
+    expect(save).toBeDisabled();
+    expect(save.className).toContain('btn-locked');
+    expect(save.getAttribute('title')).toBe(READ_ONLY_REASON);
+    expect(screen.getByRole('button', { name: 'Export PDF' })).toBeEnabled();
+  });
+  it('does nothing when the company is not view-only, or on an exempt screen', () => {
+    render(
+      <ReadOnlyProvider value={false}>
+        <Button>Pay now</Button>
+      </ReadOnlyProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Pay now' })).toBeEnabled();
   });
 });

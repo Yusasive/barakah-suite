@@ -1,4 +1,6 @@
 'use client';
+import { ImportCsv } from '@/components/csv-import';
+import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
   Button,
@@ -72,11 +74,15 @@ function InvoicesView() {
         title="Sales invoices"
         sub="Invoices you have raised, and what is owed on each."
         actions={
-          can('accounting:invoice:create') && (
-            <Link className={buttonClass('primary')} href="/accounting/invoices/new">
-              New invoice
-            </Link>
-          )
+          <div className="actions">
+            <ExportCsv preset="invoices" query={{ status, from, to, search: term }} />
+            <ImportCsv kind="invoices" />
+            {can('accounting:invoice:create') && (
+              <Link className={buttonClass('primary')} href="/accounting/invoices/new">
+                New invoice
+              </Link>
+            )}
+          </div>
         }
       />
       <div className="toolbar">
@@ -114,6 +120,7 @@ function InvoicesView() {
         />
         {filtered && (
           <Button
+            allowReadOnly
             variant="ghost"
             onClick={reset(() => {
               setSearch('');
@@ -170,7 +177,9 @@ function InvoicesView() {
                       </Link>
                     </td>
                     <td>
-                      <PartyCell name={i.contact.name} />
+                      <Link className="link" href={`/accounting/customers/${i.contact.id}`}>
+                        <PartyCell name={i.contact.name} />
+                      </Link>
                     </td>
                     <td>{showDate(i.issueDate)}</td>
                     <td className={i.status === 'overdue' ? 'due-late' : undefined}>

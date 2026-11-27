@@ -69,9 +69,16 @@ export function InvoiceForm({
     state.access.branchScope === 'all' ||
     state.access.branchScope.includes(id);
   const showProjects = hasModule('projects') && can('projects:project:read');
+  // every open project: one just set up is still "planning", and its invoices belong to it all the same
   const prjQ = useApi<{
-    projects: Array<{ id: string; code: string; name: string; clientId: string | null }>;
-  }>('/projects', { status: 'active' }, { enabled: showProjects });
+    projects: Array<{
+      id: string;
+      code: string;
+      name: string;
+      clientId: string | null;
+      status: string;
+    }>;
+  }>('/projects', { limit: 200 }, { enabled: showProjects });
   const branchesQ = useApi<{ branches: Branch[] }>('/org/branches', undefined, {
     enabled: can('org:branch:read'),
   });
@@ -106,16 +113,23 @@ export function InvoiceForm({
     { enabled: Boolean(contactId) },
   );
   const locations = locationsQ.data?.locations ?? [];
-  // The customer's project follows the customer: one active project for them is chosen for the person; with several, theirs
-  // are listed first and the person chooses.
-  const projects = prjQ.data?.projects ?? [];
-  const customerProjects = contactId ? projects.filter((p) => p.clientId === contactId) : [];
+  // The customer's project follows the customer: choosing the customer chooses their open project (the active one first,
+  // then one being planned, then one on hold). Theirs are listed first, and the person can always pick another.
+  const projects = (prjQ.data?.projects ?? []).filter(
+    (p) => !['completed', 'cancelled'].includes(p.status) || p.id === invoice?.project?.id,
+  );
+  const RANK: Record<string, number> = { active: 0, planning: 1, on_hold: 2 };
+  const customerProjects = contactId
+    ? projects
+        .filter((p) => p.clientId === contactId)
+        .sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9))
+    : [];
   const otherProjects = projects.filter((p) => !contactId || p.clientId !== contactId);
+  const autoProject = customerProjects[0]?.id ?? '';
   useEffect(() => {
     if (projectTouched || !prjQ.data) return;
-    const theirs = prjQ.data.projects.filter((p) => contactId && p.clientId === contactId);
-    setProjectId(theirs.length === 1 ? theirs[0]!.id : '');
-  }, [contactId, prjQ.data, projectTouched]);
+    setProjectId(autoProject);
+  }, [contactId, autoProject, prjQ.data, projectTouched]);
   const [issueDate, setIssueDate] = useState(invoice?.issueDate ?? lagosToday());
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? '');
   const [notes, setNotes] = useState(invoice?.notes ?? '');
@@ -287,11 +301,11 @@ export function InvoiceForm({
                 setProjectTouched(true);
               }}
               hint={
-                customerProjects.length === 1 && projectId === customerProjects[0]!.id
-                  ? 'Chosen for you: this customer’s project.'
-                  : customerProjects.length > 1
-                    ? 'This customer has more than one project. Choose one.'
-                    : undefined
+                projectId && projectId === autoProject && !projectTouched
+                  ? customerProjects.length > 1
+                    ? `Chosen for you: this customer’s ${customerProjects[0]!.status.replace('_', ' ')} project. They have ${customerProjects.length}; change it if this invoice is for another.`
+                    : 'Chosen for you: this customer’s project.'
+                  : undefined
               }
             >
               <option value="">Not linked to a project</option>

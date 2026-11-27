@@ -133,7 +133,7 @@ export default function RolesPage() {
               hint="Optional: who this role is for."
             />
             <div className="modal-actions">
-              <Button type="button" variant="ghost" onClick={() => setCreating(null)}>
+              <Button allowReadOnly type="button" variant="ghost" onClick={() => setCreating(null)}>
                 Cancel
               </Button>
               <Button type="submit" loading={s.pending} disabled={name.trim().length < 2}>
@@ -157,7 +157,7 @@ export default function RolesPage() {
               people assigned cannot be deleted until they are moved to another role.
             </p>
             <div className="modal-actions">
-              <Button variant="ghost" onClick={() => setDeleting(null)}>
+              <Button allowReadOnly variant="ghost" onClick={() => setDeleting(null)}>
                 Keep it
               </Button>
               <Button

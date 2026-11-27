@@ -138,7 +138,7 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
           />
         </div>
         <div className="modal-actions">
-          <Button variant="ghost" onClick={() => setPaying(false)}>
+          <Button allowReadOnly variant="ghost" onClick={() => setPaying(false)}>
             Not now
           </Button>
           <Button

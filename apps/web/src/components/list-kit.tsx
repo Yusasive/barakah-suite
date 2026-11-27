@@ -40,6 +40,7 @@ export function Pager({
       </span>
       <span className="pager-btns">
         <Button
+          allowReadOnly
           small
           variant="secondary"
           disabled={offset === 0}
@@ -47,7 +48,13 @@ export function Pager({
         >
           Previous
         </Button>
-        <Button small variant="secondary" disabled={!more} onClick={() => onChange(offset + size)}>
+        <Button
+          allowReadOnly
+          small
+          variant="secondary"
+          disabled={!more}
+          onClick={() => onChange(offset + size)}
+        >
           Next
         </Button>
       </span>

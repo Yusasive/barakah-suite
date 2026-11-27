@@ -88,6 +88,7 @@ export default function EmployeeProfilePage() {
           <div className="actions">
             {perf && can('hr:appraisal:export') && (history.data?.appraisals.length ?? 0) > 0 && (
               <Button
+                allowReadOnly
                 variant="secondary"
                 loading={exp.pending}
                 onClick={() =>
@@ -272,7 +273,7 @@ export default function EmployeeProfilePage() {
             </table>
           </div>
           {kpis.data!.kpis.length > 10 && !showAllKpis && (
-            <Button small variant="ghost" onClick={() => setShowAllKpis(true)}>
+            <Button allowReadOnly small variant="ghost" onClick={() => setShowAllKpis(true)}>
               Show all {kpis.data!.kpis.length}
             </Button>
           )}

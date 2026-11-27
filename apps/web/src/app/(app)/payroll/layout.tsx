@@ -64,7 +64,13 @@ export default function PayrollLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </nav>
-      <BackLink fallback={null} />
+      <BackLink
+        fallback={
+          path.startsWith('/payroll/runs/')
+            ? { href: '/payroll', label: 'Back to payroll runs' }
+            : null
+        }
+      />
       {children}
     </>
   );
