@@ -121,7 +121,7 @@ function ProjectInvoices({
               : 'No invoice on this project is fully paid yet.'}
         </p>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap stack">
           <table className="table">
             <thead>
               <tr>
@@ -314,7 +314,10 @@ export default function ProjectDetailPage() {
   const saveEditProject = (e: React.FormEvent) => {
     e.preventDefault();
     const budgetKobo = parseNairaToKobo(editBudget);
-    if (!budgetKobo || budgetKobo <= 0n) return;
+    if (!budgetKobo || budgetKobo <= 0n) {
+      s.fail('Enter a valid project budget greater than 0.');
+      return;
+    }
     void s.run(async () => {
       await api(`/projects/${id}`, {
         method: 'PATCH',
@@ -344,7 +347,10 @@ export default function ProjectDetailPage() {
   const addBudgetLine = (e: React.FormEvent) => {
     e.preventDefault();
     const kobo = parseNairaToKobo(blAmt);
-    if (!kobo || kobo <= 0n) return;
+    if (!kobo || kobo <= 0n) {
+      s.fail('Enter a valid budget line amount greater than 0.');
+      return;
+    }
     void s.run(async () => {
       await api(`/projects/${id}/budget-lines`, {
         method: 'POST',
@@ -410,7 +416,10 @@ export default function ProjectDetailPage() {
   const addTimesheet = (e: React.FormEvent) => {
     e.preventDefault();
     const hrs = Math.round(Number(tsHours) * 100);
-    if (!Number.isFinite(hrs) || hrs <= 0) return;
+    if (!Number.isFinite(hrs) || hrs <= 0) {
+      s.fail('Enter valid hours greater than 0.');
+      return;
+    }
     const rateKobo = tsRate.trim() ? (parseNairaToKobo(tsRate) ?? 0n) : 0n;
     void s.run(async () => {
       await api(`/projects/${id}/timesheets`, {
@@ -544,7 +553,7 @@ export default function ProjectDetailPage() {
             Break down your budget by category (Materials, Labour, Equipment).
           </p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
@@ -607,7 +616,7 @@ export default function ProjectDetailPage() {
         {p.tasks.length === 0 ? (
           <p className="muted">Add tasks and milestones to track delivery progress.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
@@ -674,7 +683,7 @@ export default function ProjectDetailPage() {
         {p.timesheets.length === 0 ? (
           <p className="muted">Log staff hours to roll labour cost into this project.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
@@ -799,7 +808,7 @@ export default function ProjectDetailPage() {
           return rows.length === 0 ? (
             <p className="muted">No bills, expenses, requisitions, or payroll runs linked yet.</p>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>
@@ -849,7 +858,12 @@ export default function ProjectDetailPage() {
 
       <Attachments type="project" id={p.id} canAdd={canEdit} title="Project files & contracts" />
 
-      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit project">
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit project"
+        error={s.message}
+      >
         <form onSubmit={saveEditProject}>
           <div className="form-grid">
             <div className="full">
@@ -922,7 +936,12 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      <Modal open={blOpen} onClose={() => setBlOpen(false)} title="Add budget line">
+      <Modal
+        open={blOpen}
+        onClose={() => setBlOpen(false)}
+        title="Add budget line"
+        error={s.message}
+      >
         <form onSubmit={addBudgetLine}>
           <div className="form-grid">
             <TextField
@@ -965,7 +984,12 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      <Modal open={taskOpen} onClose={() => setTaskOpen(false)} title="Add task or milestone">
+      <Modal
+        open={taskOpen}
+        onClose={() => setTaskOpen(false)}
+        title="Add task or milestone"
+        error={s.message}
+      >
         <form onSubmit={addTask}>
           <div className="form-grid">
             <div className="full">
@@ -1014,7 +1038,7 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      <Modal open={tsOpen} onClose={() => setTsOpen(false)} title="Log timesheet">
+      <Modal open={tsOpen} onClose={() => setTsOpen(false)} title="Log timesheet" error={s.message}>
         <form onSubmit={addTimesheet}>
           <div className="form-grid">
             <SelectField
@@ -1070,7 +1094,12 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      <Modal open={linkOpen} onClose={() => setLinkOpen(false)} title="Link document to project">
+      <Modal
+        open={linkOpen}
+        onClose={() => setLinkOpen(false)}
+        title="Link document to project"
+        error={s.message}
+      >
         <form onSubmit={linkDoc}>
           <div className="form-grid">
             <SelectField

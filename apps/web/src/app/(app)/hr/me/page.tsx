@@ -115,6 +115,28 @@ interface MyInterview {
   myFeedback: { rating: number; recommendation: string; feedback: string } | null;
 }
 
+interface AnnouncementPreview {
+  id: string;
+  title: string;
+  body: string;
+  category: 'announcement' | 'memo' | 'policy' | 'event';
+  audience: 'all' | 'department' | 'employee';
+  departmentName: string | null;
+  pinned: boolean;
+  authorName: string;
+  createdAt: string;
+}
+
+interface AnnouncementPreview {
+  id: string;
+  title: string;
+  body: string;
+  category: 'announcement' | 'memo' | 'policy' | 'event';
+  pinned: boolean;
+  authorName: string;
+  createdAt: string;
+}
+
 const time = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleTimeString('en-NG', {
@@ -178,6 +200,11 @@ export default function MyHrPage() {
   const teamLeave = useApi<{ requests: TeamLeave[] }>('/hr/me/team/leave-requests', undefined, {
     enabled: can('hr:self:read'),
   });
+  const announcementsQ = useApi<{ announcements: AnnouncementPreview[] }>(
+    '/hr/me/announcements',
+    undefined,
+    { enabled: can('hr:self:read') },
+  );
   const [deciding, setDeciding] = useState<{ req: TeamLeave; action: 'approve' | 'reject' } | null>(
     null,
   );
@@ -271,6 +298,46 @@ export default function MyHrPage() {
         </div>
       </div>
 
+      <Card>
+        <div className="card-head">
+          <h2>Announcements &amp; memos</h2>
+          {can('hr:employee:read') && (
+            <Link className="link small" href="/hr/announcements">
+              Manage announcements
+            </Link>
+          )}
+        </div>
+        {(announcementsQ.data?.announcements.length ?? 0) === 0 ? (
+          <p className="muted small">
+            No announcements or memos for you yet. Company-wide and department notices from HR will
+            appear here.
+          </p>
+        ) : (
+          <ul className="list">
+            {announcementsQ.data!.announcements.slice(0, 5).map((a) => (
+              <li key={a.id} style={{ alignItems: 'flex-start' }}>
+                <div style={{ display: 'grid', gap: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong>{a.title}</strong>
+                    {a.pinned && <Badge tone="warning">Pinned</Badge>}
+                    <Badge tone="info">{a.category}</Badge>
+                    {a.audience === 'department' && a.departmentName && (
+                      <Badge tone="neutral">{a.departmentName}</Badge>
+                    )}
+                    {a.audience === 'employee' && <Badge tone="success">Direct to you</Badge>}
+                  </div>
+                  <p className="muted small prewrap">{a.body}</p>
+                  <span className="muted small">Posted by {a.authorName}</span>
+                </div>
+                <span className="muted small" style={{ whiteSpace: 'nowrap' }}>
+                  {showDate(a.createdAt.slice(0, 10))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
       {(myOpen.length > 0 ||
         reviews.length > 0 ||
         (team.data?.toApprove.length ?? 0) > 0 ||
@@ -325,7 +392,7 @@ export default function MyHrPage() {
           <p className="muted small">
             You decide first. Requests you approve go to HR for the final decision.
           </p>
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table compact">
               <caption className="visually-hidden">Leave requests from your team</caption>
               <thead>
@@ -409,7 +476,7 @@ export default function MyHrPage() {
             </Button>
           )}
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap stack">
           <table className="table compact">
             <caption className="visually-hidden">Leave balances</caption>
             <thead>
@@ -439,7 +506,7 @@ export default function MyHrPage() {
         {(leave.data?.requests.length ?? 0) > 0 && (
           <>
             <h3>Your requests</h3>
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table compact">
                 <caption className="visually-hidden">Your leave requests</caption>
                 <thead>
@@ -487,7 +554,7 @@ export default function MyHrPage() {
         {(kpis.data?.kpis.length ?? 0) === 0 ? (
           <p className="muted">No targets have been set for you yet.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table compact">
               <caption className="visually-hidden">Your KPIs</caption>
               <thead>
@@ -619,7 +686,7 @@ export default function MyHrPage() {
             Clock in above when you start work.
           </EmptyState>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table compact">
               <caption className="visually-hidden">Recent attendance</caption>
               <thead>
@@ -709,7 +776,7 @@ function LeaveModal({
     });
   };
   return (
-    <Modal open={open} onClose={onClose} title="Request leave">
+    <Modal open={open} onClose={onClose} title="Request leave" error={s.message}>
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
@@ -798,7 +865,12 @@ function ProgressModal({ kpi, onClose }: { kpi: Kpi | null; onClose: () => void 
     });
   };
   return (
-    <Modal open={kpi !== null} onClose={onClose} title={kpi ? `Progress: ${kpi.name}` : 'Progress'}>
+    <Modal
+      open={kpi !== null}
+      onClose={onClose}
+      title={kpi ? `Progress: ${kpi.name}` : 'Progress'}
+      error={s.message}
+    >
       {kpi && (
         <form onSubmit={submit}>
           {s.message && <Alert tone="danger">{s.message}</Alert>}
@@ -890,6 +962,7 @@ function FeedbackModal({
       onClose={onClose}
       title={interview ? `Feedback: ${interview.applicantName}` : 'Feedback'}
       sub={interview ? interview.jobTitle : undefined}
+      error={s.message}
     >
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
@@ -981,6 +1054,7 @@ function TeamLeaveModal({
           ? `${deciding.req.leaveType}, ${showDate(deciding.req.startDate)} to ${showDate(deciding.req.endDate)}`
           : undefined
       }
+      error={s.message}
     >
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}

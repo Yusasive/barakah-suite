@@ -300,12 +300,11 @@ describe('separation of duties (PRD RBAC-007)', () => {
     expect((await act(c.token, id, 'approve').expect(200)).body.state).toBe('approved'); // someone else can
   });
 
-  it('the Owner’s exemption is for expenses only: they still cannot approve their own requisition', async () => {
-    // the Owner approving their own expense is covered with a real expense in purchase-approval.test.ts
+  it('the company Owner can approve their own documents by default, while other staff cannot', async () => {
     const c = await company();
     const req = await doc(c, c.userId, { title: 'Office chairs' });
     await act(c.token, req, 'submit').expect(200);
-    expect(code(await act(c.token, req, 'approve').expect(403))).toBe('SEPARATION_OF_DUTIES');
+    expect((await act(c.token, req, 'approve').expect(200)).body.state).toBe('approved');
   });
 
   it('the inbox shows people only what they may approve', async () => {

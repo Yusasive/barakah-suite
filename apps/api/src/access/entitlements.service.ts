@@ -8,7 +8,7 @@ import { DbService, type Tx } from '../db/db.service.js';
 export interface Entitlements {
   planKey: string | null;
   modules: ReadonlySet<string>;
-  features: { multi_currency: boolean; api_access: boolean };
+  features: { multi_currency: boolean; api_access: boolean; multi_branch: boolean };
   userLimit: number | null;
   state: Effective | null;
   /** View and export only: the trial or subscription has lapsed (PRD BILL-009). */
@@ -46,7 +46,7 @@ export class EntitlementsService {
       return {
         planKey: null,
         modules: new Set(CORE_MODULES),
-        features: { multi_currency: false, api_access: false },
+        features: { multi_currency: false, api_access: false, multi_branch: false },
         userLimit: null,
         state: null,
         readOnly: true,
@@ -67,6 +67,9 @@ export class EntitlementsService {
       features: {
         multi_currency: !!row.features?.multi_currency,
         api_access: !!row.features?.api_access,
+        multi_branch:
+          !!row.features?.multi_branch ||
+          (typeof row.plan_key === 'string' && row.plan_key.startsWith('enterprise')),
       },
       userLimit: row.user_limit,
       state,

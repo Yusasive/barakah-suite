@@ -39,7 +39,7 @@ export interface Access {
   plan: {
     key: string | null;
     modules: string[];
-    features: { multi_currency: boolean; api_access: boolean };
+    features: { multi_currency: boolean; api_access: boolean; multi_branch?: boolean };
     userLimit: number | null;
   };
   subscription: {

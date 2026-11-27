@@ -187,7 +187,7 @@ export default function EmployeeProfilePage() {
           {(history.data?.appraisals.length ?? 0) === 0 ? (
             <p className="muted">No appraisals yet.</p>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table compact">
                 <caption className="visually-hidden">Appraisal history</caption>
                 <thead>
@@ -238,7 +238,7 @@ export default function EmployeeProfilePage() {
       {perf && (kpis.data?.kpis.length ?? 0) > 0 && (
         <Card>
           <h2>KPIs</h2>
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table compact">
               <caption className="visually-hidden">KPIs</caption>
               <thead>

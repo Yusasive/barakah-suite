@@ -444,7 +444,7 @@ function ScheduleModal({
     });
   };
   return (
-    <Modal open={open} onClose={onClose} title="Schedule an interview" wide>
+    <Modal open={open} onClose={onClose} title="Schedule an interview" wide error={s.message}>
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
@@ -576,7 +576,7 @@ function HireModal({ application: a, onClose }: { application: Application; onCl
     });
   };
   return (
-    <Modal open onClose={onClose} title={`Make ${a.fullName} an employee`} wide>
+    <Modal open onClose={onClose} title={`Make ${a.fullName} an employee`} wide error={s.message}>
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
         <p className="muted small">

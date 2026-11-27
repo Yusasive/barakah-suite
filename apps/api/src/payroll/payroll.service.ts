@@ -41,6 +41,7 @@ export interface PayrollActor {
   tenantId: string;
   userId: string;
   roleId?: string;
+  roleKey?: string;
   branchScope?: 'all' | string[];
   permissions?: ReadonlySet<string>;
 }
@@ -762,7 +763,14 @@ export class PayrollService implements OnModuleInit {
     if (!x) throw fail('PAYROLL_RUN_NOT_FOUND', 404, 'Payroll run not found');
 
     const items = await tx.query(
-      `SELECT * FROM payroll_run_items WHERE run_id=$1 ORDER BY lower(employee_name)`,
+      `SELECT i.*,
+              COALESCE(NULLIF(btrim(e.bank_name), ''), i.bank_name) AS bank_name,
+              COALESCE(NULLIF(btrim(e.bank_account_name), ''), i.bank_account_name) AS bank_account_name,
+              COALESCE(e.bank_account_last4, i.bank_account_last4) AS bank_account_last4
+         FROM payroll_run_items i
+         LEFT JOIN employees e ON e.id = i.employee_id
+        WHERE i.run_id=$1
+        ORDER BY lower(i.employee_name)`,
       [id],
     );
     const adjs = await tx.query(
@@ -1221,6 +1229,7 @@ export class PayrollService implements OnModuleInit {
       userId: a.userId,
       tenantId: a.tenantId,
       roleId: a.roleId,
+      roleKey: a.roleKey,
       branchScope: a.branchScope ?? 'all',
       permissions: a.permissions ?? new Set([fallbackPerm]),
     };
@@ -1656,7 +1665,10 @@ export class PayrollService implements OnModuleInit {
       this.assertBranchAllowed(a.branchScope, (run.branch_id as string | null) ?? null);
 
       const items = await tx.query(
-        `SELECT i.staff_no, i.employee_name, i.bank_name, i.bank_account_name, i.net_pay,
+        `SELECT i.staff_no, i.employee_name,
+                COALESCE(NULLIF(btrim(e.bank_name), ''), i.bank_name) AS bank_name,
+                COALESCE(NULLIF(btrim(e.bank_account_name), ''), i.bank_account_name) AS bank_account_name,
+                i.net_pay,
                 e.bank_account_no_enc
            FROM payroll_run_items i
            JOIN employees e ON e.id = i.employee_id

@@ -39,6 +39,7 @@ export interface HrActor {
   tenantId: string;
   userId: string;
   roleId?: string;
+  roleKey?: string;
   branchScope?: 'all' | string[];
   permissions?: ReadonlySet<string>;
 }
@@ -1120,6 +1121,7 @@ export class HrService implements OnModuleInit {
             userId: a.userId,
             tenantId: a.tenantId,
             roleId: a.roleId,
+            roleKey: a.roleKey,
             branchScope: a.branchScope ?? 'all',
             permissions: a.permissions ?? new Set(['hr:leave:create']),
           },
@@ -1170,6 +1172,7 @@ export class HrService implements OnModuleInit {
             userId: a.userId,
             tenantId: a.tenantId,
             roleId: a.roleId,
+            roleKey: a.roleKey,
             branchScope: a.branchScope ?? 'all',
             permissions: a.permissions ?? new Set(['hr:leave:approve']),
           },
@@ -1246,6 +1249,7 @@ export class HrService implements OnModuleInit {
             userId: a.userId,
             tenantId: a.tenantId,
             roleId: a.roleId,
+            roleKey: a.roleKey,
             branchScope: a.branchScope ?? 'all',
             permissions: a.permissions ?? new Set(['hr:leave:approve']),
           },
@@ -1827,5 +1831,262 @@ export class HrService implements OnModuleInit {
           .join(','),
       ),
     ].join('\n');
+  }
+
+  // ---------------------------------------------------------------- announcements & memos
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private announcementView(x: any) {
+    return {
+      id: x.id as string,
+      title: x.title as string,
+      body: x.body as string,
+      category: x.category as 'announcement' | 'memo' | 'policy' | 'event',
+      audience: x.audience as 'all' | 'department' | 'employee',
+      departmentId: (x.department_id as string | null) ?? null,
+      departmentName: (x.department_name as string | null) ?? null,
+      employeeId: (x.employee_id as string | null) ?? null,
+      employeeName: (x.employee_name as string | null) ?? null,
+      employeeStaffNo: (x.employee_staff_no as string | null) ?? null,
+      pinned: Boolean(x.pinned),
+      authorId: x.author_id as string,
+      authorName: x.author_name as string,
+      createdAt: new Date(x.created_at).toISOString(),
+      updatedAt: new Date(x.updated_at).toISOString(),
+    };
+  }
+
+  async listAnnouncements(
+    tenantId: string,
+    q: { search?: string; category?: string; audience?: string; limit?: number } = {},
+  ) {
+    const limit = Math.min(q.limit ?? 50, 100);
+    const term = q.search?.trim() ? likePattern(q.search.trim()) : null;
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT a.id, a.title, a.body, a.category, a.audience, a.department_id, a.employee_id,
+                a.pinned, a.author_id, u.name AS author_name,
+                d.name AS department_name, e.full_name AS employee_name, e.staff_no AS employee_staff_no,
+                a.created_at, a.updated_at
+           FROM hr_announcements a
+           JOIN users u ON u.id = a.author_id
+           LEFT JOIN departments d ON d.id = a.department_id
+           LEFT JOIN employees e ON e.id = a.employee_id
+          WHERE ($1::text IS NULL OR a.category = $1)
+            AND ($2::text IS NULL OR a.audience = $2)
+            AND ($3::text IS NULL OR a.title ILIKE $3 OR a.body ILIKE $3)
+          ORDER BY a.pinned DESC, a.created_at DESC
+          LIMIT $4`,
+        [q.category ?? null, q.audience ?? null, term, limit],
+      );
+      return { announcements: r.rows.map((x) => this.announcementView(x)) };
+    });
+  }
+
+  /** Announcements visible to the signed-in employee under My HR: company-wide, their department, or addressed directly to them. */
+  async myAnnouncements(a: HrActor, limit = 20) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const emp = (
+        await tx.query(
+          `SELECT id, department_id FROM employees WHERE user_id = $1 AND status <> 'exited' LIMIT 1`,
+          [a.userId],
+        )
+      ).rows[0];
+      const empId = (emp?.id as string | undefined) ?? null;
+      const deptId = (emp?.department_id as string | undefined) ?? null;
+      const r = await tx.query(
+        `SELECT a.id, a.title, a.body, a.category, a.audience, a.department_id, a.employee_id,
+                a.pinned, a.author_id, u.name AS author_name,
+                d.name AS department_name, e.full_name AS employee_name, e.staff_no AS employee_staff_no,
+                a.created_at, a.updated_at
+           FROM hr_announcements a
+           JOIN users u ON u.id = a.author_id
+           LEFT JOIN departments d ON d.id = a.department_id
+           LEFT JOIN employees e ON e.id = a.employee_id
+          WHERE a.audience = 'all'
+             OR (a.audience = 'department' AND $1::uuid IS NOT NULL AND a.department_id = $1)
+             OR (a.audience = 'employee' AND $2::uuid IS NOT NULL AND a.employee_id = $2)
+          ORDER BY a.pinned DESC, a.created_at DESC
+          LIMIT $3`,
+        [deptId, empId, Math.min(limit, 50)],
+      );
+      return { announcements: r.rows.map((x) => this.announcementView(x)) };
+    });
+  }
+
+  async createAnnouncement(
+    a: HrActor,
+    i: {
+      title: string;
+      body: string;
+      category?: 'announcement' | 'memo' | 'policy' | 'event';
+      audience?: 'all' | 'department' | 'employee';
+      departmentId?: string | null;
+      employeeId?: string | null;
+      pinned?: boolean;
+    },
+  ) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const id = randomUUID();
+      const title = i.title.trim();
+      const body = i.body.trim();
+      const category = i.category ?? 'announcement';
+      const audience = i.audience ?? 'all';
+      const departmentId = audience === 'department' ? (i.departmentId ?? null) : null;
+      const employeeId = audience === 'employee' ? (i.employeeId ?? null) : null;
+      const pinned = Boolean(i.pinned);
+
+      if (audience === 'department') {
+        if (!departmentId) throw fail('DEPARTMENT_REQUIRED', 422, 'Choose a department');
+        const exists = await tx.query(`SELECT 1 FROM departments WHERE id=$1`, [departmentId]);
+        if (!exists.rowCount) throw fail('DEPARTMENT_NOT_FOUND', 404, 'Department not found');
+      }
+      if (audience === 'employee') {
+        if (!employeeId) throw fail('EMPLOYEE_REQUIRED', 422, 'Choose an employee');
+        const exists = await tx.query(`SELECT 1 FROM employees WHERE id=$1`, [employeeId]);
+        if (!exists.rowCount) throw fail('EMPLOYEE_NOT_FOUND', 404, 'Employee not found');
+      }
+
+      await tx.query(
+        `INSERT INTO hr_announcements
+           (id, tenant_id, title, body, category, audience, department_id, employee_id, pinned, author_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [
+          id,
+          a.tenantId,
+          title,
+          body,
+          category,
+          audience,
+          departmentId,
+          employeeId,
+          pinned,
+          a.userId,
+        ],
+      );
+
+      // Notify all targeted staff (in-app notification + queued e-mail per their notification preferences)
+      let recipients: Array<{ userId: string; email: string }> = [];
+      if (audience === 'all') {
+        const res = await tx.query(
+          `SELECT DISTINCT u.id AS user_id, u.email
+             FROM tenant_memberships tm
+             JOIN users u ON u.id = tm.user_id
+            WHERE tm.tenant_id = $1 AND tm.status = 'active' AND u.id <> $2`,
+          [a.tenantId, a.userId],
+        );
+        recipients = res.rows.map((x) => ({
+          userId: x.user_id as string,
+          email: x.email as string,
+        }));
+      } else if (audience === 'department' && departmentId) {
+        const res = await tx.query(
+          `SELECT DISTINCT u.id AS user_id, u.email
+             FROM employees e
+             JOIN users u ON u.id = e.user_id
+            WHERE e.department_id = $1 AND e.status <> 'exited' AND u.id <> $2`,
+          [departmentId, a.userId],
+        );
+        recipients = res.rows.map((x) => ({
+          userId: x.user_id as string,
+          email: x.email as string,
+        }));
+      } else if (audience === 'employee' && employeeId) {
+        const res = await tx.query(
+          `SELECT u.id AS user_id, u.email
+             FROM employees e
+             JOIN users u ON u.id = e.user_id
+            WHERE e.id = $1`,
+          [employeeId],
+        );
+        recipients = res.rows.map((x) => ({
+          userId: x.user_id as string,
+          email: x.email as string,
+        }));
+      }
+
+      const label =
+        category === 'memo'
+          ? 'New memo'
+          : category === 'policy'
+            ? 'Policy update'
+            : category === 'event'
+              ? 'New event'
+              : 'New announcement';
+      const snippet = body.length > 180 ? `${body.slice(0, 180)}…` : body;
+      for (const r of recipients) {
+        await this.notify.create(tx, a.tenantId, {
+          userId: r.userId,
+          email: r.email,
+          category: 'system',
+          title: `${label}: ${title}`,
+          body: snippet,
+          link: '/hr/me',
+        });
+      }
+
+      await this.audit.record(tx, {
+        module: 'hr',
+        action: 'announcement_posted',
+        entityType: 'hr_announcement',
+        entityId: id,
+        summary: `Posted ${category} (${audience}): ${title}`,
+      });
+      return { id, title, category, audience, pinned, notifiedCount: recipients.length };
+    });
+  }
+
+  async updateAnnouncement(
+    a: HrActor,
+    id: string,
+    i: {
+      title?: string;
+      body?: string;
+      category?: 'announcement' | 'memo' | 'policy' | 'event';
+      pinned?: boolean;
+    },
+  ) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `UPDATE hr_announcements
+            SET title = COALESCE($2, title),
+                body = COALESCE($3, body),
+                category = COALESCE($4, category),
+                pinned = COALESCE($5, pinned),
+                updated_at = now()
+          WHERE id = $1
+          RETURNING id, title, category, pinned`,
+        [
+          id,
+          i.title !== undefined ? i.title.trim() : null,
+          i.body !== undefined ? i.body.trim() : null,
+          i.category ?? null,
+          i.pinned === undefined ? null : i.pinned,
+        ],
+      );
+      if (!r.rowCount) throw fail('ANNOUNCEMENT_NOT_FOUND', 404, 'Announcement not found');
+      const x = r.rows[0]!;
+      return {
+        id: x.id as string,
+        title: x.title as string,
+        category: x.category as string,
+        pinned: Boolean(x.pinned),
+      };
+    });
+  }
+
+  async deleteAnnouncement(a: HrActor, id: string) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(`DELETE FROM hr_announcements WHERE id=$1 RETURNING title`, [id]);
+      if (!r.rowCount) throw fail('ANNOUNCEMENT_NOT_FOUND', 404, 'Announcement not found');
+      await this.audit.record(tx, {
+        module: 'hr',
+        action: 'announcement_deleted',
+        entityType: 'hr_announcement',
+        entityId: id,
+        summary: `Deleted announcement: ${r.rows[0]!.title}`,
+      });
+      return { deleted: true };
+    });
   }
 }

@@ -17,6 +17,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { MailService } from '../notifications/email.service.js';
 import type { TableDoc } from '../reports/table-doc.js';
 import { readLeadsCsv } from './crm.import.js';
 import {
@@ -81,6 +82,7 @@ export class CrmService {
     @Inject(DbService) private readonly db: DbService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(SalesService) private readonly sales: SalesService,
+    @Inject(MailService) private readonly mail: MailService,
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
@@ -534,6 +536,61 @@ export class CrmService {
     });
   }
 
+  /** Sends a direct e-mail message to a lead and logs it as a completed CRM activity. */
+  async emailLead(a: CrmActor, id: string, i: { subject: string; message: string }) {
+    const lead = await this.getLead(a.tenantId, id);
+    if (!lead.email) {
+      throw fail(
+        'LEAD_NO_EMAIL',
+        422,
+        'This lead has no e-mail address. Edit the lead to add one first.',
+      );
+    }
+    const subject = i.subject.trim();
+    const message = i.message.trim();
+    const sent = await this.mail.send(
+      {
+        to: lead.email,
+        subject,
+        text: message,
+        kind: 'notification',
+        token: '',
+      },
+      { tenantId: a.tenantId, userId: a.userId },
+    );
+    if (!sent) {
+      throw fail(
+        'EMAIL_SEND_FAILED',
+        502,
+        'Could not send e-mail to this lead. Check your mail configuration and try again.',
+      );
+    }
+    await this.db.forTenant(a.tenantId, async (tx) => {
+      await tx.query(
+        `INSERT INTO crm_activities (id, tenant_id, kind, subject, due_at, completed_at, lead_id, contact_id, owner_id, notes, created_by)
+         VALUES ($1,$2,'task',$3,now(),now(),$4,$5,$6,$7,$8)`,
+        [
+          randomUUID(),
+          a.tenantId,
+          `Email: ${subject}`.slice(0, 180),
+          lead.id,
+          lead.contactId,
+          a.userId,
+          message.slice(0, 1000),
+          a.userId,
+        ],
+      );
+      await this.audit.record(tx, {
+        module: 'crm',
+        action: 'lead_emailed',
+        entityType: 'lead',
+        entityId: lead.id,
+        summary: `Emailed lead ${lead.title} (${lead.email}): ${subject}`,
+      });
+    });
+    return { sent: true, to: lead.email };
+  }
+
   /** The numbers on top of the CRM page, and the overdue count for the dashboard. */
   async summary(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
@@ -811,5 +868,370 @@ export class CrmService {
         },
       })),
     };
+  }
+
+  /**
+   * Sales rep performance report: leads handled, leads won, customers converted,
+   * and invoiced + collected income from those converted customers (per staff member).
+   */
+  async staffPerformance(
+    tenantId: string,
+    q: { ownerId?: string; from?: string; to?: string } = {},
+  ) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(
+        `WITH rep_leads AS (
+           SELECT l.owner_id,
+                  COALESCE(u.name, 'Unassigned') AS owner_name,
+                  COUNT(*)::int AS total_leads,
+                  COUNT(*) FILTER (WHERE l.stage NOT IN ('won','lost'))::int AS open_leads,
+                  COUNT(*) FILTER (WHERE l.stage = 'won')::int AS won_leads,
+                  COUNT(*) FILTER (WHERE l.stage = 'lost')::int AS lost_leads,
+                  COUNT(DISTINCT l.contact_id) FILTER (WHERE l.converted_at IS NOT NULL)::int AS converted_customers,
+                  COALESCE(SUM(l.expected_value) FILTER (WHERE l.stage = 'won'), 0) AS won_value,
+                  COALESCE(
+                    ARRAY_AGG(DISTINCT l.contact_id) FILTER (WHERE l.converted_at IS NOT NULL AND l.contact_id IS NOT NULL),
+                    ARRAY[]::uuid[]
+                  ) AS contact_ids,
+                  COALESCE(
+                    ARRAY_AGG(DISTINCT l.converted_invoice_id) FILTER (WHERE l.converted_invoice_id IS NOT NULL),
+                    ARRAY[]::uuid[]
+                  ) AS invoice_ids
+             FROM leads l
+             LEFT JOIN users u ON u.id = l.owner_id
+            WHERE ($1::uuid IS NULL OR l.owner_id = $1)
+              AND ($2::date IS NULL OR l.created_at >= $2::date)
+              AND ($3::date IS NULL OR l.created_at < ($3::date + 1))
+            GROUP BY l.owner_id, u.name
+         )
+         SELECT rl.owner_id,
+                rl.owner_name,
+                rl.total_leads,
+                rl.open_leads,
+                rl.won_leads,
+                rl.lost_leads,
+                rl.converted_customers,
+                rl.won_value,
+                COALESCE(inv.invoiced_income, 0) AS invoiced_income,
+                COALESCE(inv.collected_income, 0) AS collected_income
+           FROM rep_leads rl
+           LEFT JOIN LATERAL (
+             SELECT COALESCE(SUM(si.total), 0) AS invoiced_income,
+                    COALESCE(SUM(al.paid), 0) AS collected_income
+               FROM sales_invoices si
+               LEFT JOIN LATERAL (
+                 SELECT COALESCE(SUM(a.amount), 0) AS paid
+                   FROM allocations a
+                  WHERE a.invoice_id = si.id AND a.source_type = 'receipt'
+               ) al ON true
+              WHERE si.status = 'issued'
+                AND (si.id = ANY(rl.invoice_ids) OR si.contact_id = ANY(rl.contact_ids))
+                AND ($2::date IS NULL OR si.issue_date >= $2::date)
+                AND ($3::date IS NULL OR si.issue_date <= $3::date)
+           ) inv ON true
+          ORDER BY invoiced_income DESC, rl.won_value DESC, rl.owner_name`,
+        [q.ownerId ?? null, q.from ?? null, q.to ?? null],
+      );
+
+      const rows = r.rows.map((x) => ({
+        ownerId: (x.owner_id as string | null) ?? null,
+        name: x.owner_name as string,
+        totalLeads: Number(x.total_leads),
+        openLeads: Number(x.open_leads),
+        wonLeads: Number(x.won_leads),
+        lostLeads: Number(x.lost_leads),
+        convertedCustomers: Number(x.converted_customers),
+        wonValue: String(x.won_value),
+        invoicedIncome: String(x.invoiced_income),
+        collectedIncome: String(x.collected_income),
+        winRateBps: winRateBps(Number(x.won_leads), Number(x.lost_leads)),
+      }));
+
+      const totals = rows.reduce(
+        (acc, row) => ({
+          totalLeads: acc.totalLeads + row.totalLeads,
+          wonLeads: acc.wonLeads + row.wonLeads,
+          convertedCustomers: acc.convertedCustomers + row.convertedCustomers,
+          wonValue: acc.wonValue + BigInt(row.wonValue),
+          invoicedIncome: acc.invoicedIncome + BigInt(row.invoicedIncome),
+          collectedIncome: acc.collectedIncome + BigInt(row.collectedIncome),
+        }),
+        {
+          totalLeads: 0,
+          wonLeads: 0,
+          convertedCustomers: 0,
+          wonValue: 0n,
+          invoicedIncome: 0n,
+          collectedIncome: 0n,
+        },
+      );
+
+      return {
+        rows,
+        totals: {
+          totalLeads: totals.totalLeads,
+          wonLeads: totals.wonLeads,
+          convertedCustomers: totals.convertedCustomers,
+          wonValue: totals.wonValue.toString(),
+          invoicedIncome: totals.invoicedIncome.toString(),
+          collectedIncome: totals.collectedIncome.toString(),
+        },
+      };
+    });
+  }
+
+  async staffPerformanceDoc(
+    tenantId: string,
+    q: { ownerId?: string; from?: string; to?: string },
+  ): Promise<TableDoc> {
+    const [company, data] = await Promise.all([
+      this.companyName(tenantId),
+      this.staffPerformance(tenantId, q),
+    ]);
+    return {
+      slug: 'crm-staff-performance',
+      company,
+      title: 'CRM sales rep performance',
+      subtitle: q.from || q.to ? `${q.from ?? 'start'} to ${q.to ?? 'today'}` : 'All time',
+      columns: [
+        { key: 'name', label: 'Sales rep', weight: 2 },
+        { key: 'totalLeads', label: 'Leads', kind: 'int', weight: 1 },
+        { key: 'wonLeads', label: 'Won', kind: 'int', weight: 1 },
+        { key: 'convertedCustomers', label: 'Customers', kind: 'int', weight: 1 },
+        { key: 'wonValue', label: 'Won value', kind: 'money', weight: 1.5 },
+        { key: 'invoicedIncome', label: 'Invoiced income', kind: 'money', weight: 1.5 },
+        { key: 'collectedIncome', label: 'Collected', kind: 'money', weight: 1.5 },
+        { key: 'winRate', label: 'Win rate', weight: 1 },
+      ],
+      rows: data.rows.map((r) => ({
+        cells: {
+          ...r,
+          winRate: r.winRateBps === null ? '—' : `${(r.winRateBps / 100).toFixed(1)}%`,
+        },
+      })),
+    };
+  }
+
+  // ---------------------------------------------------------------- prospects (potential customers -> leads)
+
+  async listProspects(
+    tenantId: string,
+    q: {
+      search?: string;
+      sourceId?: string;
+      ownerId?: string;
+      status?: 'pending' | 'converted' | 'all';
+    } = {},
+  ) {
+    const status = q.status ?? 'pending';
+    const term = q.search?.trim() ? `%${q.search.trim().replace(/[%_\\]/g, '\\$&')}%` : null;
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT p.*, s.name AS source_name, u.name AS owner_name, l.title AS lead_title
+           FROM crm_prospects p
+           LEFT JOIN lead_sources s ON s.id = p.source_id
+           LEFT JOIN users u ON u.id = p.owner_id
+           LEFT JOIN leads l ON l.id = p.converted_lead_id
+          WHERE ($1::text = 'all'
+                 OR ($1::text = 'pending' AND p.converted_at IS NULL)
+                 OR ($1::text = 'converted' AND p.converted_at IS NOT NULL))
+            AND ($2::uuid IS NULL OR p.source_id = $2)
+            AND ($3::uuid IS NULL OR p.owner_id = $3)
+            AND ($4::text IS NULL OR p.name ILIKE $4 OR p.company ILIKE $4 OR p.phone ILIKE $4 OR p.email ILIKE $4)
+          ORDER BY p.converted_at NULLS FIRST, p.created_at DESC
+          LIMIT 300`,
+        [status, q.sourceId ?? null, q.ownerId ?? null, term],
+      );
+      const counts = (
+        await tx.query(
+          `SELECT COUNT(*) FILTER (WHERE converted_at IS NULL)::int AS pending,
+                  COUNT(*) FILTER (WHERE converted_at IS NOT NULL)::int AS converted
+             FROM crm_prospects`,
+        )
+      ).rows[0]!;
+      return {
+        counts: { pending: Number(counts.pending), converted: Number(counts.converted) },
+        prospects: r.rows.map((x) => ({
+          id: x.id as string,
+          name: x.name as string,
+          company: (x.company as string | null) ?? null,
+          phone: (x.phone as string | null) ?? null,
+          phoneE164: normalizePhoneE164(x.phone as string | null),
+          email: (x.email as string | null) ?? null,
+          sourceId: (x.source_id as string | null) ?? null,
+          sourceName: (x.source_name as string | null) ?? null,
+          ownerId: (x.owner_id as string | null) ?? null,
+          ownerName: (x.owner_name as string | null) ?? null,
+          notes: (x.notes as string | null) ?? null,
+          convertedLeadId: (x.converted_lead_id as string | null) ?? null,
+          convertedLeadTitle: (x.lead_title as string | null) ?? null,
+          convertedAt: x.converted_at ? new Date(x.converted_at).toISOString() : null,
+          createdAt: new Date(x.created_at).toISOString(),
+        })),
+      };
+    });
+  }
+
+  async createProspect(
+    a: CrmActor,
+    i: {
+      name: string;
+      company?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      sourceId?: string | null;
+      ownerId?: string | null;
+      notes?: string | null;
+    },
+  ) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const id = randomUUID();
+      await tx.query(
+        `INSERT INTO crm_prospects (id, tenant_id, name, company, phone, email, source_id, owner_id, notes, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [
+          id,
+          a.tenantId,
+          i.name.trim(),
+          i.company?.trim() || null,
+          i.phone?.trim() || null,
+          i.email?.trim().toLowerCase() || null,
+          i.sourceId || null,
+          i.ownerId === undefined ? a.userId : i.ownerId,
+          i.notes?.trim() || null,
+          a.userId,
+        ],
+      );
+      await this.audit.record(tx, {
+        module: 'crm',
+        action: 'prospect_created',
+        entityType: 'crm_prospect',
+        entityId: id,
+        summary: `Added prospect: ${i.name.trim()}`,
+      });
+      return { id };
+    });
+  }
+
+  async updateProspect(
+    a: CrmActor,
+    id: string,
+    i: {
+      name?: string;
+      company?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      sourceId?: string | null;
+      ownerId?: string | null;
+      notes?: string | null;
+    },
+  ) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `UPDATE crm_prospects
+            SET name = COALESCE($2, name),
+                company = CASE WHEN $3::boolean THEN $4 ELSE company END,
+                phone = CASE WHEN $5::boolean THEN $6 ELSE phone END,
+                email = CASE WHEN $7::boolean THEN $8 ELSE email END,
+                source_id = CASE WHEN $9::boolean THEN $10 ELSE source_id END,
+                owner_id = CASE WHEN $11::boolean THEN $12 ELSE owner_id END,
+                notes = CASE WHEN $13::boolean THEN $14 ELSE notes END,
+                updated_at = now()
+          WHERE id = $1
+          RETURNING id`,
+        [
+          id,
+          i.name !== undefined ? i.name.trim() : null,
+          i.company !== undefined,
+          i.company?.trim() || null,
+          i.phone !== undefined,
+          i.phone?.trim() || null,
+          i.email !== undefined,
+          i.email?.trim().toLowerCase() || null,
+          i.sourceId !== undefined,
+          i.sourceId || null,
+          i.ownerId !== undefined,
+          i.ownerId || null,
+          i.notes !== undefined,
+          i.notes?.trim() || null,
+        ],
+      );
+      if (!r.rowCount) throw fail('PROSPECT_NOT_FOUND', 404, 'Prospect not found');
+      return { id };
+    });
+  }
+
+  async deleteProspect(a: CrmActor, id: string) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(`DELETE FROM crm_prospects WHERE id=$1 RETURNING name`, [id]);
+      if (!r.rowCount) throw fail('PROSPECT_NOT_FOUND', 404, 'Prospect not found');
+      await this.audit.record(tx, {
+        module: 'crm',
+        action: 'prospect_deleted',
+        entityType: 'crm_prospect',
+        entityId: id,
+        summary: `Deleted prospect: ${r.rows[0]!.name}`,
+      });
+      return { deleted: true };
+    });
+  }
+
+  /** Converts a potential customer (prospect) into a qualified sales lead in the pipeline. */
+  async convertProspectToLead(
+    a: CrmActor,
+    id: string,
+    i: {
+      title: string;
+      sourceId?: string | null;
+      expectedValue?: string;
+      expectedCloseDate?: string | null;
+      ownerId?: string | null;
+      notes?: string | null;
+    },
+  ) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const p = (await tx.query(`SELECT * FROM crm_prospects WHERE id=$1 FOR UPDATE`, [id]))
+        .rows[0];
+      if (!p) throw fail('PROSPECT_NOT_FOUND', 404, 'Prospect not found');
+      if (p.converted_at)
+        throw fail('ALREADY_CONVERTED', 409, 'This prospect has already been converted to a lead');
+
+      const leadId = randomUUID();
+      const displayName = p.company ? `${p.name} (${p.company})` : (p.name as string);
+      await tx.query(
+        `INSERT INTO leads
+           (id, tenant_id, title, prospect_name, prospect_phone, prospect_email, source_id, stage,
+            expected_value, expected_close_date, owner_id, notes, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'new',$8,$9,$10,$11,$12)`,
+        [
+          leadId,
+          a.tenantId,
+          i.title.trim(),
+          displayName.slice(0, 200),
+          (p.phone as string | null) ?? null,
+          (p.email as string | null) ?? null,
+          i.sourceId !== undefined ? i.sourceId || null : ((p.source_id as string | null) ?? null),
+          i.expectedValue ?? '0',
+          i.expectedCloseDate || null,
+          i.ownerId !== undefined ? i.ownerId || null : ((p.owner_id as string | null) ?? a.userId),
+          i.notes?.trim() || (p.notes as string | null) || null,
+          a.userId,
+        ],
+      );
+
+      await tx.query(
+        `UPDATE crm_prospects SET converted_lead_id=$2, converted_at=now(), updated_at=now() WHERE id=$1`,
+        [id, leadId],
+      );
+
+      await this.audit.record(tx, {
+        module: 'crm',
+        action: 'prospect_converted',
+        entityType: 'crm_prospect',
+        entityId: id,
+        summary: `Converted prospect "${p.name}" into lead "${i.title.trim()}"`,
+      });
+      return { prospectId: id, leadId };
+    });
   }
 }

@@ -9,6 +9,7 @@ import {
   Icon,
   Modal,
   Money,
+  MoneyField,
   PageHead,
   parseNairaToKobo,
   SelectField,
@@ -87,7 +88,10 @@ export default function ProjectsPage() {
   const createProject = (e: React.FormEvent) => {
     e.preventDefault();
     const budgetKobo = parseNairaToKobo(budget);
-    if (!budgetKobo || budgetKobo <= 0n) return;
+    if (!budgetKobo || budgetKobo <= 0n) {
+      s.fail('Enter a valid project budget greater than 0.');
+      return;
+    }
     void s.run(async () => {
       const res = await api<{ id: string }>('/projects', {
         method: 'POST',
@@ -113,7 +117,10 @@ export default function ProjectsPage() {
   const saveCeiling = (e: React.FormEvent) => {
     e.preventDefault();
     const kobo = parseNairaToKobo(ceilingNaira);
-    if (!kobo || kobo <= 0n) return;
+    if (!kobo || kobo <= 0n) {
+      s.fail('Enter a valid budget ceiling greater than 0.');
+      return;
+    }
     void s.run(async () => {
       await api('/projects/settings/ceiling', {
         method: 'PATCH',
@@ -136,28 +143,30 @@ export default function ProjectsPage() {
               preset="projects"
               query={{ search: term || undefined, status: statusFilter || undefined }}
             />
-            {
-              <div className="actions">
-                {can('projects:project:approve') && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setCeilingNaira(
-                        ceilQ.data ? (Number(ceilQ.data.ceiling) / 100).toFixed(0) : '1000000000',
-                      );
-                      setCeilOpen(true);
-                    }}
-                  >
-                    Budget ceiling
-                  </Button>
-                )}
-                {can('projects:project:create') && (
-                  <Button onClick={() => setOpen(true)}>
-                    <Icon name="plus" size="sm" /> New project
-                  </Button>
-                )}
-              </div>
-            }
+            {can('projects:project:approve') && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  s.clear();
+                  setCeilingNaira(
+                    ceilQ.data ? (Number(ceilQ.data.ceiling) / 100).toFixed(0) : '1000000000',
+                  );
+                  setCeilOpen(true);
+                }}
+              >
+                Budget ceiling
+              </Button>
+            )}
+            {can('projects:project:create') && (
+              <Button
+                onClick={() => {
+                  s.clear();
+                  setOpen(true);
+                }}
+              >
+                <Icon name="plus" size="sm" /> New project
+              </Button>
+            )}
           </div>
         }
       />
@@ -177,11 +186,21 @@ export default function ProjectsPage() {
 
       <Card>
         <div className="toolbar">
-          <SearchBox value={search} onChange={setSearch} placeholder="Search code or name..." />
+          <SearchBox
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setOffset(0);
+            }}
+            placeholder="Search code or name..."
+          />
           <SelectField
             label="Status"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setOffset(0);
+            }}
           >
             <option value="">All statuses</option>
             {PROJECT_STATUSES.map((st) => (
@@ -257,7 +276,15 @@ export default function ProjectsPage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="New project">
+      <Modal
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          s.clear();
+        }}
+        title="New project"
+        error={s.message}
+      >
         <form onSubmit={createProject}>
           <div className="form-grid">
             <TextField
@@ -322,7 +349,7 @@ export default function ProjectsPage() {
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
             />
-            <TextField
+            <MoneyField
               label="Budget (NGN)"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
@@ -348,12 +375,20 @@ export default function ProjectsPage() {
         </form>
       </Modal>
 
-      <Modal open={ceilOpen} onClose={() => setCeilOpen(false)} title="Project budget ceiling">
+      <Modal
+        open={ceilOpen}
+        onClose={() => {
+          setCeilOpen(false);
+          s.clear();
+        }}
+        title="Project budget ceiling"
+        error={s.message}
+      >
         <form onSubmit={saveCeiling}>
           <p className="muted">
             Prevents accidental entry typos (such as extra zeros) on new or edited project budgets.
           </p>
-          <TextField
+          <MoneyField
             label="Maximum allowed budget (NGN)"
             value={ceilingNaira}
             onChange={(e) => setCeilingNaira(e.target.value)}

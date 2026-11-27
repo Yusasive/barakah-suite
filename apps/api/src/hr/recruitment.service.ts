@@ -29,6 +29,7 @@ import { nextStaffNo } from './employee-link.js';
 export interface TalentActor {
   tenantId: string;
   userId: string;
+  roleKey?: string;
   permissions: ReadonlySet<string>;
 }
 

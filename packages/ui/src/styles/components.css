@@ -420,16 +420,51 @@ dialog.modal::backdrop {
 }
 .toast {
   display: flex;
-  gap: var(--s-3);
-  align-items: flex-start;
-  padding: var(--s-3) var(--s-4);
+  gap: var(--s-2);
+  align-items: center;
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4);
   background: var(--ink);
   color: #fff;
   border-radius: var(--r-md);
+  border-inline-start: 4px solid #7fd1a1;
   box-shadow: var(--shadow-2);
-  max-inline-size: 360px;
+  max-inline-size: min(380px, calc(100vw - 32px));
   font-size: var(--text-sm);
   animation: pop var(--dur) var(--ease);
+}
+.toast-success {
+  background: #17402b;
+  border-inline-start-color: #5dcb3f;
+}
+.toast-danger {
+  background: #7f1d1d;
+  border-inline-start-color: #f4a29b;
+}
+.toast-info {
+  background: #163a59;
+  border-inline-start-color: #8cc4f0;
+}
+.toast-ico {
+  flex: none;
+  opacity: 0.92;
+}
+.toast-close {
+  flex: none;
+  margin-inline-start: auto;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+}
+.toast-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
 }
 .toast strong {
   display: block;
@@ -567,6 +602,13 @@ dialog.modal::backdrop {
   gap: var(--s-3);
   letter-spacing: -0.01em;
 }
+.sidebar .brand-logo {
+  display: block;
+  block-size: 36px;
+  inline-size: auto;
+  max-inline-size: 100%;
+  object-fit: contain;
+}
 .nav-item {
   display: flex;
   align-items: center;
@@ -624,6 +666,12 @@ dialog.modal::backdrop {
   display: grid;
   gap: var(--s-2);
   font-size: var(--text-xs);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease);
+}
+a.side-card:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 .side-card b {
   font-size: var(--text-sm);

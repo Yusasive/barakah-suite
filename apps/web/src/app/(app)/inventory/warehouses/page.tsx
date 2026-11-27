@@ -235,6 +235,7 @@ export default function WarehousesPage() {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? `Edit ${editing.name}` : 'Add warehouse'}
+        error={s.message}
       >
         <form onSubmit={save}>
           <div className="form-grid">

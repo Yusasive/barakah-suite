@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -81,6 +82,36 @@ const rangeFormatQuery = z
     from: date.optional(),
     to: date.optional(),
     format: z.enum(['json', 'xlsx', 'pdf']).optional(),
+  })
+  .strict();
+
+const announcementCategory = z.enum(['announcement', 'memo', 'policy', 'event']);
+const announcementAudience = z.enum(['all', 'department', 'employee']);
+const announcementQuery = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    category: announcementCategory.optional(),
+    audience: announcementAudience.optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .strict();
+const createAnnouncementBody = z
+  .object({
+    title: z.string().trim().min(1, 'Enter a title').max(200),
+    body: z.string().trim().min(1, 'Enter the announcement details').max(10000),
+    category: announcementCategory.optional(),
+    audience: announcementAudience.optional(),
+    departmentId: z.string().uuid().nullable().optional(),
+    employeeId: z.string().uuid().nullable().optional(),
+    pinned: z.boolean().optional(),
+  })
+  .strict();
+const updateAnnouncementBody = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    body: z.string().trim().min(1).max(10000).optional(),
+    category: announcementCategory.optional(),
+    pinned: z.boolean().optional(),
   })
   .strict();
 
@@ -384,5 +415,46 @@ export class HrController {
       return;
     }
     return this.reports.attendanceSummary(a.tenantId, q, a.branchScope);
+  }
+
+  // ---------------------------------------------------------------- announcements & memos
+
+  @Get('me/announcements')
+  @RequirePermission('hr:self:read')
+  myAnnouncements() {
+    return this.hr.myAnnouncements(actor());
+  }
+
+  @Get('announcements')
+  @RequirePermission('hr:employee:read')
+  listAnnouncements(
+    @Query(new ZodValidationPipe(announcementQuery)) q: z.infer<typeof announcementQuery>,
+  ) {
+    return this.hr.listAnnouncements(actor().tenantId, q);
+  }
+
+  @Post('announcements')
+  @RequirePermission('hr:employee:create')
+  createAnnouncement(
+    @Body(new ZodValidationPipe(createAnnouncementBody)) b: z.infer<typeof createAnnouncementBody>,
+  ) {
+    return this.hr.createAnnouncement(actor(), b);
+  }
+
+  @Patch('announcements/:id')
+  @HttpCode(200)
+  @RequirePermission('hr:employee:edit')
+  updateAnnouncement(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(updateAnnouncementBody)) b: z.infer<typeof updateAnnouncementBody>,
+  ) {
+    return this.hr.updateAnnouncement(actor(), id, b);
+  }
+
+  @Delete('announcements/:id')
+  @HttpCode(200)
+  @RequirePermission('hr:employee:edit')
+  deleteAnnouncement(@Param('id', uuid) id: string) {
+    return this.hr.deleteAnnouncement(actor(), id);
   }
 }

@@ -170,7 +170,7 @@ export default function HrLeavePage() {
             const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
             return (
               <div
-                className="table-wrap"
+                className="table-wrap stack"
                 tabIndex={0}
                 role="region"
                 aria-label="Monthly leave calendar"
@@ -316,7 +316,7 @@ export default function HrLeavePage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Request leave">
+      <Modal open={open} onClose={() => setOpen(false)} title="Request leave" error={s.message}>
         <form onSubmit={submitRequest}>
           <div className="form-grid">
             <SelectField
@@ -387,6 +387,7 @@ export default function HrLeavePage() {
             ? `${deciding.action === 'approve' ? 'Approve' : 'Reject'} leave for ${deciding.req.employeeName}`
             : ''
         }
+        error={s.message}
       >
         <form onSubmit={confirmDecision}>
           {deciding?.req.managerStatus === 'pending' && (

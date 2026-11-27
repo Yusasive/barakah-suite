@@ -1,5 +1,6 @@
 'use client';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { Alert } from './basics';
 import { Icon } from './icon';
 
 /**
@@ -12,6 +13,7 @@ export function Modal({
   title,
   sub,
   wide,
+  error,
   children,
 }: {
   open: boolean;
@@ -19,6 +21,7 @@ export function Modal({
   title: string;
   sub?: string;
   wide?: boolean;
+  error?: string | null;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -53,6 +56,7 @@ export function Modal({
               <Icon name="x" />
             </button>
           </div>
+          {error && <Alert tone="danger">{error}</Alert>}
           {children}
         </div>
       )}

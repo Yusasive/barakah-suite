@@ -197,7 +197,7 @@ export default function PayrollRunsPage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="New payroll run">
+      <Modal open={open} onClose={() => setOpen(false)} title="New payroll run" error={s.message}>
         <form onSubmit={createRun}>
           {s.message && <Alert tone="danger">{s.message}</Alert>}
           <div className="form-grid">

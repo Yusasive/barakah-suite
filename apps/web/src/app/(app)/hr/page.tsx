@@ -423,6 +423,7 @@ export default function HrEmployeesPage() {
         onClose={() => setInspectEmp(null)}
         title={inspectEmp ? `${inspectEmp.fullName} (${inspectEmp.staffNo})` : 'Employee'}
         wide
+        error={s.message}
       >
         {inspectEmp && (
           <div className="stack">
@@ -445,7 +446,7 @@ export default function HrEmployeesPage() {
             {leaveBalQ.data && (
               <>
                 <h3>Leave balances ({leaveBalQ.data.year})</h3>
-                <div className="table-wrap">
+                <div className="table-wrap stack">
                   <table className="table">
                     <thead>
                       <tr>
@@ -487,6 +488,7 @@ export default function HrEmployeesPage() {
         onClose={() => setModalOpen(false)}
         title={editing ? `Edit ${editing.fullName}` : 'Add employee'}
         wide
+        error={s.message}
       >
         <form onSubmit={saveEmployee}>
           <div className="form-grid">
@@ -631,6 +633,7 @@ export default function HrEmployeesPage() {
         }}
         title="Import employees (CSV)"
         wide
+        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.employees} />
         <div className="field">
@@ -663,7 +666,7 @@ export default function HrEmployeesPage() {
               Checked {preview.summary.total} rows: <strong>{preview.summary.valid} ready</strong>,{' '}
               {preview.summary.duplicates} duplicate, {preview.summary.invalid} invalid.
             </Alert>
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>

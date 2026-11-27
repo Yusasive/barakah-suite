@@ -3,6 +3,7 @@ import { Alert, Button, buttonClass, Card, formatNaira, PageHead, Skeleton } fro
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState } from 'react';
+import { BackLink } from '@/components/back-link';
 import { api, newIdempotencyKey } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -56,6 +57,7 @@ function Checkout() {
 
   return (
     <>
+      <BackLink fallback={{ href: '/billing', label: 'Back to plan and billing' }} />
       <PageHead
         title={`Subscribe to ${plan.name}`}
         sub="You pay on Paystack’s secure page. Your plan activates when Paystack confirms the payment."

@@ -30,6 +30,19 @@ interface PublicJob {
 }
 const MAX = 5 * 1024 * 1024;
 const ACCEPT = '.pdf,.docx,.png,.jpg,.jpeg';
+const QUALIFICATIONS = [
+  'SSCE / WAEC / NECO',
+  'OND / National Diploma',
+  'NCE (Nigeria Certificate in Education)',
+  'HND (Higher National Diploma)',
+  "B.Sc / B.A / B.Eng / B.Tech (Bachelor's degree)",
+  'PGD (Postgraduate Diploma)',
+  "M.Sc / M.A / MBA (Master's degree)",
+  'PhD / Doctorate',
+  'Professional certification (ICAN, ACCA, CIPM, COREN, etc.)',
+  'Vocational / Trade certificate',
+  'Other',
+];
 
 /** Reads a chosen file as base64 (without the data: prefix). */
 const asBase64 = (f: File) =>
@@ -237,14 +250,20 @@ export default function CareersPage() {
               autoComplete="street-address"
             />
             <div className="full">
-              <TextAreaField
-                label="Educational qualifications"
-                rows={3}
+              <SelectField
+                label="Highest qualification"
                 value={f.education}
                 onChange={set('education')}
                 required
-                hint="Schools, degrees or certificates, and years."
-              />
+                hint="Select your highest qualification; full details can stay on your CV."
+              >
+                <option value="">Choose qualification…</option>
+                {QUALIFICATIONS.map((q) => (
+                  <option key={q} value={q}>
+                    {q}
+                  </option>
+                ))}
+              </SelectField>
             </div>
             <div className="full">
               <TextAreaField

@@ -1428,7 +1428,7 @@ export class PerformanceService {
       if (!r) throw fail('RECOMMENDATION_NOT_FOUND', 404, 'Recommendation not found');
       if (r.status !== 'proposed')
         throw fail('ALREADY_DECIDED', 409, 'This recommendation was already decided');
-      if (r.proposed_by === a.userId)
+      if (r.proposed_by === a.userId && a.roleKey !== 'owner')
         throw fail(
           'SEPARATION_OF_DUTIES',
           403,

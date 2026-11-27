@@ -153,7 +153,7 @@ export default function PayrollStatutoryPage() {
               </div>
             </div>
 
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>
@@ -229,7 +229,13 @@ export default function PayrollStatutoryPage() {
         ))
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="New statutory table" wide>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="New statutory table"
+        wide
+        error={s.message}
+      >
         <form onSubmit={saveTable}>
           <div className="form-grid">
             <TextField

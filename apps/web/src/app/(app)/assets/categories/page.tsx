@@ -121,7 +121,7 @@ export default function AssetCategoriesPage() {
         ) : q.isError ? (
           <Alert tone="danger">{q.error.message}</Alert>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
@@ -166,6 +166,7 @@ export default function AssetCategoriesPage() {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? 'Edit asset category' : 'New asset category'}
+        error={s.message}
       >
         <form onSubmit={save}>
           <div className="form-grid">

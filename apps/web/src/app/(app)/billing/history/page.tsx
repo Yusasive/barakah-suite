@@ -11,6 +11,7 @@ import {
 } from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
+import { BackLink } from '@/components/back-link';
 import { showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -35,15 +36,8 @@ export default function BillingHistoryPage() {
 
   return (
     <>
-      <PageHead
-        title="Billing history"
-        sub="Invoices and receipts for your subscription."
-        actions={
-          <Link className={buttonClass('ghost')} href="/billing">
-            Plan and billing
-          </Link>
-        }
-      />
+      <BackLink fallback={{ href: '/billing', label: 'Back to plan and billing' }} />
+      <PageHead title="Billing history" sub="Invoices and receipts for your subscription." />
       {q.isPending ? (
         <Skeleton lines={4} />
       ) : q.isError ? (

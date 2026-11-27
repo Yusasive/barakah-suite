@@ -422,7 +422,7 @@ function Appraisals() {
         ) : (q.data?.appraisals.length ?? 0) === 0 ? (
           <p className="muted">No appraisals match.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <caption className="visually-hidden">Appraisals</caption>
               <thead>
@@ -503,7 +503,7 @@ function Cycles() {
         {(l.cycles.data?.cycles.length ?? 0) === 0 ? (
           <p className="muted">No cycles yet. A cycle needs a template first.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <caption className="visually-hidden">Appraisal cycles</caption>
               <thead>
@@ -632,7 +632,7 @@ function CycleModal({ onClose }: { onClose: () => void }) {
     (x) => !depts.length || (x.departmentId && depts.includes(x.departmentId)),
   );
   return (
-    <Modal open onClose={onClose} title="New appraisal cycle" wide>
+    <Modal open onClose={onClose} title="New appraisal cycle" wide error={s.message}>
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
@@ -896,6 +896,7 @@ function TemplateModal({ template, onClose }: { template?: Template; onClose: ()
       onClose={onClose}
       title={template ? `Edit: ${template.name}` : 'New appraisal template'}
       wide
+      error={s.message}
     >
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
@@ -1043,7 +1044,7 @@ function Kpis() {
         {(q.data?.kpis.length ?? 0) === 0 ? (
           <p className="muted">No KPIs match.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table compact">
               <caption className="visually-hidden">KPIs</caption>
               <thead>
@@ -1167,7 +1168,7 @@ function KpiModal({ onClose }: { onClose: () => void }) {
     });
   };
   return (
-    <Modal open onClose={onClose} title="Set a KPI" wide>
+    <Modal open onClose={onClose} title="Set a KPI" wide error={s.message}>
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
@@ -1401,7 +1402,7 @@ function PlanUpdate({ plan, onClose }: { plan: Plan; onClose: () => void }) {
     });
   };
   return (
-    <Modal open onClose={onClose} title={`Progress: ${plan.employeeName}`}>
+    <Modal open onClose={onClose} title={`Progress: ${plan.employeeName}`} error={s.message}>
       <form onSubmit={submit}>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
         <SelectField

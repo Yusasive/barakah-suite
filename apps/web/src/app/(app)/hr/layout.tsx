@@ -9,6 +9,12 @@ import { useSession } from '@/lib/session';
 const TABS = [
   { href: '/hr/me', label: 'My HR', permission: 'hr:self:read', exact: false },
   { href: '/hr', label: 'Employees', permission: 'hr:employee:read', exact: true },
+  {
+    href: '/hr/announcements',
+    label: 'Announcements',
+    permission: 'hr:employee:read',
+    exact: false,
+  },
   { href: '/hr/leave', label: 'Leave', permission: 'hr:leave:read', exact: false },
   { href: '/hr/attendance', label: 'Attendance', permission: 'hr:attendance:read', exact: false },
   {

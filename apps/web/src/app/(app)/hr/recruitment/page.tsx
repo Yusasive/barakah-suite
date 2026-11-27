@@ -167,7 +167,7 @@ export default function RecruitmentPage() {
             Create one, publish it, and share its link wherever you advertise.
           </EmptyState>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <caption className="visually-hidden">Job openings</caption>
               <thead>
@@ -264,7 +264,7 @@ export default function RecruitmentPage() {
           <p className="muted">No applicants match.</p>
         ) : (
           <>
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <caption className="visually-hidden">Applicants</caption>
                 <thead>

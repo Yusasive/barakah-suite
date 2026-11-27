@@ -100,7 +100,13 @@ export default function RolesPage() {
         </div>
       )}
 
-      <Modal open={creating !== null} onClose={() => setCreating(null)} title="New role" wide>
+      <Modal
+        open={creating !== null}
+        onClose={() => setCreating(null)}
+        title="New role"
+        wide
+        error={s.message}
+      >
         {creating && (
           <form onSubmit={create} noValidate>
             {s.message && <Alert tone="danger">{s.message}</Alert>}
@@ -148,6 +154,7 @@ export default function RolesPage() {
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         title={`Delete ${deleting?.name ?? 'role'}?`}
+        error={s.message}
       >
         {deleting && (
           <>

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -75,7 +76,51 @@ const conversionQuery = z
     format: z.enum(['json', 'xlsx', 'pdf']).optional(),
   })
   .strict();
+const staffReportQuery = z
+  .object({
+    ownerId: z.string().uuid().optional(),
+    from: date.optional(),
+    to: date.optional(),
+    format: z.enum(['json', 'xlsx', 'pdf']).optional(),
+  })
+  .strict();
 const doneBody = z.object({ done: z.boolean() }).strict();
+const emailLeadBody = z
+  .object({
+    subject: z.string().trim().min(1, 'Enter a subject').max(200),
+    message: z.string().trim().min(1, 'Enter a message').max(5000),
+  })
+  .strict();
+const prospectQuery = z
+  .object({
+    search: z.string().trim().max(100).optional(),
+    sourceId: z.string().uuid().optional(),
+    ownerId: z.string().uuid().optional(),
+    status: z.enum(['pending', 'converted', 'all']).optional(),
+  })
+  .strict();
+const createProspectBody = z
+  .object({
+    name: z.string().trim().min(2, 'Enter the prospect name').max(200),
+    company: z.string().trim().max(200).nullable().optional(),
+    phone: z.string().trim().max(40).nullable().optional(),
+    email: z.string().trim().email().max(254).nullable().optional().or(z.literal('')),
+    sourceId: z.string().uuid().nullable().optional(),
+    ownerId: z.string().uuid().nullable().optional(),
+    notes: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict();
+const updateProspectBody = createProspectBody.partial().strict();
+const convertProspectBody = z
+  .object({
+    title: z.string().trim().min(1, 'Enter a lead title').max(200),
+    sourceId: z.string().uuid().nullable().optional(),
+    expectedValue: z.string().regex(/^\d+$/).optional(),
+    expectedCloseDate: date.nullable().optional(),
+    ownerId: z.string().uuid().nullable().optional(),
+    notes: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict();
 
 @Controller('crm')
 @RequireModule('crm')
@@ -235,6 +280,16 @@ export class CrmController {
     return this.crm.convertLead(actor(), id, b);
   }
 
+  @Post('leads/:id/email')
+  @HttpCode(200)
+  @RequirePermission('crm:lead:edit')
+  emailLead(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(emailLeadBody)) b: z.infer<typeof emailLeadBody>,
+  ) {
+    return this.crm.emailLead(actor(), id, b);
+  }
+
   // ---------------------------------------------------------------- activities (CRM-005)
 
   @Get('activities')
@@ -292,5 +347,75 @@ export class CrmController {
       return;
     }
     return this.crm.conversion(a.tenantId, q);
+  }
+
+  @Get('reports/staff')
+  @RequirePermission('crm:lead:read')
+  async staffReport(
+    @Query(new ZodValidationPipe(staffReportQuery)) q: z.infer<typeof staffReportQuery>,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const a = actor();
+    if (q.format === 'xlsx' || q.format === 'pdf') {
+      if (!a.permissions.has('crm:lead:export'))
+        throw new DomainError('FORBIDDEN', 403, 'You do not have permission to export this');
+      const doc = await this.crm.staffPerformanceDoc(a.tenantId, q);
+      const buf =
+        q.format === 'xlsx' ? await this.exp.xlsx(doc) : await this.exp.pdf(doc, new Date());
+      res
+        .setHeader(
+          'Content-Type',
+          q.format === 'xlsx'
+            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            : 'application/pdf',
+        )
+        .setHeader('Content-Disposition', `attachment; filename="${doc.slug}.${q.format}"`)
+        .send(buf);
+      return;
+    }
+    return this.crm.staffPerformance(a.tenantId, q);
+  }
+
+  // ---------------------------------------------------------------- prospects (potential customers -> leads)
+
+  @Get('prospects')
+  @RequirePermission('crm:lead:read')
+  listProspects(@Query(new ZodValidationPipe(prospectQuery)) q: z.infer<typeof prospectQuery>) {
+    return this.crm.listProspects(actor().tenantId, q);
+  }
+
+  @Post('prospects')
+  @RequirePermission('crm:lead:create')
+  createProspect(
+    @Body(new ZodValidationPipe(createProspectBody)) b: z.infer<typeof createProspectBody>,
+  ) {
+    return this.crm.createProspect(actor(), b);
+  }
+
+  @Patch('prospects/:id')
+  @HttpCode(200)
+  @RequirePermission('crm:lead:edit')
+  updateProspect(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(updateProspectBody)) b: z.infer<typeof updateProspectBody>,
+  ) {
+    return this.crm.updateProspect(actor(), id, b);
+  }
+
+  @Delete('prospects/:id')
+  @HttpCode(200)
+  @RequirePermission('crm:lead:edit')
+  deleteProspect(@Param('id', uuid) id: string) {
+    return this.crm.deleteProspect(actor(), id);
+  }
+
+  @Post('prospects/:id/convert')
+  @HttpCode(200)
+  @RequirePermission('crm:lead:create')
+  convertProspect(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(convertProspectBody)) b: z.infer<typeof convertProspectBody>,
+  ) {
+    return this.crm.convertProspectToLead(actor(), id, b);
   }
 }

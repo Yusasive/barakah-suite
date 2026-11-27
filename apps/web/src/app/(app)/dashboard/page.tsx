@@ -184,6 +184,7 @@ export default function DashboardPage() {
       {sub?.status === 'trialing' && sub.daysLeft !== null && (
         <TrialBanner daysLeft={sub.daysLeft} canChoose={can('billing:subscription:create')} />
       )}
+      <QuickActions can={can} hasModule={hasModule} />
       <SetupChecklist />
       <ExpiryAlert from="/dashboard" />
       <div className="stats">
@@ -395,6 +396,66 @@ export default function DashboardPage() {
         </Card>
       )}
     </>
+  );
+}
+
+/** One-click shortcuts for the daily tasks this person is allowed to do. */
+function QuickActions({
+  can,
+  hasModule,
+}: {
+  can: (p: string) => boolean;
+  hasModule: (m: string) => boolean;
+}) {
+  const items = [
+    hasModule('accounting') &&
+      can('accounting:quick_sale:create') && {
+        href: '/accounting/quick-sale',
+        label: 'Quick sale',
+        icon: 'shopping-cart',
+      },
+    hasModule('accounting') &&
+      can('accounting:payment:create') && {
+        href: '/accounting/receipts/new',
+        label: 'Record receipt',
+        icon: 'hand-coins',
+      },
+    hasModule('accounting') &&
+      can('accounting:expense:create') && {
+        href: '/accounting/expenses/new',
+        label: 'Record expense',
+        icon: 'receipt',
+      },
+    hasModule('accounting') &&
+      can('accounting:bill:create') && {
+        href: '/accounting/bills/new',
+        label: 'New bill',
+        icon: 'file-text',
+      },
+    hasModule('inventory') &&
+      can('inventory:stock_entry:create') && {
+        href: '/inventory/entries/new',
+        label: 'Stock entry',
+        icon: 'package',
+      },
+    hasModule('payroll') &&
+      can('payroll:run:read') && {
+        href: '/payroll',
+        label: 'Payroll runs',
+        icon: 'wallet',
+      },
+  ].filter(Boolean) as Array<{ href: string; label: string; icon: string }>;
+
+  if (items.length === 0) return null;
+  return (
+    <nav className="quick-actions" aria-label="Quick actions">
+      {items.map((it) => (
+        <Link key={it.href} href={it.href} className="quick-action">
+          <Icon name={it.icon} size="sm" />
+          <span>{it.label}</span>
+        </Link>
+      ))}
+    </nav>
   );
 }
 

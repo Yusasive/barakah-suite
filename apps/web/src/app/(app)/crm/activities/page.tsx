@@ -172,7 +172,7 @@ export default function CrmActivitiesPage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Schedule activity">
+      <Modal open={open} onClose={() => setOpen(false)} title="Schedule activity" error={s.message}>
         <form onSubmit={create}>
           <div className="form-grid">
             <SelectField

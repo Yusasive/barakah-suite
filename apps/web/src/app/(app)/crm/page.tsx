@@ -13,6 +13,7 @@ import {
   SelectField,
   Skeleton,
   Stat,
+  TextAreaField,
   TextField,
   useToast,
 } from '@barakah/ui';
@@ -49,8 +50,14 @@ export default function CrmPipelinePage() {
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim());
   const [sourceFilter, setSourceFilter] = useState('');
+  const [stageFilter, setStageFilter] = useState<'' | Stage>('');
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<Stage | null>(null);
+
+  // Email lead modal
+  const [emailing, setEmailing] = useState<Lead | null>(null);
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailMessage, setEmailMessage] = useState('');
 
   // Create / edit lead modal
   const [leadOpen, setLeadOpen] = useState(false);
@@ -93,6 +100,7 @@ export default function CrmPipelinePage() {
   const leadsQ = useApi<{ leads: Lead[] }>('/crm/leads', {
     search: term || undefined,
     sourceId: sourceFilter || undefined,
+    stage: stageFilter || undefined,
   });
   const sourcesQ = useApi<{ sources: LeadSource[] }>('/crm/lead-sources');
   const contactsQ = useApi<{ contacts: CrmContact[] }>('/crm/contacts', { limit: 200 });
@@ -220,6 +228,29 @@ export default function CrmPipelinePage() {
     });
   };
 
+  const openEmail = (l: Lead) => {
+    s.clear();
+    setEmailing(l);
+    setEmailSubject(l.title);
+    setEmailMessage('');
+  };
+
+  const sendLeadEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailing) return;
+    void s.run(async () => {
+      await api(`/crm/leads/${emailing.id}/email`, {
+        method: 'POST',
+        body: { subject: emailSubject.trim(), message: emailMessage.trim() },
+      });
+      toast(`E-mail sent to ${emailing.email}`);
+      setEmailing(null);
+      setEmailSubject('');
+      setEmailMessage('');
+      await qc.invalidateQueries();
+    });
+  };
+
   const addSource = (e: React.FormEvent) => {
     e.preventDefault();
     void s.run(async () => {
@@ -312,6 +343,18 @@ export default function CrmPipelinePage() {
             placeholder="Search title or prospect..."
           />
           <SelectField
+            label="Pipeline stage"
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value as '' | Stage)}
+          >
+            <option value="">All stages</option>
+            {STAGES.map((st) => (
+              <option key={st.key} value={st.key}>
+                {st.label}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
             label="Source"
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
@@ -353,7 +396,7 @@ export default function CrmPipelinePage() {
           </EmptyState>
         ) : view === 'kanban' ? (
           <div className="kanban stack">
-            {STAGES.map((st) => {
+            {(stageFilter ? STAGES.filter((st) => st.key === stageFilter) : STAGES).map((st) => {
               const col = leads.filter((l) => l.stage === st.key);
               const colTotal = col.reduce((sum, l) => sum + BigInt(l.expectedValue), 0n);
               return (
@@ -400,9 +443,33 @@ export default function CrmPipelinePage() {
                       {l.lostReason && <span className="muted">Lost: {l.lostReason}</span>}
                       <div className="kanban-actions">
                         {canEdit && !l.convertedAt && (
-                          <Button small variant="ghost" onClick={() => openEdit(l)}>
-                            Edit
-                          </Button>
+                          <>
+                            <select
+                              className="select kanban-stage-select"
+                              aria-label={`Move ${l.title} to stage`}
+                              value={l.stage}
+                              onChange={(e) => moveStage(l, e.target.value as Stage)}
+                            >
+                              {STAGES.map((opt) => (
+                                <option key={opt.key} value={opt.key}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                            <Button small variant="ghost" onClick={() => openEdit(l)}>
+                              Edit
+                            </Button>
+                            {l.email && (
+                              <Button
+                                small
+                                variant="secondary"
+                                aria-label={`Email ${l.name}`}
+                                onClick={() => openEmail(l)}
+                              >
+                                <Icon name="mail" size="sm" /> Email
+                              </Button>
+                            )}
+                          </>
                         )}
                         {canEdit && l.stage === 'won' && !l.convertedAt && (
                           <Button
@@ -486,6 +553,16 @@ export default function CrmPipelinePage() {
                             Edit
                           </Button>
                         )}
+                        {canEdit && l.email && (
+                          <Button
+                            small
+                            variant="secondary"
+                            aria-label={`Email ${l.name}`}
+                            onClick={() => openEmail(l)}
+                          >
+                            <Icon name="mail" size="sm" /> Email
+                          </Button>
+                        )}
                         {canEdit && l.stage === 'won' && !l.convertedAt && (
                           <Button
                             small
@@ -520,6 +597,7 @@ export default function CrmPipelinePage() {
         open={leadOpen}
         onClose={() => setLeadOpen(false)}
         title={editing ? 'Edit lead' : 'New lead'}
+        error={s.message}
       >
         <form onSubmit={saveLead}>
           <div className="form-grid">
@@ -621,7 +699,63 @@ export default function CrmPipelinePage() {
         </form>
       </Modal>
 
-      <Modal open={losing !== null} onClose={() => setLosing(null)} title="Mark lead as lost">
+      <Modal
+        open={emailing !== null}
+        onClose={() => {
+          setEmailing(null);
+          s.clear();
+        }}
+        title={emailing ? `Email ${emailing.name}` : 'Email lead'}
+        sub={emailing?.email ? `To: ${emailing.email}` : undefined}
+        error={s.message}
+      >
+        <form onSubmit={sendLeadEmail}>
+          <div className="form-grid">
+            <div className="full">
+              <TextField
+                label="Subject"
+                value={emailSubject}
+                onChange={(e) => setEmailSubject(e.target.value)}
+                placeholder="e.g. Follow-up on your enquiry"
+                required
+              />
+            </div>
+            <div className="full">
+              <TextAreaField
+                label="Message"
+                rows={6}
+                value={emailMessage}
+                onChange={(e) => setEmailMessage(e.target.value)}
+                placeholder="Write your message to this lead…"
+                required
+              />
+            </div>
+          </div>
+          <div className="form-actions">
+            <Button
+              allowReadOnly
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setEmailing(null);
+                s.clear();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={s.pending}>
+              <Icon name="send" size="sm" /> Send e-mail
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={losing !== null}
+        onClose={() => setLosing(null)}
+        title="Mark lead as lost"
+        error={s.message}
+      >
         <form onSubmit={confirmLost}>
           <TextField
             label="Why was this lead lost?"
@@ -645,6 +779,7 @@ export default function CrmPipelinePage() {
         open={converting !== null}
         onClose={() => setConverting(null)}
         title="Convert won lead"
+        error={s.message}
       >
         {converting && (
           <form onSubmit={confirmConvert}>
@@ -696,7 +831,12 @@ export default function CrmPipelinePage() {
         )}
       </Modal>
 
-      <Modal open={sourcesOpen} onClose={() => setSourcesOpen(false)} title="Lead sources">
+      <Modal
+        open={sourcesOpen}
+        onClose={() => setSourcesOpen(false)}
+        title="Lead sources"
+        error={s.message}
+      >
         <div className="stack">
           <div className="tag-list">
             {sources.map((src) => (
@@ -728,6 +868,7 @@ export default function CrmPipelinePage() {
         }}
         title="Import leads (CSV)"
         wide
+        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.leads} />
         <div className="field">
@@ -737,7 +878,7 @@ export default function CrmPipelinePage() {
           <input id="leads-csv-file" type="file" accept=".csv,text/csv" onChange={onCsvFile} />
         </div>
         <textarea
-          className="input"
+          className="textarea"
           rows={5}
           value={csvText}
           onChange={(e) => {
@@ -753,7 +894,7 @@ export default function CrmPipelinePage() {
             <Alert tone={preview.skipped > 0 ? 'warning' : 'info'}>
               Ready to add <strong>{preview.willAdd}</strong> lead(s); {preview.skipped} skipped.
             </Alert>
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>

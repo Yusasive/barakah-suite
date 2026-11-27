@@ -7,6 +7,7 @@ import {
   Icon,
   Modal,
   Money,
+  MoneyField,
   PageHead,
   parseNairaToKobo,
   SelectField,
@@ -19,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
+import { withFrom } from '@/components/back-link';
 import { ConfirmDialog } from '@/components/confirm';
 import { api, apiFile, saveFile } from '@/lib/api';
 import {
@@ -74,7 +76,10 @@ export default function PayrollRunDetailPage() {
   const addAdj = (e: React.FormEvent) => {
     e.preventDefault();
     const kobo = parseNairaToKobo(adjAmount);
-    if (!kobo || kobo <= 0n) return;
+    if (!kobo || kobo <= 0n) {
+      s.fail('Enter a valid amount greater than 0.');
+      return;
+    }
     void s.run(async () => {
       await api(`/payroll/runs/${id}/adjustments`, {
         method: 'POST',
@@ -148,14 +153,9 @@ export default function PayrollRunDetailPage() {
         title={`${run.number} — ${fmtPeriod(run.periodYear, run.periodMonth)}`}
         sub={`${run.runType.replace('_', ' ')} · ${run.departmentName ?? run.branchName ?? 'All staff'} · Prepared by ${run.createdByName ?? '—'}`}
         actions={
-          <div className="actions">
-            <Badge tone={RUN_STATUS_TONE[run.status] ?? 'neutral'}>
-              {run.status.replace('_', ' ')}
-            </Badge>
-            <Link href="/payroll" className="btn btn-ghost">
-              Back to runs
-            </Link>
-          </div>
+          <Badge tone={RUN_STATUS_TONE[run.status] ?? 'neutral'}>
+            {run.status.replace('_', ' ')}
+          </Badge>
         }
       />
 
@@ -163,7 +163,10 @@ export default function PayrollRunDetailPage() {
         <Alert tone="warning">
           Calculated using unverified statutory rates ({run.statutoryTableName}). Have your
           accountant or tax adviser verify the rates under{' '}
-          <Link href="/payroll/statutory" className="link">
+          <Link
+            href={withFrom('/payroll/statutory', `/payroll/runs/${id}`, run.number)}
+            className="link"
+          >
             Statutory Tables
           </Link>{' '}
           before filing.
@@ -180,13 +183,27 @@ export default function PayrollRunDetailPage() {
         <Alert tone="info">
           Ledger journals:{' '}
           {run.postingJournalId && (
-            <Link href={`/accounting/journal-entries/${run.postingJournalId}`} className="link">
+            <Link
+              href={withFrom(
+                `/accounting/journal-entries/${run.postingJournalId}`,
+                `/payroll/runs/${id}`,
+                run.number,
+              )}
+              className="link"
+            >
               Payroll accrual journal
             </Link>
           )}
           {run.postingJournalId && run.paymentJournalId && ' · '}
           {run.paymentJournalId && (
-            <Link href={`/accounting/journal-entries/${run.paymentJournalId}`} className="link">
+            <Link
+              href={withFrom(
+                `/accounting/journal-entries/${run.paymentJournalId}`,
+                `/payroll/runs/${id}`,
+                run.number,
+              )}
+              className="link"
+            >
               Salary payment journal
             </Link>
           )}
@@ -304,7 +321,7 @@ export default function PayrollRunDetailPage() {
             </span>
           )}
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap stack">
           <table className="table">
             <thead>
               <tr>
@@ -395,7 +412,7 @@ export default function PayrollRunDetailPage() {
           <div className="card-head">
             <h2>One-off adjustments ({run.adjustments.length})</h2>
           </div>
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
@@ -436,7 +453,15 @@ export default function PayrollRunDetailPage() {
         </Card>
       )}
 
-      <Modal open={adjOpen} onClose={() => setAdjOpen(false)} title="Add one-off adjustment">
+      <Modal
+        open={adjOpen}
+        onClose={() => {
+          setAdjOpen(false);
+          s.clear();
+        }}
+        title="Add one-off adjustment"
+        error={s.message}
+      >
         <form onSubmit={addAdj}>
           <div className="form-grid">
             <SelectField
@@ -467,7 +492,7 @@ export default function PayrollRunDetailPage() {
               placeholder="e.g. Performance bonus"
               required
             />
-            <TextField
+            <MoneyField
               label="Amount (NGN)"
               value={adjAmount}
               onChange={(e) => setAdjAmount(e.target.value)}
@@ -493,7 +518,15 @@ export default function PayrollRunDetailPage() {
         </form>
       </Modal>
 
-      <Modal open={payOpen} onClose={() => setPayOpen(false)} title="Mark payroll as paid">
+      <Modal
+        open={payOpen}
+        onClose={() => {
+          setPayOpen(false);
+          s.clear();
+        }}
+        title="Mark payroll as paid"
+        error={s.message}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -538,7 +571,15 @@ export default function PayrollRunDetailPage() {
         </form>
       </Modal>
 
-      <Modal open={rejectOpen} onClose={() => setRejectOpen(false)} title="Reject payroll run">
+      <Modal
+        open={rejectOpen}
+        onClose={() => {
+          setRejectOpen(false);
+          s.clear();
+        }}
+        title="Reject payroll run"
+        error={s.message}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -588,6 +629,7 @@ export default function PayrollRunDetailPage() {
         onClose={() => setInspectSlip(null)}
         title={inspectSlip ? `Payslip — ${inspectSlip.employeeName}` : 'Payslip'}
         wide
+        error={s.message}
       >
         {inspectSlip && (
           <div className="stack">

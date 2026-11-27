@@ -88,6 +88,7 @@ export function configureApp(app: INestApplication, env: Env): void {
       'idempotency-key',
       'x-request-id',
       'x-client',
+      'x-branch-id',
       'if-match',
     ],
     exposedHeaders: [

@@ -293,7 +293,12 @@ export default function HrSetupPage() {
         )}
       </Card>
 
-      <Modal open={deptOpen} onClose={() => setDeptOpen(false)} title="Add department">
+      <Modal
+        open={deptOpen}
+        onClose={() => setDeptOpen(false)}
+        title="Add department"
+        error={s.message}
+      >
         <form onSubmit={addDept}>
           <div className="form-grid">
             <TextField
@@ -321,7 +326,12 @@ export default function HrSetupPage() {
         </form>
       </Modal>
 
-      <Modal open={desigOpen} onClose={() => setDesigOpen(false)} title="Add designation">
+      <Modal
+        open={desigOpen}
+        onClose={() => setDesigOpen(false)}
+        title="Add designation"
+        error={s.message}
+      >
         <form onSubmit={addDesig}>
           <TextField
             label="Title"
@@ -341,7 +351,12 @@ export default function HrSetupPage() {
         </form>
       </Modal>
 
-      <Modal open={ltOpen} onClose={() => setLtOpen(false)} title="Add leave type">
+      <Modal
+        open={ltOpen}
+        onClose={() => setLtOpen(false)}
+        title="Add leave type"
+        error={s.message}
+      >
         <form onSubmit={addLeaveType}>
           <div className="form-grid">
             <TextField
@@ -374,7 +389,12 @@ export default function HrSetupPage() {
         </form>
       </Modal>
 
-      <Modal open={shiftOpen} onClose={() => setShiftOpen(false)} title="Add work shift">
+      <Modal
+        open={shiftOpen}
+        onClose={() => setShiftOpen(false)}
+        title="Add work shift"
+        error={s.message}
+      >
         <form onSubmit={addShift}>
           <div className="form-grid">
             <TextField

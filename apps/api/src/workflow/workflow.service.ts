@@ -15,12 +15,9 @@ export interface WorkflowActor {
   permissions: ReadonlySet<string>;
   branchScope: 'all' | string[];
   roleId?: string;
-  /** The role's key ('owner', 'admin', ...). The Owner may approve their own expense claims. */
+  /** The role's key ('owner', 'admin', ...). The company Owner is exempt from self-approval and role-lock restrictions. */
   roleKey?: string;
 }
-
-/** Document types the company's Owner may approve even when they prepared them: the business is theirs, and so is the money. */
-const OWNER_MAY_SELF_APPROVE = new Set(['expense']);
 
 export interface Settings {
   steps: 1 | 2;
@@ -249,13 +246,13 @@ export class WorkflowService {
     if (inst.branch_id && a.branchScope !== 'all' && !a.branchScope.includes(inst.branch_id))
       return fail('BRANCH_RESTRICTED', 403, 'This belongs to a branch you cannot access');
     if (t.approval) {
-      if (s.approverRoleId && a.roleId !== s.approverRoleId)
+      if (s.approverRoleId && a.roleId !== s.approverRoleId && !isOwner(a))
         return fail(
           'NOT_AN_APPROVER',
           403,
           'Only the role your company chose for approvals can approve this',
         );
-      if (s.separationOfDuties && inst.created_by === a.userId && !ownerSelfApproves(inst, a))
+      if (s.separationOfDuties && inst.created_by === a.userId && !isOwner(a))
         return fail(
           'SEPARATION_OF_DUTIES',
           403,
@@ -272,7 +269,7 @@ export class WorkflowService {
       (t.action === 'reject' || t.action === 'request_changes' || t.action === 'start_review') &&
       s.separationOfDuties &&
       inst.created_by === a.userId &&
-      !ownerSelfApproves(inst, a)
+      !isOwner(a)
     )
       return fail(
         'SEPARATION_OF_DUTIES',
@@ -675,7 +672,7 @@ export class WorkflowService {
   }
 }
 
-/** The Owner acting on their own document, of a type where that is allowed. */
-function ownerSelfApproves(inst: { doc_type: string }, a: WorkflowActor): boolean {
-  return a.roleKey === 'owner' && OWNER_MAY_SELF_APPROVE.has(inst.doc_type);
+/** The company Owner is never blocked by separation-of-duties or approver-role restrictions; those apply to other staff. */
+function isOwner(a: WorkflowActor): boolean {
+  return a.roleKey === 'owner';
 }

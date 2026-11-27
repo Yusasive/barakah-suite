@@ -133,7 +133,10 @@ export default function PayrollStructuresPage() {
 
   const saveStruct = (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedCompIds.length === 0) return;
+    if (selectedCompIds.length === 0) {
+      s.fail('Select at least one salary component for this structure.');
+      return;
+    }
     const body = {
       name: structName.trim(),
       description: structDesc.trim() || null,
@@ -159,7 +162,10 @@ export default function PayrollStructuresPage() {
   const saveAssign = (e: React.FormEvent) => {
     e.preventDefault();
     const kobo = parseNairaToKobo(assignBase);
-    if (!kobo || kobo <= 0n) return;
+    if (!kobo || kobo <= 0n) {
+      s.fail('Enter a valid monthly basic salary greater than 0.');
+      return;
+    }
     void s.run(async () => {
       await api('/payroll/assignments', {
         method: 'POST',
@@ -207,7 +213,7 @@ export default function PayrollStructuresPage() {
             basic salary.
           </EmptyState>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
@@ -269,7 +275,7 @@ export default function PayrollStructuresPage() {
             structure.
           </EmptyState>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
@@ -320,7 +326,7 @@ export default function PayrollStructuresPage() {
         {compsQ.isPending ? (
           <Skeleton lines={4} />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
@@ -375,6 +381,7 @@ export default function PayrollStructuresPage() {
           setEditingComp(null);
         }}
         title={editingComp ? 'Edit salary component' : 'New salary component'}
+        error={s.message}
       >
         <form onSubmit={saveComp}>
           <div className="form-grid">
@@ -472,6 +479,7 @@ export default function PayrollStructuresPage() {
           setEditingStruct(null);
         }}
         title={editingStruct ? 'Edit salary structure' : 'New salary structure'}
+        error={s.message}
       >
         <form onSubmit={saveStruct}>
           <div className="form-grid">
@@ -521,7 +529,12 @@ export default function PayrollStructuresPage() {
         </form>
       </Modal>
 
-      <Modal open={assignOpen} onClose={() => setAssignOpen(false)} title="Assign salary">
+      <Modal
+        open={assignOpen}
+        onClose={() => setAssignOpen(false)}
+        title="Assign salary"
+        error={s.message}
+      >
         <form onSubmit={saveAssign}>
           <div className="form-grid">
             <SelectField

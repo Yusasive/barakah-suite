@@ -7,6 +7,7 @@ import {
   useId,
   useState,
 } from 'react';
+import { formatNaira, parseNairaToKobo } from '../money';
 
 interface Common {
   label: string;
@@ -117,6 +118,44 @@ export function TextAreaField({
   return (
     <Wrap id={id} label={label} hint={hint} error={error} grow={grow}>
       <textarea {...rest} id={id} className="textarea" {...described(id, { label, hint, error })} />
+    </Wrap>
+  );
+}
+
+/**
+ * Currency input for Nigerian Naira: shows a ₦ prefix, opens the decimal keypad on phones,
+ * and displays a live formatted preview (e.g. ₦5,000,000.00) so people never miscount zeros.
+ */
+export function MoneyField({
+  label,
+  hint,
+  error,
+  grow,
+  value,
+  ...rest
+}: Common & Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const id = useId();
+  const raw = typeof value === 'string' ? value.trim() : '';
+  const kobo = raw ? parseNairaToKobo(raw) : null;
+  const preview = kobo !== null && kobo >= 0n ? formatNaira(kobo) : null;
+  const effectiveHint = preview ? (hint ? `${preview} · ${hint}` : preview) : hint;
+  return (
+    <Wrap id={id} label={label} hint={effectiveHint} error={error} grow={grow}>
+      <div className="money-input-wrap">
+        <span className="money-prefix" aria-hidden="true">
+          ₦
+        </span>
+        <input
+          {...rest}
+          id={id}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          className="input money"
+          {...described(id, { label, hint: effectiveHint, error })}
+        />
+      </div>
     </Wrap>
   );
 }

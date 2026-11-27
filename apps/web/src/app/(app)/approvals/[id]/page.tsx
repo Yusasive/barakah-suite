@@ -15,6 +15,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { use, useState } from 'react';
+import { BackLink } from '@/components/back-link';
 import { api } from '@/lib/api';
 import { STEP_ICON, STEP_TONE } from '@/lib/approval-ui';
 import { useApi } from '@/lib/queries';
@@ -94,6 +95,7 @@ export default function ApprovalPage({ params }: { params: Promise<{ id: string 
 
   return (
     <>
+      <BackLink fallback={{ href: '/approvals', label: 'Back to approvals' }} />
       <PageHead
         title={d.title}
         sub={d.label}

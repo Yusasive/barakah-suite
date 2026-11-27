@@ -98,7 +98,10 @@ export default function AssetsRegisterPage() {
   const registerAsset = (e: React.FormEvent) => {
     e.preventDefault();
     const costKobo = parseNairaToKobo(purchaseCost);
-    if (!costKobo || costKobo <= 0n) return;
+    if (!costKobo || costKobo <= 0n) {
+      s.fail('Enter a valid purchase cost greater than 0.');
+      return;
+    }
     const resKobo = residualValue.trim() ? parseNairaToKobo(residualValue) : null;
     const lifeNum = usefulLifeMonths.trim() ? Number(usefulLifeMonths) : undefined;
     void s.run(async () => {
@@ -176,11 +179,21 @@ export default function AssetsRegisterPage() {
 
       <Card>
         <div className="toolbar">
-          <SearchBox value={search} onChange={setSearch} placeholder="Code, name or serial..." />
+          <SearchBox
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setOffset(0);
+            }}
+            placeholder="Code, name or serial..."
+          />
           <SelectField
             label="Category"
             value={catFilter}
-            onChange={(e) => setCatFilter(e.target.value)}
+            onChange={(e) => {
+              setCatFilter(e.target.value);
+              setOffset(0);
+            }}
           >
             <option value="">All categories</option>
             {categories.map((c) => (
@@ -189,7 +202,14 @@ export default function AssetsRegisterPage() {
               </option>
             ))}
           </SelectField>
-          <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <SelectField
+            label="Status"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setOffset(0);
+            }}
+          >
             <option value="">All statuses</option>
             <option value="active">Active</option>
             <option value="under_maintenance">Under maintenance</option>
@@ -269,7 +289,12 @@ export default function AssetsRegisterPage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Register fixed asset">
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Register fixed asset"
+        error={s.message}
+      >
         <form onSubmit={registerAsset}>
           <div className="form-grid">
             <TextField

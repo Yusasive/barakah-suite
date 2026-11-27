@@ -1,0 +1,553 @@
+'use client';
+import { Icon, Modal } from '@barakah/ui';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSession } from '@/lib/session';
+
+interface CommandItem {
+  id: string;
+  label: string;
+  group: string;
+  href: string;
+  icon: string;
+  keywords?: string;
+  module?: string;
+  permission?: string;
+}
+
+const COMMANDS: CommandItem[] = [
+  // Quick actions
+  {
+    id: 'new-invoice',
+    label: 'New invoice',
+    group: 'Quick actions',
+    href: '/accounting/invoices/new',
+    icon: 'plus',
+    keywords: 'create bill customer sale',
+    module: 'accounting',
+    permission: 'accounting:invoice:create',
+  },
+  {
+    id: 'quick-sale',
+    label: 'Quick sale (till / POS)',
+    group: 'Quick actions',
+    href: '/accounting/quick-sale',
+    icon: 'shopping-cart',
+    keywords: 'pos cash sale receipt',
+    module: 'accounting',
+    permission: 'accounting:quick_sale:create',
+  },
+  {
+    id: 'new-receipt',
+    label: 'Record customer receipt',
+    group: 'Quick actions',
+    href: '/accounting/receipts/new',
+    icon: 'hand-coins',
+    keywords: 'payment in collect money',
+    module: 'accounting',
+    permission: 'accounting:payment:create',
+  },
+  {
+    id: 'new-bill',
+    label: 'New supplier bill',
+    group: 'Quick actions',
+    href: '/accounting/bills/new',
+    icon: 'file-text',
+    keywords: 'vendor purchase payable',
+    module: 'accounting',
+    permission: 'accounting:bill:create',
+  },
+  {
+    id: 'new-expense',
+    label: 'Record expense',
+    group: 'Quick actions',
+    href: '/accounting/expenses/new',
+    icon: 'receipt',
+    keywords: 'spend petty cash cost',
+    module: 'accounting',
+    permission: 'accounting:expense:create',
+  },
+  {
+    id: 'new-stock',
+    label: 'New stock entry',
+    group: 'Quick actions',
+    href: '/inventory/entries/new',
+    icon: 'package',
+    keywords: 'receive transfer adjust stock',
+    module: 'inventory',
+    permission: 'inventory:stock_entry:create',
+  },
+  // Core navigation
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    group: 'Pages',
+    href: '/dashboard',
+    icon: 'layout-dashboard',
+  },
+  { id: 'approvals', label: 'Approvals', group: 'Pages', href: '/approvals', icon: 'check-check' },
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    group: 'Pages',
+    href: '/notifications',
+    icon: 'bell',
+  },
+  {
+    id: 'profile',
+    label: 'My profile',
+    group: 'Pages',
+    href: '/profile',
+    icon: 'circle-user-round',
+  },
+  // Accounting
+  {
+    id: 'invoices',
+    label: 'Invoices',
+    group: 'Accounting',
+    href: '/accounting/invoices',
+    icon: 'receipt',
+    module: 'accounting',
+    permission: 'accounting:invoice:read',
+  },
+  {
+    id: 'receipts',
+    label: 'Receipts',
+    group: 'Accounting',
+    href: '/accounting/receipts',
+    icon: 'hand-coins',
+    module: 'accounting',
+    permission: 'accounting:payment:read',
+  },
+  {
+    id: 'customers',
+    label: 'Customers',
+    group: 'Accounting',
+    href: '/accounting/customers',
+    icon: 'users',
+    module: 'accounting',
+    permission: 'accounting:contact:read',
+  },
+  {
+    id: 'items',
+    label: 'Item catalogue',
+    group: 'Accounting',
+    href: '/accounting/items',
+    icon: 'tag',
+    module: 'accounting',
+    permission: 'accounting:item:read',
+  },
+  {
+    id: 'waybills',
+    label: 'Waybills',
+    group: 'Accounting',
+    href: '/accounting/waybills',
+    icon: 'truck',
+    module: 'accounting',
+    permission: 'accounting:waybill:read',
+  },
+  {
+    id: 'bills',
+    label: 'Supplier bills',
+    group: 'Accounting',
+    href: '/accounting/bills',
+    icon: 'file-text',
+    module: 'accounting',
+    permission: 'accounting:bill:read',
+  },
+  {
+    id: 'suppliers',
+    label: 'Suppliers',
+    group: 'Accounting',
+    href: '/accounting/suppliers',
+    icon: 'users',
+    module: 'accounting',
+    permission: 'accounting:contact:read',
+  },
+  {
+    id: 'supplier-payments',
+    label: 'Payments out',
+    group: 'Accounting',
+    href: '/accounting/supplier-payments',
+    icon: 'banknote',
+    module: 'accounting',
+    permission: 'accounting:payment:read',
+  },
+  {
+    id: 'requisitions',
+    label: 'Requisitions',
+    group: 'Accounting',
+    href: '/accounting/requisitions',
+    icon: 'clipboard-list',
+    module: 'accounting',
+    permission: 'accounting:requisition:read',
+  },
+  {
+    id: 'expenses',
+    label: 'Expenses',
+    group: 'Accounting',
+    href: '/accounting/expenses',
+    icon: 'receipt',
+    module: 'accounting',
+    permission: 'accounting:expense:read',
+  },
+  {
+    id: 'banking',
+    label: 'Banking & reconciliation',
+    group: 'Accounting',
+    href: '/accounting/banking',
+    icon: 'landmark',
+    module: 'accounting',
+    permission: 'accounting:bank_reconciliation:read',
+  },
+  {
+    id: 'journal-entries',
+    label: 'Journal entries',
+    group: 'Accounting',
+    href: '/accounting/journal-entries',
+    icon: 'book-open-text',
+    module: 'accounting',
+    permission: 'accounting:journal:read',
+  },
+  {
+    id: 'chart',
+    label: 'Chart of accounts',
+    group: 'Accounting',
+    href: '/accounting/chart',
+    icon: 'scale',
+    module: 'accounting',
+    permission: 'accounting:account:read',
+  },
+  {
+    id: 'accounting-reports',
+    label: 'Financial reports',
+    group: 'Accounting',
+    href: '/accounting/reports',
+    icon: 'trending-up',
+    keywords: 'profit loss balance sheet trial balance ageing',
+    module: 'accounting',
+    permission: 'reports:report:read',
+  },
+  // Operations
+  {
+    id: 'inventory',
+    label: 'Inventory items',
+    group: 'Inventory',
+    href: '/inventory',
+    icon: 'package',
+    module: 'inventory',
+    permission: 'inventory:item:read',
+  },
+  {
+    id: 'warehouses',
+    label: 'Warehouses',
+    group: 'Inventory',
+    href: '/inventory/warehouses',
+    icon: 'building',
+    module: 'inventory',
+    permission: 'inventory:warehouse:read',
+  },
+  {
+    id: 'inventory-reports',
+    label: 'Inventory reports',
+    group: 'Inventory',
+    href: '/inventory/reports',
+    icon: 'trending-up',
+    module: 'inventory',
+    permission: 'inventory:item:read',
+  },
+  {
+    id: 'hr-me',
+    label: 'My HR (clock in & leave)',
+    group: 'HR',
+    href: '/hr/me',
+    icon: 'users',
+    module: 'hr',
+    permission: 'hr:self:read',
+  },
+  {
+    id: 'hr-announcements',
+    label: 'HR announcements & memos',
+    group: 'HR',
+    href: '/hr/announcements',
+    icon: 'bell',
+    keywords: 'memo notice policy news',
+    module: 'hr',
+    permission: 'hr:employee:read',
+  },
+  {
+    id: 'hr-employees',
+    label: 'Employees directory',
+    group: 'HR',
+    href: '/hr',
+    icon: 'users',
+    module: 'hr',
+    permission: 'hr:employee:read',
+  },
+  {
+    id: 'hr-leave',
+    label: 'Leave requests',
+    group: 'HR',
+    href: '/hr/leave',
+    icon: 'calendar',
+    module: 'hr',
+    permission: 'hr:leave:read',
+  },
+  {
+    id: 'hr-attendance',
+    label: 'Attendance',
+    group: 'HR',
+    href: '/hr/attendance',
+    icon: 'clock',
+    module: 'hr',
+    permission: 'hr:attendance:read',
+  },
+  {
+    id: 'payroll',
+    label: 'Payroll runs',
+    group: 'Payroll',
+    href: '/payroll',
+    icon: 'wallet',
+    module: 'payroll',
+    permission: 'payroll:run:read',
+  },
+  {
+    id: 'my-payslips',
+    label: 'My payslips',
+    group: 'Payroll',
+    href: '/payroll/my-payslips',
+    icon: 'file-text',
+    module: 'payroll',
+    permission: 'payroll:payslip:read',
+  },
+  {
+    id: 'payroll-structures',
+    label: 'Salaries & structures',
+    group: 'Payroll',
+    href: '/payroll/structures',
+    icon: 'calculator',
+    module: 'payroll',
+    permission: 'payroll:setup:read',
+  },
+  {
+    id: 'payroll-statutory',
+    label: 'Statutory tables (PAYE / Pension)',
+    group: 'Payroll',
+    href: '/payroll/statutory',
+    icon: 'scale',
+    module: 'payroll',
+    permission: 'payroll:setup:read',
+  },
+  {
+    id: 'crm',
+    label: 'CRM sales pipeline',
+    group: 'CRM',
+    href: '/crm',
+    icon: 'handshake',
+    keywords: 'leads kanban deals',
+    module: 'crm',
+    permission: 'crm:lead:read',
+  },
+  {
+    id: 'crm-prospects',
+    label: 'CRM prospects (potential customers)',
+    group: 'CRM',
+    href: '/crm/prospects',
+    icon: 'users',
+    keywords: 'potential customers convert lead',
+    module: 'crm',
+    permission: 'crm:lead:read',
+  },
+  {
+    id: 'crm-activities',
+    label: 'CRM activities',
+    group: 'CRM',
+    href: '/crm/activities',
+    icon: 'calendar',
+    module: 'crm',
+    permission: 'crm:lead:read',
+  },
+  {
+    id: 'assets',
+    label: 'Fixed assets register',
+    group: 'Fixed assets',
+    href: '/assets',
+    icon: 'building-2',
+    module: 'assets',
+    permission: 'assets:asset:read',
+  },
+  {
+    id: 'assets-dep',
+    label: 'Depreciation runs',
+    group: 'Fixed assets',
+    href: '/assets/depreciation',
+    icon: 'calculator',
+    module: 'assets',
+    permission: 'assets:asset:read',
+  },
+  {
+    id: 'projects',
+    label: 'Projects',
+    group: 'Projects',
+    href: '/projects',
+    icon: 'folder-kanban',
+    module: 'projects',
+    permission: 'projects:project:read',
+  },
+  // Settings & Billing
+  {
+    id: 'settings-company',
+    label: 'Company settings',
+    group: 'Settings',
+    href: '/settings/company',
+    icon: 'settings',
+    module: 'org',
+    permission: 'org:settings:read',
+  },
+  {
+    id: 'settings-users',
+    label: 'Users & invitations',
+    group: 'Settings',
+    href: '/settings/users',
+    icon: 'user-cog',
+    module: 'org',
+    permission: 'org:user:read',
+  },
+  {
+    id: 'settings-roles',
+    label: 'Roles & permissions',
+    group: 'Settings',
+    href: '/settings/roles',
+    icon: 'shield-check',
+    module: 'org',
+    permission: 'org:role:read',
+  },
+  {
+    id: 'billing',
+    label: 'Plan & billing',
+    group: 'Settings',
+    href: '/billing',
+    icon: 'credit-card',
+    module: 'billing',
+    permission: 'billing:subscription:read',
+  },
+];
+
+/** Topbar quick-jump trigger + Cmd/Ctrl+K command palette across all permitted pages and quick actions. */
+export function CommandPalette() {
+  const { can, hasModule } = useSession();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const permitted = useMemo(
+    () =>
+      COMMANDS.filter(
+        (c) => (!c.module || hasModule(c.module)) && (!c.permission || can(c.permission)),
+      ),
+    [can, hasModule],
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return permitted.slice(0, 14);
+    return permitted
+      .filter((c) => `${c.label} ${c.group} ${c.keywords ?? ''}`.toLowerCase().includes(q))
+      .slice(0, 16);
+  }, [permitted, query]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query, open]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setQuery('');
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [open]);
+
+  const go = (href: string) => {
+    setOpen(false);
+    router.push(href);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="cmd-trigger"
+        aria-label="Quick jump to any page or action (Command K)"
+        onClick={() => setOpen(true)}
+      >
+        <Icon name="search" size="sm" />
+        <span className="cmd-trigger-text">Jump to page or action…</span>
+        <kbd className="cmd-kbd">⌘K</kbd>
+      </button>
+
+      <Modal open={open} onClose={() => setOpen(false)} title="Quick jump">
+        <div className="cmd-palette">
+          <div className="cmd-input-wrap">
+            <Icon name="search" size="sm" />
+            <input
+              ref={inputRef}
+              type="search"
+              className="cmd-input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Type a page or action (e.g. payroll, new invoice, reports)…"
+              aria-label="Search pages and actions"
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setActiveIdx((i) => Math.min(filtered.length - 1, i + 1));
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setActiveIdx((i) => Math.max(0, i - 1));
+                } else if (e.key === 'Enter' && filtered[activeIdx]) {
+                  e.preventDefault();
+                  go(filtered[activeIdx].href);
+                }
+              }}
+            />
+          </div>
+          {filtered.length === 0 ? (
+            <p className="muted small" style={{ padding: '12px 4px' }}>
+              No matching pages or actions.
+            </p>
+          ) : (
+            <ul className="cmd-list" role="listbox" aria-label="Matching commands">
+              {filtered.map((item, idx) => (
+                <li key={item.id} role="option" aria-selected={idx === activeIdx}>
+                  <button
+                    type="button"
+                    className={`cmd-row${idx === activeIdx ? ' active' : ''}`}
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    onClick={() => go(item.href)}
+                  >
+                    <Icon name={item.icon} size="sm" />
+                    <span className="cmd-row-label">{item.label}</span>
+                    <span className="cmd-row-group">{item.group}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Modal>
+    </>
+  );
+}

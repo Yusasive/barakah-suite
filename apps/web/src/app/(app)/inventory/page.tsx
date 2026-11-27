@@ -516,6 +516,7 @@ export default function InventoryItemsPage() {
         onClose={() => setLabels(null)}
         title={labels ? `Barcode labels: ${labels.name}` : 'Barcode labels'}
         wide
+        error={s.message}
       >
         {labels && (
           <BarcodeLabels
@@ -540,6 +541,7 @@ export default function InventoryItemsPage() {
         onClose={() => setInspectId(null)}
         title={inspectQ.data ? `${inspectQ.data.name} — Warehouse stock` : 'Warehouse stock'}
         wide
+        error={s.message}
       >
         {inspectQ.isPending ? (
           <Skeleton lines={4} />
@@ -607,6 +609,7 @@ export default function InventoryItemsPage() {
         onClose={() => setModalOpen(false)}
         title={editing ? `Edit ${editing.name}` : 'Add inventory item'}
         wide
+        error={s.message}
       >
         <form onSubmit={saveItem}>
           <div className="form-grid">
@@ -724,6 +727,7 @@ export default function InventoryItemsPage() {
         }}
         title="Import items and opening stock (CSV)"
         wide
+        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.inventory} />
         <div className="field">
@@ -757,7 +761,7 @@ export default function InventoryItemsPage() {
               <strong>{preview.summary.valid} ready</strong>, {preview.summary.duplicates}{' '}
               duplicate, {preview.summary.invalid} invalid.
             </Alert>
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>

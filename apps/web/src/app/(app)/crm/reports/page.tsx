@@ -28,6 +28,44 @@ export default function CrmReportsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
 
+  const [staffOwner, setStaffOwner] = useState('');
+  const [staffFrom, setStaffFrom] = useState('');
+  const [staffTo, setStaffTo] = useState('');
+
+  const membersQ = useApi<{ members: Array<{ userId: string; name: string }> }>(
+    '/org/users',
+    undefined,
+    { enabled: can('org:user:read') },
+  );
+
+  const staffQ = useApi<{
+    rows: Array<{
+      ownerId: string | null;
+      name: string;
+      totalLeads: number;
+      openLeads: number;
+      wonLeads: number;
+      lostLeads: number;
+      convertedCustomers: number;
+      wonValue: string;
+      invoicedIncome: string;
+      collectedIncome: string;
+      winRateBps: number | null;
+    }>;
+    totals: {
+      totalLeads: number;
+      wonLeads: number;
+      convertedCustomers: number;
+      wonValue: string;
+      invoicedIncome: string;
+      collectedIncome: string;
+    };
+  }>('/crm/reports/staff', {
+    ownerId: staffOwner || undefined,
+    from: staffFrom || undefined,
+    to: staffTo || undefined,
+  });
+
   const pipeQ = useApi<{
     stages: Array<{ stage: string; count: number; value: string; weightedValue: string }>;
     totalValue: string;
@@ -59,6 +97,20 @@ export default function CrmReportsPage() {
       toast(`Downloaded ${format.toUpperCase()}`);
     });
 
+  const downloadStaff = (format: 'xlsx' | 'pdf') =>
+    void s.run(async () => {
+      const f = await apiFile('/crm/reports/staff', {
+        query: {
+          ownerId: staffOwner || undefined,
+          from: staffFrom || undefined,
+          to: staffTo || undefined,
+          format,
+        },
+      });
+      saveFile(f.blob, f.fileName);
+      toast(`Downloaded ${format.toUpperCase()}`);
+    });
+
   return (
     <>
       <PageHead
@@ -76,6 +128,137 @@ export default function CrmReportsPage() {
 
       <Card>
         <div className="card-head">
+          <div>
+            <h2>Sales rep performance</h2>
+            <p className="muted small">
+              Leads handled, customers converted, and invoiced &amp; collected income by sales rep.
+            </p>
+          </div>
+        </div>
+        <div className="toolbar">
+          {(membersQ.data?.members.length ?? 0) > 0 && (
+            <SelectField
+              label="Sales rep"
+              value={staffOwner}
+              onChange={(e) => setStaffOwner(e.target.value)}
+            >
+              <option value="">All staff</option>
+              {membersQ.data!.members.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          <TextField
+            label="From"
+            type="date"
+            value={staffFrom}
+            onChange={(e) => setStaffFrom(e.target.value)}
+          />
+          <TextField
+            label="To"
+            type="date"
+            value={staffTo}
+            onChange={(e) => setStaffTo(e.target.value)}
+          />
+          {can('crm:lead:export') && (
+            <div className="toolbar-end actions">
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={s.pending}
+                onClick={() => downloadStaff('xlsx')}
+              >
+                <Icon name="download" size="sm" /> Excel
+              </Button>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                loading={s.pending}
+                onClick={() => downloadStaff('pdf')}
+              >
+                <Icon name="download" size="sm" /> PDF
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {staffQ.data && (
+          <div className="stats">
+            <Stat label="Leads" value={String(staffQ.data.totals.totalLeads)} />
+            <Stat
+              label="Converted customers"
+              value={String(staffQ.data.totals.convertedCustomers)}
+            />
+            <Stat
+              label="Invoiced income"
+              value={<Money kobo={staffQ.data.totals.invoicedIncome} />}
+            />
+            <Stat
+              label="Collected income"
+              value={<Money kobo={staffQ.data.totals.collectedIncome} />}
+            />
+          </div>
+        )}
+
+        {staffQ.isPending ? (
+          <Skeleton lines={4} />
+        ) : staffQ.isError ? (
+          <Alert tone="danger">{staffQ.error.message}</Alert>
+        ) : staffQ.data.rows.length === 0 ? (
+          <EmptyState icon="users" title="No sales rep activity in this period">
+            Assign leads to staff members and convert won deals into customers to track sales rep
+            income here.
+          </EmptyState>
+        ) : (
+          <div className="table-wrap stack">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Sales rep</th>
+                  <th className="num-col">Leads</th>
+                  <th className="num-col">Won</th>
+                  <th className="num-col">Converted customers</th>
+                  <th className="num-col">Won deal value</th>
+                  <th className="num-col">Invoiced income</th>
+                  <th className="num-col">Collected</th>
+                  <th className="num-col">Win rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {staffQ.data.rows.map((r) => (
+                  <tr key={r.ownerId ?? 'unassigned'}>
+                    <td>
+                      <strong>{r.name}</strong>
+                    </td>
+                    <td className="num-col">{r.totalLeads}</td>
+                    <td className="num-col">{r.wonLeads}</td>
+                    <td className="num-col">{r.convertedCustomers}</td>
+                    <td className="num-col">
+                      <Money kobo={r.wonValue} />
+                    </td>
+                    <td className="num-col">
+                      <strong>
+                        <Money kobo={r.invoicedIncome} />
+                      </strong>
+                    </td>
+                    <td className="num-col">
+                      <Money kobo={r.collectedIncome} />
+                    </td>
+                    <td className="num-col">
+                      {r.winRateBps === null ? '—' : `${(r.winRateBps / 100).toFixed(1)}%`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <div className="card-head">
           <h2>Sales pipeline by stage</h2>
         </div>
         {pipeQ.isPending ? (
@@ -83,7 +266,7 @@ export default function CrmReportsPage() {
         ) : pipeQ.isError ? (
           <Alert tone="danger">{pipeQ.error.message}</Alert>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>

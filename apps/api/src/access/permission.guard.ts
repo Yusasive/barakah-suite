@@ -83,11 +83,34 @@ export class PermissionGuard implements CanActivate {
     if (missing.length)
       throw new DomainError('FORBIDDEN', 403, 'You do not have permission to do this');
 
+    // Enterprise Owner-only branch switcher: X-Branch-Id narrows the Owner's active branch scope.
+    const req = ctx
+      .switchToHttp()
+      .getRequest<{ headers?: Record<string, string | string[] | undefined> }>();
+    const rawBranch = req.headers?.['x-branch-id'];
+    const requestedBranch = Array.isArray(rawBranch) ? rawBranch[0]?.trim() : rawBranch?.trim();
+    let effectiveBranchScope: 'all' | string[] = a.branchScope;
+    if (requestedBranch) {
+      if (a.roleKey !== 'owner') {
+        throw new DomainError('FORBIDDEN', 403, 'Only the company owner can switch branches');
+      }
+      if (!plan.features.multi_branch) {
+        throw new DomainError(
+          'ENTERPRISE_PLAN_REQUIRED',
+          402,
+          'Branch switching is available on Enterprise plans only',
+        );
+      }
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedBranch)) {
+        effectiveBranchScope = [requestedBranch];
+      }
+    }
+
     Object.assign(rc, {
       roleKey: a.roleKey,
       roleId: a.roleId,
       membershipId: a.membershipId,
-      branchScope: a.branchScope,
+      branchScope: effectiveBranchScope,
       permissions: a.permissions,
     });
     return true;

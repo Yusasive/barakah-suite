@@ -1,15 +1,18 @@
 'use client';
 import { PrintBrand } from './print-brand';
-import { Alert, Icon, LogoMark, ReadOnlyProvider, ThemeToggle } from '@barakah/ui';
+import { Alert, Icon, ReadOnlyProvider, ThemeToggle } from '@barakah/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { isCurrent, type NavItem, visibleNav } from '@/lib/nav';
-import { apiFile } from '@/lib/api';
+import { apiFile, getActiveBranchId, setActiveBranchId } from '@/lib/api';
 import { useApi } from '@/lib/queries';
+import type { Branch } from '@/lib/types';
 import { useBlobUrl } from '@/lib/use-blob-url';
 import { OfflineBanner } from './offline-banner';
 import { useSession } from '@/lib/session';
+import { CommandPalette } from './command-palette';
 import { NotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
 
@@ -19,9 +22,26 @@ const VIEW_ONLY_EXEMPT = ['/billing', '/profile', '/notifications'];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, can, hasModule, logout } = useSession();
+  const qc = useQueryClient();
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [branchId, setBranchId] = useState<string>(() => getActiveBranchId() ?? '');
+  const isOwnerEnterprise =
+    state.status === 'ready' &&
+    state.access?.role?.key === 'owner' &&
+    Boolean(state.access?.plan?.features?.multi_branch);
+  const branchesQ = useApi<{ branches: Branch[] }>('/org/branches', undefined, {
+    enabled: isOwnerEnterprise && can('org:branch:read'),
+    staleTime: 5 * 60_000,
+  });
+  const activeBranches = (branchesQ.data?.branches ?? []).filter((b) => b.isActive);
+  useEffect(() => {
+    if (state.status === 'ready' && !isOwnerEnterprise && getActiveBranchId()) {
+      setActiveBranchId(null);
+      setBranchId('');
+    }
+  }, [state.status, isOwnerEnterprise]);
   const unread = useApi<{ unreadCount: number }>('/notifications/unread-count', undefined, {
     refetchMs: 60_000,
   });
@@ -37,6 +57,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
   // On a phone, list tables become cards (see .stack in the stylesheet). Each cell needs its column's name and table roles
   // restated, because a table drawn as blocks loses its table meaning for some screen readers.
   useEffect(() => {
@@ -89,8 +117,44 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (state.status !== 'ready')
     return (
-      <div className="main" aria-busy="true">
-        <span className="visually-hidden">Loading</span>
+      <div className="shell shell-loading" aria-busy="true">
+        <aside className="sidebar" aria-hidden="true">
+          <div className="brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="brand-logo" src="/brand-logo.png" alt="Barakah Suite" />
+          </div>
+          <div className="shell-skel-nav">
+            <span className="skeleton" />
+            <span className="skeleton" />
+            <span className="skeleton" />
+            <span className="skeleton" />
+            <span className="skeleton" />
+          </div>
+        </aside>
+        <div style={{ minInlineSize: 0 }}>
+          <header className="topbar" aria-hidden="true">
+            <span className="skeleton" style={{ inlineSize: 160, blockSize: 24 }} />
+            <span className="skeleton" style={{ inlineSize: 120, blockSize: 32 }} />
+          </header>
+          <div className="main">
+            <span className="visually-hidden">Loading</span>
+            <span className="skeleton" style={{ inlineSize: 240, blockSize: 28 }} />
+            <div className="stats">
+              <div className="card">
+                <span className="skeleton" style={{ inlineSize: '60%' }} />
+                <span className="skeleton" style={{ inlineSize: '85%', blockSize: 24 }} />
+              </div>
+              <div className="card">
+                <span className="skeleton" style={{ inlineSize: '55%' }} />
+                <span className="skeleton" style={{ inlineSize: '80%', blockSize: 24 }} />
+              </div>
+              <div className="card">
+                <span className="skeleton" style={{ inlineSize: '65%' }} />
+                <span className="skeleton" style={{ inlineSize: '75%', blockSize: 24 }} />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     );
   const { me, access } = state;
@@ -102,12 +166,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={`shell${open ? ' open' : ''}`}>
+      <button
+        type="button"
+        className="drawer-backdrop"
+        aria-label="Close navigation menu"
+        tabIndex={open ? 0 : -1}
+        onClick={() => setOpen(false)}
+      />
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">
-          <LogoMark id="side" />
-          <span>
-            Barakah <span style={{ fontWeight: 400, opacity: 0.7 }}>Suite</span>
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="brand-logo" src="/brand-logo.png" alt="Barakah Suite" />
         </div>
         {items.map((e) =>
           'group' in e ? (
@@ -126,21 +195,36 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           ),
         )}
-        {sub?.status === 'trialing' && (
-          <div className="side-card">
-            <b>Free trial</b>
-            <span>
-              {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left
-            </span>
-            <div className="bar">
-              <i
-                style={{
-                  inlineSize: `${Math.max(4, Math.min(100, ((sub.daysLeft ?? 0) / 14) * 100))}%`,
-                }}
-              />
+        {sub?.status === 'trialing' &&
+          (can('billing:subscription:read') ? (
+            <Link href="/billing" className="side-card">
+              <b>Free trial</b>
+              <span>
+                {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left · Choose a plan
+              </span>
+              <div className="bar">
+                <i
+                  style={{
+                    inlineSize: `${Math.max(4, Math.min(100, ((sub.daysLeft ?? 0) / 14) * 100))}%`,
+                  }}
+                />
+              </div>
+            </Link>
+          ) : (
+            <div className="side-card">
+              <b>Free trial</b>
+              <span>
+                {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left
+              </span>
+              <div className="bar">
+                <i
+                  style={{
+                    inlineSize: `${Math.max(4, Math.min(100, ((sub.daysLeft ?? 0) / 14) * 100))}%`,
+                  }}
+                />
+              </div>
             </div>
-          </div>
-        )}
+          ))}
       </aside>
       <div style={{ minInlineSize: 0 }}>
         <header className="topbar">
@@ -162,8 +246,29 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
               <strong>{access?.company.name ?? me.tenant?.name ?? 'Barakah Suite'}</strong>
             </span>
+            {isOwnerEnterprise && activeBranches.length > 0 && (
+              <select
+                className="branch-switch"
+                aria-label="Active branch"
+                value={branchId}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setBranchId(next);
+                  setActiveBranchId(next || null);
+                  void qc.invalidateQueries();
+                }}
+              >
+                <option value="">All branches</option>
+                {activeBranches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.code})
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <CommandPalette />
             <ThemeToggle />
             <NotificationBell unread={unread.data?.unreadCount ?? 0} />
             <UserMenu

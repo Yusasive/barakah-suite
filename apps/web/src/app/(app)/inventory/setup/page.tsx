@@ -300,6 +300,7 @@ export default function InventorySetupPage() {
         open={grpOpen}
         onClose={() => setGrpOpen(false)}
         title={editingGroup ? `Edit ${editingGroup.name}` : 'Add item group'}
+        error={s.message}
       >
         <form onSubmit={saveGroup}>
           <div className="form-grid">
@@ -326,7 +327,12 @@ export default function InventorySetupPage() {
         </form>
       </Modal>
 
-      <Modal open={uomOpen} onClose={() => setUomOpen(false)} title="Add unit of measure">
+      <Modal
+        open={uomOpen}
+        onClose={() => setUomOpen(false)}
+        title="Add unit of measure"
+        error={s.message}
+      >
         <form onSubmit={createUom}>
           <div className="form-grid">
             <TextField
@@ -355,7 +361,12 @@ export default function InventorySetupPage() {
         </form>
       </Modal>
 
-      <Modal open={convOpen} onClose={() => setConvOpen(false)} title="Add unit conversion">
+      <Modal
+        open={convOpen}
+        onClose={() => setConvOpen(false)}
+        title="Add unit conversion"
+        error={s.message}
+      >
         <form onSubmit={createConversion}>
           <div className="form-grid">
             <SelectField

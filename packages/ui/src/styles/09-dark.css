@@ -71,7 +71,10 @@
     .stat .chip,
     .empty .art,
     .tab[aria-selected='true'],
-    .tab[aria-current='page']
+    .tab[aria-current='page'],
+    .quick-action,
+    .cmd-row.active,
+    .cmd-row:hover
   ) {
   color: var(--accent-text);
 }

@@ -30,6 +30,7 @@ export class JournalsService {
       permissions: c?.permissions ?? new Set(),
       branchScope: c?.branchScope ?? 'all',
       roleId: c?.roleId,
+      roleKey: c?.roleKey,
     };
   }
 

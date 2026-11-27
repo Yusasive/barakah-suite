@@ -78,6 +78,16 @@ const GROUPS = [
  * document. A fixed parent (not the browser history) so it never leaves the app or loops through an edit flow.
  */
 function backTarget(path: string): { href: string; label: string } | null {
+  if (path.startsWith('/accounting/credit-notes/'))
+    return { href: '/accounting/invoices', label: 'Back to Invoices' };
+  if (path.startsWith('/accounting/supplier-credit-notes/'))
+    return { href: '/accounting/bills', label: 'Back to Bills' };
+  if (path.startsWith('/accounting/journals/')) {
+    const rest = path.slice('/accounting/journals/'.length).split('/');
+    if (rest.length >= 2 && rest.at(-1) === 'edit')
+      return { href: `/accounting/journals/${rest[0]}`, label: 'Back' };
+    return { href: '/accounting/journal-entries', label: 'Back to Journal entries' };
+  }
   const tab = GROUPS.flatMap((g) => g.tabs).find((t) => path.startsWith(`${t.href}/`));
   if (!tab) return null;
   const rest = path.slice(tab.href.length + 1).split('/');

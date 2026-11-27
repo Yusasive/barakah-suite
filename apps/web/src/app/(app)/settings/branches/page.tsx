@@ -14,6 +14,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
@@ -45,9 +46,10 @@ const empty: Draft = {
  * pay into, and (if wanted) its own invoice numbers. People can be limited to their branch from Users.
  */
 export default function BranchesPage() {
-  const { can } = useSession();
+  const { state, can } = useSession();
   const toast = useToast();
   const qc = useQueryClient();
+  const multiBranch = Boolean(state.status === 'ready' && state.access?.plan.features.multi_branch);
   const q = useApi<{ branches: Branch[] }>('/org/branches', undefined, {
     enabled: can('org:branch:read'),
   });
@@ -120,13 +122,25 @@ export default function BranchesPage() {
         title="Branches"
         sub="Each branch can print its own address, take payment into its own bank account, and number its own invoices."
         actions={
-          can('org:branch:create') && (
+          can('org:branch:create') &&
+          multiBranch && (
             <Button onClick={() => open('new')}>
               <Icon name="plus" size="sm" /> Add branch
             </Button>
           )
         }
       />
+      {!multiBranch && (
+        <Alert tone="info">
+          Multiple branches and branch switching are available on <strong>Enterprise</strong> plans
+          only.{' '}
+          {can('billing:subscription:read') && (
+            <Link href="/billing" className="link">
+              Upgrade to Enterprise
+            </Link>
+          )}
+        </Alert>
+      )}
       {act.message && <Alert tone="danger">{act.message}</Alert>}
       {q.isPending ? (
         <Skeleton lines={4} />
@@ -205,6 +219,7 @@ export default function BranchesPage() {
         onClose={() => setEditing(null)}
         title={editing === 'new' ? 'Add branch' : 'Edit branch'}
         wide
+        error={s.message}
       >
         <form onSubmit={save}>
           {s.message && <Alert tone="danger">{s.message}</Alert>}

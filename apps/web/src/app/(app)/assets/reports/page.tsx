@@ -99,7 +99,7 @@ export default function AssetsReportsPage() {
             {q.data.byCategory.length === 0 ? (
               <EmptyState icon="building-2" title="No active assets yet" />
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap stack">
                 <table className="table">
                   <thead>
                     <tr>
@@ -140,7 +140,7 @@ export default function AssetsReportsPage() {
             <div className="card-head">
               <h2>By status</h2>
             </div>
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>

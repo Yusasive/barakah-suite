@@ -286,6 +286,7 @@ export default function CrmContactsPage() {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? 'Edit contact' : 'New contact'}
+        error={s.message}
       >
         <form onSubmit={save}>
           <div className="form-grid">
@@ -386,6 +387,7 @@ export default function CrmContactsPage() {
         }}
         title="Import contacts (CSV)"
         wide
+        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.crmContacts} />
         <div className="field">
@@ -409,7 +411,7 @@ export default function CrmContactsPage() {
             <Alert tone={preview.skipped > 0 ? 'warning' : 'info'}>
               Ready to add <strong>{preview.willAdd}</strong>; {preview.skipped} skipped.
             </Alert>
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>

@@ -40,6 +40,12 @@ export default function PayrollLayout({ children }: { children: ReactNode }) {
       ? path === t.href || path.startsWith('/payroll/runs/')
       : path === t.href || path.startsWith(`${t.href}/`);
 
+  const backFallback = (() => {
+    if (path === '/payroll') return null;
+    if (can('payroll:run:read')) return { href: '/payroll', label: 'Back to payroll runs' };
+    return { href: '/dashboard', label: 'Back to dashboard' };
+  })();
+
   return (
     <>
       <nav className="subnav" aria-label="Payroll sections">
@@ -64,13 +70,7 @@ export default function PayrollLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </nav>
-      <BackLink
-        fallback={
-          path.startsWith('/payroll/runs/')
-            ? { href: '/payroll', label: 'Back to payroll runs' }
-            : null
-        }
-      />
+      <BackLink fallback={backFallback} />
       {children}
     </>
   );

@@ -32,12 +32,37 @@ export class ApiError extends Error {
 }
 
 let accessToken: string | null = null;
+let activeBranchId: string | null = null;
+const BRANCH_KEY = 'barakah.activeBranchId';
 let onSessionLost: (() => void) | null = null;
 let inflight: Promise<string | null> | null = null;
 let lastRefresh: { at: number; token: string | null } | null = null;
 let lastBootstrap: { me?: unknown; access?: unknown } | null = null;
 /** True when the last attempt to renew the session failed because the network was down, not because the session ended. */
 let refreshWasOffline = false;
+
+export const getActiveBranchId = (): string | null => {
+  if (activeBranchId !== null) return activeBranchId;
+  if (typeof window !== 'undefined') {
+    try {
+      activeBranchId = window.localStorage.getItem(BRANCH_KEY) || null;
+    } catch {
+      activeBranchId = null;
+    }
+  }
+  return activeBranchId;
+};
+export const setActiveBranchId = (id: string | null) => {
+  activeBranchId = id || null;
+  if (typeof window !== 'undefined') {
+    try {
+      if (activeBranchId) window.localStorage.setItem(BRANCH_KEY, activeBranchId);
+      else window.localStorage.removeItem(BRANCH_KEY);
+    } catch {
+      /* storage blocked */
+    }
+  }
+};
 
 export const setAccessToken = (t: string | null) => {
   accessToken = t;
@@ -152,6 +177,8 @@ async function send(path: string, o: RequestOptions, token: string | null): Prom
   const headers: Record<string, string> = {};
   if (o.body !== undefined) headers['content-type'] = 'application/json';
   if (token && !o.anonymous) headers.authorization = `Bearer ${token}`;
+  const branchId = !o.anonymous ? getActiveBranchId() : null;
+  if (branchId) headers['x-branch-id'] = branchId;
   if (o.idempotencyKey) headers['idempotency-key'] = o.idempotencyKey;
   return fetch(url(path, o.query), {
     method: o.method ?? 'GET',
@@ -223,6 +250,7 @@ export function saveFile(blob: Blob, fileName: string) {
 /** Test seam: forget module state between tests. */
 export function __resetForTests() {
   accessToken = null;
+  activeBranchId = null;
   inflight = null;
   lastRefresh = null;
   lastBootstrap = null;

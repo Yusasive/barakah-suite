@@ -57,7 +57,7 @@ function EditRequisition({
   const kobo = parseNairaToKobo(amount);
   const ok = title.trim().length >= 3 && kobo !== null && kobo > 0n;
   return (
-    <Modal open={open} onClose={onClose} title="Edit requisition" wide>
+    <Modal open={open} onClose={onClose} title="Edit requisition" wide error={s.message}>
       {open && (
         <form
           noValidate

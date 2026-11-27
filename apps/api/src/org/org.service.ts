@@ -867,6 +867,14 @@ export class OrgService {
   async createBranch(input: { code: string; name: string } & BranchDetails) {
     const a = actor();
     return this.db.forTenant(a.tenantId, async (tx) => {
+      const ent = await this.entitlements.snapshotInTx(tx);
+      if (!ent.features.multi_branch) {
+        throw fail(
+          'ENTERPRISE_PLAN_REQUIRED',
+          402,
+          'Multiple branches are available on Enterprise plans only. Upgrade your plan to add branches.',
+        );
+      }
       if ((await tx.query(`SELECT 1 FROM branches WHERE code=$1`, [input.code])).rowCount)
         throw fail('BRANCH_CODE_TAKEN', 409, 'A branch with this code already exists');
       await this.checkBranchDetails(tx, null, input);

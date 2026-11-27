@@ -254,7 +254,7 @@ export default function HrAttendancePage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Record attendance">
+      <Modal open={open} onClose={() => setOpen(false)} title="Record attendance" error={s.message}>
         <form onSubmit={recordManual}>
           <div className="form-grid">
             <SelectField
@@ -311,6 +311,7 @@ export default function HrAttendancePage() {
         }}
         title="Bulk attendance upload (CSV)"
         wide
+        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.attendance} />
         <div className="field">
@@ -343,7 +344,7 @@ export default function HrAttendancePage() {
               Checked {preview.summary.total} rows: <strong>{preview.summary.valid} ready</strong>,{' '}
               {preview.summary.invalid} invalid.
             </Alert>
-            <div className="table-wrap">
+            <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>
