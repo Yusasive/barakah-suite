@@ -6,7 +6,13 @@ const text = (max: number) => z.string().trim().max(max);
 const optText = (max: number) => text(max).optional();
 
 export const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contract'] as const;
-export const EMPLOYEE_STATUSES = ['active', 'on_leave', 'suspended', 'exited'] as const;
+export const EMPLOYEE_STATUSES = [
+  'onboarding',
+  'active',
+  'on_leave',
+  'suspended',
+  'exited',
+] as const;
 export const LEAVE_STATUSES = ['draft', 'pending', 'approved', 'rejected', 'cancelled'] as const;
 export const ATTENDANCE_STATUSES = ['present', 'late', 'absent', 'half_day', 'on_leave'] as const;
 

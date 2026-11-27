@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import {
   Alert,
   Badge,
@@ -30,12 +31,14 @@ import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 const PAGE = 20;
 
 const STATUS_TONE: Record<string, 'success' | 'info' | 'warning' | 'neutral'> = {
+  onboarding: 'info',
   active: 'success',
   on_leave: 'info',
   suspended: 'warning',
   exited: 'neutral',
 };
 const STATUS_LABEL: Record<string, string> = {
+  onboarding: 'Onboarding',
   active: 'Active',
   on_leave: 'On leave',
   suspended: 'Suspended',
@@ -76,9 +79,9 @@ export default function HrEmployeesPage() {
   const [employmentType, setEmploymentType] = useState<'full_time' | 'part_time' | 'contract'>(
     'full_time',
   );
-  const [empStatus, setEmpStatus] = useState<'active' | 'on_leave' | 'suspended' | 'exited'>(
-    'active',
-  );
+  const [empStatus, setEmpStatus] = useState<
+    'onboarding' | 'active' | 'on_leave' | 'suspended' | 'exited'
+  >('active');
   const [hireDate, setHireDate] = useState(lagosToday());
   const [bankName, setBankName] = useState('');
   const [bankAccountName, setBankAccountName] = useState('');
@@ -304,6 +307,7 @@ export default function HrEmployeesPage() {
             }}
           >
             <option value="">All statuses</option>
+            <option value="onboarding">Onboarding</option>
             <option value="active">Active</option>
             <option value="on_leave">On leave</option>
             <option value="suspended">Suspended</option>
@@ -416,6 +420,9 @@ export default function HrEmployeesPage() {
       >
         {inspectEmp && (
           <div className="stack">
+            <Link className="btn btn-secondary btn-sm" href={`/hr/employees/${inspectEmp.id}`}>
+              Open full profile: appraisals, plans and documents
+            </Link>
             <div className="stats">
               <Stat label="Department" value={inspectEmp.departmentName ?? 'Unassigned'} />
               <Stat label="Designation" value={inspectEmp.designationName ?? '—'} />
@@ -554,9 +561,17 @@ export default function HrEmployeesPage() {
               label="Status"
               value={empStatus}
               onChange={(e) =>
-                setEmpStatus(e.target.value as 'active' | 'on_leave' | 'suspended' | 'exited')
+                setEmpStatus(
+                  e.target.value as 'onboarding' | 'active' | 'on_leave' | 'suspended' | 'exited',
+                )
+              }
+              hint={
+                empStatus === 'onboarding'
+                  ? 'Hired through recruitment. Complete the details, then set to Active.'
+                  : undefined
               }
             >
+              <option value="onboarding">Onboarding</option>
               <option value="active">Active</option>
               <option value="on_leave">On leave</option>
               <option value="suspended">Suspended</option>

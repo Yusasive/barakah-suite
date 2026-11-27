@@ -40,10 +40,11 @@ export const NAV: NavEntry[] = [
   },
   {
     label: 'HR',
-    href: '/hr',
+    // everyone has My HR (clock in, leave, appraisals); HR staff reach the rest from its tabs
+    href: '/hr/me',
     icon: 'users',
     module: 'hr',
-    permission: 'hr:employee:read',
+    permission: 'hr:self:read',
     match: '/hr',
   },
   {

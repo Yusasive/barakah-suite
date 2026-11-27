@@ -17,6 +17,8 @@ const base = z.object({
   DATABASE_WORKER_URL: z.string().url().optional(),
   /** True only in the worker process (src/worker.ts). The API process never polls the queues. */
   JOBS_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** Shared secret for POST /internal/jobs/run, the wake-up call an outside scheduler makes (free hosting without a worker). Unset: the route is off. */
+  CRON_SECRET: z.string().min(32).optional(),
   /** Where request counters live. Without it the limiter is off (development only). */
   REDIS_URL: z.string().url().optional(),
   /** The payment provider. 'fake' is for development and tests only and is refused in production. */

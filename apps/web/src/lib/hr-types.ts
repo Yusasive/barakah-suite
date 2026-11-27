@@ -49,7 +49,7 @@ export interface Employee {
   shiftId: string | null;
   shiftName: string | null;
   employmentType: 'full_time' | 'part_time' | 'contract';
-  status: 'active' | 'on_leave' | 'suspended' | 'exited';
+  status: 'onboarding' | 'active' | 'on_leave' | 'suspended' | 'exited';
   hireDate: string;
   exitDate: string | null;
   bankName: string | null;
@@ -82,6 +82,10 @@ export interface LeaveRequest {
   status: string;
   decisionNote: string | null;
   decidedByName: string | null;
+  /** The line manager's step: pending, approved, rejected, skipped (HR decided first), or null when there was none. */
+  managerStatus: 'pending' | 'approved' | 'rejected' | 'skipped' | null;
+  managerName: string | null;
+  managerNote: string | null;
   overlapsApproved: boolean;
 }
 

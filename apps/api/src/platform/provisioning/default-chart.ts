@@ -318,6 +318,7 @@ export const DEFAULT_ROLES: Array<{ key: string; name: string }> = [
   { key: 'project_manager', name: 'Project Manager' },
   { key: 'foundation_admin', name: 'Foundation Admin' },
   { key: 'read_only', name: 'Read-only' },
+  { key: 'staff', name: 'Staff' },
 ];
 
 /** Gap-free document numbering (PRD ACC-041). */

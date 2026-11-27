@@ -24,6 +24,8 @@ import { Clock } from '../common/clock.js';
 import { ENV, type Env } from '../config/env.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { fail, lagosDate, likePattern } from '../accounting/shared.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { userById } from '../notifications/recipients.js';
 import { WorkflowService } from '../workflow/workflow.service.js';
 import {
   countWorkingDays,
@@ -62,6 +64,7 @@ export class HrService implements OnModuleInit {
     @Inject(WorkflowService) private readonly workflow: WorkflowService,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(ENV) env: Env,
+    @Inject(NotificationsService) private readonly notify: NotificationsService,
   ) {
     this.encKey = Buffer.from(env.TOTP_ENC_KEY, 'base64');
   }
@@ -971,8 +974,10 @@ export class HrService implements OnModuleInit {
                 lr.leave_type_id, lt.name AS leave_type_name, lt.is_paid,
                 lr.start_date::text AS start_date, lr.end_date::text AS end_date,
                 lr.days, lr.reason, lr.status, lr.decision_note,
-                u.name AS decided_by_name, lr.decided_at
+                u.name AS decided_by_name, lr.decided_at,
+                lr.manager_status, lr.manager_note, mu.name AS manager_name
            FROM leave_requests lr
+           LEFT JOIN users mu ON mu.id = lr.manager_user_id
            JOIN employees e ON e.id = lr.employee_id
            LEFT JOIN departments d ON d.id = e.department_id
            JOIN leave_types lt ON lt.id = lr.leave_type_id
@@ -1003,6 +1008,10 @@ export class HrService implements OnModuleInit {
         status: x.status as string,
         decisionNote: (x.decision_note as string | null) ?? null,
         decidedByName: (x.decided_by_name as string | null) ?? null,
+        /** The line manager's step, when the request had one: pending, approved, rejected, or skipped by HR. */
+        managerStatus: (x.manager_status as string | null) ?? null,
+        managerName: (x.manager_name as string | null) ?? null,
+        managerNote: (x.manager_note as string | null) ?? null,
         overlapsApproved: false,
       }));
 
@@ -1089,19 +1098,36 @@ export class HrService implements OnModuleInit {
         title: `${emp.full_name} — ${bal.leaveTypeName} (${days}d: ${i.startDate} to ${i.endDate})`,
       });
       await tx.query(`UPDATE leave_requests SET workflow_id=$2 WHERE id=$1`, [id, wf.id]);
-      await this.workflow.transition(
-        tx,
-        {
-          userId: a.userId,
-          tenantId: a.tenantId,
-          roleId: a.roleId,
-          branchScope: a.branchScope ?? 'all',
-          permissions: a.permissions ?? new Set(['hr:leave:create']),
-        },
-        wf.id,
-        'submit',
-        { comment: i.reason },
-      );
+      // The line manager decides first, when the employee has one who can sign in. HR sees the request once they approve.
+      const manager = await this.lineManagerOf(tx, i.employeeId, a.userId);
+      if (manager) {
+        await tx.query(
+          `UPDATE leave_requests SET manager_user_id=$2, manager_status='pending' WHERE id=$1`,
+          [id, manager.userId],
+        );
+        await this.notify.create(tx, a.tenantId, {
+          userId: manager.userId,
+          email: manager.email,
+          category: 'approvals',
+          title: `Leave request from ${emp.full_name}`,
+          body: `${bal.leaveTypeName}, ${days} day(s): ${i.startDate} to ${i.endDate}.${i.reason ? ` ${i.reason}` : ''}`,
+          link: '/hr/me',
+        });
+      } else {
+        await this.workflow.transition(
+          tx,
+          {
+            userId: a.userId,
+            tenantId: a.tenantId,
+            roleId: a.roleId,
+            branchScope: a.branchScope ?? 'all',
+            permissions: a.permissions ?? new Set(['hr:leave:create']),
+          },
+          wf.id,
+          'submit',
+          { comment: i.reason },
+        );
+      }
 
       await this.audit.record(tx, {
         module: 'hr',
@@ -1115,6 +1141,8 @@ export class HrService implements OnModuleInit {
         id,
         workflowId: wf.id,
         status: 'pending',
+        waitingFor: manager ? ('line_manager' as const) : ('hr' as const),
+        managerName: manager?.name ?? null,
         days,
         remainingAfterIfApproved: bal.remaining - days,
       };
@@ -1133,6 +1161,8 @@ export class HrService implements OnModuleInit {
           `Cannot approve a leave request that is ${lr.status}`,
         );
       }
+      // HR deciding before the line manager has (they are away, say): the manager step is recorded as skipped
+      if (lr.manager_status === 'pending') await this.skipManager(tx, a, lr);
       if (lr.workflow_id) {
         await this.workflow.transition(
           tx,
@@ -1193,7 +1223,23 @@ export class HrService implements OnModuleInit {
       if (lr.status !== 'pending') {
         throw fail('INVALID_TRANSITION', 409, `Cannot reject a leave request that is ${lr.status}`);
       }
-      if (lr.workflow_id) {
+      if (lr.manager_status === 'pending') {
+        // never reached HR's queue: the draft workflow is closed rather than rejected
+        await tx.query(
+          `UPDATE leave_requests SET manager_status='skipped', manager_decided_at=now() WHERE id=$1`,
+          [id],
+        );
+        if (lr.workflow_id)
+          await this.workflow.transition(
+            tx,
+            this.asRequester(lr, a.tenantId),
+            lr.workflow_id,
+            'cancel',
+            {
+              comment: i.note || 'Rejected by HR',
+            },
+          );
+      } else if (lr.workflow_id) {
         await this.workflow.transition(
           tx,
           {
@@ -1222,6 +1268,173 @@ export class HrService implements OnModuleInit {
         summary: `Leave request rejected${i.note ? `: ${i.note}` : ''}`,
       });
       return { id, status: 'rejected' };
+    });
+  }
+
+  // ---------------------------------------------------------------- line manager approval
+
+  /** The employee's line manager, when they have a login and are not the person asking (HR filing for their own report). */
+  private async lineManagerOf(tx: Tx, employeeId: string, requesterUserId: string) {
+    const r = (
+      await tx.query(
+        `SELECT m.user_id FROM employees e JOIN employees m ON m.id = e.manager_id
+          WHERE e.id=$1 AND m.user_id IS NOT NULL AND m.status <> 'exited'
+            AND m.user_id IS DISTINCT FROM e.user_id AND m.user_id <> $2`,
+        [employeeId, requesterUserId],
+      )
+    ).rows[0];
+    if (!r) return null;
+    const u = await userById(tx, r.user_id as string);
+    return u ? { userId: u.userId, email: u.email, name: u.name } : null;
+  }
+
+  /** The workflow's submit and cancel belong to whoever filed the request; the manager step acts for them. */
+  private asRequester(lr: Record<string, any>, tenantId: string) {
+    return {
+      userId: lr.created_by as string,
+      tenantId,
+      branchScope: 'all' as const,
+      permissions: new Set(['hr:leave:create']),
+    };
+  }
+
+  private async skipManager(tx: Tx, a: HrActor, lr: Record<string, any>) {
+    await tx.query(
+      `UPDATE leave_requests SET manager_status='skipped', manager_decided_at=now(),
+              manager_note=COALESCE(manager_note, 'Decided by HR before the line manager') WHERE id=$1`,
+      [lr.id],
+    );
+    if (lr.workflow_id)
+      await this.workflow.transition(
+        tx,
+        this.asRequester(lr, a.tenantId),
+        lr.workflow_id,
+        'submit',
+        {
+          comment: 'Sent to HR without the line manager',
+        },
+      );
+  }
+
+  /** Leave requests from the people who report to this person: waiting for them first, then what they decided recently. */
+  async teamLeave(a: HrActor) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT lr.id, e.full_name, e.staff_no, lt.name AS leave_type, lr.start_date::text AS start_date,
+                lr.end_date::text AS end_date, lr.days, lr.reason, lr.status, lr.manager_status, lr.manager_note,
+                lr.created_at
+           FROM leave_requests lr
+           JOIN employees e ON e.id = lr.employee_id
+           JOIN leave_types lt ON lt.id = lr.leave_type_id
+          WHERE lr.manager_user_id = $1
+          ORDER BY lr.manager_status <> 'pending', lr.start_date DESC LIMIT 100`,
+        [a.userId],
+      );
+      const rows = r.rows.map((x) => ({
+        id: x.id as string,
+        employeeName: x.full_name as string,
+        staffNo: x.staff_no as string,
+        leaveType: x.leave_type as string,
+        startDate: x.start_date as string,
+        endDate: x.end_date as string,
+        days: Number(x.days),
+        reason: (x.reason as string | null) ?? null,
+        status: x.status as string,
+        managerStatus: x.manager_status as 'pending' | 'approved' | 'rejected' | 'skipped',
+        managerNote: (x.manager_note as string | null) ?? null,
+      }));
+      // who else in the team is away at the same time, to help the manager decide
+      for (const row of rows.filter((x) => x.managerStatus === 'pending')) {
+        const clash = await tx.query(
+          `SELECT e.full_name FROM leave_requests lr2 JOIN employees e ON e.id = lr2.employee_id
+            WHERE lr2.manager_user_id = $1 AND lr2.id <> $2 AND lr2.status IN ('pending','approved')
+              AND lr2.start_date <= $4 AND lr2.end_date >= $3`,
+          [a.userId, row.id, row.startDate, row.endDate],
+        );
+        (row as typeof row & { overlaps?: string[] }).overlaps = clash.rows.map(
+          (c) => c.full_name as string,
+        );
+      }
+      return { requests: rows };
+    });
+  }
+
+  /** The line manager's decision. Approving passes the request to HR; declining ends it and tells the employee. */
+  async managerDecide(a: HrActor, id: string, decision: 'approve' | 'reject', note?: string) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const lr = (
+        await tx.query(
+          `SELECT lr.*, e.full_name, e.user_id AS employee_user_id FROM leave_requests lr
+             JOIN employees e ON e.id = lr.employee_id WHERE lr.id=$1 FOR UPDATE OF lr`,
+          [id],
+        )
+      ).rows[0];
+      if (!lr || lr.manager_user_id !== a.userId)
+        throw fail('LEAVE_REQUEST_NOT_FOUND', 404, 'Leave request not found');
+      if (lr.manager_status !== 'pending' || lr.status !== 'pending')
+        throw fail('ALREADY_DECIDED', 409, 'This request has already been decided');
+      if (decision === 'reject' && !note?.trim())
+        throw fail('NOTE_REQUIRED', 422, 'Say why the request is declined');
+      const comment = note?.trim() || null;
+      if (decision === 'approve') {
+        await tx.query(
+          `UPDATE leave_requests SET manager_status='approved', manager_note=$2, manager_decided_at=now(), updated_at=now()
+            WHERE id=$1`,
+          [id, comment],
+        );
+        // now it reaches HR's approval queue (and HR is notified by the workflow)
+        if (lr.workflow_id)
+          await this.workflow.transition(
+            tx,
+            this.asRequester(lr, a.tenantId),
+            lr.workflow_id,
+            'submit',
+            {
+              comment: `Approved by line manager${comment ? `: ${comment}` : ''}`,
+            },
+          );
+      } else {
+        await tx.query(
+          `UPDATE leave_requests SET manager_status='rejected', manager_note=$2, manager_decided_at=now(),
+                  status='rejected', decided_by=$3, decided_at=now(), decision_note=$2, updated_at=now()
+            WHERE id=$1`,
+          [id, comment, a.userId],
+        );
+        if (lr.workflow_id)
+          await this.workflow.transition(
+            tx,
+            this.asRequester(lr, a.tenantId),
+            lr.workflow_id,
+            'cancel',
+            {
+              comment: `Declined by line manager: ${comment}`,
+            },
+          );
+      }
+      const emp = lr.employee_user_id ? await userById(tx, lr.employee_user_id) : undefined;
+      if (emp)
+        await this.notify.create(tx, a.tenantId, {
+          userId: emp.userId,
+          email: emp.email,
+          category: 'approvals',
+          title:
+            decision === 'approve'
+              ? 'Your manager approved your leave request'
+              : 'Your manager declined your leave request',
+          body:
+            decision === 'approve'
+              ? `It now goes to HR for the final decision.${comment ? ` Note: ${comment}` : ''}`
+              : (comment ?? ''),
+          link: '/hr/me',
+        });
+      await this.audit.record(tx, {
+        module: 'hr',
+        action: decision === 'approve' ? 'leave_manager_approved' : 'leave_manager_rejected',
+        entityType: 'leave_request',
+        entityId: id,
+        summary: `Line manager ${decision === 'approve' ? 'approved' : 'declined'} leave for ${lr.full_name}`,
+      });
+      return { id, managerStatus: decision === 'approve' ? 'approved' : 'rejected' };
     });
   }
 

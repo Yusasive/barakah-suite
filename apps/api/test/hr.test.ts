@@ -153,7 +153,7 @@ describe('HR module (M4-S2)', () => {
 
     // Headcount report & exports
     const hc = (await get(c, '/hr/reports/headcount').expect(200)).body;
-    expect(hc.totalCurrent).toBe(2);
+    expect(hc.totalCurrent).toBe(3); // the two added here, and the owner (every member is an employee)
     const xlsx = await get(c, '/hr/reports/headcount?format=xlsx').expect(200);
     expect(xlsx.headers['content-type']).toContain('spreadsheetml');
   });
@@ -238,7 +238,7 @@ describe('HR module (M4-S2)', () => {
 
     // Attendance summary report & PDF export
     const attRep = (await get(c, '/hr/reports/attendance-summary').expect(200)).body;
-    expect(attRep.rows).toHaveLength(2);
+    expect(attRep.rows).toHaveLength(3); // both employees, and the owner
     const pdf = await get(c, '/hr/reports/attendance-summary?format=pdf').expect(200);
     expect(pdf.headers['content-type']).toContain('application/pdf');
 
@@ -272,6 +272,8 @@ describe('HR module (M4-S2)', () => {
     await get(b, `/hr/employees/${empA.id}`).expect(404);
     await patch(b, `/hr/employees/${empA.id}`, { fullName: 'Hacked' }).expect(404);
     const listB = (await get(b, '/hr/employees').expect(200)).body.employees;
-    expect(listB).toHaveLength(0);
+    // only B's own people: its owner, who is an employee like every member
+    expect(listB.map((e: { id: string }) => e.id)).not.toContain(empA.id);
+    expect(listB).toHaveLength(1);
   });
 });

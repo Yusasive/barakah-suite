@@ -58,6 +58,15 @@ export const AREAS = {
     R('hr', 'leave', WORKFLOW),
     R('hr', 'attendance', ['read', 'create', 'edit', 'export']),
   ],
+  /**
+   * What every member does for themselves: see their own record, clock in and out, ask for leave, complete their own appraisal,
+   * assess the people who report to them, and give feedback on interviews they sit on. Nobody else's data comes with it.
+   */
+  self_service: [R('hr', 'self', ['read', 'create'])],
+  /** Vacancies, applicants (personal data, CVs), interviews and hiring. Kept apart from general HR so access can be narrow. */
+  recruitment: [R('hr', 'recruitment', ALL)],
+  /** Appraisal cycles, templates, KPIs, everyone's appraisals, improvement plans and recommendations. Confidential. */
+  performance: [R('hr', 'appraisal', ALL)],
   payroll: [
     R('payroll', 'run', WORKFLOW),
     R('payroll', 'setup', ['read', 'create', 'edit', 'export']),
@@ -144,30 +153,35 @@ export const DEFAULT_ROLE_KEYS = [
   'project_manager',
   'foundation_admin',
   'read_only',
+  /** An ordinary employee: their own HR, requisitions and expense claims. The role HR gives the people it adds. */
+  'staff',
 ] as const;
 export type DefaultRoleKey = (typeof DEFAULT_ROLE_KEYS)[number];
 
 /** V view, C create and edit, A approve, X export, D delete. Columns follow DEFAULT_ROLE_KEYS. Transcribed from PRD Appendix 19.2. */
 const MATRIX: Record<AreaKey, string> = {
-  dashboard: 'V V V V V V V V V V',
-  sales: 'VCAXD VCAX VCAX - - V VC V V V',
-  purchases_payments: 'VCAXD VCAX VCAX - - V - VC V V',
-  requisitions: 'VCAXD VCAX VCAX VC VC VC VC VC VC V',
-  expenses: 'VCAXD VCAX VCAX VC VC VC VC VCA VC V',
-  journals: 'VCAX VC VCAX - - - - - - V',
-  inventory: 'VCAXD VCAX VX - - VCAX V V - V',
-  hr: 'VCAXD VCAX - VCAX V - - - - V',
-  payroll: 'VCAX VCX V V VCAX - - - - V',
-  crm: 'VCAXD VCAX V - - - VCX V - V',
-  assets: 'VCAXD VCAX VCAX - - V - V - V',
-  projects: 'VCAXD VCAX V - - - - VCAX - V',
-  halal_finance: 'VCAX VCX VCX - - - - - VCAXD V',
-  funding: 'VCAX VCX VC - - - - - VC V',
-  reports: 'VX VX VX VX VX VX VX VX VX VX',
-  settings: 'VC VC - - - - - - - -',
-  users_roles: 'VCAD VC - - - - - - - -',
-  billing: 'VCA V - - - - - - - -',
-  audit: 'VX VX - - - - - - - -',
+  dashboard: 'V V V V V V V V V V V',
+  sales: 'VCAXD VCAX VCAX - - V VC V V V -',
+  purchases_payments: 'VCAXD VCAX VCAX - - V - VC V V -',
+  requisitions: 'VCAXD VCAX VCAX VC VC VC VC VC VC V VC',
+  expenses: 'VCAXD VCAX VCAX VC VC VC VC VCA VC V VC',
+  journals: 'VCAX VC VCAX - - - - - - V -',
+  inventory: 'VCAXD VCAX VX - - VCAX V V - V -',
+  hr: 'VCAXD VCAX - VCAX V - - - - V -',
+  self_service: 'VC VC VC VC VC VC VC VC VC VC VC',
+  recruitment: 'VCAXD VCAX - VCAXD - - - - - - -',
+  performance: 'VCAXD VCAX - VCAXD - - - - - - -',
+  payroll: 'VCAX VCX V V VCAX - - - - V -',
+  crm: 'VCAXD VCAX V - - - VCX V - V -',
+  assets: 'VCAXD VCAX VCAX - - V - V - V -',
+  projects: 'VCAXD VCAX V - - - - VCAX - V -',
+  halal_finance: 'VCAX VCX VCX - - - - - VCAXD V -',
+  funding: 'VCAX VCX VC - - - - - VC V -',
+  reports: 'VX VX VX VX VX VX VX VX VX VX -',
+  settings: 'VC VC - - - - - - - - -',
+  users_roles: 'VCAD VC - - - - - - - - -',
+  billing: 'VCA V - - - - - - - - -',
+  audit: 'VX VX - - - - - - - - -',
 };
 
 const LETTER_TO_ACTIONS: Record<string, Action[]> = {
@@ -176,6 +190,14 @@ const LETTER_TO_ACTIONS: Record<string, Action[]> = {
   A: ['approve'],
   X: ['export'],
   D: ['delete'],
+};
+
+/**
+ * Grants a role needs that its matrix row cannot express. HR adds people to the company (invites them, and manages who is in
+ * it), but does not edit roles, settings or billing.
+ */
+const EXTRA_GRANTS: Partial<Record<DefaultRoleKey, string[]>> = {
+  hr_officer: ['org:user:read', 'org:user:create', 'org:user:edit'],
 };
 
 /** The permissions a default role starts with. The Owner holds every permission (see ADR 0004). */
@@ -191,6 +213,7 @@ export function defaultRolePermissions(role: DefaultRoleKey): string[] {
       for (const a of r.actions)
         if (actions.has(a)) out.add(permissionKey(r.module, r.resource, a));
   }
+  for (const p of EXTRA_GRANTS[role] ?? []) out.add(p);
   return [...out].sort();
 }
 

@@ -1,0 +1,206 @@
+/* HR: My HR, recruitment, performance and appraisals, the employee profile and the public careers page. */
+
+/* My HR: today's clock-in */
+.clock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-6);
+}
+.clock-row p {
+  margin: 0 0 2px;
+}
+.clock-time {
+  font-size: var(--text-xl, 1.5rem);
+  font-variant-numeric: tabular-nums;
+}
+.clock-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-inline-start: auto;
+}
+
+/* short lists of things to open or do */
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.todo-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.todo-list li > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* plans, interviews, templates: one block each */
+.plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-4);
+}
+.plan-list > li {
+  padding-block-end: var(--s-4);
+  border-block-end: 1px solid var(--border);
+}
+.plan-list > li:last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+.plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-block-end: var(--s-2);
+}
+.plan-head .actions {
+  margin-inline-start: auto;
+}
+.plan-row + .plan-row {
+  margin-block-start: var(--s-4);
+  padding-block-start: var(--s-4);
+  border-block-start: 1px solid var(--border);
+}
+.kv.compact {
+  row-gap: var(--s-1);
+}
+.prewrap {
+  white-space: pre-wrap;
+}
+.block-line {
+  display: block;
+}
+
+/* appraisal: the two assessments side by side */
+.appraisal-compare td {
+  vertical-align: top;
+}
+.rating-edit {
+  display: grid;
+  gap: var(--s-1);
+  min-inline-size: 180px;
+}
+.kpi-evidence td {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+.kpi-evidence .card {
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
+}
+
+/* horizontal bars: applications by job, ratings, departments */
+.bar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.bar-list li {
+  display: grid;
+  grid-template-columns: minmax(120px, 2fr) 3fr auto;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--text-sm);
+}
+.bar-list .bar,
+.score-cell .bar {
+  display: block;
+  block-size: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  overflow: hidden;
+}
+.bar-list .bar > span,
+.score-cell .bar > span {
+  display: block;
+  block-size: 100%;
+  background: var(--primary);
+  border-radius: inherit;
+}
+.score-cell {
+  display: inline-grid;
+  grid-template-columns: 60px auto;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* recruitment */
+.share-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+.share-link .input {
+  flex: 1 1 320px;
+}
+.stage-group + .stage-group {
+  margin-block-start: var(--s-4);
+}
+.question-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1.4fr) auto auto;
+  align-items: end;
+  gap: var(--s-3);
+  margin-block-end: var(--s-3);
+}
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0 var(--s-3);
+}
+.tabs-scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+.tabs-scroll button {
+  white-space: nowrap;
+}
+
+/* the public careers page */
+.careers {
+  max-inline-size: 820px;
+  margin-inline: auto;
+  padding: var(--s-6) var(--s-4);
+  display: grid;
+  gap: var(--s-5);
+}
+.careers-head h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+}
+.careers-head p {
+  margin: 0;
+}
+.careers-facts {
+  color: var(--text-muted);
+  margin-block-start: var(--s-2) !important;
+}
+.careers-done h2 {
+  color: var(--primary);
+}
+
+@media (max-width: 640px) {
+  .question-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bar-list li {
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .clock-actions {
+    margin-inline-start: 0;
+  }
+}

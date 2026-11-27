@@ -42,6 +42,7 @@ openssl rand -base64 48   # JWT_SECRET
 openssl rand -base64 48   # PLATFORM_JWT_SECRET  (must differ from JWT_SECRET)
 openssl rand -base64 32   # TOTP_ENC_KEY         (exactly 32 bytes)
 openssl rand -hex 24      # run FOUR times: PW1, PW2, PW3, PW4 (database role passwords)
+openssl rand -hex 32      # CRON_SECRET          (optional: the morning wake-up, Step 10)
 ```
 
 Name the four passwords so you can tell them apart: **PW1** migrator, **PW2** app, **PW3** worker, **PW4** platform.
@@ -175,13 +176,37 @@ Open all four addresses first so every service is awake (each wakes separately, 
 
 ---
 
+## Step 10. The morning wake-up (HR reminders)
+
+HR reminders are sent by a background job: appraisal deadlines coming up and missed, plan review dates, and KPI deadlines.
+On the free plan that job runs inside the API, so it only runs while the API is awake. It catches up when the API wakes up,
+and it never sends the same reminder twice. But if nobody opens the app for a day, that day's reminders wait.
+
+To send them on time, have a free scheduler wake the API **once each morning**:
+
+1. In Render, open **barakah-api → Environment**, add `CRON_SECRET` with the value you made in Step 1, and save.
+2. Create a free account at [cron-job.org](https://cron-job.org) (or any scheduler that can send a POST with a header).
+3. Add a job:
+   - **URL:** `https://YOUR-API-ADDRESS/internal/jobs/run`
+   - **Method:** POST
+   - **Header:** `x-cron-secret` = your `CRON_SECRET`
+   - **Schedule:** once a day, early morning Lagos time (for example 07:00, Africa/Lagos)
+4. Run it once by hand. A good answer is `200` with a count of reminders, for example
+   `{"hr":{"companies":1,"appraisals":0,"plans":0,"kpis":0},"billing":{...}}`. A `404` means `CRON_SECRET` is not set on the
+   API, and a `403` means the header does not match.
+
+**Once a day, not more.** Each call keeps the API awake for about 15 minutes, about 8 hours a month in total, well inside
+the free allowance. Calling it every few minutes would keep it awake all month and use the allowance up (see below).
+
+The call also runs the subscription housekeeping. Calling it twice by mistake is harmless.
+
 ## What the free plan does to you
 
 These are Render's free-plan rules **as I know them**; check Render's current pricing page, because they change.
 
 - **Sleeping.** A free service stops after about 15 minutes without traffic and takes up to a minute to wake. The first page after a quiet spell is slow, and each of the four services wakes separately.
 - **A shared monthly allowance.** Free web services share roughly **750 instance-hours a month** across your workspace. One service awake all month uses about 720, so **four cannot all stay awake all month**. Do not run an "uptime pinger" to keep them awake: it will use the allowance up and the services stop until next month. Before a demo, just open the four addresses a minute early.
-- **Background jobs only run while the API is awake.** There is no worker, so queued e-mails (invitations, notifications) wait while it sleeps. Sign-up and password-reset e-mails are sent at the moment you ask, while the API is awake.
+- **Background jobs only run while the API is awake.** There is no worker, so queued e-mails (invitations, notifications) wait while it sleeps. HR reminders catch up when it wakes; the morning wake-up (Step 10) sends them on time. Sign-up and password-reset e-mails are sent at the moment you ask, while the API is awake.
 - **The database is deleted after 30 days**, and the free Redis is small and not durable. Export what matters (below), or move the database to a paid plan before the 30 days end.
 - **No Shell, no pre-deploy step.** Migrations run as the API starts, and the one-off commands run from your computer.
 - **Small servers** (512 MB). Fine for a handful of people, not for load.

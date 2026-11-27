@@ -13,6 +13,7 @@ import { EventsService } from '../workflow/events.service.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { Logger } from '../logger/logger.js';
 import { checkUpload } from '../files/upload-policy.js';
+import { ensureEmployeeForUser } from '../hr/employee-link.js';
 import { assertCanGrant, actor, slug } from './org.guards.js';
 import { type DocumentSettings, loadDocumentSettings } from '../accounting/document-settings.js';
 
@@ -766,6 +767,13 @@ export class OrgService {
           `INSERT INTO tenant_users (id, tenant_id, user_id, role_id, branch_ids, status) VALUES ($1,$2,$3,$4,$5,'active')`,
           [randomUUID(), tenantId, userId, inv.role_id, inv.branch_ids],
         );
+        // everyone who joins is an employee too, so they can clock in, ask for leave and be appraised
+        await ensureEmployeeForUser(tx, {
+          tenantId,
+          userId,
+          branchIds: inv.branch_ids,
+          hireDate: now.slice(0, 10),
+        });
         await this.audit.record(tx, {
           actorType: 'tenant_user',
           actorId: userId,

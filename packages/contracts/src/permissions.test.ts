@@ -55,7 +55,8 @@ describe('default roles follow the PRD matrix', () => {
   it('read-only can view everywhere it should and change nothing', () => {
     const p = defaultRolePermissions('read_only');
     expect(p.length).toBeGreaterThan(20);
-    p.forEach((k) => expect(k).toMatch(/:(read|export)$/));
+    // the one thing they do: their own HR self-service (clock in, ask for leave, their own appraisal)
+    p.filter((k) => !k.startsWith('hr:self:')).forEach((k) => expect(k).toMatch(/:(read|export)$/));
     expect(has('read_only', 'accounting:invoice:read')).toBe(true);
     expect(has('read_only', 'accounting:invoice:export')).toBe(false); // only Reports carries X for read-only
     expect(has('read_only', 'reports:report:export')).toBe(true);
@@ -90,6 +91,14 @@ describe('default roles follow the PRD matrix', () => {
     ['foundation_admin', 'accounting:invoice:read', true],
     ['foundation_admin', 'accounting:invoice:create', false],
     ['admin', 'org:user:create', true],
+    ['hr_officer', 'org:user:create', true],
+    ['hr_officer', 'org:role:create', false],
+    ['hr_officer', 'hr:recruitment:approve', true],
+    ['hr_officer', 'hr:appraisal:approve', true],
+    ['payroll_officer', 'hr:recruitment:read', false],
+    ['read_only', 'hr:appraisal:read', false],
+    ['sales', 'hr:self:create', true],
+    ['read_only', 'hr:self:create', true],
     ['admin', 'org:user:delete', false],
     ['admin', 'billing:subscription:read', true],
     ['admin', 'billing:subscription:edit', false],
@@ -97,19 +106,23 @@ describe('default roles follow the PRD matrix', () => {
     expect(isPermission(perm)).toBe(true);
     expect(has(role, perm)).toBe(expected);
   });
-  it('every default grant is a real permission, and nobody outside the owner and admin touches users, roles, settings or audit', () => {
+  it('every default grant is a real permission, and nobody outside the owner and admin touches users, roles, settings or audit (HR may add people)', () => {
     for (const role of DEFAULT_ROLE_KEYS) {
       defaultRolePermissions(role).forEach((p) => expect(isPermission(p)).toBe(true));
       if (!['owner', 'admin'].includes(role)) {
         defaultRolePermissions(role).forEach((p) =>
-          expect(p).not.toMatch(/^(org:(user|role|settings|branch|audit_log)|billing):/),
+          expect(p).not.toMatch(
+            role === 'hr_officer'
+              ? /^(org:(role|settings|branch|audit_log)|org:user:(delete|approve)|billing):/
+              : /^(org:(user|role|settings|branch|audit_log)|billing):/,
+          ),
         );
       }
     }
   });
   it('the matrix has a column for every role and a row for every area', () => {
     for (const role of DEFAULT_ROLE_KEYS) expect(() => defaultRolePermissions(role)).not.toThrow();
-    expect(Object.keys(AREAS).length).toBe(19);
+    expect(Object.keys(AREAS).length).toBe(22);
   });
 });
 

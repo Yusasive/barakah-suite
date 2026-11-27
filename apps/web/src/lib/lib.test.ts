@@ -40,6 +40,12 @@ describe('the sidebar shows only what a person may use', () => {
     expect(full.map((e) => e.label)).toEqual([
       'Dashboard',
       'Accounting',
+      'Inventory',
+      'HR',
+      'Payroll',
+      'CRM',
+      'Fixed assets',
+      'Projects',
       'Approvals',
       'Users and roles',
       'Plan and billing',
@@ -52,6 +58,12 @@ describe('the sidebar shows only what a person may use', () => {
     ).filter((e): e is NavItem => !('group' in e));
     expect(items.map((e) => e.label)).toEqual([
       'Dashboard',
+      'Inventory',
+      'HR',
+      'Payroll',
+      'CRM',
+      'Fixed assets',
+      'Projects',
       'Approvals',
       'Users and roles',
       'Plan and billing',
@@ -64,6 +76,12 @@ describe('the sidebar shows only what a person may use', () => {
     ).filter((e): e is NavItem => !('group' in e));
     expect(items.map((e) => e.label)).toEqual([
       'Dashboard',
+      'Inventory',
+      'HR',
+      'Payroll',
+      'CRM',
+      'Fixed assets',
+      'Projects',
       'Approvals',
       'Users and roles',
       'Plan and billing',

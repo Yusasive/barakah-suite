@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { type ReactNode, useEffect } from 'react';
 import { SectionSelect } from '@/components/list-kit';
 import { useSession } from '@/lib/session';
 
 const TABS = [
+  { href: '/hr/me', label: 'My HR', permission: 'hr:self:read', exact: false },
   { href: '/hr', label: 'Employees', permission: 'hr:employee:read', exact: true },
   { href: '/hr/leave', label: 'Leave', permission: 'hr:leave:read', exact: false },
   { href: '/hr/attendance', label: 'Attendance', permission: 'hr:attendance:read', exact: false },
@@ -15,17 +16,32 @@ const TABS = [
     permission: 'hr:employee:read',
     exact: false,
   },
+  {
+    href: '/hr/recruitment',
+    label: 'Recruitment',
+    permission: 'hr:recruitment:read',
+    exact: false,
+  },
+  { href: '/hr/performance', label: 'Performance', permission: 'hr:appraisal:read', exact: false },
   { href: '/hr/reports', label: 'Reports', permission: 'hr:employee:read', exact: false },
 ];
 
 export default function HrLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
   const { can, hasModule } = useSession();
-  if (!hasModule('hr')) return null;
+  // someone without access to the staff list starts at their own HR
+  const toMine = path === '/hr' && !can('hr:employee:read') && can('hr:self:read');
+  useEffect(() => {
+    if (toMine) router.replace('/hr/me');
+  }, [toMine, router]);
+  if (!hasModule('hr') || toMine) return null;
 
   const shown = TABS.filter((t) => can(t.permission));
   const isTabCurrent = (t: (typeof TABS)[number]) =>
-    t.exact ? path === t.href : path === t.href || path.startsWith(`${t.href}/`);
+    t.exact
+      ? path === t.href || (t.href === '/hr' && path.startsWith('/hr/employees/'))
+      : path === t.href || path.startsWith(`${t.href}/`);
 
   return (
     <>

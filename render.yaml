@@ -67,6 +67,9 @@ services:
         sync: false
       - key: PLATFORM_JWT_SECRET
         sync: false
+      # optional: lets an outside scheduler wake the API each morning to send HR reminders (docs/runbooks/render-free.md, Step 10)
+      - key: CRON_SECRET
+        sync: false
       - key: TOTP_ENC_KEY
         sync: false
       - key: APP_BASE_URL

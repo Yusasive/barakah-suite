@@ -110,12 +110,16 @@ export function configureApp(app: INestApplication, env: Env): void {
   const small = json({ limit: '1mb', verify: keepRaw });
   const large = json({ limit: '15mb', verify: keepRaw }); // document uploads: 10 MB of file is about 13.4 MB as base64 (DOC-001)
   const logoUpload = json({ limit: '3mb', verify: keepRaw }); // a 2 MB logo is about 2.8 MB as base64
+  const applicantFile = json({ limit: '7mb', verify: keepRaw }); // a 5 MB CV is about 6.7 MB as base64
   express.use((req: Request, res: Response, next: NextFunction) =>
     req.method === 'POST' && req.path.startsWith('/attachments/')
       ? large(req, res, next)
-      : req.method === 'PUT' && req.path === '/org/logo'
-        ? logoUpload(req, res, next)
-        : small(req, res, next),
+      : req.method === 'POST' &&
+          /^\/public\/careers\/[^/]+\/applications\/[^/]+\/files$/.test(req.path)
+        ? applicantFile(req, res, next)
+        : req.method === 'PUT' && req.path === '/org/logo'
+          ? logoUpload(req, res, next)
+          : small(req, res, next),
   );
   express.use(
     (err: { status?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {

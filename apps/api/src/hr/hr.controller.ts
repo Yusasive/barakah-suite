@@ -48,7 +48,7 @@ const employeeQuery = z
   .object({
     search: z.string().trim().max(100).optional(),
     departmentId: z.string().uuid().optional(),
-    status: z.enum(['active', 'on_leave', 'suspended', 'exited']).optional(),
+    status: z.enum(['onboarding', 'active', 'on_leave', 'suspended', 'exited']).optional(),
     employmentType: z.enum(['full_time', 'part_time', 'contract']).optional(),
     ...page,
   })

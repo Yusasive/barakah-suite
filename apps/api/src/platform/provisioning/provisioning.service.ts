@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ensureEmployeeForUser } from '../../hr/employee-link.js';
 import { Injectable } from '@nestjs/common';
 import { type DefaultRoleKey, defaultRolePermissions } from '@barakah/contracts';
 import { DomainError } from '../../common/domain-error.js';
@@ -116,6 +117,12 @@ export class ProvisioningService {
       `INSERT INTO tenant_users (id, tenant_id, user_id, role_id, status) VALUES ($1,$2,$3,$4,'active')`,
       [membershipId, t, i.ownerUserId, ownerRoleId],
     );
+    // the owner is the company's first employee
+    await ensureEmployeeForUser(tx, {
+      tenantId: t,
+      userId: i.ownerUserId,
+      hireDate: new Date().toISOString().slice(0, 10),
+    });
 
     const accountIds = new Map<string, string>();
     for (const a of DEFAULT_CHART) accountIds.set(a.code, randomUUID());

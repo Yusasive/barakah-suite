@@ -264,9 +264,26 @@ export default function HrLeavePage() {
                     </td>
                     <td className="num-col">{r.days}</td>
                     <td>
-                      <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{r.status}</Badge>
+                      {r.status === 'pending' && r.managerStatus === 'pending' ? (
+                        <Badge tone="warning">With {r.managerName ?? 'line manager'}</Badge>
+                      ) : (
+                        <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{r.status}</Badge>
+                      )}
+                      {r.managerStatus === 'approved' && (
+                        <div className="muted small">
+                          Approved by {r.managerName ?? 'line manager'}
+                        </div>
+                      )}
+                      {r.managerStatus === 'rejected' && (
+                        <div className="muted small">
+                          Declined by {r.managerName ?? 'line manager'}
+                        </div>
+                      )}
+                      {r.managerStatus === 'skipped' && (
+                        <div className="muted small">Decided by HR before the line manager</div>
+                      )}
                     </td>
-                    <td>{r.decisionNote ?? r.reason ?? '—'}</td>
+                    <td>{r.decisionNote ?? r.managerNote ?? r.reason ?? '—'}</td>
                     {canApprove && (
                       <td>
                         {r.status === 'pending' && (
@@ -370,6 +387,12 @@ export default function HrLeavePage() {
         }
       >
         <form onSubmit={confirmDecision}>
+          {deciding?.req.managerStatus === 'pending' && (
+            <Alert tone="warning">
+              {deciding.req.managerName ?? 'The line manager'} has not decided yet. Deciding now
+              skips their step, and that is recorded.
+            </Alert>
+          )}
           <TextField
             label="Reviewer note"
             value={decisionNote}

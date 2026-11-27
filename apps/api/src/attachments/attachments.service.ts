@@ -14,7 +14,31 @@ const fail = (code: string, status: number, msg: string) => new DomainError(code
  * What can carry documents, the table that proves the record exists (and belongs to this company), and who may look or add.
  * New modules (HR, payroll) join by adding a line here.
  */
-export const ATTACHABLE: Record<string, { table: string; read: string; write: string }> = {
+export interface Attachable {
+  table: string;
+  read: string;
+  write: string;
+  /**
+   * Who else may use it without the permission, decided per record: an employee's own KPI evidence, or their line manager's
+   * view of it. Runs inside the company's transaction.
+   */
+  guard?: (tx: Tx, a: { userId: string }, id: string, mode: 'read' | 'write') => Promise<boolean>;
+}
+
+/** The employee is the signed-in person, or the person they report to. */
+const ownOrManaged = (table: string) => async (tx: Tx, a: { userId: string }, id: string) =>
+  Boolean(
+    (
+      await tx.query(
+        `SELECT 1 FROM ${table} x JOIN employees e ON e.id = x.employee_id
+           LEFT JOIN employees m ON m.id = e.manager_id
+          WHERE x.id = $1 AND (e.user_id = $2 OR m.user_id = $2)`,
+        [id, a.userId],
+      )
+    ).rowCount,
+  );
+
+export const ATTACHABLE: Record<string, Attachable> = {
   invoice: {
     table: 'sales_invoices',
     read: 'accounting:invoice:read',
@@ -56,6 +80,24 @@ export const ATTACHABLE: Record<string, { table: string; read: string; write: st
     read: 'inventory:item:read',
     write: 'inventory:item:edit',
   },
+  // an applicant's CV, and their other documents: uploaded from the public application page, read by recruitment staff
+  job_application_cv: {
+    table: 'job_applications',
+    read: 'hr:recruitment:read',
+    write: 'hr:recruitment:edit',
+  },
+  job_application: {
+    table: 'job_applications',
+    read: 'hr:recruitment:read',
+    write: 'hr:recruitment:edit',
+  },
+  // evidence for a KPI: added by the employee, seen by them, their line manager and HR
+  appraisal_kpi: {
+    table: 'appraisal_kpis',
+    read: 'hr:appraisal:read',
+    write: 'hr:appraisal:edit',
+    guard: ownOrManaged('appraisal_kpis'),
+  },
 };
 export const MAX_ATTACHMENT_BASE64 = 14_000_000;
 
@@ -71,15 +113,24 @@ export class AttachmentsService {
   private rule(type: string, mode: 'read' | 'write') {
     const r = ATTACHABLE[type];
     if (!r) throw fail('UNKNOWN_ENTITY', 404, 'Documents cannot be attached to that');
-    if (!actor().permissions.has(r[mode]))
+    if (!actor().permissions.has(r[mode]) && !r.guard)
       throw fail('FORBIDDEN', 403, 'You do not have permission to do this');
     return r;
+  }
+
+  /** For records with a per-record rule: refuses unless the permission is held or the rule lets this person in. */
+  private async allowed(tx: Tx, r: Attachable, id: string, mode: 'read' | 'write') {
+    const a = actor();
+    if (a.permissions.has(r[mode])) return;
+    if (r.guard && (await r.guard(tx, a, id, mode))) return;
+    throw fail('FORBIDDEN', 403, 'You do not have permission to do this');
   }
 
   async list(type: string, id: string) {
     const r = this.rule(type, 'read');
     const a = actor();
     return this.db.forTenant(a.tenantId, async (tx) => {
+      await this.allowed(tx, r, id, 'read');
       const rows = (
         await tx.query(
           `SELECT t.id, t.file_name, t.mime, t.size_bytes, t.uploaded_at,
@@ -107,10 +158,34 @@ export class AttachmentsService {
   async add(type: string, id: string, file: { name: string; dataBase64: string }) {
     const r = this.rule(type, 'write');
     const a = actor();
+    return this.addFor({ tenantId: a.tenantId, userId: a.userId }, type, id, file, {
+      check: (tx) => this.allowed(tx, r, id, 'write'),
+    });
+  }
+
+  /**
+   * Stores a file against a record without the caller's permission check: for code that has already decided the upload is
+   * allowed (an applicant on the public application page, who has no account). Same type, size and malware rules.
+   */
+  async addFor(
+    scope: { tenantId: string; userId: string | null },
+    type: string,
+    id: string,
+    file: { name: string; dataBase64: string },
+    opts: { check?: (tx: Tx) => Promise<void>; maxFiles?: number; maxBytes?: number } = {},
+  ) {
+    const r = ATTACHABLE[type];
+    if (!r) throw fail('UNKNOWN_ENTITY', 404, 'Documents cannot be attached to that');
+    const a = scope;
     const content = Buffer.from(file.dataBase64, 'base64');
     const ok = checkUpload('attachment', { name: file.name, size: content.length, content });
-    if (content.length > 10 * 1024 * 1024)
-      throw fail('FILE_TOO_LARGE', 422, 'The file is too large. The limit is 10 MB');
+    const max = opts.maxBytes ?? 10 * 1024 * 1024;
+    if (content.length > max)
+      throw fail(
+        'FILE_TOO_LARGE',
+        422,
+        `The file is too large. The limit is ${Math.round(max / 1024 / 1024)} MB`,
+      );
 
     const attId = randomUUID();
     const useS3 = this.storage.provider === 's3';
@@ -124,14 +199,20 @@ export class AttachmentsService {
       return await this.db.forTenant(a.tenantId, async (tx) => {
         if (!(await tx.query(`SELECT 1 FROM ${r.table} WHERE id=$1`, [id])).rowCount)
           throw fail('NOT_FOUND', 404, 'That record was not found');
+        if (opts.check) await opts.check(tx);
         const n = (
           await tx.query(
             `SELECT count(*)::int AS n FROM attachments WHERE entity_type=$1 AND entity_id=$2`,
             [type, id],
           )
         ).rows[0].n as number;
-        if (n >= 20)
-          throw fail('TOO_MANY_FILES', 422, 'Up to 20 documents can be attached to one record');
+        const most = opts.maxFiles ?? 20;
+        if (n >= most)
+          throw fail(
+            'TOO_MANY_FILES',
+            422,
+            `Up to ${most} document${most === 1 ? '' : 's'} can be attached here`,
+          );
         await tx.query(
           `INSERT INTO attachments
              (id, tenant_id, entity_type, entity_id, file_name, mime, size_bytes, content,
@@ -197,6 +278,7 @@ export class AttachmentsService {
     const r = this.rule(type, 'read');
     const a = actor();
     const meta = await this.db.forTenant(a.tenantId, async (tx) => {
+      await this.allowed(tx, r, id, 'read');
       const x = (
         await tx.query(
           `SELECT file_name, mime, content, storage_provider, storage_key, scan_status
@@ -243,6 +325,7 @@ export class AttachmentsService {
     const r = this.rule(type, 'write');
     const a = actor();
     const deleted = await this.db.forTenant(a.tenantId, async (tx) => {
+      await this.allowed(tx, r, id, 'write');
       const d = await tx.query(
         `DELETE FROM attachments
           WHERE id=$1 AND entity_type=$2 AND entity_id=$3 AND EXISTS (SELECT 1 FROM ${r.table} WHERE id=$3)

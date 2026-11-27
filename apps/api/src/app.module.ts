@@ -4,6 +4,7 @@ import { ReportsModule } from './reports/reports.module.js';
 import { AccountingModule } from './accounting/accounting.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { HrModule } from './hr/hr.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
 import { PayrollModule } from './payroll/payroll.module.js';
 import { CrmModule } from './crm/crm.module.js';
 import { AssetsModule } from './assets/assets.module.js';
@@ -49,6 +50,7 @@ import { HealthController } from './health/health.controller.js';
     AccountingModule,
     InventoryModule,
     HrModule,
+    JobsModule,
     PayrollModule,
     CrmModule,
     AssetsModule,
