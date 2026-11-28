@@ -1094,3 +1094,9 @@ a.who small {
   border-color: var(--primary);
   background-color: var(--green-50);
 }
+.branch-switch.active {
+  border-color: var(--primary);
+  background-color: var(--green-100);
+  color: var(--primary);
+  font-weight: 600;
+}

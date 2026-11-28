@@ -74,7 +74,8 @@
     .tab[aria-current='page'],
     .quick-action,
     .cmd-row.active,
-    .cmd-row:hover
+    .cmd-row:hover,
+    .branch-switch.active
   ) {
   color: var(--accent-text);
 }

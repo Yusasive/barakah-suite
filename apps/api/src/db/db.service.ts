@@ -1,5 +1,6 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import pg from 'pg';
+import { currentContext } from '../common/request-context.js';
 import { survivePoolErrors } from './pool-errors.js';
 import { type Env, ENV } from '../config/env.js';
 
@@ -18,6 +19,8 @@ export interface Scope {
   userId?: string;
   /** Sign-in lookup only: exposes the single user row matching this e-mail. */
   authEmail?: string;
+  /** Active branch(es) for strict branch isolation (Enterprise branch switcher or branch-scoped staff). */
+  branchIds?: string[];
   /** Background jobs get a longer statement timeout (5 minutes instead of 15 seconds). */
   job?: boolean;
 }
@@ -40,13 +43,21 @@ export class DbService implements OnModuleDestroy {
     survivePoolErrors(this.pool, 'app');
   }
 
-  /** Runs work for one tenant. Row-level security hides every other tenant's rows. */
+  /** Runs work for one tenant. Row-level security hides every other tenant's rows (and other branches when branch-scoped). */
   forTenant<T>(
     tenantId: string,
     fn: (tx: Tx) => Promise<T>,
     extra: Omit<Scope, 'tenantId'> = {},
   ): Promise<T> {
-    return this.run({ ...extra, tenantId }, fn);
+    const rc = currentContext();
+    const branchIds =
+      extra.branchIds !== undefined
+        ? extra.branchIds
+        : !extra.job && rc?.branchScope && rc.branchScope !== 'all' && rc.branchScope.length > 0
+          ? rc.branchScope
+          : undefined;
+    const userId = extra.userId ?? rc?.userId;
+    return this.run({ ...extra, tenantId, userId, branchIds }, fn);
   }
 
   /** Runs work for a signed-in person with no company chosen (listing memberships, profile, sessions). */
@@ -72,6 +83,9 @@ export class DbService implements OnModuleDestroy {
   async run<T>(scope: Scope, fn: (tx: Tx) => Promise<T>): Promise<T> {
     if (scope.tenantId) need(scope.tenantId, 'tenant id');
     if (scope.userId) need(scope.userId, 'user id');
+    if (scope.branchIds) {
+      for (const b of scope.branchIds) need(b, 'branch id');
+    }
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -80,6 +94,9 @@ export class DbService implements OnModuleDestroy {
       if (scope.tenantId) cfg.push(['app.tenant_id', scope.tenantId]);
       if (scope.userId) cfg.push(['app.user_id', scope.userId]);
       if (scope.authEmail) cfg.push(['app.auth_email', scope.authEmail.toLowerCase()]);
+      if (scope.branchIds && scope.branchIds.length > 0) {
+        cfg.push(['app.branch_ids', scope.branchIds.join(',')]);
+      }
       const exprs = cfg.map((_, i) => `set_config($${i * 2 + 1}, $${i * 2 + 2}, true)`).join(', ');
       await client.query(`SELECT ${exprs}`, cfg.flat());
       const result = await fn(client);

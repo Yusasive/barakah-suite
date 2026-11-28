@@ -161,7 +161,10 @@ export class SalesService implements OnModuleInit {
       if (!ok) throw fail('BRANCH_NOT_FOUND', 422, 'Branch not found');
     }
     const id =
-      branchId ?? (await tx.query(`SELECT id FROM branches WHERE is_default`)).rows[0]?.id ?? null;
+      branchId ??
+      (ctx && ctx.branchScope !== 'all' && ctx.branchScope.length > 0
+        ? ctx.branchScope[0]
+        : ((await tx.query(`SELECT id FROM branches WHERE is_default`)).rows[0]?.id ?? null));
     if (id && ctx && ctx.branchScope !== 'all' && !ctx.branchScope.includes(id))
       throw fail('BRANCH_FORBIDDEN', 403, 'You do not work in that branch');
     return id;

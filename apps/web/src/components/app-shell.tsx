@@ -248,7 +248,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
             {isOwnerEnterprise && activeBranches.length > 0 && (
               <select
-                className="branch-switch"
+                className={`branch-switch${branchId ? ' active' : ''}`}
                 aria-label="Active branch"
                 value={branchId}
                 onChange={(e) => {
