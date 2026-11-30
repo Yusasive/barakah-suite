@@ -1,13 +1,6 @@
 'use client';
 import { type ButtonHTMLAttributes, createContext, type ReactNode, useContext } from 'react';
-
-type Variant = 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger' | 'light';
-export const buttonClass = (variant: Variant = 'primary', small = false) =>
-  `btn btn-${variant}${small ? ' btn-sm' : ''}`;
-
-/** Why a locked button is locked: shown as its tooltip and read out by screen readers. */
-export const READ_ONLY_REASON =
-  'View-only: your trial or subscription has ended. Choose a plan to make changes.';
+import { type ButtonVariant as Variant, buttonClass, READ_ONLY_REASON } from './button-class';
 
 const ReadOnly = createContext(false);
 

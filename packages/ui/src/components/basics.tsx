@@ -56,7 +56,8 @@ export function StatusBadge({ status }: { status: string }) {
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-export { Button, buttonClass, READ_ONLY_REASON, ReadOnlyProvider, useReadOnly } from './button';
+export { buttonClass, READ_ONLY_REASON } from './button-class';
+export { Button, ReadOnlyProvider, useReadOnly } from './button';
 
 export function PageHead({
   title,

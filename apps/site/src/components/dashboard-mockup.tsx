@@ -1,4 +1,4 @@
-import { Icon, LogoMark } from '@barakah/ui';
+import { Icon } from '@barakah/ui';
 
 interface DashboardMockupProps {
   compact?: boolean;
@@ -25,16 +25,30 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
         </div>
       </div>
 
+      {/* Small-width app bar: stands in for the sidebar so the logo stays visible on phones. */}
+      <div className="dash-mobile-bar">
+        <Icon name="menu" size="sm" />
+        <img
+          className="dash-brand-logo"
+          src="/brand/logo-white.png"
+          alt=""
+          width={97}
+          height={24}
+        />
+        <span className="dash-avatar">CC</span>
+      </div>
+
       <div className="dash-body">
         {/* Sidebar */}
         <aside className="dash-sidebar">
           <div className="dash-sidebar-brand">
-            <span className="dash-logo-wrap">
-              <LogoMark id={compact ? 'hm' : 'dm'} />
-            </span>
-            <span className="dash-brand-name">
-              Barakah <span className="dash-brand-light">Suite</span>
-            </span>
+            <img
+              className="dash-brand-logo"
+              src="/brand/logo-white.png"
+              alt=""
+              width={113}
+              height={28}
+            />
           </div>
 
           <div className="dash-nav-section">
@@ -216,30 +230,53 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
                 <tbody>
                   <tr>
                     <td className="doc-num">INV-0084</td>
-                    <td>Al-Madina Supermarket</td>
+                    <td className="doc-customer">
+                      Al-Madina Supermarket
+                      {/* Number and due date move under the customer when the table narrows. */}
+                      <span className="dash-row-meta">INV-0084 · 18 Nov 2026</span>
+                    </td>
                     <td>18 Nov 2026</td>
-                    <td>
+                    <td className="doc-status">
                       <span className="status-badge paid">Paid</span>
                     </td>
-                    <td className="doc-amount">₦420,000.00</td>
+                    <td className="doc-amount">
+                      ₦420,000.00
+                      <span className="status-badge paid dash-row-status">Paid</span>
+                    </td>
                   </tr>
                   <tr>
                     <td className="doc-num">INV-0083</td>
-                    <td>Kano Agro Ventures</td>
+                    <td className="doc-customer">
+                      Kano Agro Ventures
+                      {/* Number and due date move under the customer when the table narrows. */}
+                      <span className="dash-row-meta">INV-0083 · 10 Nov 2026</span>
+                    </td>
                     <td className="text-danger">10 Nov 2026</td>
-                    <td>
+                    <td className="doc-status">
                       <span className="status-badge overdue">Overdue</span>
                     </td>
-                    <td className="doc-amount">₦150,000.00</td>
+                    <td className="doc-amount">
+                      ₦150,000.00
+                      <span className="status-badge overdue dash-row-status">Overdue</span>
+                    </td>
                   </tr>
                   <tr>
                     <td className="doc-num">INV-0082</td>
-                    <td>Arewa Commerce Hub</td>
+                    <td className="doc-customer">
+                      Arewa Commerce Hub
+                      {/* Number and due date move under the customer when the table narrows. */}
+                      <span className="dash-row-meta">INV-0082 · 22 Nov 2026</span>
+                    </td>
                     <td>22 Nov 2026</td>
-                    <td>
+                    <td className="doc-status">
                       <span className="status-badge awaiting">Awaiting payment</span>
                     </td>
-                    <td className="doc-amount">₦850,000.00</td>
+                    <td className="doc-amount">
+                      ₦850,000.00
+                      <span className="status-badge awaiting dash-row-status">
+                        Awaiting payment
+                      </span>
+                    </td>
                   </tr>
                 </tbody>
               </table>

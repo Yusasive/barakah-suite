@@ -1,5 +1,5 @@
 'use client';
-import { buttonClass, Icon, LogoMark, ThemeToggle } from '@barakah/ui';
+import { buttonClass, Icon, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
@@ -17,9 +17,22 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="bar">
-        <Link className="brand" href="/">
-          <LogoMark id="site" />
-          Barakah Suite
+        <Link className="brand" href="/" aria-label="Barakah Suite home">
+          {/* Official lockups from docs/brand/logo: dark text for light theme, white text for dark. */}
+          <img
+            className="brand-logo brand-logo-light"
+            src="/brand/logo.png"
+            alt=""
+            width={146}
+            height={36}
+          />
+          <img
+            className="brand-logo brand-logo-dark"
+            src="/brand/logo-white.png"
+            alt=""
+            width={146}
+            height={36}
+          />
         </Link>
         <ThemeToggle className="site-theme" />
         <button

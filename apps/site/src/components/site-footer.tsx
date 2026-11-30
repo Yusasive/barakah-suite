@@ -1,4 +1,3 @@
-import { LogoMark } from '@barakah/ui';
 import Link from 'next/link';
 import { APP_URL } from '@/lib/config';
 
@@ -17,10 +16,7 @@ export function SiteFooter() {
         <div className="footer-grid">
           <div className="footer-brand">
             <Link className="footer-logo" href="/" aria-label="Barakah Suite home">
-              <span className="footer-logo-mark">
-                <LogoMark id="ft" />
-              </span>
-              <span>Barakah Suite</span>
+              <img src="/brand/logo-white.png" alt="" width={146} height={36} />
             </Link>
             <p>
               The ethical finance engine and modern management ecosystem for Nigerian MSMEs.

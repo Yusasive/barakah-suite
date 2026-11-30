@@ -31,9 +31,17 @@ body {
   text-decoration: none;
   font-size: var(--text-lg);
 }
-.site-header .brand .logo-mark {
-  inline-size: 32px;
-  block-size: 32px;
+.site-header .brand .brand-logo {
+  display: block;
+  block-size: 36px;
+  inline-size: auto;
+}
+.site-header .brand .brand-logo-dark,
+[data-theme='dark'] .site-header .brand .brand-logo-light {
+  display: none;
+}
+[data-theme='dark'] .site-header .brand .brand-logo-dark {
+  display: block;
 }
 .site-header nav {
   display: flex;
@@ -281,10 +289,10 @@ body {
   text-decoration: none;
   margin-block-end: var(--s-3);
 }
-.footer-logo-mark {
-  display: inline-block;
-  inline-size: 32px;
-  block-size: 32px;
+.site-footer .footer-logo img {
+  display: block;
+  block-size: 36px;
+  inline-size: auto;
 }
 .footer-brand p {
   margin: 0 0 var(--s-4);
@@ -807,6 +815,7 @@ body {
   font-size: var(--text-sm);
   color: var(--ink);
   width: 100%;
+  container: dash / inline-size;
 }
 .dash-window.compact {
   max-width: 540px;
@@ -821,6 +830,7 @@ body {
   gap: var(--s-3);
 }
 .dash-window-dots {
+  flex-shrink: 0;
   display: flex;
   gap: 6px;
   align-items: center;
@@ -851,6 +861,7 @@ body {
   align-items: center;
   gap: 6px;
   max-width: 280px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -862,6 +873,22 @@ body {
   color: var(--green-800);
   padding: 2px 8px;
   border-radius: var(--r-pill);
+  white-space: nowrap;
+}
+.dash-window-url > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dash-mobile-bar {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--green-900);
+  color: #fff;
+}
+.dash-mobile-bar .dash-avatar {
+  margin-inline-start: auto;
 }
 .dash-body {
   display: flex;
@@ -878,11 +905,6 @@ body {
   flex-direction: column;
   gap: var(--s-3);
 }
-@media (max-width: 680px) {
-  .dash-sidebar {
-    display: none;
-  }
-}
 .dash-sidebar-brand {
   display: flex;
   align-items: center;
@@ -890,25 +912,10 @@ body {
   padding: 4px 6px;
   margin-bottom: var(--s-2);
 }
-.dash-logo-wrap {
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.dash-logo-wrap .logo-mark {
-  width: 100%;
-  height: 100%;
-}
-.dash-brand-name {
-  font-weight: 600;
-  font-size: var(--text-md);
-  color: #fff;
-}
-.dash-brand-light {
-  font-weight: 300;
-  opacity: 0.75;
+.dash-brand-logo {
+  display: block;
+  block-size: 28px;
+  inline-size: auto;
 }
 .dash-nav-section {
   display: flex;
@@ -980,11 +987,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
+  container: dash-main / inline-size;
 }
 .dash-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--s-2);
   padding-bottom: var(--s-2);
   border-bottom: 1px solid var(--border);
 }
@@ -1039,7 +1048,12 @@ body {
   margin: 2px 0 0;
 }
 .hero .dash-window .dash-sub {
+  /* undo the hero's own paragraph size and spacing (.hero p) inside the dashboard picture */
   color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  margin: 2px 0 0;
+  max-inline-size: none;
 }
 .dash-btn-primary {
   display: inline-flex;
@@ -1056,12 +1070,13 @@ body {
 }
 .dash-stats-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* minmax(0, ...) so a long figure shrinks its card instead of pushing the grid past the window */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s-2);
 }
-@media (min-width: 900px) {
+@container dash-main (min-width: 640px) {
   .dash-window:not(.compact) .dash-stats-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .dash-stat-card {
@@ -1071,11 +1086,13 @@ body {
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .dash-stat-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
   margin-bottom: 4px;
 }
 .dash-stat-lbl {
@@ -1102,6 +1119,8 @@ body {
   font-weight: 600;
   padding: 1px 6px;
   border-radius: var(--r-pill);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .dash-chip.gold {
   background: var(--yellow-100);
@@ -1128,6 +1147,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--s-2);
   margin-bottom: 8px;
 }
 .dash-card-title {
@@ -1142,6 +1162,7 @@ body {
   font-size: 0.7rem;
   color: var(--green-700);
   font-weight: 500;
+  white-space: nowrap;
 }
 .dash-ageing-bar {
   display: flex;
@@ -1236,6 +1257,98 @@ body {
 }
 .text-danger {
   color: var(--danger-text);
+}
+
+/* Hidden in the wide layout; the narrow table shows them instead of the Number, Due and Status columns. */
+.dash-row-meta,
+.dash-row-status {
+  display: none;
+}
+
+/* Narrow window (phones): swap the sidebar for a slim app bar that keeps the logo, and drop the trial badge. */
+@container dash (max-width: 640px) {
+  .dash-sidebar {
+    display: none;
+  }
+  .dash-mobile-bar {
+    display: flex;
+  }
+}
+@container dash (max-width: 440px) {
+  .dash-window-bar {
+    padding: 8px 10px;
+  }
+  .dash-window-url {
+    flex: 1;
+    max-width: none;
+    padding-inline: 10px;
+  }
+  .dash-badge-trial {
+    display: none;
+  }
+}
+
+/* Narrow content area: tighter spacing, chips and side links give way so figures keep their room. */
+@container dash-main (max-width: 420px) {
+  .dash-main {
+    padding: var(--s-3);
+  }
+  .dash-welcome {
+    font-size: var(--text-md);
+  }
+  .dash-head {
+    align-items: flex-start;
+  }
+  .dash-stat-val {
+    font-size: 0.95rem;
+  }
+  .dash-stat-top .dash-chip,
+  .dash-card-link,
+  .dash-date-badge {
+    display: none;
+  }
+  .dash-ageing-legend {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .legend-item strong {
+    margin-inline-start: auto;
+  }
+}
+
+/* Narrow table: two columns. Customer with its number and due date beneath; amount with its status beneath. */
+@container dash-main (max-width: 520px) {
+  .dash-table thead {
+    display: none;
+  }
+  .dash-table .doc-num,
+  .dash-table td:nth-child(3),
+  .dash-table .doc-status {
+    display: none;
+  }
+  .dash-table td {
+    padding: 8px 4px;
+    vertical-align: top;
+  }
+  .dash-table tr:last-child td {
+    border-bottom: 0;
+  }
+  .dash-table .doc-customer {
+    white-space: normal;
+    font-weight: 600;
+  }
+  .dash-row-meta {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.65rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .dash-row-status {
+    display: block;
+    inline-size: fit-content;
+    margin: 4px 0 0 auto;
+  }
 }
 
 /* Contact Page Modern Prompt Banner & Cards */
