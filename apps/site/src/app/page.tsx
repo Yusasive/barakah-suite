@@ -109,12 +109,16 @@ export default function Home() {
       <section className="hero">
         <div className="wrap">
           <div className="hero-centered">
+            <span className="hero-eyebrow">
+              <span className="eyebrow-dot" aria-hidden="true" />
+              Business Operating System · Shariah-Aligned
+            </span>
             <h1>
-              Run your business. Build <em>financial credibility.</em> Access ethical finance.
+              You don&apos;t need more tools. You need <em>one system.</em>
             </h1>
             <p className="hero-lead">
-              Barakah Suite is business software for Nigerian small and medium businesses, with an
-              Islamic finance layer built in. Start with a 14-day free trial.
+              Barakah Suite unifies accounting, sales, inventory, and workforce management in one
+              ethical platform — built for real African businesses to build financial credibility.
             </p>
             <div className="cta">
               <a className={buttonClass('accent')} href={`${APP_URL}/signup`}>

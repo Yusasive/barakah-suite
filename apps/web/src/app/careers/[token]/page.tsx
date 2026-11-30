@@ -11,7 +11,6 @@ import {
 import { useParams } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { API_URL } from '@/lib/api';
-import { BRAND_LINE } from '@/lib/brand';
 import { JOB_TYPES, type JobQuestion } from '@/lib/talent-types';
 
 interface PublicJob {
@@ -366,7 +365,26 @@ export default function CareersPage() {
         </form>
       )}
       <footer className="muted small public-foot">
-        <span className="public-brand">{BRAND_LINE}</span>
+        <span className="public-brand">
+          <span>Created with</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="brand-footer-logo brand-footer-logo-light"
+            src="/brand/logo.png"
+            alt="Barakah Suite"
+            width={73}
+            height={18}
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="brand-footer-logo brand-footer-logo-dark"
+            src="/brand/logo-white.png"
+            alt="Barakah Suite"
+            width={73}
+            height={18}
+          />
+          <span>· The Ethical Finance Engine for MSMEs</span>
+        </span>
       </footer>
     </main>
   );

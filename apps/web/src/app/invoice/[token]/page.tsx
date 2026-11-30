@@ -1,5 +1,4 @@
 import { Alert, formatNaira, Money, StatusBadge } from '@barakah/ui';
-import { BRAND_LINE } from '@/lib/brand';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PayOnline } from '@/components/pay-online';
@@ -243,7 +242,28 @@ export default async function PublicInvoicePage({
       )}
       <footer className="muted small public-foot">
         {[inv.company.address, inv.company.phone, inv.company.email].filter(Boolean).join(' · ')}
-        {inv.branding !== false && <span className="public-brand">{BRAND_LINE}</span>}
+        {inv.branding !== false && (
+          <span className="public-brand">
+            <span>Created with</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="brand-footer-logo brand-footer-logo-light"
+              src="/brand/logo.png"
+              alt="Barakah Suite"
+              width={73}
+              height={18}
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="brand-footer-logo brand-footer-logo-dark"
+              src="/brand/logo-white.png"
+              alt="Barakah Suite"
+              width={73}
+              height={18}
+            />
+            <span>· The Ethical Finance Engine for MSMEs</span>
+          </span>
+        )}
       </footer>
     </main>
   );

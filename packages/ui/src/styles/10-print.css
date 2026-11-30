@@ -158,13 +158,38 @@
 }
 .sale-receipt-brand,
 .public-brand {
-  display: block;
-  margin-block-start: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  inline-size: 100%;
+  margin-block-start: 8px;
   font-size: 0.85em;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.brand-footer-logo {
+  display: inline-block;
+  block-size: 17px;
+  inline-size: auto;
+  object-fit: contain;
+  vertical-align: middle;
+  flex: none;
+}
+.brand-footer-logo-dark,
+:root[data-theme='dark'] .brand-footer-logo-light {
+  display: none;
+}
+:root[data-theme='dark'] .brand-footer-logo-dark {
+  display: inline-block;
 }
 @media print {
   .print-brand {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     position: fixed;
     inset-inline: 0;
     inset-block-end: 0;
@@ -172,8 +197,18 @@
     padding-block: 4px;
     text-align: center;
     font-size: 9px;
-    color: #0b5d3b;
+    font-weight: 500;
+    color: #55655c;
     background: #fff;
+  }
+  .print-brand .brand-footer-logo {
+    block-size: 14px;
+  }
+  .brand-footer-logo-light {
+    display: inline-block !important;
+  }
+  .brand-footer-logo-dark {
+    display: none !important;
   }
   /* the till receipt carries its own line; the page footer would print on a slip of its own */
   body.printing-receipt .print-brand {

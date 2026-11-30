@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Icon, LogoMark, TextField, ThemeToggle } from '@barakah/ui';
+import { Alert, Button, Icon, TextField, ThemeToggle } from '@barakah/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/api';
@@ -42,11 +42,30 @@ export default function LoginPage() {
 
   return (
     <div className="auth">
-      <aside className="auth-side pattern admin-side">
+      <aside className="auth-side admin-side">
         <div className="logo">
-          <LogoMark id="admin-auth" />
-          <span>
-            Barakah <span>Admin</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="brand-logo"
+            src="/brand/logo-white.png"
+            alt="Barakah Suite"
+            width={146}
+            height={36}
+          />
+          <span
+            style={{
+              fontSize: '0.65rem',
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              padding: '3px 8px',
+              borderRadius: '999px',
+              background: 'rgba(213, 181, 35, 0.18)',
+              border: '1px solid rgba(213, 181, 35, 0.35)',
+              color: '#e3c645',
+            }}
+          >
+            Admin
           </span>
         </div>
         <ThemeToggle className="auth-theme" />

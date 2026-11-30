@@ -1,5 +1,5 @@
 'use client';
-import { Button, Icon, LogoMark, ThemeToggle } from '@barakah/ui';
+import { Button, Icon, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, type ReactNode, useEffect, useState } from 'react';
@@ -59,9 +59,22 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
     <div className={`shell${open ? ' open' : ''}`}>
       <aside className="sidebar admin" aria-label="Console navigation">
         <div className="brand">
-          <LogoMark id="admin-side" />
-          <span>
-            Barakah <span style={{ fontWeight: 400, opacity: 0.7 }}>Admin</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
+          <span
+            style={{
+              fontSize: '0.625rem',
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              padding: '2px 7px',
+              borderRadius: '999px',
+              background: 'rgba(213, 181, 35, 0.18)',
+              border: '1px solid rgba(213, 181, 35, 0.35)',
+              color: '#e3c645',
+            }}
+          >
+            Admin
           </span>
         </div>
         {sections.map((s, i) => (

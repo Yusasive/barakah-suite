@@ -37,11 +37,11 @@ export interface DocLayout {
   qr?: string | null;
 }
 
-const INK = '#1a1a1a';
-const MUTED = '#6b6b6b';
-const BRAND = '#0b5d3b';
-const BRAND_SOFT = '#d6e9df';
-const RULE = '#d9dedc';
+const INK = '#0f1d15';
+const MUTED = '#55655c';
+const BRAND = '#1f6b45';
+const BRAND_SOFT = '#e7f3ec';
+const RULE = '#dfe5e0';
 /** Space kept clear at the foot of each page for the footer lines. */
 const FOOT = 64;
 

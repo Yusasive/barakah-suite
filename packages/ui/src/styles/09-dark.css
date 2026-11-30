@@ -1,46 +1,50 @@
-/* Dark theme
-   Switched on by data-theme="dark" on <html>, which the business app sets from the person's choice (Light, Dark, or follow the device).
-   It only re-points the tokens, then fixes the few places that use a brand green as text. Contrast was checked with design/tools/contrast.py rules:
-   4.5:1 for text, 3:1 for input outlines. */
+/* Dark theme — Obsidian Forest (Sovereign Editorial Fintech v2.0)
+   Switched on by data-theme="dark" on <html>.
+   Contrast maintains >= 4.5:1 for text and >= 3:1 for input outlines. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ink: #e8f0eb;
-  --muted: #a7b9ae;
-  --border: #2d3b33;
-  --border-strong: #7d9285;
-  --surface: #0f1512;
-  --white: #18211c;
-  --green-100: #1d3629;
-  --green-50: #151e19;
-  --green-300: #3d6a52;
-  --yellow-100: #3a3210;
-  --success-text: #7fd1a1;
-  --success-bg: #1b3326;
-  --warning-text: #ecd36a;
-  --warning-bg: #3a3210;
-  --danger: #ef7d74;
-  --danger-text: #f4a29b;
-  --danger-bg: #40201e;
-  --info-text: #8cc4f0;
-  --info-bg: #1b2e3f;
+  --ink: #ecf3ee;
+  --ink-soft: #c5d4cb;
+  --muted: #93a69b;
+  --border: #25332b;
+  --border-strong: #6e8377;
+  --surface: #090e0b;
+  --surface-subtle: #0e1511;
+  --white: #111a15;
+  --green-100: #162d21;
+  --green-50: #111e17;
+  --green-300: #39664e;
+  --yellow-100: #332c10;
+  --yellow-50: #231f0c;
+  --success-text: #6fd19b;
+  --success-bg: #142a1f;
+  --success-border: rgba(111, 209, 155, 0.2);
+  --warning-text: #ebd166;
+  --warning-bg: #312a0f;
+  --warning-border: rgba(235, 209, 102, 0.22);
+  --danger: #ef7b72;
+  --danger-text: #f5a49d;
+  --danger-bg: #3b1c1a;
+  --danger-border: rgba(245, 164, 157, 0.2);
+  --info-text: #88c1ee;
+  --info-bg: #162939;
+  --info-border: rgba(136, 193, 238, 0.2);
   --text: var(--ink);
   --text-muted: var(--muted);
-  --focus: #7fd1a1;
-  --accent-text: #7fd1a1;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
-  --shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.45), 0 12px 28px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 12px 40px rgba(0, 0, 0, 0.6);
-  --ring: 0 0 0 4px rgba(127, 209, 161, 0.25);
-  --line: rgba(255, 255, 255, 0.09);
+  --focus: #6fd19b;
+  --accent-text: #6fd19b;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(111, 209, 155, 0.18);
+  --shadow-2: 0 20px 50px rgba(0, 0, 0, 0.72);
+  --ring: 0 0 0 3px rgba(111, 209, 155, 0.24);
+  --line: rgba(255, 255, 255, 0.085);
 }
-:root {
-  --accent-text: var(--green-700);
-}
+
 :root[data-theme='dark'] body {
-  background:
-    radial-gradient(900px 380px at 85% -80px, rgba(93, 203, 63, 0.07), transparent 70%), var(--bg);
+  background: var(--bg);
 }
-/* places that use a brand green as text */
+
+/* Places that use Barakah Green as foreground text */
 :root[data-theme='dark']
   :is(
     .auth-foot a,
@@ -79,9 +83,20 @@
   ) {
   color: var(--accent-text);
 }
+
+:root[data-theme='dark'] .btn-secondary {
+  background: #141f19;
+  border-color: var(--border);
+  color: var(--ink);
+}
+:root[data-theme='dark'] .btn-secondary:hover {
+  background: #1a2921;
+  border-color: var(--green-300);
+}
 :root[data-theme='dark'] .btn-light {
   background: var(--green-100);
   color: var(--accent-text);
+  border-color: var(--green-300);
 }
 :root[data-theme='dark'] .search:focus-within {
   background: var(--white);
@@ -94,32 +109,37 @@
   border-radius: var(--r-sm);
 }
 :root[data-theme='dark'] .topbar {
-  background: rgba(15, 21, 18, 0.85);
+  background: rgba(9, 14, 11, 0.86);
 }
 :root[data-theme='dark'] .form-actions,
 :root[data-theme='dark'] .glass {
-  background: rgba(24, 33, 28, 0.9);
+  background: rgba(17, 26, 21, 0.92);
   border-color: var(--line);
 }
+:root[data-theme='dark'] .table th {
+  background: #0d1511;
+}
+:root[data-theme='dark'] .table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
 
-/* The light/dark toggle button (ThemeToggle). One button; the icon follows the page through CSS so it is right from the first paint:
-   a moon in light mode ("go dark"), a sun in dark mode ("go light"). */
+/* Light/dark toggle button (ThemeToggle) */
 .theme-toggle {
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: 38px;
+  block-size: 38px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--r-md);
   background: var(--white);
   color: var(--ink);
   cursor: pointer;
   transition:
-    background var(--dur),
-    border-color var(--dur),
-    transform var(--dur-fast);
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
 }
 @media (hover: hover) {
   .theme-toggle:hover {
@@ -128,7 +148,7 @@
   }
 }
 .theme-toggle:active {
-  transform: scale(0.94);
+  transform: scale(0.95);
 }
 .theme-toggle:focus-visible {
   outline: 2px solid var(--focus);
@@ -141,28 +161,29 @@
 :root[data-theme='dark'] .theme-toggle .theme-icon-sun {
   display: block;
 }
-/* on the dark green brand panels */
+
+/* On dark green brand panels */
 .auth-side .theme-toggle,
 .page-hero .theme-toggle {
-  background: rgb(255 255 255 / 12%);
-  border-color: rgb(255 255 255 / 30%);
+  background: rgb(255 255 255 / 10%);
+  border-color: rgb(255 255 255 / 22%);
   color: #fff;
 }
 @media (hover: hover) {
   .auth-side .theme-toggle:hover {
-    background: rgb(255 255 255 / 22%);
-    border-color: rgb(255 255 255 / 55%);
+    background: rgb(255 255 255 / 18%);
+    border-color: rgb(255 255 255 / 42%);
   }
 }
 .auth-side .theme-toggle:focus-visible {
   outline-color: var(--yellow-500);
 }
-/* the sign-in brand panel: top right on wide screens, in the slim bar on phones */
+
 .auth-theme {
   position: absolute;
   inset-block-start: var(--s-5);
   inset-inline-end: var(--s-5);
-  z-index: 1;
+  z-index: 2;
 }
 @media (max-width: 860px) {
   .auth-theme {

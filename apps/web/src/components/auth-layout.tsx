@@ -1,7 +1,7 @@
-import { Icon, LogoMark, ThemeToggle } from '@barakah/ui';
+import { Icon, ThemeToggle } from '@barakah/ui';
 import type { ReactNode } from 'react';
 
-/** The split sign-in layout from the M2 designs: a pattern panel beside the form. */
+/** Sovereign Editorial split sign-in layout grounded in Barakah Suite Visual Guidelines v1.2. */
 export function AuthLayout({
   title,
   sub,
@@ -17,34 +17,49 @@ export function AuthLayout({
 }) {
   return (
     <div className="auth">
-      <aside className="auth-side pattern">
+      <aside className="auth-side">
         <div className="logo">
-          <LogoMark id="auth" />
-          <span>
-            Barakah <span>Suite</span>
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="brand-logo"
+            src="/brand/logo-white.png"
+            alt="Barakah Suite"
+            width={146}
+            height={36}
+          />
         </div>
         <ThemeToggle className="auth-theme" />
         <div>
+          <span className="auth-eyebrow">Business Operating System</span>
           <blockquote>
-            Run your business. Build <b>financial credibility.</b> Access ethical finance.
+            You don&apos;t need <b>more tools.</b> You need <b>one system.</b>
           </blockquote>
+          <p className="auth-subcopy">
+            Accounting, sales, inventory, and workforce management unified in one Shariah-aligned
+            platform built for real African businesses.
+          </p>
           <ul className="auth-points">
             <li>
               <Icon name="receipt" />
-              Books that balance, automatically
+              Double-entry books that balance automatically
             </li>
             <li>
               <Icon name="moon" />
-              Zakah and ethical finance built in
+              Zakah and ethical finance built into your ledger
             </li>
             <li>
               <Icon name="shield-check" />
-              Your data, kept separate and safe
+              Bank-grade tenant isolation and audit trails
             </li>
           </ul>
+          <div className="auth-pillars" aria-hidden="true">
+            <span>Trustworthy</span>
+            <span>Empowering</span>
+            <span>Intelligent</span>
+            <span>Progressive</span>
+          </div>
         </div>
-        <small>© 2026 Barakah Suite</small>
+        <small>© 2026 Barakah Suite · Visual Identity v1.2</small>
       </aside>
       <main className="auth-main" id="main">
         <div className="auth-card">

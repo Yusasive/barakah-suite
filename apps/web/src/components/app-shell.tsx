@@ -121,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside className="sidebar" aria-hidden="true">
           <div className="brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="brand-logo" src="/brand-logo.png" alt="Barakah Suite" />
+            <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
           </div>
           <div className="shell-skel-nav">
             <span className="skeleton" />
@@ -176,7 +176,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="brand-logo" src="/brand-logo.png" alt="Barakah Suite" />
+          <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
         </div>
         {items.map((e) =>
           'group' in e ? (

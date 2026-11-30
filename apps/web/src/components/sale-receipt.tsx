@@ -1,6 +1,5 @@
 'use client';
 import { formatNaira } from '@barakah/ui';
-import { BRAND_LINE } from '@/lib/brand';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { QuickSaleResult } from '@/lib/types';
@@ -109,7 +108,19 @@ export function SaleReceipt({
       </dl>
       <footer>
         Thank you for your business.
-        {branding !== false && <span className="sale-receipt-brand">{BRAND_LINE}</span>}
+        {branding !== false && (
+          <span className="sale-receipt-brand">
+            <span>Created with</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="brand-footer-logo"
+              src="/brand/logo.png"
+              alt="Barakah Suite"
+              width={65}
+              height={16}
+            />
+          </span>
+        )}
       </footer>
     </section>
   );

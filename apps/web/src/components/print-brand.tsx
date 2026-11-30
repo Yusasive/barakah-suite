@@ -1,5 +1,4 @@
 'use client';
-import { BRAND_LINE } from '@/lib/brand';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
@@ -16,7 +15,16 @@ export function PrintBrand({ show }: { show?: boolean }) {
   if (!on) return null;
   return (
     <p className="print-brand" aria-hidden="true">
-      {BRAND_LINE}
+      <span>Created with</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        className="brand-footer-logo"
+        src="/brand/logo.png"
+        alt="Barakah Suite"
+        width={65}
+        height={16}
+      />
+      <span>· The Ethical Finance Engine for MSMEs</span>
     </p>
   );
 }

@@ -29,19 +29,20 @@ export function Icon({
   );
 }
 
-/** The Barakah mark. */
+/** The Barakah mark (Visual Guidelines v1.2 Gradient Fusion). */
 export function LogoMark({ id = 'm' }: { id?: string }) {
   return (
     <svg className="logo-mark" viewBox="0 0 1545 1545" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5dcb3f" />
-          <stop offset="1" stopColor="#1f6b45" />
+          <stop offset="0" stopColor="#12bd3b" />
+          <stop offset="0.52" stopColor="#1c8b47" />
+          <stop offset="1" stopColor="#185435" />
         </linearGradient>
       </defs>
-      <rect width="1545" height="1545" rx="250" fill={`url(#g${id})`} />
+      <rect width="1545" height="1545" rx="310" fill={`url(#g${id})`} />
       <path
-        fill="#fff"
+        fill="#ffffff"
         d="M375 407H990A183.5 183.5 0 0 1 990 774H608ZM375 774H990A183.5 183.5 0 0 1 990 1141H608Z"
       />
     </svg>

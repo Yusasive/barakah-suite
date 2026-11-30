@@ -1,6 +1,6 @@
-/* Barakah Suite design tokens, v0.1 (Milestone 2).
-   Source: Visual Guidelines v1.2. Contrast ratios checked by design/tools/contrast.py.
-   Layout uses logical properties (inline/block) so right-to-left Arabic can be added later. */
+/* Barakah Suite Design Tokens — Sovereign Editorial Fintech (v2.0)
+   Grounded in Barakah Suite Visual Guidelines v1.2 (#1F6B45, #D5B523, #FFFFFF, Poppins).
+   Layout uses logical properties (inline/block) so right-to-left Arabic can be added cleanly. */
 @font-face {
   font-family: 'Poppins';
   font-weight: 300;
@@ -31,67 +31,81 @@
   src: url('fonts/Poppins-Bold.woff') format('woff');
   font-display: swap;
 }
+
 :root {
-  /* Brand */
-  --green-900: #17402b;
-  --green-800: #185637;
-  --green-700: #1f6b45;
-  /* Barakah Green (primary) */
-  --green-500: #4a8a68;
-  --green-300: #9fc2ad;
-  --green-100: #e3f3ea;
-  --green-50: #f4f7f5;
-  --yellow-500: #d5b523;
-  /* Barakah Yellow: fill and accent only, never text on white */
-  --yellow-100: #fbf3cf;
-  --gradient-brand: linear-gradient(160deg, #5dcb3f 0%, #1f6b45 100%);
-  /* Neutrals */
-  --ink: #14241b;
-  --muted: #52645a;
-  --border: #dbe4de;
-  --border-strong: #7c8f84;
-  /* 3:1 on white for input outlines */
-  --surface: #f4f7f5;
-  --white: #ffffff;
+  /* Official Brand Palette — Visual Guidelines v1.2 */
+  --green-950: #091f14;
+  --green-900: #0f2f1f;
+  --green-800: #164f32;
+  --green-700: #1f6b45; /* Barakah Green (Primary — RGB 31, 107, 69) */
+  --green-600: #257d51;
+  --green-500: #3d8b63;
+  --green-300: #9bc0ac;
+  --green-100: #e7f3ec;
+  --green-50: #f3f7f4;
+
+  --yellow-600: #b29214;
+  --yellow-500: #d5b523; /* Barakah Yellow (Secondary — RGB 213, 181, 35; fill & accent only) */
+  --yellow-400: #e3c645;
+  --yellow-100: #fbf4d6;
+  --yellow-50: #fdfaf0;
+
+  /* Gradient Fusion — Visual Guidelines v1.2 */
+  --gradient-brand: linear-gradient(135deg, #12bd3b 0%, #1f6b45 58%, #13472c 100%);
+  --gradient-gold: linear-gradient(135deg, #e5ca4e 0%, #d5b523 68%, #bc9c17 100%);
+  --gradient-forest: linear-gradient(180deg, #103220 0%, #091d12 100%);
+
+  /* Editorial Neutrals — Gallery-grade warm paper & deep forest ink */
+  --ink: #0f1d15;
+  --ink-soft: #26382e;
+  --muted: #55655c;
+  --border: #dfe5e0;
+  --border-strong: #85948b; /* 3:1+ on white for input outlines */
+  --surface: #f7f8f6;
+  --surface-subtle: #f2f4f1;
+  --white: #ffffff; /* Barakah White (Primary Base) */
+
   /* Semantic */
-  --success-text: #17603a;
-  --success-bg: #e3f3ea;
-  --warning-text: #6f5a00;
-  --warning-bg: #fbf3cf;
-  --danger: #b3261e;
-  --danger-text: #8e1d17;
-  --danger-bg: #fce8e6;
-  --info-text: #1f5c8f;
-  --info-bg: #e4eff8;
-  /* Roles */
+  --success-text: #155c37;
+  --success-bg: #e7f4ec;
+  --success-border: rgba(21, 92, 55, 0.16);
+  --warning-text: #6e5800;
+  --warning-bg: #fbf4d6;
+  --warning-border: rgba(181, 146, 20, 0.24);
+  --danger: #b42318;
+  --danger-text: #8f1d16;
+  --danger-bg: #fef0ef;
+  --danger-border: rgba(180, 35, 24, 0.18);
+  --info-text: #1b5482;
+  --info-bg: #eaf2fa;
+  --info-border: rgba(27, 84, 130, 0.18);
+
+  /* Semantic Roles */
   --bg: var(--surface);
   --card: var(--white);
   --text: var(--ink);
   --text-muted: var(--muted);
   --primary: var(--green-700);
   --primary-hover: var(--green-800);
-  --primary-top: #258050;
+  --primary-top: var(--green-600);
   --on-primary: #ffffff;
   --focus: var(--green-700);
-  --sidebar-bg: var(--green-900);
-  --sidebar-text: #e6efea;
-  /* Type (Poppins). Scale 1.200, base 15px for dense finance screens, 16px on inputs for mobile. */
+  --accent-text: var(--green-700);
+  --sidebar-bg: var(--green-950);
+  --sidebar-text: #dce8e1;
+
+  /* Typography (Poppins) — Tight editorial scale */
   --font: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --text-xs: 0.75rem;
-  /* 12 */
-  --text-sm: 0.8125rem;
-  /* 13 */
-  --text-md: 0.9375rem;
-  /* 15 */
-  --text-lg: 1.125rem;
-  /* 18 */
-  --text-xl: 1.375rem;
-  /* 22 */
-  --text-2xl: 1.75rem;
-  /* 28 */
-  --text-3xl: 2.25rem;
-  /* 36 */
-  /* Spacing (4px grid), radius, shadow, motion */
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --text-xs: 0.75rem; /* 12px */
+  --text-sm: 0.8125rem; /* 13px */
+  --text-md: 0.9375rem; /* 15px */
+  --text-lg: 1.0625rem; /* 17px */
+  --text-xl: 1.3125rem; /* 21px */
+  --text-2xl: 1.6875rem; /* 27px */
+  --text-3xl: 2.25rem; /* 36px */
+
+  /* Spacing (4px architectural grid), crisp radii, optical elevation, motion */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -100,72 +114,91 @@
   --s-6: 32px;
   --s-7: 48px;
   --s-8: 64px;
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 20px;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
   --r-pill: 999px;
-  --shadow-1: 0 1px 2px rgba(16, 40, 28, 0.04), 0 4px 14px rgba(16, 40, 28, 0.05);
-  --shadow-hover: 0 2px 4px rgba(16, 40, 28, 0.05), 0 12px 28px rgba(16, 40, 28, 0.1);
-  --shadow-2: 0 12px 40px rgba(16, 40, 28, 0.16);
-  --ring: 0 0 0 4px rgba(31, 107, 69, 0.16);
-  --line: rgba(16, 40, 28, 0.08);
+
+  --shadow-1: 0 1px 2px rgba(10, 26, 17, 0.04), 0 1px 1px rgba(10, 26, 17, 0.02);
+  --shadow-hover: 0 6px 18px -4px rgba(10, 26, 17, 0.08), 0 2px 4px rgba(10, 26, 17, 0.04);
+  --shadow-2: 0 20px 48px -10px rgba(10, 26, 17, 0.18), 0 4px 14px rgba(10, 26, 17, 0.06);
+  --ring: 0 0 0 3px rgba(31, 107, 69, 0.18);
+  --line: rgba(15, 29, 21, 0.085);
+
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur-fast: 120ms;
   --dur: 200ms;
 }
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
     --dur: 0ms;
   }
 }
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
+
 [hidden] {
   display: none !important;
 }
+
 html {
   font-size: 16px;
 }
+
 body {
   margin: 0;
   font-family: var(--font);
   font-size: var(--text-md);
   line-height: 1.55;
   color: var(--text);
-  background:
-    radial-gradient(900px 380px at 85% -80px, rgba(93, 203, 63, 0.1), transparent 70%),
-    radial-gradient(700px 400px at -10% 30%, rgba(213, 181, 35, 0.06), transparent 70%), var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
+
 h1,
 h2,
 h3,
 h4 {
   margin: 0;
-  line-height: 1.25;
+  line-height: 1.2;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.022em;
 }
+
+h1 {
+  letter-spacing: -0.028em;
+}
+
 p {
   margin: 0;
 }
+
 :focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 2.5px solid var(--focus);
   outline-offset: 2px;
   border-radius: var(--r-sm);
 }
-/* Money and numbers: tabular figures, right aligned in tables. Amounts always show the currency symbol. */
+
+/* Financial figures: tabular lining numerals, right-aligned in tables. */
 .money,
 .num {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum';
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings:
+    'tnum' 1,
+    'lnum' 1;
   white-space: nowrap;
 }
+
 .money.neg {
   color: var(--danger-text);
 }

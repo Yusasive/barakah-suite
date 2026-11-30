@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
 import ExcelJS from 'exceljs';
@@ -10,9 +11,15 @@ import { cellText, type TableColumn, type TableDoc } from './table-doc.js';
 
 const FONT = (name: string) =>
   fileURLToPath(new URL(`../../assets/fonts/Poppins-${name}.ttf`, import.meta.url));
+const BRAND_LOGO_PATH = fileURLToPath(new URL('../../assets/brand/logo.png', import.meta.url));
+const BRAND_LOGO: Buffer | null = existsSync(BRAND_LOGO_PATH)
+  ? readFileSync(BRAND_LOGO_PATH)
+  : null;
+const BRAND_PREFIX = 'Created with';
+const BRAND_SUFFIX = '·  The Ethical Finance Engine for MSMEs';
 const INK = '#1a1a1a';
 const MUTED = '#6b6b6b';
-const BRAND = '#0b5d3b';
+const BRAND = '#1f6b45';
 const STRIPE = '#f4f6f5';
 
 /** Fonts every PDF in the product uses. Poppins is the brand face; it has no naira sign, so amounts are written without a symbol. */
@@ -59,16 +66,32 @@ export function stampFooters(
       align: 'right',
       lineBreak: false,
     });
-    if (branding)
-      doc
-        .font('s')
-        .fontSize(7.5)
-        .fillColor(BRAND)
-        .text(BRAND_LINE, 40, y + 12, {
-          width: doc.page.width - 80,
-          align: 'center',
-          lineBreak: false,
-        });
+    if (branding) {
+      if (BRAND_LOGO) {
+        const logoH = 13;
+        const logoW = Math.round(logoH * (519 / 128) * 10) / 10;
+        const gap = 5;
+        doc.font('r').fontSize(7.5).fillColor(MUTED);
+        const prefixW = doc.widthOfString(BRAND_PREFIX);
+        const suffixW = doc.widthOfString(BRAND_SUFFIX);
+        const totalW = prefixW + gap + logoW + gap + suffixW;
+        const startX = (doc.page.width - totalW) / 2;
+        const textY = y + 12.5;
+        doc.text(BRAND_PREFIX, startX, textY, { lineBreak: false });
+        doc.image(BRAND_LOGO, startX + prefixW + gap, y + 10.5, { width: logoW, height: logoH });
+        doc.text(BRAND_SUFFIX, startX + prefixW + gap + logoW + gap, textY, { lineBreak: false });
+      } else {
+        doc
+          .font('s')
+          .fontSize(7.5)
+          .fillColor(BRAND)
+          .text(BRAND_LINE, 40, y + 12, {
+            width: doc.page.width - 80,
+            align: 'center',
+            lineBreak: false,
+          });
+      }
+    }
     doc.page.margins.bottom = bottom;
   }
 }

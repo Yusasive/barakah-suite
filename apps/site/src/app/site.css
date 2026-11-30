@@ -1,25 +1,29 @@
-/* The public site: the same tokens as the product, laid out as pages instead of an app. */
+/* The public site — Sovereign Editorial Fintech (Visual Guidelines v1.2) */
 body {
   background: var(--white);
 }
 .site-header {
-  border-block-end: 1px solid var(--border);
-  background: var(--white);
+  border-block-end: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px) saturate(1.3);
   position: sticky;
   inset-block-start: 0;
-  z-index: 10;
+  z-index: 20;
+}
+:root[data-theme='dark'] .site-header {
+  background: rgba(9, 14, 11, 0.86);
 }
 .site-header .bar,
 .wrap {
-  max-inline-size: 1120px;
+  max-inline-size: 1160px;
   margin-inline: auto;
-  padding-inline: var(--s-4);
+  padding-inline: var(--s-5);
 }
 .site-header .bar {
   display: flex;
   align-items: center;
   gap: var(--s-4);
-  min-block-size: 64px;
+  min-block-size: 68px;
   flex-wrap: wrap;
 }
 .site-header .brand {
@@ -33,7 +37,7 @@ body {
 }
 .site-header .brand .brand-logo {
   display: block;
-  block-size: 36px;
+  block-size: 34px;
   inline-size: auto;
 }
 .site-header .brand .brand-logo-dark,
@@ -45,22 +49,29 @@ body {
 }
 .site-header nav {
   display: flex;
-  gap: var(--s-4);
+  gap: var(--s-5);
   margin-inline-start: auto;
   flex-wrap: wrap;
   align-items: center;
 }
 .site-header nav a:not(.btn) {
-  color: var(--ink);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  font-weight: 500;
   text-decoration: none;
   padding-block: var(--s-2);
   border-block-end: 2px solid transparent;
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
 }
 .site-header nav a[aria-current='page'] {
+  color: var(--ink);
   border-block-end-color: var(--primary);
   font-weight: 600;
 }
 .site-header nav a:not(.btn):hover {
+  color: var(--ink);
   border-block-end-color: var(--green-300);
 }
 .site-header .menu-toggle {
@@ -124,35 +135,51 @@ body {
   }
 }
 .hero {
-  background: linear-gradient(
-    160deg,
-    var(--green-900) 0%,
-    var(--green-800) 55%,
-    var(--green-700) 100%
-  );
+  background-color: #091f14;
+  background-image:
+    radial-gradient(760px 420px at 88% -8%, rgba(18, 189, 59, 0.2), transparent 68%),
+    radial-gradient(620px 380px at 8% 105%, rgba(213, 181, 35, 0.14), transparent 70%),
+    linear-gradient(165deg, #113623 0%, #0a2216 58%, #071910 100%);
   color: #fff;
-  padding-block: 72px 80px;
+  padding-block: 84px 88px;
   text-align: center;
   position: relative;
   overflow: hidden;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.08);
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 25%, #000 30%, transparent 100%);
+}
+.hero > .wrap {
+  position: relative;
+  z-index: 1;
 }
 .hero h1 {
-  font-size: clamp(2rem, 4.5vw, 3.25rem);
-  line-height: 1.18;
+  font-size: clamp(2.15rem, 4.6vw, 3.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.032em;
   margin: 0 auto var(--s-4);
   font-weight: 600;
-  max-inline-size: 26ch;
+  max-inline-size: 22ch;
 }
 .hero h1 em {
-  color: var(--yellow-500);
+  color: var(--yellow-400);
   font-style: normal;
 }
 .hero p {
-  font-size: clamp(1rem, 1.8vw, 1.1875rem);
-  line-height: 1.6;
-  max-inline-size: 64ch;
+  font-size: clamp(1rem, 1.6vw, 1.125rem);
+  line-height: 1.65;
+  max-inline-size: 58ch;
   margin: 0 auto var(--s-5);
-  color: #e6efea;
+  color: rgba(226, 238, 231, 0.84);
 }
 .hero .cta {
   display: flex;
@@ -161,14 +188,16 @@ body {
   flex-wrap: wrap;
 }
 .section {
-  padding-block: 56px;
+  padding-block: 72px;
 }
 .section.tint {
   background: var(--surface);
+  border-block: 1px solid var(--line);
 }
 .section h2 {
-  font-size: var(--text-2xl);
-  margin: 0 0 var(--s-2);
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  letter-spacing: -0.028em;
+  margin: 0 0 var(--s-3);
 }
 .section .lead {
   color: var(--muted);
@@ -615,64 +644,83 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-/* Trust Bar / Metrics */
+/* Trust Bar / Metrics — Architectural 4-column strip */
 .trust-bar {
-  background: var(--surface);
-  border-block-end: 1px solid var(--border);
-  padding-block: var(--s-5);
+  background: var(--white);
+  border-block-end: 1px solid var(--line);
+  padding-block: var(--s-6);
 }
 .trust-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: var(--s-4);
+  gap: var(--s-5);
   text-align: center;
 }
 @media (min-width: 768px) {
   .trust-grid {
     grid-template-columns: repeat(4, 1fr);
+    gap: 0;
   }
+  .trust-metric + .trust-metric {
+    border-inline-start: 1px solid var(--line);
+  }
+}
+.trust-metric {
+  padding-inline: var(--s-4);
 }
 .trust-metric .metric-val {
   display: block;
-  font-size: clamp(1.5rem, 3vw, 2.125rem);
-  font-weight: 700;
-  color: var(--green-800);
-  line-height: 1.2;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  line-height: 1.15;
 }
 .trust-metric .metric-lbl {
   display: block;
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
   color: var(--muted);
-  margin-top: var(--s-1);
+  margin-top: 6px;
 }
 
-/* Enhanced Pillar Cards */
+/* Enhanced Pillar Cards — Editorial Gallery Framing */
 .pillar-card {
   background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-shadow: var(--shadow-1);
   transition:
-    transform var(--dur),
-    box-shadow var(--dur);
+    transform var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
 }
 .pillar-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-hover);
+  border-color: rgba(31, 107, 69, 0.28);
 }
 .pillar-thumb {
   width: 100%;
-  height: 220px;
+  height: 216px;
   background: var(--surface);
   overflow: hidden;
   position: relative;
+  border-block-end: 1px solid var(--line);
 }
 .pillar-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 420ms var(--ease);
+}
+.pillar-card:hover .pillar-thumb img {
+  transform: scale(1.03);
 }
 .pillar-body {
   padding: var(--s-5);
@@ -693,12 +741,13 @@ body {
 }
 .pillar-body h3 {
   font-size: var(--text-lg);
+  letter-spacing: -0.02em;
   margin: 0 0 var(--s-2);
 }
 .pillar-body p {
   color: var(--muted);
-  font-size: var(--text-md);
-  line-height: 1.5;
+  font-size: var(--text-sm);
+  line-height: 1.6;
 }
 
 /* Showcase Section */
@@ -707,7 +756,7 @@ body {
   border-radius: var(--r-lg);
   overflow: hidden;
   box-shadow: var(--shadow-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   background: var(--white);
 }
 .showcase-frame img {
@@ -729,32 +778,43 @@ body {
 }
 .audience-card {
   background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
   padding: var(--s-5);
   display: flex;
   flex-direction: column;
+  box-shadow: var(--shadow-1);
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.audience-card:hover {
+  border-color: rgba(31, 107, 69, 0.25);
+  box-shadow: var(--shadow-hover);
 }
 .audience-badge {
   display: inline-block;
   align-self: flex-start;
-  font-size: var(--text-xs);
+  font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 2px 8px;
+  letter-spacing: 0.08em;
+  padding: 3px 10px;
   border-radius: var(--r-pill);
   background: var(--green-100);
   color: var(--green-800);
+  border: 1px solid var(--success-border);
   margin-bottom: var(--s-3);
 }
 .audience-card h3 {
   font-size: var(--text-lg);
+  letter-spacing: -0.02em;
   margin: 0 0 var(--s-2);
 }
 .audience-card p {
   color: var(--muted);
   font-size: var(--text-sm);
+  line-height: 1.6;
   margin-bottom: var(--s-4);
 }
 .audience-list {
@@ -762,8 +822,10 @@ body {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: var(--s-2);
+  gap: 10px;
   margin-top: auto;
+  padding-block-start: var(--s-4);
+  border-block-start: 1px solid var(--line);
 }
 .audience-list li {
   display: flex;
@@ -778,23 +840,48 @@ body {
   margin-top: 2px;
 }
 
-/* Bottom CTA Banner */
+/* Bottom CTA Banner — Sovereign Forest Showcase */
 .cta-banner {
-  background: linear-gradient(160deg, var(--green-900), var(--green-700));
-  color: var(--white);
-  border-radius: var(--r-lg);
+  position: relative;
+  overflow: hidden;
+  background-color: #091f14;
+  background-image:
+    radial-gradient(560px 300px at 100% 0%, rgba(18, 189, 59, 0.2), transparent 68%),
+    radial-gradient(460px 280px at 0% 100%, rgba(213, 181, 35, 0.16), transparent 70%),
+    linear-gradient(155deg, #133c26 0%, #0a2216 100%);
+  color: #ffffff;
+  border-radius: var(--r-xl);
   padding: var(--s-7) var(--s-6);
   text-align: center;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 24px 48px -14px rgba(9, 31, 20, 0.34);
+}
+.cta-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 52px 52px;
+}
+.cta-banner > * {
+  position: relative;
+  z-index: 1;
 }
 .cta-banner h2 {
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
-  color: var(--white);
-  margin-bottom: var(--s-3);
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  max-inline-size: 24ch;
+  margin: 0 auto var(--s-3);
 }
 .cta-banner p {
-  color: #e6efea;
-  font-size: var(--text-lg);
-  max-width: 58ch;
+  color: rgba(226, 238, 231, 0.84);
+  font-size: var(--text-md);
+  max-width: 54ch;
   margin: 0 auto var(--s-5);
 }
 .cta-banner .cta-buttons {
