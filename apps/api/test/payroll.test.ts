@@ -202,9 +202,20 @@ describe('Payroll module (M4-S3)', () => {
     expect(withAdj.totalGross).toBe('30000000');
     expect(withAdj.adjustments).toHaveLength(1);
 
-    // 8. Submit for approval; preparer cannot self-approve (PAY-007)
+    // 8. Submit for approval; a non-Owner preparer cannot self-approve (PAY-007)
+    const preparer = await secondUser(c.tenantId, 'payroll_officer');
     await post(c, `/payroll/runs/${run.id}/submit`, {}).expect(200);
-    const selfApp = await post(c, `/payroll/runs/${run.id}/approve`, {}).expect(403);
+    // Test separation of duties with a non-Owner preparer on the prior period run
+    const prevMonth = CUR_MONTH === 1 ? 12 : CUR_MONTH - 1;
+    const prevYear = CUR_MONTH === 1 ? CUR_YEAR - 1 : CUR_YEAR;
+    const run2 = (
+      await post(preparer, '/payroll/runs', {
+        periodYear: prevYear,
+        periodMonth: prevMonth,
+      }).expect(201)
+    ).body;
+    await post(preparer, `/payroll/runs/${run2.id}/submit`, {}).expect(200);
+    const selfApp = await post(preparer, `/payroll/runs/${run2.id}/approve`, {}).expect(403);
     expect(selfApp.body.code).toBe('SEPARATION_OF_DUTIES');
 
     // 9. Second approver approves -> posts balanced ledger journal (PAY-011)

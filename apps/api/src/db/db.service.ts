@@ -56,7 +56,7 @@ export class DbService implements OnModuleDestroy {
         : !extra.job && rc?.branchScope && rc.branchScope !== 'all' && rc.branchScope.length > 0
           ? rc.branchScope
           : undefined;
-    const userId = extra.userId ?? rc?.userId;
+    const userId = extra.userId ?? (branchIds ? rc?.userId : undefined);
     return this.run({ ...extra, tenantId, userId, branchIds }, fn);
   }
 

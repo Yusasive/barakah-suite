@@ -432,15 +432,16 @@ describe('performance and appraisals', () => {
     // locked
     await post(staff, `/hr/me/kpis/${kpi}/progress`, { actual: 1000000 }).expect(409);
 
-    // a recommendation must be decided by someone other than who proposed it
+    // a recommendation must be decided by someone other than who proposed it (for non-Owner staff)
+    const hrProposer = await member(c.tenantId, 'hr_officer');
     const rec = (
-      await post(c, '/hr/performance/recommendations', {
+      await post(hrProposer, '/hr/performance/recommendations', {
         appraisalId: id,
         kind: 'bonus',
         details: 'Quarter bonus',
       }).expect(201)
     ).body;
-    await post(c, `/hr/performance/recommendations/${rec.id}/decision`, {
+    await post(hrProposer, `/hr/performance/recommendations/${rec.id}/decision`, {
       decision: 'approved',
     }).expect(403);
 

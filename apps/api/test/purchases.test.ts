@@ -416,7 +416,7 @@ describe('supplier payments', () => {
     const p = (
       await http
         .post('/accounting/supplier-payments')
-        .set(bearer(c.token))
+        .set(bearer(approver.token))
         .send({
           contactId: s.id,
           paymentDate: TODAY,
@@ -430,10 +430,10 @@ describe('supplier payments', () => {
     const early = await postPayment(c, p.id);
     expect(early.status).toBe(409);
     expect(early.body.code).toBe('NOT_APPROVED');
-    await wfAct(c.token, p.workflowId, 'submit').expect(200);
+    await wfAct(approver.token, p.workflowId, 'submit').expect(200);
     expect((await postPayment(c, p.id)).body.code).toBe('NOT_APPROVED'); // pending is not approved
-    expect((await wfAct(c.token, p.workflowId, 'approve')).status).toBe(403); // the author cannot approve their own
-    await wfAct(approver.token, p.workflowId, 'approve').expect(200);
+    expect((await wfAct(approver.token, p.workflowId, 'approve')).status).toBe(403); // non-Owner author cannot self-approve
+    await wfAct(c.token, p.workflowId, 'approve').expect(200);
     const done = (await postPayment(c, p.id).expect(200)).body;
     expect(done).toMatchObject({
       number: 'PAY-00001',

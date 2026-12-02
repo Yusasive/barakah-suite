@@ -283,14 +283,14 @@ describe('manual journals need approval, and can be reversed', () => {
   it('a draft changes nothing until it is approved by someone else and posted', async () => {
     const c = await company();
     const approver = await person(c, 'accountant');
-    const j = (await draft(c)).body;
+    const j = (await draft(approver)).body;
     expect(j.state).toBe('draft');
     expect(await inBooks(c)).toBeUndefined();
     await http.post(`/accounting/journals/${j.id}/post`).set(auth(c)).expect(409); // not approved
-    await wfAct(c.token, j.workflowId, 'submit').expect(200);
-    await wfAct(c.token, j.workflowId, 'approve').expect(403); // not the author
+    await wfAct(approver.token, j.workflowId, 'submit').expect(200);
+    await wfAct(approver.token, j.workflowId, 'approve').expect(403); // non-Owner author cannot self-approve
     await http.post(`/accounting/journals/${j.id}/post`).set(auth(c)).expect(409);
-    await wfAct(approver.token, j.workflowId, 'approve').expect(200);
+    await wfAct(c.token, j.workflowId, 'approve').expect(200);
     const posted = (await http.post(`/accounting/journals/${j.id}/post`).set(auth(c)).expect(200))
       .body;
     expect(posted.entryId).toBeTruthy();

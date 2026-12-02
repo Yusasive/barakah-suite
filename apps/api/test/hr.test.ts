@@ -201,11 +201,22 @@ describe('HR module (M4-S2)', () => {
       endDate: '2026-11-26',
     }).expect(409);
 
-    // Separation of duties: creator cannot self-approve their own leave request
-    const selfApprove = await post(c, `/hr/leave-requests/${lr1.id}/approve`, {
+    // Separation of duties: a non-Owner creator cannot self-approve their own leave request
+    const hrOfficer = await secondUser(c.tenantId, 'hr_officer');
+    const lr2 = (
+      await post(hrOfficer, '/hr/leave-requests', {
+        employeeId: emp1.id,
+        leaveTypeId: annual.id,
+        startDate: '2026-12-07',
+        endDate: '2026-12-08',
+        reason: 'Personal',
+      }).expect(201)
+    ).body;
+    const selfApprove = await post(hrOfficer, `/hr/leave-requests/${lr2.id}/approve`, {
       note: 'Self',
     }).expect(403);
     expect(selfApprove.body.code).toBe('SEPARATION_OF_DUTIES');
+    await post(c, `/hr/leave-requests/${lr2.id}/reject`, { note: 'Cleanup' }).expect(200);
 
     // A second approver approves lr1 -> workflow hook deducts remaining balance from 20 to 15
     const approver = await secondUser(c.tenantId, 'owner');

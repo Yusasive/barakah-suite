@@ -46,7 +46,7 @@ interface Co {
   token: string;
 }
 /** A new company with its owner signed in. */
-async function company(): Promise<Co> {
+async function company(planKey?: string): Promise<Co> {
   const email = `org${Date.now()}${++n}@example.ng`;
   const r = await http
     .post('/auth/register')
@@ -55,6 +55,7 @@ async function company(): Promise<Co> {
       ownerName: 'Owner One',
       email,
       phone: '+234 803 000 0000',
+      ...(planKey ? { planKey } : {}),
       password: PASSWORD,
     })
     .expect(201);
@@ -723,7 +724,7 @@ describe('invitations', () => {
 
 describe('branches', () => {
   it('has a default branch, adds more, and protects the default', async () => {
-    const c = await company();
+    const c = await company('enterprise-basic');
     const list = (await http.get('/org/branches').set(bearer(c.token)).expect(200)).body.branches;
     expect(list).toEqual([
       expect.objectContaining({ code: 'MAIN', isDefault: true, isActive: true }),

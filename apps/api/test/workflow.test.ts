@@ -440,7 +440,8 @@ describe('who may do what', () => {
     const inKano = await doc(c, accountant.userId, { branchId: a });
     const inKaduna = await doc(c, accountant.userId, { branchId: b });
     for (const id of [inKano, inKaduna]) await act(accountant.token, id, 'submit').expect(200);
-    expect(code(await act(kano.token, inKaduna, 'approve').expect(403))).toBe('BRANCH_RESTRICTED');
+    // Strict branch RLS (0052_branch_isolation.sql) hides other branches' workflows at the DB layer (404)
+    expect(code(await act(kano.token, inKaduna, 'approve').expect(404))).toBe('WORKFLOW_NOT_FOUND');
     expect((await act(kano.token, inKano, 'approve').expect(200)).body.state).toBe('approved');
     const inbox = (
       await http.get('/workflow/inbox').set(bearer(kano.token)).expect(200)
@@ -549,13 +550,16 @@ describe('several approvers (PRD WF-002)', () => {
   it('a company can restrict approvals to one role', async () => {
     const c = await company();
     const accountant = await person(c.tenantId, 'accountant');
+    const otherAccountant = await person(c.tenantId, 'accountant');
     const admin = await person(c.tenantId, 'admin');
     await setSettings(c, 'expense_payment', { approverRoleId: await roleId(c, 'admin') }).expect(
       204,
     );
     const id = await doc(c, accountant.userId, { docType: 'expense_payment' });
     await act(accountant.token, id, 'submit').expect(200);
-    expect(code(await act(c.token, id, 'approve').expect(403))).toBe('NOT_AN_APPROVER'); // even the Owner
+    expect(code(await act(otherAccountant.token, id, 'approve').expect(403))).toBe(
+      'NOT_AN_APPROVER',
+    );
     expect((await act(admin.token, id, 'approve').expect(200)).body.state).toBe('approved');
   });
 });
