@@ -47,6 +47,7 @@ describe('the sidebar shows only what a person may use', () => {
       'Fixed assets',
       'Projects',
       'Approvals',
+      'Amanah Index',
       'Users and roles',
       'Plan and billing',
     ]);
@@ -65,6 +66,7 @@ describe('the sidebar shows only what a person may use', () => {
       'Fixed assets',
       'Projects',
       'Approvals',
+      'Amanah Index',
       'Users and roles',
       'Plan and billing',
     ]);
@@ -83,6 +85,7 @@ describe('the sidebar shows only what a person may use', () => {
       'Fixed assets',
       'Projects',
       'Approvals',
+      'Amanah Index',
       'Users and roles',
       'Plan and billing',
     ]); // the rest are still allowed

@@ -2302,3 +2302,43 @@ body {
 .cta-banner h2 {
   color: #fff;
 }
+
+/* Mobile responsiveness refinements for public site */
+@media (max-width: 720px) {
+  .site-header .bar,
+  .wrap {
+    padding-inline: var(--s-4);
+  }
+  .site-header .bar {
+    min-block-size: 60px;
+    gap: var(--s-2);
+  }
+  .site-header .brand .brand-logo {
+    block-size: 28px;
+  }
+  .hero {
+    padding-block: 48px 56px;
+  }
+  .section {
+    padding-block: 44px;
+  }
+  .cta-banner {
+    padding: var(--s-6) var(--s-4);
+  }
+}
+
+@media (max-width: 480px) {
+  .hero .cta .btn,
+  .cta-banner .cta-buttons .btn {
+    inline-size: 100%;
+  }
+  .trust-grid {
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+  }
+  .trust-metric + .trust-metric {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+    padding-block-start: var(--s-4);
+  }
+}

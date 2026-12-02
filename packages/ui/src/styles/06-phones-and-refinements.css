@@ -559,3 +559,103 @@ input[type='date'].input {
     overflow-wrap: anywhere;
   }
 }
+
+/* ===== Comprehensive Mobile Responsiveness Hardening (v2.0) ===== */
+html,
+body {
+  overflow-x: clip;
+}
+
+@media (max-width: 720px) {
+  /* Stacked table first-cell with multi-line title + subtitle stacks vertically cleanly */
+  .stack .table td:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: start;
+    gap: 2px;
+  }
+
+  /* Segmented filter pills scroll horizontally instead of overflowing narrow screens */
+  .segmented {
+    max-inline-size: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+  .segmented button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* Key-value pairs wrap cleanly without pushing cards wider than viewport */
+  .kv {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+  .kv dd {
+    overflow-wrap: anywhere;
+    text-align: end;
+  }
+
+  /* Modals fit comfortably on phones and scroll internally when tall or keyboard is open */
+  dialog.modal {
+    inline-size: calc(100vw - 20px);
+    max-block-size: 90dvh;
+    overflow-y: auto;
+    border-radius: var(--r-lg);
+  }
+
+  /* Topbar never overflows horizontally on 360px-430px screens */
+  .topbar {
+    gap: var(--s-2);
+    padding: 8px 12px;
+    min-block-size: 56px;
+  }
+  .topbar > div {
+    gap: 8px !important;
+  }
+  .branch-switch {
+    max-inline-size: 132px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Plans grid stacks cleanly on phones */
+  .plans {
+    grid-template-columns: 1fr;
+  }
+
+  /* Prevent iOS Safari auto-zoom on input focus */
+  .input,
+  .select,
+  .textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Single-column filters on compact phones (360px-480px) */
+  .main .toolbar {
+    grid-template-columns: 1fr;
+  }
+  .main {
+    padding: var(--s-3);
+  }
+  /* Compact KPI values so large currency figures never clip on 2-col or narrow screens */
+  .stat .value {
+    font-size: clamp(1.125rem, 4.8vw, 1.45rem);
+  }
+  /* Actions inside cards stack full width when tight */
+  .card .actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 390px) {
+  /* Very narrow phones: single-column stat cards for full currency legibility */
+  .stats {
+    grid-template-columns: 1fr;
+  }
+}
