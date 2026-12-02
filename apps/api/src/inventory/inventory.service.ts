@@ -507,6 +507,7 @@ export class InventoryService {
       search?: string;
       itemType?: string;
       itemGroupId?: string;
+      warehouseId?: string;
       lowStockOnly?: boolean;
       active?: boolean;
       limit?: number;
@@ -527,12 +528,15 @@ export class InventoryService {
            LEFT JOIN uoms u ON u.id = i.uom_id
            LEFT JOIN (
              SELECT item_id, SUM(quantity_milli) AS qty, SUM(value) AS val
-               FROM stock_balances GROUP BY item_id
+               FROM stock_balances
+              WHERE ($8::uuid IS NULL OR warehouse_id = $8)
+              GROUP BY item_id
            ) b ON b.item_id = i.id
           WHERE i.is_active = $1
             AND ($2::text IS NULL OR i.name ILIKE $2 OR i.sku ILIKE $2 OR i.description ILIKE $2)
             AND ($3::text IS NULL OR i.item_type = $3)
             AND ($4::uuid IS NULL OR i.item_group_id = $4)
+            AND ($8::uuid IS NULL OR b.item_id IS NOT NULL)
             AND ($5::boolean = false OR (i.track_stock AND i.reorder_level_milli > 0 AND COALESCE(b.qty, 0) <= i.reorder_level_milli))
           ORDER BY lower(i.name)
           LIMIT $6 OFFSET $7`,
@@ -544,6 +548,7 @@ export class InventoryService {
           q.lowStockOnly ?? false,
           limit + 1,
           q.offset ?? 0,
+          q.warehouseId ?? null,
         ],
       );
       const page = r.rows.slice(0, limit);

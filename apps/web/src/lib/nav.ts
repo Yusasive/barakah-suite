@@ -87,6 +87,15 @@ export const NAV: NavEntry[] = [
     permission: '',
     match: '/approvals',
   },
+  { label: 'Halal Finance & Funding', group: true },
+  {
+    label: 'Amanah Index',
+    href: '/amanah',
+    icon: 'shield-check',
+    module: 'dashboard',
+    permission: 'funding:readiness:read',
+    match: '/amanah',
+  },
   { label: 'Settings', group: true },
   {
     label: 'Users and roles',

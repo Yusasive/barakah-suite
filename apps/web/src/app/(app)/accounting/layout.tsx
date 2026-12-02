@@ -28,6 +28,11 @@ const GROUPS = [
       { href: '/accounting/bills', label: 'Bills', permission: 'accounting:bill:read' },
       { href: '/accounting/suppliers', label: 'Suppliers', permission: 'accounting:contact:read' },
       {
+        href: '/accounting/vendors',
+        label: 'Vendor Database',
+        permission: 'accounting:contact:read',
+      },
+      {
         href: '/accounting/supplier-payments',
         label: 'Payments out',
         permission: 'accounting:payment:read',
@@ -69,6 +74,7 @@ const GROUPS = [
         permission: 'accounting:account:read',
       },
       { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
+      { href: '/amanah', label: 'Amanah Index', permission: 'funding:readiness:read' },
     ],
   },
 ];

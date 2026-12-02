@@ -89,6 +89,7 @@ export function configureApp(app: INestApplication, env: Env): void {
       'x-request-id',
       'x-client',
       'x-branch-id',
+      'x-upload-key',
       'if-match',
     ],
     exposedHeaders: [

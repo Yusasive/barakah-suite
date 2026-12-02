@@ -61,6 +61,7 @@ export default function InventoryItemsPage() {
   const term = useDebounced(search.trim());
   const [itemType, setItemType] = useState('');
   const [groupId, setGroupId] = useState('');
+  const [warehouseId, setWarehouseId] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [showRetired, setShowRetired] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -96,6 +97,7 @@ export default function InventoryItemsPage() {
     search: term,
     itemType: itemType || undefined,
     itemGroupId: groupId || undefined,
+    warehouseId: warehouseId || undefined,
     lowStockOnly: lowStockOnly ? 'true' : undefined,
     active: showRetired ? 'false' : 'true',
     limit: PAGE,
@@ -103,7 +105,11 @@ export default function InventoryItemsPage() {
   });
   const balQ = useApi<{ totalValue: string; rows: Array<{ itemId: string }> }>(
     '/inventory/reports/stock-balance',
+    { warehouseId: warehouseId || undefined },
   );
+  const warehousesQ = useApi<{
+    warehouses: Array<{ id: string; code: string; name: string; isDefault: boolean }>;
+  }>('/inventory/warehouses');
   const lowQ = useApi<{ items: Array<{ itemId: string }> }>('/inventory/reports/low-stock');
   const inspectQ = useApi<{
     id: string;
@@ -128,7 +134,9 @@ export default function InventoryItemsPage() {
   const s = useSubmit();
   const canCreate = can('inventory:item:create');
   const canEdit = can('inventory:item:edit');
-  const filtered = Boolean(term || itemType || groupId || lowStockOnly || showRetired);
+  const filtered = Boolean(
+    term || itemType || groupId || warehouseId || lowStockOnly || showRetired,
+  );
 
   const openNew = () => {
     setEditing(null);
@@ -313,6 +321,21 @@ export default function InventoryItemsPage() {
             <option value="consumable">Consumables</option>
           </SelectField>
           <SelectField
+            label="Warehouse"
+            value={warehouseId}
+            onChange={(e) => {
+              setWarehouseId(e.target.value);
+              setOffset(0);
+            }}
+          >
+            <option value="">All warehouses</option>
+            {(warehousesQ.data?.warehouses ?? []).map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} ({w.code})
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
             label="Group"
             value={groupId}
             onChange={(e) => {
@@ -358,6 +381,7 @@ export default function InventoryItemsPage() {
                 setSearch('');
                 setItemType('');
                 setGroupId('');
+                setWarehouseId('');
                 setLowStockOnly(false);
                 setShowRetired(false);
                 setOffset(0);

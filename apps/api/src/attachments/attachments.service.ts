@@ -80,6 +80,11 @@ export const ATTACHABLE: Record<string, Attachable> = {
     read: 'inventory:item:read',
     write: 'inventory:item:edit',
   },
+  kyc: {
+    table: 'kyc_verifications',
+    read: 'funding:readiness:read',
+    write: 'org:settings:edit',
+  },
   // an applicant's CV, and their other documents: uploaded from the public application page, read by recruitment staff
   job_application_cv: {
     table: 'job_applications',

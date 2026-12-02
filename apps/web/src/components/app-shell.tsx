@@ -45,6 +45,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const unread = useApi<{ unreadCount: number }>('/notifications/unread-count', undefined, {
     refetchMs: 60_000,
   });
+  const vendorMe = useApi<{
+    enrolled: boolean;
+    profile?: { tier: string; verification_status: string };
+  }>('/vendor/me', undefined, {
+    enabled: state.status === 'ready',
+    staleTime: 5 * 60_000,
+  });
 
   const profile = useApi<{ hasLogo: boolean }>('/org/profile', undefined, {
     enabled: can('org:settings:read'),
@@ -195,36 +202,71 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           ),
         )}
-        {sub?.status === 'trialing' &&
-          (can('billing:subscription:read') ? (
-            <Link href="/billing" className="side-card">
-              <b>Free trial</b>
-              <span>
-                {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left · Choose a plan
-              </span>
-              <div className="bar">
-                <i
-                  style={{
-                    inlineSize: `${Math.max(4, Math.min(100, ((sub.daysLeft ?? 0) / 14) * 100))}%`,
-                  }}
-                />
-              </div>
-            </Link>
-          ) : (
-            <div className="side-card">
-              <b>Free trial</b>
-              <span>
-                {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left
-              </span>
-              <div className="bar">
-                <i
-                  style={{
-                    inlineSize: `${Math.max(4, Math.min(100, ((sub.daysLeft ?? 0) / 14) * 100))}%`,
-                  }}
-                />
-              </div>
+        <div style={{ marginBlockStart: 'auto', display: 'grid', gap: 10, paddingBlockStart: 12 }}>
+          <Link
+            href="/vendor"
+            className="side-card"
+            style={{
+              marginBlockStart: 0,
+              borderColor: path.startsWith('/vendor')
+                ? 'rgba(213, 181, 35, 0.65)'
+                : 'rgba(213, 181, 35, 0.28)',
+              background: path.startsWith('/vendor')
+                ? 'rgba(213, 181, 35, 0.14)'
+                : 'linear-gradient(135deg, rgba(213, 181, 35, 0.12), rgba(255, 255, 255, 0.04))',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <b style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Icon name="store" size="sm" />
+                {vendorMe.data?.enrolled ? 'My Vendor Business' : 'Become a Vendor'}
+              </b>
+              <Icon name="arrow-right" size="sm" />
             </div>
-          ))}
+            <span>
+              {vendorMe.data?.enrolled && vendorMe.data.profile
+                ? `${vendorMe.data.profile.tier.toUpperCase()} · Verification ${vendorMe.data.profile.verification_status}`
+                : 'List your catalogue on Barakah Vendor Network & manage enquiries.'}
+            </span>
+          </Link>
+          {sub?.status === 'trialing' &&
+            (can('billing:subscription:read') ? (
+              <Link href="/billing" className="side-card" style={{ marginBlockStart: 0 }}>
+                <b>Free trial</b>
+                <span>
+                  {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left · Choose a plan
+                </span>
+                <div className="bar">
+                  <i
+                    style={{
+                      inlineSize: `${Math.max(4, Math.min(100, ((sub.daysLeft ?? 0) / 14) * 100))}%`,
+                    }}
+                  />
+                </div>
+              </Link>
+            ) : (
+              <div className="side-card" style={{ marginBlockStart: 0 }}>
+                <b>Free trial</b>
+                <span>
+                  {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left
+                </span>
+                <div className="bar">
+                  <i
+                    style={{
+                      inlineSize: `${Math.max(4, Math.min(100, ((sub.daysLeft ?? 0) / 14) * 100))}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+        </div>
       </aside>
       <div style={{ minInlineSize: 0 }}>
         <header className="topbar">
