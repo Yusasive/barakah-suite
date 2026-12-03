@@ -32,79 +32,172 @@ export default function HrSetupPage() {
   const shiftsQ = useApi<{ shifts: Shift[] }>('/hr/shifts');
 
   const [deptOpen, setDeptOpen] = useState(false);
+  const [editingDept, setEditingDept] = useState<Department | null>(null);
   const [deptCode, setDeptCode] = useState('');
   const [deptName, setDeptName] = useState('');
 
   const [desigOpen, setDesigOpen] = useState(false);
+  const [editingDesig, setEditingDesig] = useState<Designation | null>(null);
   const [desigName, setDesigName] = useState('');
 
   const [ltOpen, setLtOpen] = useState(false);
+  const [editingLt, setEditingLt] = useState<LeaveType | null>(null);
   const [ltName, setLtName] = useState('');
   const [ltDays, setLtDays] = useState('15');
   const [ltPaid, setLtPaid] = useState(true);
 
   const [shiftOpen, setShiftOpen] = useState(false);
+  const [editingShift, setEditingShift] = useState<Shift | null>(null);
   const [shiftName, setShiftName] = useState('');
   const [shiftStart, setShiftStart] = useState('09:00');
   const [shiftEnd, setShiftEnd] = useState('17:00');
   const [shiftGrace, setShiftGrace] = useState('15');
+  const [shiftDefault, setShiftDefault] = useState(false);
 
   const canCreate = can('hr:employee:create');
+  const canEdit = can('hr:employee:edit');
+  const canEditLeave = can('hr:leave:edit');
+  const canEditShift = can('hr:attendance:edit');
 
-  const addDept = (e: React.FormEvent) => {
+  const openNewDept = () => {
+    setEditingDept(null);
+    setDeptCode('');
+    setDeptName('');
+    setDeptOpen(true);
+  };
+  const openEditDept = (d: Department) => {
+    setEditingDept(d);
+    setDeptCode(d.code ?? '');
+    setDeptName(d.name);
+    setDeptOpen(true);
+  };
+
+  const openNewDesig = () => {
+    setEditingDesig(null);
+    setDesigName('');
+    setDesigOpen(true);
+  };
+  const openEditDesig = (d: Designation) => {
+    setEditingDesig(d);
+    setDesigName(d.name);
+    setDesigOpen(true);
+  };
+
+  const openNewLt = () => {
+    setEditingLt(null);
+    setLtName('');
+    setLtDays('15');
+    setLtPaid(true);
+    setLtOpen(true);
+  };
+  const openEditLt = (t: LeaveType) => {
+    setEditingLt(t);
+    setLtName(t.name);
+    setLtDays(String(t.daysPerYear));
+    setLtPaid(t.isPaid);
+    setLtOpen(true);
+  };
+
+  const openNewShift = () => {
+    setEditingShift(null);
+    setShiftName('');
+    setShiftStart('09:00');
+    setShiftEnd('17:00');
+    setShiftGrace('15');
+    setShiftDefault(false);
+    setShiftOpen(true);
+  };
+  const openEditShift = (sh: Shift) => {
+    setEditingShift(sh);
+    setShiftName(sh.name);
+    setShiftStart(sh.startTime.slice(0, 5));
+    setShiftEnd(sh.endTime.slice(0, 5));
+    setShiftGrace(String(sh.graceMinutes));
+    setShiftDefault(sh.isDefault);
+    setShiftOpen(true);
+  };
+
+  const saveDept = (e: React.FormEvent) => {
     e.preventDefault();
     void s.run(async () => {
-      await api('/hr/departments', {
-        method: 'POST',
-        body: { code: deptCode || undefined, name: deptName },
-      });
-      toast(`Department "${deptName}" added`);
+      if (editingDept) {
+        await api(`/hr/departments/${editingDept.id}`, {
+          method: 'PATCH',
+          body: { code: deptCode || undefined, name: deptName },
+        });
+        toast(`Department "${deptName}" updated`);
+      } else {
+        await api('/hr/departments', {
+          method: 'POST',
+          body: { code: deptCode || undefined, name: deptName },
+        });
+        toast(`Department "${deptName}" added`);
+      }
       setDeptOpen(false);
+      setEditingDept(null);
       setDeptCode('');
       setDeptName('');
       await qc.invalidateQueries();
     });
   };
 
-  const addDesig = (e: React.FormEvent) => {
+  const saveDesig = (e: React.FormEvent) => {
     e.preventDefault();
     void s.run(async () => {
-      await api('/hr/designations', { method: 'POST', body: { name: desigName } });
-      toast(`Designation "${desigName}" added`);
+      if (editingDesig) {
+        await api(`/hr/designations/${editingDesig.id}`, {
+          method: 'PATCH',
+          body: { name: desigName },
+        });
+        toast(`Designation "${desigName}" updated`);
+      } else {
+        await api('/hr/designations', { method: 'POST', body: { name: desigName } });
+        toast(`Designation "${desigName}" added`);
+      }
       setDesigOpen(false);
+      setEditingDesig(null);
       setDesigName('');
       await qc.invalidateQueries();
     });
   };
 
-  const addLeaveType = (e: React.FormEvent) => {
+  const saveLeaveType = (e: React.FormEvent) => {
     e.preventDefault();
     void s.run(async () => {
-      await api('/hr/leave-types', {
-        method: 'POST',
-        body: { name: ltName, daysPerYear: Number(ltDays), isPaid: ltPaid },
-      });
-      toast(`Leave type "${ltName}" added`);
+      const body = { name: ltName, daysPerYear: Number(ltDays), isPaid: ltPaid };
+      if (editingLt) {
+        await api(`/hr/leave-types/${editingLt.id}`, { method: 'PATCH', body });
+        toast(`Leave type "${ltName}" updated`);
+      } else {
+        await api('/hr/leave-types', { method: 'POST', body });
+        toast(`Leave type "${ltName}" added`);
+      }
       setLtOpen(false);
+      setEditingLt(null);
       setLtName('');
       await qc.invalidateQueries();
     });
   };
 
-  const addShift = (e: React.FormEvent) => {
+  const saveShift = (e: React.FormEvent) => {
     e.preventDefault();
     void s.run(async () => {
-      await api('/hr/shifts', {
-        method: 'POST',
-        body: {
-          name: shiftName,
-          startTime: shiftStart,
-          endTime: shiftEnd,
-          graceMinutes: Number(shiftGrace) || 15,
-        },
-      });
-      toast(`Shift "${shiftName}" added`);
+      const body = {
+        name: shiftName,
+        startTime: shiftStart,
+        endTime: shiftEnd,
+        graceMinutes: Number(shiftGrace) || 0,
+        isDefault: shiftDefault,
+      };
+      if (editingShift) {
+        await api(`/hr/shifts/${editingShift.id}`, { method: 'PATCH', body });
+        toast(`Shift "${shiftName}" updated`);
+      } else {
+        await api('/hr/shifts', { method: 'POST', body });
+        toast(`Shift "${shiftName}" added`);
+      }
       setShiftOpen(false);
+      setEditingShift(null);
       setShiftName('');
       await qc.invalidateQueries();
     });
@@ -125,7 +218,7 @@ export default function HrSetupPage() {
             <p className="muted">Used in staff directory, payroll cost centres and HR reports.</p>
           </div>
           {canCreate && (
-            <Button small onClick={() => setDeptOpen(true)}>
+            <Button small onClick={openNewDept}>
               <Icon name="plus" size="sm" /> Add department
             </Button>
           )}
@@ -144,6 +237,7 @@ export default function HrSetupPage() {
                   <th>Code</th>
                   <th>Department</th>
                   <th className="num-col">Headcount</th>
+                  {canEdit && <th className="num-col">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -154,6 +248,13 @@ export default function HrSetupPage() {
                       <strong>{d.name}</strong>
                     </td>
                     <td className="num-col">{d.headcount}</td>
+                    {canEdit && (
+                      <td className="num-col row-actions">
+                        <Button small variant="ghost" onClick={() => openEditDept(d)}>
+                          Edit
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -169,7 +270,7 @@ export default function HrSetupPage() {
             <p className="muted">Job titles assigned to employees.</p>
           </div>
           {canCreate && (
-            <Button small onClick={() => setDesigOpen(true)}>
+            <Button small onClick={openNewDesig}>
               <Icon name="plus" size="sm" /> Add designation
             </Button>
           )}
@@ -187,6 +288,7 @@ export default function HrSetupPage() {
                 <tr>
                   <th>Designation</th>
                   <th className="num-col">Staff</th>
+                  {canEdit && <th className="num-col">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -196,6 +298,13 @@ export default function HrSetupPage() {
                       <strong>{d.name}</strong>
                     </td>
                     <td className="num-col">{d.headcount}</td>
+                    {canEdit && (
+                      <td className="num-col row-actions">
+                        <Button small variant="ghost" onClick={() => openEditDesig(d)}>
+                          Edit
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -211,7 +320,7 @@ export default function HrSetupPage() {
             <p className="muted">Annual entitlements and paid/unpaid rules.</p>
           </div>
           {can('hr:leave:create') && (
-            <Button small onClick={() => setLtOpen(true)}>
+            <Button small onClick={openNewLt}>
               <Icon name="plus" size="sm" /> Add leave type
             </Button>
           )}
@@ -226,6 +335,7 @@ export default function HrSetupPage() {
                   <th>Leave type</th>
                   <th className="num-col">Days / year</th>
                   <th>Paid</th>
+                  {canEditLeave && <th className="num-col">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -240,6 +350,13 @@ export default function HrSetupPage() {
                         {t.isPaid ? 'Paid' : 'Unpaid'}
                       </Badge>
                     </td>
+                    {canEditLeave && (
+                      <td className="num-col row-actions">
+                        <Button small variant="ghost" onClick={() => openEditLt(t)}>
+                          Edit
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -257,7 +374,7 @@ export default function HrSetupPage() {
             </p>
           </div>
           {can('hr:attendance:create') && (
-            <Button small onClick={() => setShiftOpen(true)}>
+            <Button small onClick={openNewShift}>
               <Icon name="plus" size="sm" /> Add shift
             </Button>
           )}
@@ -272,6 +389,7 @@ export default function HrSetupPage() {
                   <th>Shift</th>
                   <th>Hours</th>
                   <th className="num-col">Grace (min)</th>
+                  {canEditShift && <th className="num-col">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -285,6 +403,13 @@ export default function HrSetupPage() {
                       {sh.startTime} to {sh.endTime}
                     </td>
                     <td className="num-col">{sh.graceMinutes}</td>
+                    {canEditShift && (
+                      <td className="num-col row-actions">
+                        <Button small variant="ghost" onClick={() => openEditShift(sh)}>
+                          Edit
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -296,10 +421,10 @@ export default function HrSetupPage() {
       <Modal
         open={deptOpen}
         onClose={() => setDeptOpen(false)}
-        title="Add department"
+        title={editingDept ? 'Edit department' : 'Add department'}
         error={s.message}
       >
-        <form onSubmit={addDept}>
+        <form onSubmit={saveDept}>
           <div className="form-grid">
             <TextField
               label="Code"
@@ -320,7 +445,7 @@ export default function HrSetupPage() {
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
-              Add department
+              {editingDept ? 'Save changes' : 'Add department'}
             </Button>
           </div>
         </form>
@@ -329,10 +454,10 @@ export default function HrSetupPage() {
       <Modal
         open={desigOpen}
         onClose={() => setDesigOpen(false)}
-        title="Add designation"
+        title={editingDesig ? 'Edit designation' : 'Add designation'}
         error={s.message}
       >
-        <form onSubmit={addDesig}>
+        <form onSubmit={saveDesig}>
           <TextField
             label="Title"
             value={desigName}
@@ -345,7 +470,7 @@ export default function HrSetupPage() {
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
-              Add designation
+              {editingDesig ? 'Save changes' : 'Add designation'}
             </Button>
           </div>
         </form>
@@ -354,10 +479,10 @@ export default function HrSetupPage() {
       <Modal
         open={ltOpen}
         onClose={() => setLtOpen(false)}
-        title="Add leave type"
+        title={editingLt ? 'Edit leave type' : 'Add leave type'}
         error={s.message}
       >
-        <form onSubmit={addLeaveType}>
+        <form onSubmit={saveLeaveType}>
           <div className="form-grid">
             <TextField
               label="Name"
@@ -383,7 +508,7 @@ export default function HrSetupPage() {
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
-              Add leave type
+              {editingLt ? 'Save changes' : 'Add leave type'}
             </Button>
           </div>
         </form>
@@ -392,10 +517,10 @@ export default function HrSetupPage() {
       <Modal
         open={shiftOpen}
         onClose={() => setShiftOpen(false)}
-        title="Add work shift"
+        title={editingShift ? 'Edit work shift' : 'Add work shift'}
         error={s.message}
       >
-        <form onSubmit={addShift}>
+        <form onSubmit={saveShift}>
           <div className="form-grid">
             <TextField
               label="Shift name"
@@ -423,12 +548,20 @@ export default function HrSetupPage() {
               required
             />
           </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={shiftDefault}
+              onChange={(e) => setShiftDefault(e.target.checked)}
+            />{' '}
+            Default work shift
+          </label>
           <div className="form-actions">
             <Button allowReadOnly type="button" variant="ghost" onClick={() => setShiftOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={s.pending}>
-              Add shift
+              {editingShift ? 'Save changes' : 'Add shift'}
             </Button>
           </div>
         </form>
