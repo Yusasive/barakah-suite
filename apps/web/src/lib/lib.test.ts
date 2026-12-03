@@ -47,8 +47,8 @@ describe('the sidebar shows only what a person may use', () => {
       'Fixed assets',
       'Projects',
       'Approvals',
-      'Amanah Index',
-      'Users and roles',
+      'Halal Finance',
+      'Organization',
       'Plan and billing',
     ]);
   });
@@ -66,8 +66,8 @@ describe('the sidebar shows only what a person may use', () => {
       'Fixed assets',
       'Projects',
       'Approvals',
-      'Amanah Index',
-      'Users and roles',
+      'Halal Finance',
+      'Organization',
       'Plan and billing',
     ]);
   });
@@ -85,8 +85,8 @@ describe('the sidebar shows only what a person may use', () => {
       'Fixed assets',
       'Projects',
       'Approvals',
-      'Amanah Index',
-      'Users and roles',
+      'Halal Finance',
+      'Organization',
       'Plan and billing',
     ]); // the rest are still allowed
   });
@@ -96,6 +96,10 @@ describe('the sidebar shows only what a person may use', () => {
     expect(isCurrent(acc, '/accounting')).toBe(true);
     expect(isCurrent(acc, '/accountingx')).toBe(false);
     expect(isCurrent(acc, '/dashboard')).toBe(false);
+    const halal = full.find((e) => e.label === 'Halal Finance')!;
+    expect(isCurrent(halal, '/halal-finance/funding')).toBe(true);
+    expect(isCurrent(halal, '/halal-finance')).toBe(true);
+    expect(isCurrent(halal, '/dashboard')).toBe(false);
   });
 });
 

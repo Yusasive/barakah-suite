@@ -17,6 +17,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
@@ -315,8 +316,11 @@ export default function VendorDashboardPage() {
       {profile.verification_status !== 'approved' && (
         <Alert tone="warning">
           Your vendor profile is currently <strong>{profile.verification_status}</strong>. Complete
-          your mandatory KYC under <strong>Amanah Index</strong> so your published catalogue becomes
-          visible in the Barakah Vendor Database.
+          your mandatory KYC under{' '}
+          <Link href="/halal-finance/funding">
+            <strong>Halal Finance → Funding</strong>
+          </Link>{' '}
+          so your published catalogue becomes visible in the Barakah Vendor Database.
         </Alert>
       )}
 

@@ -394,6 +394,17 @@ const COMMANDS: CommandItem[] = [
     module: 'projects',
     permission: 'projects:project:read',
   },
+  // Halal Finance
+  {
+    id: 'halal-finance-funding',
+    label: 'Funding & Amanah Index',
+    group: 'Halal Finance',
+    href: '/halal-finance/funding',
+    icon: 'moon',
+    keywords: 'amanah index kyc halal finance funding murabahah',
+    module: 'dashboard',
+    permission: 'funding:readiness:read',
+  },
   // Settings & Billing
   {
     id: 'settings-company',

@@ -74,7 +74,6 @@ const GROUPS = [
         permission: 'accounting:account:read',
       },
       { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
-      { href: '/amanah', label: 'Amanah Index', permission: 'funding:readiness:read' },
     ],
   },
 ];
