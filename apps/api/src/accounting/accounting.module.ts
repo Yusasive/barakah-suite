@@ -12,6 +12,7 @@ import { ChartService } from './chart.service.js';
 import { ExpensesController } from './expenses.controller.js';
 import { ExpensesService } from './expenses.service.js';
 import { FulfilmentController } from './fulfilment.controller.js';
+import { InventoryWaybillsController } from './inventory-waybills.controller.js';
 import { QuickSaleService } from './quick-sale.service.js';
 import { WaybillsService } from './waybills.service.js';
 import { DocumentsController, PublicDocumentsController } from './documents.controller.js';
@@ -40,6 +41,7 @@ import { SalesService } from './sales.service.js';
     ExpensesController,
     ChartController,
     FulfilmentController,
+    InventoryWaybillsController,
     BankingController,
     DocumentsController,
     PublicDocumentsController,

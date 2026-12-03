@@ -40,8 +40,6 @@ function NewWaybill() {
     undefined,
     { enabled: Boolean(contactId) },
   );
-  const [vehicle, setVehicle] = useState('');
-  const [driver, setDriver] = useState('');
   const [notes, setNotes] = useState('');
   const [tried, setTried] = useState(false);
   const s = useSubmit();
@@ -76,8 +74,6 @@ function NewWaybill() {
           invoiceId,
           ...(locationId ? { locationId } : {}),
           ...(address.trim() ? { deliveryAddress: address.trim() } : {}),
-          ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}),
-          ...(driver.trim() ? { driver: driver.trim() } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
           lines: chosen.map((l) => ({
             invoiceLineNo: l.lineNo,
@@ -99,7 +95,7 @@ function NewWaybill() {
     <>
       <PageHead
         title="New waybill"
-        sub="Choose the invoice and how much of each item is going out now."
+        sub="Link an approved invoice and select the available items to be packed. The inventory officer assigns the driver and vehicle at dispatch."
       />
       <Card>
         {s.message && <Alert tone="danger">{s.message}</Alert>}
@@ -144,12 +140,6 @@ function NewWaybill() {
               value={address}
               onChange={(e) => setAddress(e.target.value)}
             />
-            <TextField
-              label="Vehicle"
-              value={vehicle}
-              onChange={(e) => setVehicle(e.target.value)}
-            />
-            <TextField label="Driver" value={driver} onChange={(e) => setDriver(e.target.value)} />
           </div>
           {invoiceId && status.isPending && <Skeleton lines={3} />}
           {status.isError && <Alert tone="danger">{status.error.message}</Alert>}

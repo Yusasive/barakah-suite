@@ -382,7 +382,7 @@ export default function DashboardPage() {
                         {showDate(i.dueDate)}
                       </td>
                       <td>
-                        <StatusBadge status={i.status} />
+                        <StatusBadge status={i.status === 'submitted' ? 'approved' : i.status} />
                       </td>
                       <td className="num-col">
                         <Money kobo={i.total} />

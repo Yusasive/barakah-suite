@@ -47,7 +47,8 @@ const STATUS: Record<string, [Tone, string]> = {
   active: ['success', 'Active'],
   past_due: ['warning', 'Past due'],
   expired: ['danger', 'Expired'],
-  dispatched: ['info', 'On the way'],
+  packed: ['warning', 'Packed'],
+  dispatched: ['info', 'Dispatched'],
   partially_delivered: ['warning', 'Partly delivered'],
   delivered: ['success', 'Delivered'],
 };

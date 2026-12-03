@@ -45,6 +45,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const unread = useApi<{ unreadCount: number }>('/notifications/unread-count', undefined, {
     refetchMs: 60_000,
   });
+  const approvalsInbox = useApi<{ items: Array<{ id: string }> }>('/workflow/inbox', undefined, {
+    enabled: state.status === 'ready',
+    refetchMs: 60_000,
+  });
+  const pendingApprovals = approvalsInbox.data?.items.length ?? 0;
   const vendorMe = useApi<{
     enrolled: boolean;
     profile?: { tier: string; verification_status: string };
@@ -199,6 +204,28 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Icon name={e.icon} />
               <span>{e.label}</span>
+              {e.href === '/approvals' && pendingApprovals > 0 && (
+                <span
+                  aria-label={`${pendingApprovals} waiting for approval`}
+                  style={{
+                    marginInlineStart: 'auto',
+                    minInlineSize: 20,
+                    blockSize: 20,
+                    paddingInline: 6,
+                    borderRadius: 999,
+                    background: '#D5B523',
+                    color: '#0F2418',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    lineHeight: 1,
+                  }}
+                >
+                  {pendingApprovals > 99 ? '99+' : pendingApprovals}
+                </span>
+              )}
             </Link>
           ),
         )}

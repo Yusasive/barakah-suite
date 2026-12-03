@@ -202,7 +202,21 @@ export const waybillSchema = z
     path: ['invoiceId'],
   });
 
-export const dispatchSchema = z.object({ dispatchDate: date.optional() }).strict();
+export const packSchema = z
+  .object({
+    vehicle: optText(60),
+    driver: optText(120),
+    notes: optText(500),
+  })
+  .strict();
+
+export const dispatchSchema = z
+  .object({
+    dispatchDate: date.optional(),
+    vehicle: optText(60),
+    driver: optText(120),
+  })
+  .strict();
 
 /** Confirming delivery: who received it, and how much of each line actually arrived. */
 export const deliverSchema = z

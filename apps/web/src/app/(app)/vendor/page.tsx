@@ -317,8 +317,8 @@ export default function VendorDashboardPage() {
         <Alert tone="warning">
           Your vendor profile is currently <strong>{profile.verification_status}</strong>. Complete
           your mandatory KYC under{' '}
-          <Link href="/halal-finance/funding">
-            <strong>Halal Finance → Funding</strong>
+          <Link href="/settings/kyc">
+            <strong>Organization → KYC &amp; Verification</strong>
           </Link>{' '}
           so your published catalogue becomes visible in the Barakah Vendor Database.
         </Alert>

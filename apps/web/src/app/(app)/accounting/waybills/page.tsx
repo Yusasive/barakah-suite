@@ -10,7 +10,8 @@ import type { WaybillRow } from '@/lib/types';
 
 const LABEL: Record<string, string> = {
   draft: 'Draft',
-  dispatched: 'On the way',
+  packed: 'Packed',
+  dispatched: 'Dispatched',
   partially_delivered: 'Partly delivered',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
@@ -31,8 +32,8 @@ function SummaryCards({ onPick }: { onPick: (status: string) => void }) {
   const s = q.data;
   const cards: Array<[string, number, string, string]> = [
     ['Total orders', s.totalOrders, '', 'Every waybill that has not been cancelled'],
-    ['Packed', s.packed, 'draft', 'Made up and waiting to be sent'],
-    ['On the way', s.onTheWay, 'dispatched', 'Sent, including part-delivered'],
+    ['Packed', s.packed, 'packed', 'Packed and waiting to be dispatched'],
+    ['Dispatched', s.onTheWay, 'dispatched', 'Dispatched, including part-delivered'],
     ['Delivered', s.delivered, 'delivered', 'Handed over to the customer'],
   ];
   return (

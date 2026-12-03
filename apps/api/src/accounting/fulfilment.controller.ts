@@ -19,6 +19,7 @@ import {
   cancelSchema,
   deliverSchema,
   dispatchSchema,
+  packSchema,
   quickSaleSchema,
   waybillSchema,
 } from '@barakah/contracts';
@@ -40,7 +41,7 @@ const dayQuery = z.object({ date: date.optional(), ...page }).strict();
 const waybillQuery = z
   .object({
     status: z
-      .enum(['draft', 'dispatched', 'partially_delivered', 'delivered', 'cancelled'])
+      .enum(['draft', 'packed', 'dispatched', 'partially_delivered', 'delivered', 'cancelled'])
       .optional(),
     invoiceId: z.string().uuid().optional(),
     contactId: z.string().uuid().optional(),
@@ -165,6 +166,15 @@ export class FulfilmentController {
   async remove(@Param('id', uuid) id: string) {
     await this.waybills.delete(actor(), id);
   }
+  @Post('waybills/:id/pack')
+  @HttpCode(200)
+  @RequirePermission('accounting:waybill:edit')
+  pack(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(packSchema)) b: z.infer<typeof packSchema>,
+  ) {
+    return this.waybills.pack(actor(), id, b);
+  }
   @Post('waybills/:id/dispatch')
   @HttpCode(200)
   @RequirePermission('accounting:waybill:edit')
@@ -172,7 +182,7 @@ export class FulfilmentController {
     @Param('id', uuid) id: string,
     @Body(new ZodValidationPipe(dispatchSchema)) b: z.infer<typeof dispatchSchema>,
   ) {
-    return this.waybills.dispatch(actor(), id, b.dispatchDate);
+    return this.waybills.dispatch(actor(), id, b);
   }
   @Post('waybills/:id/deliver')
   @HttpCode(200)

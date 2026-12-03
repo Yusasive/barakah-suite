@@ -12,7 +12,7 @@ import {
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
-import { docIcon } from '@/lib/approval-ui';
+import { docHref, docIcon } from '@/lib/approval-ui';
 import { showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import type { WorkflowItem } from '@/lib/types';
@@ -63,48 +63,53 @@ function Approvals() {
           {q.data.items.map((i) => {
             const late = !mine && (i.waitingSeconds ?? 0) >= 86_400;
             const multi = i.approvalsRequired > 1;
+            const target = docHref(i.docType, i.docId) ?? `/approvals/${i.id}`;
             return (
-              <li key={i.id} className="approval-row">
-                <span className="approval-icon" aria-hidden="true">
-                  <Icon name={docIcon(i.docType)} />
-                </span>
-                <div className="approval-main">
-                  <Link className="approval-title" href={`/approvals/${i.id}`}>
-                    {i.title}
-                  </Link>
-                  <span className="approval-meta">
-                    {i.label}
-                    {!mine && i.requestedBy && <> · from {i.requestedBy.name}</>}
-                    {mine && i.updatedAt && <> · updated {showDate(i.updatedAt)}</>}
+              <li key={i.id}>
+                <Link
+                  className="approval-row"
+                  href={target}
+                  style={{ textDecoration: 'none', color: 'inherit' }}
+                >
+                  <span className="approval-icon" aria-hidden="true">
+                    <Icon name={docIcon(i.docType)} />
                   </span>
-                </div>
-                <div className="approval-status">
-                  {mine ? (
-                    <>
-                      <StatusBadge status={i.state ?? ''} />
-                      {multi && i.state === 'pending_approval' && (
-                        <span className="approval-meta">
-                          {i.approvalsGiven} of {i.approvalsRequired} approvals
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <Badge tone={late ? 'warning' : 'neutral'}>
-                        Waiting {waited(i.waitingSeconds ?? 0)}
-                      </Badge>
-                      {multi && (
-                        <span className="approval-meta">
-                          {i.approvalsGiven} of {i.approvalsRequired} approvals
-                        </span>
-                      )}
-                    </>
-                  )}
-                </div>
-                <div className="approval-amount">
-                  {i.amount ? <Money kobo={i.amount} /> : <span className="muted">—</span>}
-                </div>
-                <Icon name="chevron-right" />
+                  <div className="approval-main">
+                    <span className="approval-title">{i.title}</span>
+                    <span className="approval-meta">
+                      {i.label}
+                      {!mine && i.requestedBy && <> · from {i.requestedBy.name}</>}
+                      {mine && i.updatedAt && <> · updated {showDate(i.updatedAt)}</>}
+                    </span>
+                  </div>
+                  <div className="approval-status">
+                    {mine ? (
+                      <>
+                        <StatusBadge status={i.state ?? ''} />
+                        {multi && i.state === 'pending_approval' && (
+                          <span className="approval-meta">
+                            {i.approvalsGiven} of {i.approvalsRequired} approvals
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <Badge tone={late ? 'warning' : 'neutral'}>
+                          Waiting {waited(i.waitingSeconds ?? 0)}
+                        </Badge>
+                        {multi && (
+                          <span className="approval-meta">
+                            {i.approvalsGiven} of {i.approvalsRequired} approvals
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  <div className="approval-amount">
+                    {i.amount ? <Money kobo={i.amount} /> : <span className="muted">—</span>}
+                  </div>
+                  <Icon name="chevron-right" />
+                </Link>
               </li>
             );
           })}

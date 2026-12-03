@@ -1,5 +1,6 @@
 'use client';
 import { Card, Icon, StatusBadge } from '@barakah/ui';
+import { ApprovalDecisionCard } from '@/components/approval-actions';
 import { STEP_ICON, STEP_TONE } from '@/lib/approval-ui';
 import { useApi } from '@/lib/queries';
 import type { WorkflowDetail } from '@/lib/types';
@@ -33,25 +34,29 @@ export function ApprovalTrail({ workflowId }: { workflowId: string | null }) {
   if (!workflowId || !q.data) return null;
   const d = q.data;
   return (
-    <Card title="Approval trail">
-      <p className="muted small">
-        <StatusBadge status={d.state} /> {d.approvalsGiven} of {d.approvalsRequired} approvals given
-      </p>
-      <ol className="steplist">
-        {[...d.history].reverse().map((h, i) => (
-          <li key={i}>
-            <span className={`step-icon ${STEP_TONE[h.action] ?? 'grey'}`} aria-hidden="true">
-              <Icon name={STEP_ICON[h.action] ?? 'check-check'} />
-            </span>
-            <div>
-              <strong>{PAST[h.action] ?? h.action}</strong> by {h.by?.name ?? 'the system'}
-              <br />
-              <span className="muted small">{when(h.at)}</span>
-              {h.comment && <p className="step-comment">“{h.comment}”</p>}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </Card>
+    <>
+      <ApprovalDecisionCard workflowId={workflowId} />
+      <Card title="Approval trail">
+        <p className="muted small">
+          <StatusBadge status={d.state} /> {d.approvalsGiven} of {d.approvalsRequired} approvals
+          given
+        </p>
+        <ol className="steplist">
+          {[...d.history].reverse().map((h, i) => (
+            <li key={i}>
+              <span className={`step-icon ${STEP_TONE[h.action] ?? 'grey'}`} aria-hidden="true">
+                <Icon name={STEP_ICON[h.action] ?? 'check-check'} />
+              </span>
+              <div>
+                <strong>{PAST[h.action] ?? h.action}</strong> by {h.by?.name ?? 'the system'}
+                <br />
+                <span className="muted small">{when(h.at)}</span>
+                {h.comment && <p className="step-comment">“{h.comment}”</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    </>
   );
 }

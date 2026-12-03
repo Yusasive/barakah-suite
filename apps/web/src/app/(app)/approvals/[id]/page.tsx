@@ -17,7 +17,7 @@ import Link from 'next/link';
 import { use, useState } from 'react';
 import { BackLink } from '@/components/back-link';
 import { api } from '@/lib/api';
-import { STEP_ICON, STEP_TONE } from '@/lib/approval-ui';
+import { docHref, STEP_ICON, STEP_TONE } from '@/lib/approval-ui';
 import { useApi } from '@/lib/queries';
 import type { WorkflowDetail } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
@@ -100,9 +100,16 @@ export default function ApprovalPage({ params }: { params: Promise<{ id: string 
         title={d.title}
         sub={d.label}
         actions={
-          <Link className={buttonClass('ghost')} href="/approvals">
-            All approvals
-          </Link>
+          <>
+            {docHref(d.docType, d.docId) && (
+              <Link className={buttonClass('secondary')} href={docHref(d.docType, d.docId)!}>
+                View document
+              </Link>
+            )}
+            <Link className={buttonClass('ghost')} href="/approvals">
+              All approvals
+            </Link>
+          </>
         }
       />
       {s.message && <Alert tone="danger">{s.message}</Alert>}

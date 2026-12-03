@@ -4,22 +4,21 @@ import {
   Alert,
   Badge,
   Button,
+  buttonClass,
   Card,
   Icon,
   Modal,
   PageHead,
   Skeleton,
   Stat,
-  TextField,
   useToast,
 } from '@barakah/ui';
 import { MANDATORY_AMANAH_NOTICE, type KycCriterionKey, type KycStatus } from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { Attachments, MAX_ATTACHMENT_BYTES, toBase64 } from '@/components/attachments';
+import Link from 'next/link';
+import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
-import { useSession } from '@/lib/session';
 
 interface KycItem {
   id: string | null;
@@ -28,11 +27,6 @@ interface KycItem {
   points: number;
   mandatory: boolean;
   status: KycStatus;
-  referenceNo: string | null;
-  evidenceNote: string | null;
-  submittedAt: string | null;
-  reviewReason: string | null;
-  expiresAt: string | null;
 }
 
 interface AmanahSummary {
@@ -79,14 +73,6 @@ const COMPLIANCE_LABEL: Record<string, string> = {
   under_recovery: 'Under Recovery',
   non_compliant: 'Non-Compliant',
   restricted: 'Restricted',
-};
-
-const kycTone = (s: KycStatus): 'success' | 'warning' | 'danger' | 'info' | 'neutral' => {
-  if (s === 'approved') return 'success';
-  if (s === 'pending') return 'info';
-  if (s === 'rejected' || s === 'revoked') return 'danger';
-  if (s === 'expired') return 'warning';
-  return 'neutral';
 };
 
 /** Semicircular Amanah Index Gauge (0–100) matching the Board Proposal visual bands. */
@@ -169,16 +155,11 @@ function AmanahGauge({ score, band }: { score: number; band: string }) {
 }
 
 export default function HalalFinanceFundingPage() {
-  const { can } = useSession();
   const toast = useToast();
   const qc = useQueryClient();
   const q = useApi<AmanahSummary>('/amanah/summary');
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<KycItem | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
-  const [refNo, setRefNo] = useState('');
-  const [note, setNote] = useState('');
-  const [file, setFile] = useState<File | null>(null);
 
   const recalculate = async () => {
     setBusy(true);
@@ -193,49 +174,10 @@ export default function HalalFinanceFundingPage() {
     }
   };
 
-  const openSubmit = (item: KycItem) => {
-    setEditing(item);
-    setRefNo(item.referenceNo ?? '');
-    setNote(item.evidenceNote ?? '');
-    setFile(null);
-  };
-
-  const submitKyc = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!editing) return;
-    if (file && file.size > MAX_ATTACHMENT_BYTES) {
-      toast('Supporting document must be under 10 MB', 'danger');
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await api<{ items: KycItem[] }>(`/amanah/kyc/${editing.criterion}`, {
-        method: 'POST',
-        body: {
-          referenceNo: refNo.trim() || undefined,
-          evidenceNote: note.trim() || undefined,
-        },
-      });
-      const saved = res.items.find((x) => x.criterion === editing.criterion);
-      if (file && saved?.id) {
-        await api(`/attachments/kyc/${saved.id}`, {
-          method: 'POST',
-          body: { name: file.name, dataBase64: await toBase64(file) },
-        });
-      }
-      await qc.invalidateQueries({ queryKey: ['/amanah/summary'] });
-      toast(`${editing.label} submitted for verification`, 'success');
-      setEditing(null);
-      setFile(null);
-    } catch (err) {
-      toast((err as Error).message, 'danger');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const d = q.data;
   const canApply = Boolean(d?.score.eligibleToApply);
+  const approvedKyc = d ? d.kyc.filter((x) => x.status === 'approved').length : 0;
+  const totalKyc = d ? d.kyc.length : 6;
 
   return (
     <>
@@ -378,49 +320,17 @@ export default function HalalFinanceFundingPage() {
           <Card>
             <div className="card-head">
               <div>
-                <h2>KYC & Business Verification</h2>
+                <h2>Business KYC & Verification</h2>
                 <p className="small muted">
-                  Points are awarded only after platform verification approval. Approved KYC is
-                  shared across Halal Finance Funding and the Barakah Vendor Network.
+                  {approvedKyc} of {totalKyc} mandatory checks approved (
+                  {d.score.kycScore.toFixed(1)}
+                  /30 points). KYC is managed centrally under Organization and shared with the
+                  Barakah Amanah Index and Vendor Network.
                 </p>
               </div>
-            </div>
-            <div className="table-wrap stack">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Verification criterion</th>
-                    <th className="num-col">Points</th>
-                    <th>Reference</th>
-                    <th>Status</th>
-                    <th className="num-col">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.kyc.map((item) => (
-                    <tr key={item.criterion}>
-                      <td>
-                        <strong>{item.label}</strong>
-                        {item.reviewReason && (
-                          <div className="small muted">{item.reviewReason}</div>
-                        )}
-                      </td>
-                      <td className="num-col num">{item.points}</td>
-                      <td>{item.referenceNo ?? <span className="muted">—</span>}</td>
-                      <td>
-                        <Badge tone={kycTone(item.status)}>{item.status.replace('_', ' ')}</Badge>
-                      </td>
-                      <td className="num-col">
-                        {can('org:settings:edit') && item.status !== 'approved' && (
-                          <Button small variant="secondary" onClick={() => openSubmit(item)}>
-                            {item.status === 'not_submitted' ? 'Submit' : 'Update'}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <Link className={buttonClass('secondary')} href="/settings/kyc">
+                <Icon name="shield-check" size="sm" /> Manage KYC in Organization
+              </Link>
             </div>
           </Card>
 
@@ -436,15 +346,14 @@ export default function HalalFinanceFundingPage() {
             mandatory KYC checks are approved.
           </Alert>
           <p className="small muted">
-            Eligible businesses can apply for Shari’ah-compliant facilities including{' '}
-            <strong>Murabahah</strong> (cost-plus asset/inventory financing),{' '}
-            <strong>Mudarabah</strong>, <strong>Musharakah</strong>, and <strong>Ijarah</strong>.
+            Qualification to apply for financing does not guarantee financing. Approval remains at
+            the bank’s discretion.
           </p>
           <p className="small muted">
-            Direct online financing application submission is being finalised with our partner
-            Islamic finance institutions. Keep maintaining your records and virtual account
-            reconciliation so your 30-day qualifying streak remains uninterrupted when the window
-            opens.
+            Eligible businesses can apply for Shari’ah-compliant facilities including{' '}
+            <strong>Murabahah</strong>, <strong>Micro-Murabahah</strong>, <strong>Ijarah</strong>,{' '}
+            <strong>Istisna</strong>, <strong>Qard Hasan</strong>, <strong>Salam</strong>,{' '}
+            <strong>Musharakah</strong>, and <strong>Mudarabah</strong>.
           </p>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" onClick={() => setApplyOpen(false)}>
@@ -452,58 +361,6 @@ export default function HalalFinanceFundingPage() {
             </Button>
           </div>
         </div>
-      </Modal>
-
-      <Modal
-        open={Boolean(editing)}
-        onClose={() => setEditing(null)}
-        title={editing ? editing.label : 'Submit verification'}
-      >
-        <form onSubmit={submitKyc} style={{ display: 'grid', gap: 16 }}>
-          <TextField
-            label="Reference / Registration Number"
-            name="referenceNo"
-            value={refNo}
-            onChange={(e) => setRefNo(e.target.value)}
-            placeholder="e.g. RC-1489203, TIN, NIN, or account reference"
-          />
-          <TextField
-            label="Verification Notes / Evidence Details"
-            name="evidenceNote"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Optional details for the verification officer"
-          />
-          <div className="field">
-            <label htmlFor="kyc-doc-file">
-              Upload supporting document (PDF, PNG, JPG — max 10 MB)
-            </label>
-            <input
-              id="kyc-doc-file"
-              className="input"
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              style={{ paddingBlock: 8 }}
-            />
-          </div>
-          {editing?.id && (
-            <Attachments
-              type="kyc"
-              id={editing.id}
-              canAdd={can('org:settings:edit')}
-              title="Uploaded evidence"
-            />
-          )}
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
-            <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={busy}>
-              Submit for verification
-            </Button>
-          </div>
-        </form>
       </Modal>
     </>
   );

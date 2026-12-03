@@ -25,6 +25,7 @@ import {
   showDate,
 } from '@/lib/invoice-form';
 import { messageFor } from '@/lib/messages';
+import { toMilliExact } from '@/lib/quantity';
 import { VatToggle } from '@/components/vat-toggle';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -100,6 +101,7 @@ export function InvoiceForm({
   const itemsByName = new Map(
     (catalogue.data?.items ?? []).map((it) => [it.name.trim().toLowerCase(), it]),
   );
+  const itemsById = new Map((catalogue.data?.items ?? []).map((it) => [it.id, it]));
   const [contactId, setContactId] = useState(invoice?.contact.id ?? initialContactId ?? '');
   const [projectId, setProjectId] = useState(invoice?.project?.id ?? '');
   // true once the person picks a project themselves: from then on, changing the customer never overrides it
@@ -170,6 +172,33 @@ export function InvoiceForm({
     ? Boolean(invoice.workflowId)
     : Boolean(definitions.data?.workflows.find((w) => w.docType === 'sales_invoice')?.enabled);
   const { checks, totals, allValid } = useMemo(() => previewTotals(lines), [lines]);
+  const stockByLine = useMemo(() => {
+    const resolved = lines.map((l) => {
+      const item =
+        (l.itemId ? itemsById.get(l.itemId) : undefined) ??
+        itemsByName.get(l.description.trim().toLowerCase());
+      const tracked = Boolean(item?.trackStock && item.stockMilli != null);
+      const reqMilli = toMilliExact(l.quantity);
+      return { item, tracked, reqMilli };
+    });
+    const totalByItem = new Map<string, bigint>();
+    for (const r of resolved) {
+      if (r.tracked && r.item && r.reqMilli !== null && r.reqMilli > 0n) {
+        totalByItem.set(r.item.id, (totalByItem.get(r.item.id) ?? 0n) + r.reqMilli);
+      }
+    }
+    return resolved.map((r) => {
+      if (!r.tracked || !r.item || r.item.stockMilli == null) {
+        return { tracked: false as const, overStock: false, availText: '', availMilli: 0n };
+      }
+      const availMilli = BigInt(r.item.stockMilli);
+      const totalReq = totalByItem.get(r.item.id) ?? 0n;
+      const overStock = r.reqMilli !== null && r.reqMilli > 0n && totalReq > availMilli;
+      const availText = milliToText(r.item.stockMilli);
+      return { tracked: true as const, overStock, availText, availMilli };
+    });
+  }, [lines, catalogue.data?.items]);
+  const hasStockError = stockByLine.some((s) => s.overStock);
   if (state.status !== 'ready') return null;
 
   const patch = (key: string, p: Partial<FormLine>) =>
@@ -182,7 +211,7 @@ export function InvoiceForm({
   const submit = (issue: boolean) => (e?: FormEvent) => {
     e?.preventDefault();
     setTried(true);
-    if (missingCustomer || !allValid || dueBeforeIssue) return;
+    if (missingCustomer || !allValid || dueBeforeIssue || hasStockError) return;
     void save.run(async () => {
       const body = {
         contactId,
@@ -452,6 +481,7 @@ export function InvoiceForm({
             <tbody>
               {lines.map((l, i) => {
                 const c = checks[i]!;
+                const st = stockByLine[i]!;
                 const bad = tried && !c.ok;
                 const apiProblem = apiError?.field(`lines.${i}`);
                 return (
@@ -494,8 +524,30 @@ export function InvoiceForm({
                         aria-label={`Quantity, line ${i + 1}`}
                         value={l.quantity}
                         onChange={(e) => patch(l.key, { quantity: e.target.value })}
+                        aria-invalid={st.overStock || undefined}
                         style={{ inlineSize: 80 }}
                       />
+                      {st.tracked && (
+                        <small
+                          role={st.overStock ? 'alert' : undefined}
+                          style={{
+                            display: 'block',
+                            marginBlockStart: 4,
+                            fontSize: '0.75rem',
+                            whiteSpace: 'nowrap',
+                            color:
+                              st.overStock || st.availMilli === 0n
+                                ? 'var(--danger-text)'
+                                : 'var(--text-muted)',
+                          }}
+                        >
+                          {st.overStock
+                            ? st.availMilli === 0n
+                              ? 'Out of stock'
+                              : `Only ${st.availText} in stock`
+                            : `${st.availText} in stock`}
+                        </small>
+                      )}
                     </td>
                     <td>
                       <input

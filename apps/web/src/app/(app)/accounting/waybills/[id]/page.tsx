@@ -63,13 +63,37 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
   return (
     <>
       <PageHead
-        title={w.number ? `Waybill ${w.number}` : 'Draft waybill'}
+        title={
+          w.number
+            ? `Waybill ${w.number}`
+            : w.status === 'packed'
+              ? 'Packed waybill'
+              : 'Draft waybill'
+        }
         sub={w.contact.name}
         actions={
           <>
             <StatusBadge status={w.status} />
             {w.status === 'draft' && edit && (
               <Button
+                loading={act.pending}
+                onClick={() =>
+                  run(
+                    'Waybill marked as packed',
+                    async () =>
+                      void (await api(`/accounting/waybills/${w.id}/pack`, {
+                        method: 'POST',
+                        body: {},
+                      })),
+                  )
+                }
+              >
+                Mark as packed
+              </Button>
+            )}
+            {(w.status === 'draft' || w.status === 'packed') && edit && (
+              <Button
+                variant={w.status === 'packed' ? 'primary' : 'secondary'}
                 loading={act.pending}
                 onClick={() =>
                   run(
@@ -298,8 +322,16 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
         <Card>
           <StepTrail
             label="Where this waybill stands"
-            steps={['Draft', 'On the way', 'Delivered']}
-            at={w.status === 'draft' ? 0 : w.status === 'delivered' ? 2 : 1}
+            steps={['Draft', 'Packed', 'Dispatched', 'Delivered']}
+            at={
+              w.status === 'draft'
+                ? 0
+                : w.status === 'packed'
+                  ? 1
+                  : w.status === 'delivered'
+                    ? 3
+                    : 2
+            }
           />
         </Card>
       )}

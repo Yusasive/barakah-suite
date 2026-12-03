@@ -281,15 +281,62 @@ export class WaybillsService {
     });
   }
 
+  /** Inventory packs the goods and optionally assigns vehicle/driver before dispatch. */
+  async pack(
+    a: Actor,
+    id: string,
+    input: { vehicle?: string; driver?: string; notes?: string } = {},
+  ) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const w = (await tx.query(`SELECT * FROM waybills WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+      if (!w) throw fail('WAYBILL_NOT_FOUND', 404, 'Waybill not found');
+      if (w.status !== 'draft')
+        throw fail(
+          'ALREADY_PACKED',
+          409,
+          w.status === 'packed'
+            ? 'This waybill is already packed'
+            : 'Only a draft waybill can be marked as packed',
+        );
+      const now = this.clock.now().toISOString();
+      await tx.query(
+        `UPDATE waybills
+            SET status='packed',
+                packed_at=$2,
+                packed_by=$3,
+                vehicle=COALESCE($4, vehicle),
+                driver=COALESCE($5, driver),
+                notes=COALESCE($6, notes),
+                version=version+1,
+                updated_at=$2
+          WHERE id=$1`,
+        [id, now, a.userId, input.vehicle ?? null, input.driver ?? null, input.notes ?? null],
+      );
+      await this.audit.record(tx, {
+        module: 'inventory',
+        action: 'waybill_packed',
+        entityType: 'waybill',
+        entityId: id,
+        summary: 'Waybill marked as packed',
+      });
+      return this.getIn(tx, id);
+    });
+  }
+
   /** The goods leave: the number is taken and the quantities are checked again, with the invoice locked so two waybills cannot both take the last of it. */
-  async dispatch(a: Actor, id: string, date?: string) {
+  async dispatch(
+    a: Actor,
+    id: string,
+    input?: string | { dispatchDate?: string; vehicle?: string; driver?: string },
+  ) {
+    const opts = typeof input === 'string' ? { dispatchDate: input } : (input ?? {});
     return this.db.forTenant(a.tenantId, async (tx) => {
       const pre = (await tx.query(`SELECT invoice_id FROM waybills WHERE id=$1`, [id])).rows[0];
       if (!pre) throw fail('WAYBILL_NOT_FOUND', 404, 'Waybill not found');
       if (pre.invoice_id)
         await tx.query(`SELECT id FROM sales_invoices WHERE id=$1 FOR UPDATE`, [pre.invoice_id]);
       const w = (await tx.query(`SELECT * FROM waybills WHERE id=$1 FOR UPDATE`, [id])).rows[0];
-      if (w.status !== 'draft')
+      if (w.status !== 'draft' && w.status !== 'packed')
         throw fail('ALREADY_DISPATCHED', 409, 'This waybill has already been dispatched');
       const stored = (
         await tx.query(
@@ -312,8 +359,25 @@ export class WaybillsService {
       );
       const number = await nextNumber(tx, a.tenantId, 'waybill', 'WB-');
       await tx.query(
-        `UPDATE waybills SET status='dispatched', number=$2, dispatch_date=$3, dispatched_by=$4, version=version+1, updated_at=$5 WHERE id=$1`,
-        [id, number, date ?? lagosDate(this.clock.now()), a.userId, this.clock.now().toISOString()],
+        `UPDATE waybills
+            SET status='dispatched',
+                number=$2,
+                dispatch_date=$3,
+                dispatched_by=$4,
+                vehicle=COALESCE($5, vehicle),
+                driver=COALESCE($6, driver),
+                version=version+1,
+                updated_at=$7
+          WHERE id=$1`,
+        [
+          id,
+          number,
+          opts.dispatchDate ?? lagosDate(this.clock.now()),
+          a.userId,
+          opts.vehicle ?? null,
+          opts.driver ?? null,
+          this.clock.now().toISOString(),
+        ],
       );
       await this.audit.record(tx, {
         module: 'accounting',
@@ -470,7 +534,7 @@ export class WaybillsService {
       const r = (
         await tx.query(
           `SELECT count(*) FILTER (WHERE status <> 'cancelled')::int AS total,
-                  count(*) FILTER (WHERE status = 'draft')::int AS packed,
+                  count(*) FILTER (WHERE status IN ('draft','packed'))::int AS packed,
                   count(*) FILTER (WHERE status IN ('dispatched','partially_delivered'))::int AS on_the_way,
                   count(*) FILTER (WHERE status = 'delivered')::int AS delivered
              FROM waybills`,

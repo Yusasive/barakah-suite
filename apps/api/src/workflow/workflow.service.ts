@@ -476,6 +476,7 @@ export class WorkflowService {
       items.push({
         id: inst.id,
         docType: inst.doc_type,
+        docId: inst.doc_id,
         label: def.label,
         title: inst.title,
         amount: inst.amount,
@@ -501,6 +502,7 @@ export class WorkflowService {
       items: r.rows.map((i) => ({
         id: i.id,
         docType: i.doc_type,
+        docId: i.doc_id,
         label: this.def(i.doc_type).label,
         title: i.title,
         state: i.state,

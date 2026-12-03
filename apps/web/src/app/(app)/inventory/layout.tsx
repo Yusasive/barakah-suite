@@ -15,6 +15,12 @@ const TABS = [
     exact: false,
   },
   {
+    href: '/inventory/waybills',
+    label: 'Waybills',
+    permission: 'inventory:stock_entry:read',
+    exact: false,
+  },
+  {
     href: '/inventory/warehouses',
     label: 'Warehouses',
     permission: 'inventory:warehouse:read',
@@ -42,7 +48,11 @@ export default function InventoryLayout({ children }: { children: ReactNode }) {
   const shown = TABS.filter((t) => can(t.permission));
   const isTabCurrent = (t: (typeof TABS)[number]) =>
     t.exact ? path === t.href : path === t.href || path.startsWith(`${t.href}/`);
-  const showBack = path.startsWith('/inventory/entries/');
+  const backFallback = path.startsWith('/inventory/entries/')
+    ? { href: '/inventory/entries', label: 'Back to Stock entries' }
+    : path.startsWith('/inventory/waybills/')
+      ? { href: '/inventory/waybills', label: 'Back to Waybills' }
+      : null;
 
   return (
     <>
@@ -68,9 +78,7 @@ export default function InventoryLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </nav>
-      <BackLink
-        fallback={showBack ? { href: '/inventory/entries', label: 'Back to Stock entries' } : null}
-      />
+      <BackLink fallback={backFallback} />
       {children}
     </>
   );

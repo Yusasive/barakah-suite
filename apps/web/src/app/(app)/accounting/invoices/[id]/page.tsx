@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ApprovalBanner } from '@/components/approval-banner';
+import { InlineApproveButton } from '@/components/approval-actions';
 import { ApprovalTrail } from '@/components/approval-trail';
 import { Attachments } from '@/components/attachments';
 import { useRouter } from 'next/navigation';
@@ -85,7 +86,18 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         sub={inv.contact.name}
         actions={
           <>
-            <StatusBadge status={gated && inv.approval ? inv.approval : inv.status} />
+            <StatusBadge
+              status={
+                gated && inv.approval
+                  ? inv.approval
+                  : inv.status === 'submitted'
+                    ? 'approved'
+                    : inv.status
+              }
+            />
+            {gated && inv.workflowId && !withAuthor && (
+              <InlineApproveButton workflowId={inv.workflowId} />
+            )}
             {gated && inv.workflowId && !withAuthor && (
               <Link className={buttonClass('secondary')} href={`/approvals/${inv.workflowId}`}>
                 Open approval request

@@ -27,7 +27,7 @@ const PAGE = 20;
 const STATUSES = ['draft', 'submitted', 'partially_paid', 'paid', 'overdue', 'cancelled'];
 const LABEL: Record<string, string> = {
   draft: 'Draft',
-  submitted: 'Submitted',
+  submitted: 'Approved',
   partially_paid: 'Partially paid',
   paid: 'Paid',
   overdue: 'Overdue',
@@ -187,7 +187,13 @@ function InvoicesView() {
                     </td>
                     <td>
                       <StatusBadge
-                        status={i.status === 'draft' && i.approval ? i.approval : i.status}
+                        status={
+                          i.status === 'draft' && i.approval
+                            ? i.approval
+                            : i.status === 'submitted'
+                              ? 'approved'
+                              : i.status
+                        }
                       />
                     </td>
                     <td className="num-col">

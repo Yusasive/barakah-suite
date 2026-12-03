@@ -255,6 +255,7 @@ export interface RoleDetail {
 export interface WorkflowItem {
   id: string;
   docType: string;
+  docId?: string;
   label: string;
   title: string;
   amount: string | null;
@@ -269,6 +270,7 @@ export interface WorkflowItem {
 export interface WorkflowDetail {
   id: string;
   docType: string;
+  docId?: string;
   label: string;
   title: string;
   state: string;
