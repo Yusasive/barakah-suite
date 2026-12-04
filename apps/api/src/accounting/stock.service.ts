@@ -10,6 +10,7 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { applyIssue, applyReceipt, divHalfUp } from '../inventory/inventory.logic.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { fail, lagosDate } from './shared.js';
+import { syncInventoryItemToVendor } from '../vendor/vendor-inventory-sync.js';
 
 export type StockKind =
   | 'purchase'
@@ -241,7 +242,7 @@ export class StockService {
       );
     }
 
-    // Emit low-stock alerts if any tracked item crossed at/below reorder level.
+    // Emit low-stock alerts & sync Vendor Network stock for any tracked item.
     const nextTotals = await this.onHand(tx, liveItemIds);
     for (const itemId of liveItemIds) {
       await this.inventory.checkLowStockAlert(
@@ -251,6 +252,7 @@ export class StockService {
         prevTotals.get(itemId) ?? 0n,
         nextTotals.get(itemId) ?? 0n,
       );
+      await syncInventoryItemToVendor(tx, tenantId, itemId);
     }
 
     return totalAbsValue;

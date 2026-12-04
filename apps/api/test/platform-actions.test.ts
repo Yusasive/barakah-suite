@@ -60,6 +60,8 @@ describe('who may do what', () => {
       'support:reset2fa',
       'notes:write',
       'bulk:email',
+      'support:tickets',
+      'broadcasts:send',
     ]);
     expect(grants('finance')).toEqual([
       'companies:read',
@@ -68,6 +70,8 @@ describe('who may do what', () => {
       'notes:write',
       'partners:read',
       'funding:review',
+      'finance:read',
+      'agents:manage',
     ]);
     expect(grants('kyc_reviewer')).toEqual(['companies:read', 'notes:write', 'kyc:review']);
     expect(staffCan('nobody', 'companies:read')).toBe(false);

@@ -270,7 +270,38 @@ interface CompanyOption {
   name: string;
 }
 
-type TabKey = 'applications' | 'facilities' | 'disputes' | 'adjustments' | 'partners';
+interface AdminInvestmentListing {
+  id: string;
+  title: string;
+  listing_type: string;
+  issuer: string;
+  sector: string;
+  minimum_amount_kobo: string;
+  target_amount_kobo: string;
+  subscribed_amount_kobo: string;
+  expected_return_bps: number;
+  risk_level: string;
+  regulatory_signed_off: boolean;
+  regulatory_signoff_ref: string | null;
+  status: string;
+}
+
+interface AdminInvestmentApp {
+  id: string;
+  company_name: string;
+  listing_title: string;
+  amount_kobo: string;
+  status: string;
+  reviewer_note: string | null;
+}
+
+type TabKey =
+  | 'applications'
+  | 'facilities'
+  | 'disputes'
+  | 'adjustments'
+  | 'partners'
+  | 'investments';
 
 const APP_TONE: Record<
   FundingApplicationStatus,
@@ -303,7 +334,27 @@ export default function AdminFundingPage() {
   const [disputeFilter, setDisputeFilter] = useState('all');
   const [adjustments, setAdjustments] = useState<AdminAdjustment[] | null>(null);
   const [partners, setPartners] = useState<AdminPartner[] | null>(null);
+  const [invListings, setInvListings] = useState<AdminInvestmentListing[] | null>(null);
+  const [invApps, setInvApps] = useState<AdminInvestmentApp[] | null>(null);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
+
+  // Investments modals
+  const [invModalOpen, setInvModalOpen] = useState(false);
+  const [invTitle, setInvTitle] = useState('');
+  const [invDesc, setInvDesc] = useState('');
+  const [invType, setInvType] = useState<
+    'equity' | 'sukuk' | 'fund' | 'partnership' | 'murabahah_pool'
+  >('sukuk');
+  const [invIssuer, setInvIssuer] = useState('');
+  const [invSector, setInvSector] = useState('Agribusiness');
+  const [invMin, setInvMin] = useState('500,000');
+  const [invTarget, setInvTarget] = useState('50,000,000');
+  const [invReturn, setInvReturn] = useState('1400');
+  const [invDisclosure, setInvDisclosure] = useState(
+    'Capital is at risk; returns are indicative and non-guaranteed.',
+  );
+  const [signOffTarget, setSignOffTarget] = useState<AdminInvestmentListing | null>(null);
+  const [signOffRef, setSignOffRef] = useState('');
 
   // Application modals
   const [rejectTarget, setRejectTarget] = useState<AdminApplication | null>(null);
@@ -370,7 +421,7 @@ export default function AdminFundingPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [appsR, facsR, dispR, adjR, partR, compR] = await Promise.all([
+      const [appsR, facsR, dispR, adjR, partR, compR, invLR, invAR] = await Promise.all([
         get<{ applications: AdminApplication[] }>(
           `/admin/funding/applications?status=${appFilter}`,
         ),
@@ -381,6 +432,8 @@ export default function AdminFundingPage() {
         get<{ companies: CompanyOption[] }>(`/admin/companies?limit=100`).catch(() => ({
           companies: [],
         })),
+        get<{ listings: AdminInvestmentListing[] }>(`/admin/investments/listings`),
+        get<{ applications: AdminInvestmentApp[] }>(`/admin/investments/applications`),
       ]);
       setApplications(appsR.applications);
       setFacilities(facsR.facilities);
@@ -388,6 +441,8 @@ export default function AdminFundingPage() {
       setAdjustments(adjR.adjustments);
       setPartners(partR.partners);
       setCompanies(compR.companies);
+      setInvListings(invLR.listings);
+      setInvApps(invAR.applications);
       setError(null);
     } catch (e) {
       const err = e as ApiError;
@@ -693,6 +748,87 @@ export default function AdminFundingPage() {
     }
   };
 
+  const createInvestmentListing = async (e: FormEvent) => {
+    e.preventDefault();
+    const minKobo = parseNairaToKobo(invMin);
+    const targetKobo = parseNairaToKobo(invTarget);
+    if (!minKobo || !targetKobo) {
+      toast('Enter valid minimum and target amounts.', 'danger');
+      return;
+    }
+    setBusyId('inv');
+    try {
+      await act('POST', '/admin/investments/listings', {
+        title: invTitle,
+        description: invDesc,
+        listingType: invType,
+        issuer: invIssuer,
+        sector: invSector,
+        minimumAmountKobo: minKobo.toString(),
+        targetAmountKobo: targetKobo.toString(),
+        expectedReturnBps: Number(invReturn) || 0,
+        riskLevel: 'moderate',
+        riskDisclosure: invDisclosure,
+        startDate: today(),
+        endDate: '2027-12-31',
+      });
+      toast('Investment listing created as draft', 'success');
+      setInvModalOpen(false);
+      setInvTitle('');
+      setInvDesc('');
+      await loadAll();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const submitSignOff = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!signOffTarget) return;
+    setBusyId(signOffTarget.id);
+    try {
+      await act('POST', `/admin/investments/listings/${signOffTarget.id}/sign-off`, {
+        regulatorySignoffRef: signOffRef,
+      });
+      toast('Regulatory compliance sign-off recorded', 'success');
+      setSignOffTarget(null);
+      setSignOffRef('');
+      await loadAll();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const listingAction = async (id: string, action: 'publish' | 'close') => {
+    setBusyId(id);
+    try {
+      await act('POST', `/admin/investments/listings/${id}/${action}`);
+      toast(`Listing ${action}ed`, 'success');
+      await loadAll();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const reviewInvApp = async (id: string, status: 'approved' | 'rejected') => {
+    setBusyId(id);
+    try {
+      await act('POST', `/admin/investments/applications/${id}/review`, { status });
+      toast(`Investment application ${status}`, 'success');
+      await loadAll();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <>
       <PageHead
@@ -707,6 +843,7 @@ export default function AdminFundingPage() {
                 ['disputes', 'Disputes'],
                 ['adjustments', 'AFCR Overrides'],
                 ['partners', 'Partners'],
+                ['investments', 'Investments'],
               ] as const
             ).map(([k, label]) => (
               <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
@@ -1242,6 +1379,163 @@ export default function AdminFundingPage() {
         </Card>
       )}
 
+      {/* 6. INVESTMENTS */}
+      {tab === 'investments' && (
+        <div style={{ display: 'grid', gap: 16 }}>
+          <Card>
+            <div className="card-head">
+              <div>
+                <h2>Shari’ah Investment Listings (INVST-001..007)</h2>
+                <p className="small muted">
+                  Regulatory compliance sign-off is required before any listing can be published.
+                </p>
+              </div>
+              <Button onClick={() => setInvModalOpen(true)}>Create listing</Button>
+            </div>
+            {!invListings ? (
+              <Skeleton />
+            ) : invListings.length === 0 ? (
+              <EmptyState icon="trending-up" title="No investment listings yet" />
+            ) : (
+              <div className="table-wrap stack">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Listing</th>
+                      <th>Issuer</th>
+                      <th className="num-col">Subscribed / Target</th>
+                      <th>Compliance</th>
+                      <th>Status</th>
+                      <th className="num-col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invListings.map((l) => (
+                      <tr key={l.id}>
+                        <td>
+                          <strong>{l.title}</strong>
+                          <div className="small muted">
+                            {l.listing_type} · {l.sector} ·{' '}
+                            {(l.expected_return_bps / 100).toFixed(1)}%
+                          </div>
+                        </td>
+                        <td>{l.issuer}</td>
+                        <td className="num num-col">
+                          {formatNaira(l.subscribed_amount_kobo)} /{' '}
+                          {formatNaira(l.target_amount_kobo)}
+                        </td>
+                        <td>
+                          {l.regulatory_signed_off ? (
+                            <Badge tone="success">Signed off ({l.regulatory_signoff_ref})</Badge>
+                          ) : (
+                            <Badge tone="warning">Needs sign-off</Badge>
+                          )}
+                        </td>
+                        <td>
+                          <StatusBadge status={l.status} />
+                        </td>
+                        <td className="num-col">
+                          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                            {!l.regulatory_signed_off && (
+                              <Button
+                                small
+                                variant="secondary"
+                                onClick={() => {
+                                  setSignOffTarget(l);
+                                  setSignOffRef('');
+                                }}
+                              >
+                                Sign off
+                              </Button>
+                            )}
+                            {l.status === 'draft' && l.regulatory_signed_off && (
+                              <Button
+                                small
+                                loading={busyId === l.id}
+                                onClick={() => listingAction(l.id, 'publish')}
+                              >
+                                Publish
+                              </Button>
+                            )}
+                            {l.status === 'open' && (
+                              <Button
+                                small
+                                variant="secondary"
+                                loading={busyId === l.id}
+                                onClick={() => listingAction(l.id, 'close')}
+                              >
+                                Close
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <Card title="Investor Applications Queue">
+            {!invApps ? (
+              <Skeleton />
+            ) : invApps.length === 0 ? (
+              <p className="small muted">No investor applications yet.</p>
+            ) : (
+              <div className="table-wrap stack">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Company</th>
+                      <th>Listing</th>
+                      <th className="num-col">Amount</th>
+                      <th>Status</th>
+                      <th className="num-col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invApps.map((a) => (
+                      <tr key={a.id}>
+                        <td>
+                          <strong>{a.company_name}</strong>
+                        </td>
+                        <td>{a.listing_title}</td>
+                        <td className="num num-col">{formatNaira(a.amount_kobo)}</td>
+                        <td>
+                          <StatusBadge status={a.status} />
+                        </td>
+                        <td className="num-col">
+                          {(a.status === 'submitted' || a.status === 'under_review') && (
+                            <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                              <Button
+                                small
+                                loading={busyId === a.id}
+                                onClick={() => reviewInvApp(a.id, 'approved')}
+                              >
+                                Approve
+                              </Button>
+                              <Button
+                                small
+                                variant="danger"
+                                loading={busyId === a.id}
+                                onClick={() => reviewInvApp(a.id, 'rejected')}
+                              >
+                                Reject
+                              </Button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
       {/* Non-punitive Rejection Modal */}
       <Modal
         open={Boolean(rejectTarget)}
@@ -1704,6 +1998,121 @@ export default function AdminFundingPage() {
             </Button>
             <Button type="submit" loading={busyId === 'partner'}>
               Add partner
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Create Investment Listing Modal */}
+      <Modal
+        open={invModalOpen}
+        onClose={() => setInvModalOpen(false)}
+        title="Create Shari’ah Investment Listing"
+      >
+        <form onSubmit={createInvestmentListing} style={{ display: 'grid', gap: 12 }}>
+          <TextField
+            label="Title"
+            required
+            value={invTitle}
+            onChange={(e) => setInvTitle(e.target.value)}
+          />
+          <div className="form-row">
+            <SelectField
+              label="Type"
+              value={invType}
+              onChange={(e) =>
+                setInvType(
+                  e.target.value as 'equity' | 'sukuk' | 'fund' | 'partnership' | 'murabahah_pool',
+                )
+              }
+            >
+              <option value="sukuk">Sukuk</option>
+              <option value="equity">Equity</option>
+              <option value="fund">Ethical Fund</option>
+              <option value="partnership">Partnership</option>
+              <option value="murabahah_pool">Murabahah Pool</option>
+            </SelectField>
+            <TextField
+              label="Issuer"
+              required
+              value={invIssuer}
+              onChange={(e) => setInvIssuer(e.target.value)}
+            />
+          </div>
+          <div className="form-row">
+            <TextField
+              label="Sector"
+              required
+              value={invSector}
+              onChange={(e) => setInvSector(e.target.value)}
+            />
+            <TextField
+              label="Expected return (bps, e.g. 1400 = 14%)"
+              type="number"
+              required
+              value={invReturn}
+              onChange={(e) => setInvReturn(e.target.value)}
+            />
+          </div>
+          <div className="form-row">
+            <MoneyField
+              label="Minimum"
+              required
+              value={invMin}
+              onChange={(e) => setInvMin(e.target.value)}
+            />
+            <MoneyField
+              label="Target"
+              required
+              value={invTarget}
+              onChange={(e) => setInvTarget(e.target.value)}
+            />
+          </div>
+          <TextAreaField
+            label="Description"
+            required
+            rows={2}
+            value={invDesc}
+            onChange={(e) => setInvDesc(e.target.value)}
+          />
+          <TextAreaField
+            label="Mandatory risk disclosure"
+            required
+            rows={2}
+            value={invDisclosure}
+            onChange={(e) => setInvDisclosure(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setInvModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busyId === 'inv'}>
+              Create draft listing
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Regulatory Sign-Off Modal */}
+      <Modal
+        open={Boolean(signOffTarget)}
+        onClose={() => setSignOffTarget(null)}
+        title={`Regulatory Sign-Off · ${signOffTarget?.title ?? ''}`}
+      >
+        <form onSubmit={submitSignOff} style={{ display: 'grid', gap: 12 }}>
+          <TextField
+            label="Securities / Shariah compliance sign-off reference"
+            required
+            value={signOffRef}
+            onChange={(e) => setSignOffRef(e.target.value)}
+            placeholder="e.g. SEC-NG-SUKUK-2026-09"
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setSignOffTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busyId === signOffTarget?.id}>
+              Confirm compliance sign-off
             </Button>
           </div>
         </form>

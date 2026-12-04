@@ -6,16 +6,21 @@ import {
   Button,
   Card,
   EmptyState,
+  formatNaira,
   Icon,
   Modal,
+  MoneyField,
   PageHead,
+  parseNairaToKobo,
   SelectField,
   Skeleton,
   Stat,
+  StatusBadge,
+  TextAreaField,
   TextField,
-  formatNaira,
   useToast,
 } from '@barakah/ui';
+import { VENDOR_BADGE_LABELS, type VendorTier } from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
@@ -43,8 +48,20 @@ interface VendorEnquiry {
   quantity: number;
   delivery_location: string | null;
   message: string;
+  quoted_amount: string | null;
+  vendor_reply: string | null;
   status: string;
   created_at: string;
+}
+
+interface ErpItemRow {
+  id: string;
+  name: string;
+  sku: string | null;
+  unit_price: string;
+  item_type: string;
+  publish_to_vendor_network: boolean;
+  stock_qty: number;
 }
 
 interface MyVendorResponse {
@@ -56,10 +73,15 @@ interface MyVendorResponse {
     trading_name: string;
     category: string;
     state: string | null;
-    tier: string;
+    tier: VendorTier;
     subscription_status: string;
     verification_status: string;
     published: boolean;
+    featured: boolean;
+    badges: string[];
+    vendor_only: boolean;
+    erp_discount_applied: boolean;
+    review_count?: number;
   };
   kpis?: {
     totalProducts: number;
@@ -72,6 +94,51 @@ interface MyVendorResponse {
   };
   products?: VendorProduct[];
   enquiries?: VendorEnquiry[];
+  erpItems?: ErpItemRow[];
+}
+
+interface VendorSubscriptionResponse {
+  hasActiveErpSubscription: boolean;
+  subscription: {
+    tier: VendorTier;
+    status: string;
+    net_price_kobo: string;
+    discount_bps: number;
+    current_period_end: string;
+    grace_ends_at: string | null;
+    auto_renew: boolean;
+  } | null;
+  plans: Array<{
+    tier: VendorTier;
+    name: string;
+    maxProducts: number;
+    gracePeriodDays: number;
+    basePriceKobo: string;
+    discountBps: number;
+    netPriceKobo: string;
+    erpDiscountApplied: boolean;
+  }>;
+}
+
+interface VendorAnalyticsResponse {
+  profileViews: number;
+  enquiryTotal: number;
+  respondedCount: number;
+  acceptedCount: number;
+  responseRatePct: number;
+  conversionRatePct: number;
+  ratingAvg: number;
+  reviewCount: number;
+  criterionAverages: {
+    productQuality: number;
+    deliveryTimeliness: number;
+    pricingFairness: number;
+    communication: number;
+    orderAccuracy: number;
+  };
+  syncedProductCount: number;
+  earnedBadges: string[];
+  featured: boolean;
 }
 
 const TIERS = [
@@ -102,7 +169,13 @@ export default function VendorDashboardPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const q = useApi<MyVendorResponse>('/vendor/me');
+  const subQ = useApi<VendorSubscriptionResponse>('/vendor/subscription');
+  const analyticsQ = useApi<VendorAnalyticsResponse>('/vendor/analytics');
+
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<
+    'catalogue' | 'inventory' | 'enquiries' | 'subscription' | 'analytics'
+  >('catalogue');
 
   // Onboarding state
   const [tradingName, setTradingName] = useState('');
@@ -110,7 +183,7 @@ export default function VendorDashboardPage() {
   const [category, setCategory] = useState('Office supplies');
   const [stateLoc, setStateLoc] = useState('Kano');
   const [phone, setPhone] = useState('');
-  const [tier, setTier] = useState<'basic' | 'standard' | 'premium'>('standard');
+  const [tier, setTier] = useState<VendorTier>('standard');
 
   // Product modal state
   const [addOpen, setAddOpen] = useState(false);
@@ -120,6 +193,19 @@ export default function VendorDashboardPage() {
   const [pPrice, setPPrice] = useState('');
   const [pQty, setPQty] = useState('50');
   const [syncInv, setSyncInv] = useState(true);
+
+  // Quotation response modal
+  const [respondTarget, setRespondTarget] = useState<VendorEnquiry | null>(null);
+  const [quoteAmount, setQuoteAmount] = useState('');
+  const [quoteReply, setQuoteReply] = useState('');
+
+  const refreshAll = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['/vendor/me'] }),
+      qc.invalidateQueries({ queryKey: ['/vendor/subscription'] }),
+      qc.invalidateQueries({ queryKey: ['/vendor/analytics'] }),
+    ]);
+  };
 
   const handleOnboard = async (e: FormEvent) => {
     e.preventDefault();
@@ -138,7 +224,7 @@ export default function VendorDashboardPage() {
           tier,
         },
       });
-      await qc.invalidateQueries({ queryKey: ['/vendor/me'] });
+      await refreshAll();
       toast('Vendor profile activated on your existing organisation', 'success');
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -165,13 +251,109 @@ export default function VendorDashboardPage() {
           status: 'published',
         },
       });
-      await qc.invalidateQueries({ queryKey: ['/vendor/me'] });
+      await refreshAll();
       toast('Product saved to your vendor catalogue', 'success');
       setAddOpen(false);
       setSku('');
       setPName('');
       setPPrice('');
       setPQty('50');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleInventoryPublish = async (item: ErpItemRow) => {
+    setBusy(true);
+    try {
+      await api('/vendor/inventory-sync', {
+        method: 'POST',
+        body: { itemId: item.id, publishToVendorNetwork: !item.publish_to_vendor_network },
+      });
+      await refreshAll();
+      toast(
+        item.publish_to_vendor_network
+          ? `${item.name} unpublished from Vendor Network`
+          : `${item.name} synced to Vendor Network`,
+        'success',
+      );
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateEnquiryStatus = async (eq: VendorEnquiry, status: 'viewed' | 'closed') => {
+    setBusy(true);
+    try {
+      await api(`/vendor/enquiries/${eq.id}`, {
+        method: 'PATCH',
+        body: { status },
+      });
+      await refreshAll();
+      toast(`Quotation marked ${status}`, 'success');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendQuotationResponse = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!respondTarget) return;
+    const kobo = quoteAmount.trim() ? parseNairaToKobo(quoteAmount) : null;
+    if (quoteAmount.trim() && (kobo === null || kobo <= 0n)) {
+      toast('Enter a valid quotation amount.', 'danger');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api(`/vendor/enquiries/${respondTarget.id}`, {
+        method: 'PATCH',
+        body: {
+          status: 'responded',
+          quotedAmountKobo: kobo ? kobo.toString() : undefined,
+          reply: quoteReply.trim() || undefined,
+        },
+      });
+      await refreshAll();
+      toast('Quotation response sent to buyer', 'success');
+      setRespondTarget(null);
+      setQuoteAmount('');
+      setQuoteReply('');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const activateTier = async (selectedTier: VendorTier) => {
+    setBusy(true);
+    try {
+      await api('/vendor/subscription/activate', {
+        method: 'POST',
+        body: { tier: selectedTier, autoRenew: true },
+      });
+      await refreshAll();
+      toast(`Vendor subscription updated to ${selectedTier.toUpperCase()}`, 'success');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const upgradeToErp = async () => {
+    setBusy(true);
+    try {
+      await api('/vendor/upgrade-to-erp', { method: 'POST' });
+      await refreshAll();
+      toast('Upgraded to full Barakah ERP with vendor history preserved', 'success');
     } catch (err) {
       toast((err as Error).message, 'danger');
     } finally {
@@ -200,7 +382,6 @@ export default function VendorDashboardPage() {
 
   const d = q.data;
 
-  // Not yet enrolled -> "Become a Vendor" onboarding experience
   if (!d?.enrolled || !d.profile) {
     return (
       <>
@@ -299,7 +480,9 @@ export default function VendorDashboardPage() {
     );
   }
 
-  const { profile, kpis, products = [], enquiries = [] } = d;
+  const { profile, kpis, products = [], enquiries = [], erpItems = [] } = d;
+  const subData = subQ.data;
+  const an = analyticsQ.data;
 
   return (
     <>
@@ -307,9 +490,16 @@ export default function VendorDashboardPage() {
         title="My Vendor Business"
         sub={`${profile.trading_name} · ${profile.vendor_code} · ${profile.category}${profile.state ? ` · ${profile.state}` : ''}`}
         actions={
-          <Button onClick={() => setAddOpen(true)}>
-            <Icon name="plus" size="sm" /> Add catalogue item
-          </Button>
+          <div className="actions">
+            {profile.vendor_only && (
+              <Button variant="secondary" loading={busy} onClick={upgradeToErp}>
+                Upgrade to Full ERP
+              </Button>
+            )}
+            <Button onClick={() => setAddOpen(true)}>
+              <Icon name="plus" size="sm" /> Add catalogue item
+            </Button>
+          </div>
         }
       />
 
@@ -323,6 +513,15 @@ export default function VendorDashboardPage() {
           so your published catalogue becomes visible in the Barakah Vendor Database.
         </Alert>
       )}
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBlockEnd: 12 }}>
+        {profile.featured && <Badge tone="warning">Featured Vendor (Promoted)</Badge>}
+        {(profile.badges ?? []).map((b) => (
+          <Badge key={b} tone="success">
+            {VENDOR_BADGE_LABELS[b] ?? b}
+          </Badge>
+        ))}
+      </div>
 
       <div className="stats">
         <Stat
@@ -341,130 +540,355 @@ export default function VendorDashboardPage() {
           label="Buyer Enquiries"
           value={String(kpis?.enquiriesCount ?? 0)}
           icon="inbox"
-          hint="Quotation requests received"
+          hint={an ? `${an.responseRatePct}% response rate` : 'Quotation requests received'}
         />
         <Stat
           label="Plan & Rating"
           value={`${profile.tier.toUpperCase()} · ${(kpis?.ratingAvg ?? 0) > 0 ? `${kpis!.ratingAvg.toFixed(1)}/5` : 'New'}`}
           icon="sparkles"
-          hint={`Verification: ${profile.verification_status}`}
+          hint={`Status: ${profile.subscription_status} · ${profile.review_count ?? kpis?.reviewCount ?? 0} reviews`}
         />
       </div>
 
-      <Card>
-        <div className="card-head">
-          <div>
-            <h2>Published Catalogue</h2>
-            <p className="small muted">
-              Zero-stock physical items automatically hide from public discovery and restore when
-              replenished.
-            </p>
-          </div>
-        </div>
-        {products.length === 0 ? (
-          <EmptyState
-            icon="package"
-            title="No catalogue items yet"
-            action={<Button onClick={() => setAddOpen(true)}>Add first item</Button>}
-          >
-            Add products or services to publish on the Barakah Vendor Network.
-          </EmptyState>
-        ) : (
-          <div className="table-wrap stack">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Product / SKU</th>
-                  <th>Category</th>
-                  <th className="num-col">Listing price</th>
-                  <th className="num-col">Available</th>
-                  <th>Stock source</th>
-                  <th>Visibility</th>
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <strong>{p.name}</strong>
-                      <div className="small muted">{p.sku}</div>
-                    </td>
-                    <td>{p.category}</td>
-                    <td className="num-col money">
-                      {p.unit_price ? formatNaira(p.unit_price) : 'Request quote'}
-                    </td>
-                    <td className="num-col num">
-                      {p.is_service ? 'Service' : `${p.available_qty} ${p.unit_label}`}
-                    </td>
-                    <td>
-                      <Badge tone={p.sync_from_inventory ? 'info' : 'neutral'}>
-                        {p.sync_from_inventory ? 'ERP Inventory' : 'Manual'}
-                      </Badge>
-                    </td>
-                    <td>
-                      <Badge
-                        tone={
-                          p.status === 'published' && (p.is_service || p.available_qty > 0)
-                            ? p.available_qty > 0 && p.available_qty <= 10
-                              ? 'warning'
-                              : 'success'
-                            : 'neutral'
-                        }
-                      >
-                        {p.status === 'published' &&
-                        !p.is_service &&
-                        p.available_qty <= 10 &&
-                        p.available_qty > 0
-                          ? 'Low stock'
-                          : p.status}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+      <div className="segmented" style={{ marginBlockEnd: 16 }}>
+        {(
+          [
+            ['catalogue', `Catalogue (${products.length})`],
+            ['inventory', `ERP Stock Sync (${erpItems.length})`],
+            ['enquiries', `Quotations (${enquiries.length})`],
+            ['subscription', 'Vendor Subscription'],
+            ['analytics', 'Analytics & Badges'],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
 
-      <Card>
-        <div className="card-head">
-          <h2>Recent Quotation Enquiries</h2>
-        </div>
-        {enquiries.length === 0 ? (
-          <p className="small muted">No quotation requests received yet.</p>
-        ) : (
-          <div className="table-wrap stack">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Buyer</th>
-                  <th className="num-col">Qty</th>
-                  <th>Location</th>
-                  <th>Request</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {enquiries.map((eq) => (
-                  <tr key={eq.id}>
-                    <td>
-                      <strong>{eq.buyer_name}</strong>
-                      {eq.buyer_contact && <div className="small muted">{eq.buyer_contact}</div>}
-                    </td>
-                    <td className="num-col num">{eq.quantity}</td>
-                    <td>{eq.delivery_location ?? '—'}</td>
-                    <td>{eq.message}</td>
-                    <td>
-                      <Badge tone="info">{eq.status}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {tab === 'catalogue' && (
+        <Card>
+          <div className="card-head">
+            <div>
+              <h2>Published Catalogue</h2>
+              <p className="small muted">
+                Zero-stock physical items automatically hide from public discovery and restore when
+                replenished.
+              </p>
+            </div>
           </div>
-        )}
-      </Card>
+          {products.length === 0 ? (
+            <EmptyState
+              icon="package"
+              title="No catalogue items yet"
+              action={<Button onClick={() => setAddOpen(true)}>Add first item</Button>}
+            >
+              Add products or services to publish on the Barakah Vendor Network.
+            </EmptyState>
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Product / SKU</th>
+                    <th>Category</th>
+                    <th className="num-col">Listing price</th>
+                    <th className="num-col">Available</th>
+                    <th>Stock source</th>
+                    <th>Visibility</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <strong>{p.name}</strong>
+                        <div className="small muted">{p.sku}</div>
+                      </td>
+                      <td>{p.category}</td>
+                      <td className="num-col money">
+                        {p.unit_price ? formatNaira(p.unit_price) : 'Request quote'}
+                      </td>
+                      <td className="num-col num">
+                        {p.is_service ? 'Service' : `${p.available_qty} ${p.unit_label}`}
+                      </td>
+                      <td>
+                        <Badge tone={p.sync_from_inventory ? 'info' : 'neutral'}>
+                          {p.sync_from_inventory ? 'ERP Inventory' : 'Manual'}
+                        </Badge>
+                      </td>
+                      <td>
+                        <Badge
+                          tone={
+                            p.status === 'published' && (p.is_service || p.available_qty > 0)
+                              ? p.available_qty > 0 && p.available_qty <= 10
+                                ? 'warning'
+                                : 'success'
+                              : 'neutral'
+                          }
+                        >
+                          {p.status === 'published' &&
+                          !p.is_service &&
+                          p.available_qty <= 10 &&
+                          p.available_qty > 0
+                            ? 'Low stock'
+                            : p.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'inventory' && (
+        <Card>
+          <div className="card-head">
+            <div>
+              <h2>ERP Inventory Auto-Sync (publishToVendorNetwork)</h2>
+              <p className="small muted">
+                Synced items mirror aggregate stock and selling price only — purchase costs and
+                margins are never exposed.
+              </p>
+            </div>
+          </div>
+          {erpItems.length === 0 ? (
+            <EmptyState icon="package" title="No ERP inventory items">
+              Create stock or service items in Inventory to sync them automatically.
+            </EmptyState>
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Type</th>
+                    <th className="num-col">Selling price</th>
+                    <th className="num-col">On hand</th>
+                    <th>Sync status</th>
+                    <th className="num-col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {erpItems.map((it) => (
+                    <tr key={it.id}>
+                      <td>
+                        <strong>{it.name}</strong>
+                        <div className="small muted">{it.sku ?? 'No SKU'}</div>
+                      </td>
+                      <td>{it.item_type}</td>
+                      <td className="num-col money">{formatNaira(it.unit_price)}</td>
+                      <td className="num-col num">
+                        {it.item_type === 'service' ? 'Service' : it.stock_qty}
+                      </td>
+                      <td>
+                        <Badge tone={it.publish_to_vendor_network ? 'success' : 'neutral'}>
+                          {it.publish_to_vendor_network ? 'Published & synced' : 'Private'}
+                        </Badge>
+                      </td>
+                      <td className="num-col">
+                        <Button
+                          small
+                          variant={it.publish_to_vendor_network ? 'secondary' : 'primary'}
+                          loading={busy}
+                          onClick={() => toggleInventoryPublish(it)}
+                        >
+                          {it.publish_to_vendor_network ? 'Unpublish' : 'Sync to Vendor'}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'enquiries' && (
+        <Card>
+          <div className="card-head">
+            <h2>Incoming Quotation Requests</h2>
+          </div>
+          {enquiries.length === 0 ? (
+            <p className="small muted">No quotation requests received yet.</p>
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Buyer</th>
+                    <th className="num-col">Qty</th>
+                    <th>Request</th>
+                    <th className="num-col">Quote</th>
+                    <th>Status</th>
+                    <th className="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {enquiries.map((eq) => (
+                    <tr key={eq.id}>
+                      <td>
+                        <strong>{eq.buyer_name}</strong>
+                        {eq.buyer_contact && <div className="small muted">{eq.buyer_contact}</div>}
+                      </td>
+                      <td className="num-col num">{eq.quantity}</td>
+                      <td>
+                        <div>{eq.message}</div>
+                        {eq.vendor_reply && (
+                          <div className="small muted">Reply: {eq.vendor_reply}</div>
+                        )}
+                      </td>
+                      <td className="num-col money">
+                        {eq.quoted_amount ? formatNaira(eq.quoted_amount) : '—'}
+                      </td>
+                      <td>
+                        <StatusBadge status={eq.status} />
+                      </td>
+                      <td className="num-col">
+                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                          {eq.status === 'new' && (
+                            <Button
+                              small
+                              variant="secondary"
+                              onClick={() => updateEnquiryStatus(eq, 'viewed')}
+                            >
+                              Mark viewed
+                            </Button>
+                          )}
+                          {(eq.status === 'new' ||
+                            eq.status === 'viewed' ||
+                            eq.status === 'responded') && (
+                            <Button
+                              small
+                              onClick={() => {
+                                setRespondTarget(eq);
+                                setQuoteAmount('');
+                                setQuoteReply(eq.vendor_reply ?? '');
+                              }}
+                            >
+                              Respond
+                            </Button>
+                          )}
+                          {eq.status !== 'closed' && (
+                            <Button
+                              small
+                              variant="secondary"
+                              onClick={() => updateEnquiryStatus(eq, 'closed')}
+                            >
+                              Close
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'subscription' && subData && (
+        <Card>
+          <div className="card-head">
+            <div>
+              <h2>Independent Vendor Subscription</h2>
+              <p className="small muted">
+                {subData.hasActiveErpSubscription
+                  ? 'Active ERP subscription detected — 20% ERP loyalty discount applied automatically.'
+                  : 'Standard Vendor Network rates (subscribe to Barakah ERP to unlock 20% loyalty discount).'}
+              </p>
+            </div>
+            {subData.subscription && (
+              <Badge tone={subData.subscription.status === 'active' ? 'success' : 'warning'}>
+                {subData.subscription.tier.toUpperCase()} · {subData.subscription.status}
+              </Badge>
+            )}
+          </div>
+          <div className="plans">
+            {subData.plans.map((pl) => {
+              const current = subData.subscription?.tier === pl.tier;
+              return (
+                <div key={pl.tier} className={`card plan${current ? ' featured' : ''}`}>
+                  <div className="card-head" style={{ margin: 0 }}>
+                    <h3>{pl.name}</h3>
+                    {current && <Badge tone="success">Current</Badge>}
+                  </div>
+                  <div className="price">
+                    {formatNaira(pl.netPriceKobo)} <small>/ month</small>
+                  </div>
+                  {pl.erpDiscountApplied && (
+                    <p className="small muted">
+                      Standard: {formatNaira(pl.basePriceKobo)} (20% ERP discount)
+                    </p>
+                  )}
+                  <p className="small muted">
+                    Up to {pl.maxProducts} items · {pl.gracePeriodDays}-day grace period
+                  </p>
+                  <Button
+                    small
+                    variant={current ? 'secondary' : 'primary'}
+                    loading={busy}
+                    onClick={() => activateTier(pl.tier)}
+                  >
+                    {current ? 'Renew period' : `Switch to ${pl.name}`}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {tab === 'analytics' && an && (
+        <Card>
+          <div className="card-head">
+            <div>
+              <h2>Vendor Intelligence &amp; Credibility Breakdown</h2>
+              <p className="small muted">
+                Earned badges reflect verified KYC, responsiveness, stock sync, and buyer reviews.
+              </p>
+            </div>
+          </div>
+          <div className="stats">
+            <Stat
+              label="Response Rate"
+              value={`${an.responseRatePct}%`}
+              icon="check"
+              hint={`${an.respondedCount} of ${an.enquiryTotal} enquiries answered`}
+            />
+            <Stat
+              label="Quote Acceptance"
+              value={`${an.conversionRatePct}%`}
+              icon="hand-coins"
+              hint={`${an.acceptedCount} accepted / closed`}
+            />
+            <Stat
+              label="ERP Synced Items"
+              value={String(an.syncedProductCount)}
+              icon="package"
+              hint="Auto-updated from Inventory"
+            />
+          </div>
+          <div className="kv" style={{ marginBlockStart: 16, gap: '8px 20px' }}>
+            <dt>Product Quality</dt>
+            <dd className="num">{an.criterionAverages.productQuality.toFixed(2)} / 5</dd>
+            <dt>Delivery Timeliness</dt>
+            <dd className="num">{an.criterionAverages.deliveryTimeliness.toFixed(2)} / 5</dd>
+            <dt>Pricing Fairness</dt>
+            <dd className="num">{an.criterionAverages.pricingFairness.toFixed(2)} / 5</dd>
+            <dt>Communication</dt>
+            <dd className="num">{an.criterionAverages.communication.toFixed(2)} / 5</dd>
+            <dt>Order Accuracy</dt>
+            <dd className="num">{an.criterionAverages.orderAccuracy.toFixed(2)} / 5</dd>
+          </div>
+        </Card>
+      )}
 
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add catalogue product">
         <form onSubmit={handleAddProduct} style={{ display: 'grid', gap: 14 }}>
@@ -520,6 +944,35 @@ export default function VendorDashboardPage() {
             </Button>
             <Button type="submit" loading={busy}>
               Publish item
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(respondTarget)}
+        onClose={() => setRespondTarget(null)}
+        title={`Respond to ${respondTarget?.buyer_name ?? ''}`}
+      >
+        <form onSubmit={sendQuotationResponse} style={{ display: 'grid', gap: 14 }}>
+          <MoneyField
+            label="Quoted total price (optional)"
+            value={quoteAmount}
+            onChange={(e) => setQuoteAmount(e.target.value)}
+          />
+          <TextAreaField
+            label="Response & delivery terms"
+            required
+            rows={3}
+            value={quoteReply}
+            onChange={(e) => setQuoteReply(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setRespondTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Send quotation
             </Button>
           </div>
         </form>

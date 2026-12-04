@@ -5,14 +5,24 @@ import {
   Button,
   Card,
   EmptyState,
+  formatNaira,
   Icon,
   Modal,
   PageHead,
   SelectField,
   Skeleton,
+  StatusBadge,
+  TextAreaField,
   TextField,
   useToast,
 } from '@barakah/ui';
+import {
+  VENDOR_BADGE_LABELS,
+  VENDOR_COMPLAINT_CATEGORIES,
+  type VendorComplaintCategory,
+  type VendorReviewSource,
+  type VendorSortOption,
+} from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
@@ -31,31 +41,73 @@ interface DirectoryVendor {
   state: string | null;
   tier: string;
   featured: boolean;
+  badges?: string[];
   rating_avg: string;
   review_count: number;
   available_product_count: number;
   already_supplier: boolean;
 }
 
+interface OutgoingEnquiry {
+  id: string;
+  vendor_id: string;
+  vendor_name: string;
+  quantity: number;
+  delivery_location: string | null;
+  message: string;
+  quoted_amount: string | null;
+  vendor_reply: string | null;
+  status: string;
+  created_at: string;
+}
+
 export default function VendorDatabasePage() {
   const toast = useToast();
   const qc = useQueryClient();
+  const [tab, setTab] = useState<'directory' | 'quotations'>('directory');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [stateLoc, setStateLoc] = useState('');
   const [minRating, setMinRating] = useState('');
+  const [sort, setSort] = useState<VendorSortOption>('recommended');
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Quotation request modal
   const [quoteVendor, setQuoteVendor] = useState<DirectoryVendor | null>(null);
   const [qty, setQty] = useState('10');
   const [location, setLocation] = useState('');
   const [message, setMessage] = useState('');
+
+  // Verified review modal
+  const [reviewTarget, setReviewTarget] = useState<{
+    vendorId: string;
+    vendorName: string;
+    sourceType?: VendorReviewSource;
+    sourceId?: string;
+  } | null>(null);
+  const [revSourceType, setRevSourceType] = useState<VendorReviewSource>('quotation');
+  const [revSourceId, setRevSourceId] = useState('');
+  const [revQuality, setRevQuality] = useState('5');
+  const [revDelivery, setRevDelivery] = useState('5');
+  const [revPricing, setRevPricing] = useState('5');
+  const [revComm, setRevComm] = useState('5');
+  const [revAccuracy, setRevAccuracy] = useState('5');
+  const [revComment, setRevComment] = useState('');
+
+  // Complaint modal
+  const [complaintVendor, setComplaintVendor] = useState<DirectoryVendor | null>(null);
+  const [compCategory, setCompCategory] = useState<VendorComplaintCategory>('non_delivery');
+  const [compDesc, setCompDesc] = useState('');
+  const [compRef, setCompRef] = useState('');
 
   const q = useApi<{ vendors: DirectoryVendor[] }>('/vendor/directory', {
     q: search || undefined,
     category: category || undefined,
     state: stateLoc || undefined,
     minRating: minRating || undefined,
+    sort,
   });
+  const enqQ = useApi<{ outgoing: OutgoingEnquiry[] }>('/vendor/enquiries');
 
   const addSupplier = async (v: DirectoryVendor) => {
     setBusyId(v.id);
@@ -90,6 +142,7 @@ export default function VendorDatabasePage() {
           message,
         },
       });
+      await qc.invalidateQueries({ queryKey: ['/vendor/enquiries'] });
       toast(`Quotation request sent to ${quoteVendor.trading_name}`, 'success');
       setQuoteVendor(null);
       setMessage('');
@@ -100,129 +153,338 @@ export default function VendorDatabasePage() {
     }
   };
 
+  const updateOutgoing = async (
+    eq: OutgoingEnquiry,
+    status: 'accepted' | 'declined' | 'closed',
+  ) => {
+    setBusyId(eq.id);
+    try {
+      await api(`/vendor/enquiries/${eq.id}`, {
+        method: 'PATCH',
+        body: { status },
+      });
+      await qc.invalidateQueries({ queryKey: ['/vendor/enquiries'] });
+      toast(`Quotation ${status}`, 'success');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const submitReview = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!reviewTarget) return;
+    setBusyId(reviewTarget.vendorId);
+    try {
+      await api(`/vendor/directory/${reviewTarget.vendorId}/reviews`, {
+        method: 'POST',
+        body: {
+          sourceType: reviewTarget.sourceType ?? revSourceType,
+          sourceId: reviewTarget.sourceId ?? revSourceId.trim(),
+          productQuality: Number(revQuality),
+          deliveryTimeliness: Number(revDelivery),
+          pricingFairness: Number(revPricing),
+          communication: Number(revComm),
+          orderAccuracy: Number(revAccuracy),
+          comment: revComment,
+        },
+      });
+      await qc.invalidateQueries({ queryKey: ['/vendor/directory'] });
+      toast(`Verified review published for ${reviewTarget.vendorName}`, 'success');
+      setReviewTarget(null);
+      setRevComment('');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const submitComplaint = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!complaintVendor) return;
+    setBusyId(complaintVendor.id);
+    try {
+      await api(`/vendor/directory/${complaintVendor.id}/complaints`, {
+        method: 'POST',
+        body: {
+          category: compCategory,
+          description: compDesc,
+          evidenceReference: compRef.trim() || undefined,
+        },
+      });
+      toast('Complaint submitted to platform governance team', 'info');
+      setComplaintVendor(null);
+      setCompDesc('');
+      setCompRef('');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const vendors = q.data?.vendors ?? [];
+  const outgoing = enqQ.data?.outgoing ?? [];
 
   return (
     <>
       <PageHead
         title="Vendor Database"
         sub="Discover verified B2B suppliers across the Barakah Vendor Network, request quotations, and add trusted vendors directly to your Suppliers list."
+        actions={
+          <div className="segmented">
+            <button
+              type="button"
+              aria-pressed={tab === 'directory'}
+              onClick={() => setTab('directory')}
+            >
+              Vendor Directory
+            </button>
+            <button
+              type="button"
+              aria-pressed={tab === 'quotations'}
+              onClick={() => setTab('quotations')}
+            >
+              My Quotations ({outgoing.length})
+            </button>
+          </div>
+        }
       />
 
-      <Card>
-        <div className="toolbar">
-          <div className="field grow">
-            <label htmlFor="vd-search">Search vendors or products</label>
-            <input
-              id="vd-search"
-              className="input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by company, product, or category..."
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="vd-cat">Category</label>
-            <input
-              id="vd-cat"
-              className="input"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              placeholder="e.g. Office supplies"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="vd-state">Location / State</label>
-            <input
-              id="vd-state"
-              className="input"
-              value={stateLoc}
-              onChange={(e) => setStateLoc(e.target.value)}
-              placeholder="e.g. Kano, Lagos"
-            />
-          </div>
-          <SelectField
-            label="Minimum rating"
-            name="minRating"
-            value={minRating}
-            onChange={(e) => setMinRating(e.target.value)}
-          >
-            <option value="">Any rating</option>
-            <option value="4">4 stars &amp; up</option>
-            <option value="3">3 stars &amp; up</option>
-          </SelectField>
-        </div>
-      </Card>
-
-      {q.isLoading ? (
-        <div className="cols-2">
+      {tab === 'directory' && (
+        <>
           <Card>
-            <Skeleton />
-          </Card>
-          <Card>
-            <Skeleton />
-          </Card>
-        </div>
-      ) : vendors.length === 0 ? (
-        <Card>
-          <EmptyState icon="store" title="No matching verified vendors">
-            Only approved, subscribed vendors with available published stock appear in the Vendor
-            Database.
-          </EmptyState>
-        </Card>
-      ) : (
-        <div className="cols-2">
-          {vendors.map((v) => (
-            <Card key={v.id} className="lift">
-              <div className="card-head" style={{ alignItems: 'flex-start' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <h3>{v.trading_name}</h3>
-                    <Badge tone="success">Verified</Badge>
-                    {v.featured && <Badge tone="warning">Featured</Badge>}
-                  </div>
-                  <p className="small muted" style={{ marginBlockStart: 4 }}>
-                    {v.category} · {v.state ?? 'Nigeria'} · {v.available_product_count} available
-                    product
-                    {v.available_product_count === 1 ? '' : 's'}
-                  </p>
-                </div>
-                <Badge tone="neutral">
-                  {Number(v.rating_avg) > 0
-                    ? `${Number(v.rating_avg).toFixed(1)} / 5 (${v.review_count})`
-                    : 'Not yet rated'}
-                </Badge>
+            <div className="toolbar">
+              <div className="field grow">
+                <label htmlFor="vd-search">Search vendors or products</label>
+                <input
+                  id="vd-search"
+                  className="input"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by company, product, or category..."
+                />
               </div>
-              {v.description && (
-                <p className="small muted" style={{ marginBlockEnd: 14 }}>
-                  {v.description}
-                </p>
-              )}
-              <div
-                className="small muted"
-                style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBlockEnd: 16 }}
+              <div className="field">
+                <label htmlFor="vd-cat">Category</label>
+                <input
+                  id="vd-cat"
+                  className="input"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  placeholder="e.g. Office supplies"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="vd-state">Location / State</label>
+                <input
+                  id="vd-state"
+                  className="input"
+                  value={stateLoc}
+                  onChange={(e) => setStateLoc(e.target.value)}
+                  placeholder="e.g. Kano, Lagos"
+                />
+              </div>
+              <SelectField
+                label="Minimum rating"
+                name="minRating"
+                value={minRating}
+                onChange={(e) => setMinRating(e.target.value)}
               >
-                {v.contact_phone && <span>Tel: {v.contact_phone}</span>}
-                {v.contact_email && <span>{v.contact_email}</span>}
-              </div>
-              <div className="actions">
-                <Button
-                  small
-                  variant={v.already_supplier ? 'secondary' : 'primary'}
-                  disabled={v.already_supplier}
-                  loading={busyId === v.id}
-                  onClick={() => addSupplier(v)}
-                >
-                  <Icon name={v.already_supplier ? 'check' : 'plus'} size="sm" />
-                  {v.already_supplier ? 'In Suppliers' : 'Add to Suppliers'}
-                </Button>
-                <Button small variant="secondary" onClick={() => setQuoteVendor(v)}>
-                  Request Quotation
-                </Button>
-              </div>
+                <option value="">Any rating</option>
+                <option value="4">4 stars &amp; up</option>
+                <option value="3">3 stars &amp; up</option>
+              </SelectField>
+              <SelectField
+                label="Sort by"
+                name="sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as VendorSortOption)}
+              >
+                <option value="recommended">Recommended</option>
+                <option value="rating_desc">Highest rated</option>
+                <option value="price_asc">Lowest price</option>
+                <option value="price_desc">Highest price</option>
+                <option value="name_asc">Name (A-Z)</option>
+                <option value="newest">Newest</option>
+              </SelectField>
+            </div>
+          </Card>
+
+          {q.isLoading ? (
+            <div className="cols-2">
+              <Card>
+                <Skeleton />
+              </Card>
+              <Card>
+                <Skeleton />
+              </Card>
+            </div>
+          ) : vendors.length === 0 ? (
+            <Card>
+              <EmptyState icon="store" title="No matching verified vendors">
+                Only approved, subscribed vendors with available published stock appear in the
+                Vendor Database.
+              </EmptyState>
             </Card>
-          ))}
-        </div>
+          ) : (
+            <div className="cols-2">
+              {vendors.map((v) => (
+                <Card key={v.id} className="lift">
+                  <div className="card-head" style={{ alignItems: 'flex-start' }}>
+                    <div>
+                      <div
+                        style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+                      >
+                        <h3>{v.trading_name}</h3>
+                        <Badge tone="success">Verified</Badge>
+                        {v.featured && <Badge tone="warning">Featured Vendor</Badge>}
+                        {(v.badges ?? [])
+                          .filter((b) => b !== 'verified_kyc')
+                          .map((b) => (
+                            <Badge key={b} tone="info">
+                              {VENDOR_BADGE_LABELS[b] ?? b}
+                            </Badge>
+                          ))}
+                      </div>
+                      <p className="small muted" style={{ marginBlockStart: 4 }}>
+                        {v.category} · {v.state ?? 'Nigeria'} · {v.available_product_count}{' '}
+                        available product
+                        {v.available_product_count === 1 ? '' : 's'}
+                      </p>
+                    </div>
+                    <Badge tone="neutral">
+                      {Number(v.rating_avg) > 0
+                        ? `${Number(v.rating_avg).toFixed(1)} / 5 (${v.review_count})`
+                        : 'Not yet rated'}
+                    </Badge>
+                  </div>
+                  {v.description && (
+                    <p className="small muted" style={{ marginBlockEnd: 14 }}>
+                      {v.description}
+                    </p>
+                  )}
+                  <div
+                    className="small muted"
+                    style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBlockEnd: 16 }}
+                  >
+                    {v.contact_phone && <span>Tel: {v.contact_phone}</span>}
+                    {v.contact_email && <span>{v.contact_email}</span>}
+                  </div>
+                  <div className="actions">
+                    <Button
+                      small
+                      variant={v.already_supplier ? 'secondary' : 'primary'}
+                      disabled={v.already_supplier}
+                      loading={busyId === v.id}
+                      onClick={() => addSupplier(v)}
+                    >
+                      <Icon name={v.already_supplier ? 'check' : 'plus'} size="sm" />
+                      {v.already_supplier ? 'In Suppliers' : 'Add to Suppliers'}
+                    </Button>
+                    <Button small variant="secondary" onClick={() => setQuoteVendor(v)}>
+                      Request Quotation
+                    </Button>
+                    <Button small variant="secondary" onClick={() => setComplaintVendor(v)}>
+                      Report
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === 'quotations' && (
+        <Card>
+          <div className="card-head">
+            <h2>My Outgoing Quotation Requests</h2>
+          </div>
+          {outgoing.length === 0 ? (
+            <EmptyState icon="inbox" title="No outgoing quotation requests">
+              Request a quotation from any verified supplier in the Vendor Directory.
+            </EmptyState>
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Vendor</th>
+                    <th className="num-col">Qty</th>
+                    <th>Requirements &amp; Reply</th>
+                    <th className="num-col">Quote</th>
+                    <th>Status</th>
+                    <th className="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {outgoing.map((eq) => (
+                    <tr key={eq.id}>
+                      <td>
+                        <strong>{eq.vendor_name}</strong>
+                      </td>
+                      <td className="num-col num">{eq.quantity}</td>
+                      <td>
+                        <div>{eq.message}</div>
+                        {eq.vendor_reply && (
+                          <div className="small muted">Vendor reply: {eq.vendor_reply}</div>
+                        )}
+                      </td>
+                      <td className="num-col money">
+                        {eq.quoted_amount ? formatNaira(eq.quoted_amount) : '—'}
+                      </td>
+                      <td>
+                        <StatusBadge status={eq.status} />
+                      </td>
+                      <td className="num-col">
+                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                          {eq.status === 'responded' && (
+                            <>
+                              <Button
+                                small
+                                loading={busyId === eq.id}
+                                onClick={() => updateOutgoing(eq, 'accepted')}
+                              >
+                                Accept
+                              </Button>
+                              <Button
+                                small
+                                variant="secondary"
+                                loading={busyId === eq.id}
+                                onClick={() => updateOutgoing(eq, 'declined')}
+                              >
+                                Decline
+                              </Button>
+                            </>
+                          )}
+                          {(eq.status === 'accepted' || eq.status === 'closed') && (
+                            <Button
+                              small
+                              variant="secondary"
+                              onClick={() =>
+                                setReviewTarget({
+                                  vendorId: eq.vendor_id,
+                                  vendorName: eq.vendor_name,
+                                  sourceType: 'quotation',
+                                  sourceId: eq.id,
+                                })
+                              }
+                            >
+                              Write Review
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       )}
 
       <Modal
@@ -265,6 +527,148 @@ export default function VendorDatabasePage() {
             </Button>
             <Button type="submit" loading={busyId === quoteVendor?.id}>
               Send quotation request
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(reviewTarget)}
+        onClose={() => setReviewTarget(null)}
+        title={`Verified Review — ${reviewTarget?.vendorName ?? ''}`}
+      >
+        <form onSubmit={submitReview} style={{ display: 'grid', gap: 12 }}>
+          {!reviewTarget?.sourceId && (
+            <div className="form-row">
+              <SelectField
+                label="Transaction type"
+                value={revSourceType}
+                onChange={(e) => setRevSourceType(e.target.value as VendorReviewSource)}
+              >
+                <option value="quotation">Accepted quotation</option>
+                <option value="bill">Posted supplier bill</option>
+                <option value="receipt">Receipt</option>
+              </SelectField>
+              <TextField
+                label="Transaction ID"
+                required
+                value={revSourceId}
+                onChange={(e) => setRevSourceId(e.target.value)}
+              />
+            </div>
+          )}
+          <div className="form-row">
+            <SelectField
+              label="Product quality (1-5)"
+              value={revQuality}
+              onChange={(e) => setRevQuality(e.target.value)}
+            >
+              {[5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Delivery timeliness"
+              value={revDelivery}
+              onChange={(e) => setRevDelivery(e.target.value)}
+            >
+              {[5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <div className="form-row">
+            <SelectField
+              label="Pricing fairness"
+              value={revPricing}
+              onChange={(e) => setRevPricing(e.target.value)}
+            >
+              {[5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Communication"
+              value={revComm}
+              onChange={(e) => setRevComm(e.target.value)}
+            >
+              {[5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Order accuracy"
+              value={revAccuracy}
+              onChange={(e) => setRevAccuracy(e.target.value)}
+            >
+              {[5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <TextAreaField
+            label="Review comment"
+            required
+            rows={3}
+            value={revComment}
+            onChange={(e) => setRevComment(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setReviewTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busyId === reviewTarget?.vendorId}>
+              Publish verified review
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(complaintVendor)}
+        onClose={() => setComplaintVendor(null)}
+        title={`File Complaint — ${complaintVendor?.trading_name ?? ''}`}
+      >
+        <form onSubmit={submitComplaint} style={{ display: 'grid', gap: 12 }}>
+          <SelectField
+            label="Category"
+            value={compCategory}
+            onChange={(e) => setCompCategory(e.target.value as VendorComplaintCategory)}
+          >
+            {VENDOR_COMPLAINT_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="Order / quotation reference (optional)"
+            value={compRef}
+            onChange={(e) => setCompRef(e.target.value)}
+          />
+          <TextAreaField
+            label="Incident details"
+            required
+            rows={3}
+            value={compDesc}
+            onChange={(e) => setCompDesc(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setComplaintVendor(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={busyId === complaintVendor?.id}>
+              Submit complaint
             </Button>
           </div>
         </form>

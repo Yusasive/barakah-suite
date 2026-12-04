@@ -37,6 +37,18 @@ export const PERMISSIONS = [
   'funding:review',
   /** Secondary four-eyes approval for manual AFCR compliance overrides. */
   'funding:approve_override',
+  /** Create and edit subscription plans and publish new price versions. */
+  'plans:manage',
+  /** View cross-tenant billing settlement reports and approve monthly settlement batches. */
+  'finance:read',
+  /** Onboard referral agents, lock/manage codes, record commissions, and approve payouts. */
+  'agents:manage',
+  /** Triage and reply to tenant support tickets and issue time-limited support access grants. */
+  'support:tickets',
+  /** Compose and dispatch platform-wide or segmented broadcasts. */
+  'broadcasts:send',
+  /** Manage platform-wide configuration, staff accounts, and global Zakah Nisab rates. */
+  'settings:manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -54,6 +66,8 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'support:reset2fa',
     'notes:write',
     'bulk:email',
+    'support:tickets',
+    'broadcasts:send',
   ]),
   finance: new Set<Permission>([
     'companies:read',
@@ -62,6 +76,8 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'notes:write',
     'partners:read',
     'funding:review',
+    'finance:read',
+    'agents:manage',
   ]),
   kyc_reviewer: new Set<Permission>(['companies:read', 'kyc:review', 'notes:write']),
 };

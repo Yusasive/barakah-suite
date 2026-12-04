@@ -26,12 +26,18 @@ describe('the console sections', () => {
       'overview',
       'companies',
       'requests',
+      'plans',
+      'finance',
       'approvals',
       'kyc',
       'vendors',
       'funding',
       'referrals',
+      'agents',
+      'support',
+      'broadcasts',
       'audit',
+      'settings',
     ]);
   });
 

@@ -1,0 +1,308 @@
+'use client';
+
+import {
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  formatNaira,
+  Modal,
+  MoneyField,
+  PageHead,
+  parseNairaToKobo,
+  SelectField,
+  Skeleton,
+  StatusBadge,
+  TextField,
+  useToast,
+} from '@barakah/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { api } from '@/lib/api';
+import { useApi } from '@/lib/queries';
+import { useSession } from '@/lib/session';
+
+interface QardData {
+  loans: Array<{
+    id: string;
+    loan_no: string;
+    beneficiary_name: string;
+    principal_kobo: string;
+    repaid_kobo: string;
+    tenure_months: number;
+    disbursed_date: string;
+    purpose: string;
+    status: string;
+  }>;
+}
+
+interface BeneficiariesLite {
+  beneficiaries: Array<{ id: string; name: string }>;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+export default function QardHasanPage() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { can } = useSession();
+  const q = useApi<QardData>('/islamic/qard-hasan');
+  const bQ = useApi<BeneficiariesLite>('/islamic/disbursements');
+
+  const [loanOpen, setLoanOpen] = useState(false);
+  const [benId, setBenId] = useState('');
+  const [principal, setPrincipal] = useState('');
+  const [tenure, setTenure] = useState('6');
+  const [disbursedDate, setDisbursedDate] = useState(today());
+  const [firstDueDate, setFirstDueDate] = useState(today());
+  const [purpose, setPurpose] = useState('');
+
+  const [repayTarget, setRepayTarget] = useState<QardData['loans'][number] | null>(null);
+  const [repayAmt, setRepayAmt] = useState('');
+  const [repayDate, setRepayDate] = useState(today());
+  const [busy, setBusy] = useState(false);
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ['/islamic/qard-hasan'] });
+
+  const createLoan = async (e: FormEvent) => {
+    e.preventDefault();
+    const kobo = parseNairaToKobo(principal);
+    if (!kobo || kobo <= 0n) {
+      toast('Enter a valid principal amount.', 'danger');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api('/islamic/qard-hasan', {
+        method: 'POST',
+        body: {
+          beneficiaryId: benId || bQ.data?.beneficiaries[0]?.id,
+          principalKobo: kobo.toString(),
+          tenureMonths: Number(tenure) || 6,
+          disbursedDate,
+          firstDueDate,
+          purpose,
+        },
+      });
+      await refresh();
+      toast('Qard Hasan loan created with 0% profit', 'success');
+      setLoanOpen(false);
+      setPrincipal('');
+      setPurpose('');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recordRepay = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!repayTarget) return;
+    const kobo = parseNairaToKobo(repayAmt);
+    if (!kobo || kobo <= 0n) {
+      toast('Enter a valid amount.', 'danger');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api(`/islamic/qard-hasan/${repayTarget.id}/repayments`, {
+        method: 'POST',
+        body: {
+          amountKobo: kobo.toString(),
+          paidDate: repayDate,
+          method: 'bank_transfer',
+        },
+      });
+      await refresh();
+      toast('Repayment recorded', 'success');
+      setRepayTarget(null);
+      setRepayAmt('');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loans = q.data?.loans ?? [];
+
+  return (
+    <>
+      <PageHead
+        title="Qard Hasan (Benevolent Lending)"
+        sub="Zero-interest, zero-fee benevolent loans with clear repayment schedules."
+        actions={
+          can('islamic:qard_hasan:create') && (
+            <Button
+              onClick={() => {
+                setBenId(bQ.data?.beneficiaries[0]?.id ?? '');
+                setLoanOpen(true);
+              }}
+            >
+              Issue Qard Hasan Loan
+            </Button>
+          )
+        }
+      />
+
+      <Alert tone="info">
+        Qard Hasan carries strictly 0% interest and zero administrative fees; only the principal is
+        repayable.
+      </Alert>
+
+      {q.isLoading && (
+        <Card>
+          <Skeleton />
+        </Card>
+      )}
+
+      {!q.isLoading && (
+        <Card title="Benevolent Loans">
+          {loans.length === 0 ? (
+            <EmptyState icon="hand-coins" title="No Qard Hasan loans issued" />
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Loan #</th>
+                    <th>Beneficiary</th>
+                    <th className="num-col">Principal</th>
+                    <th className="num-col">Repaid</th>
+                    <th className="num-col">Outstanding</th>
+                    <th>Status</th>
+                    <th className="num-col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loans.map((l) => {
+                    const out = BigInt(l.principal_kobo) - BigInt(l.repaid_kobo);
+                    return (
+                      <tr key={l.id}>
+                        <td className="num">
+                          <strong>{l.loan_no}</strong>
+                        </td>
+                        <td>
+                          <div>{l.beneficiary_name}</div>
+                          <div className="small muted">{l.purpose}</div>
+                        </td>
+                        <td className="num num-col">{formatNaira(l.principal_kobo)}</td>
+                        <td className="num num-col">{formatNaira(l.repaid_kobo)}</td>
+                        <td className="num num-col">{formatNaira(out)}</td>
+                        <td>
+                          <StatusBadge status={l.status} />
+                        </td>
+                        <td className="num-col">
+                          {l.status === 'active' && can('islamic:qard_hasan:create') && (
+                            <Button small onClick={() => setRepayTarget(l)}>
+                              Record repayment
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      <Modal open={loanOpen} onClose={() => setLoanOpen(false)} title="Issue Qard Hasan Loan">
+        <form onSubmit={createLoan} style={{ display: 'grid', gap: 12 }}>
+          <SelectField
+            label="Beneficiary"
+            required
+            value={benId}
+            onChange={(e) => setBenId(e.target.value)}
+          >
+            {(bQ.data?.beneficiaries ?? []).map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </SelectField>
+          <div className="form-row">
+            <MoneyField
+              label="Principal (0% profit)"
+              required
+              value={principal}
+              onChange={(e) => setPrincipal(e.target.value)}
+            />
+            <TextField
+              label="Tenure (months)"
+              type="number"
+              min={1}
+              max={120}
+              required
+              value={tenure}
+              onChange={(e) => setTenure(e.target.value)}
+            />
+          </div>
+          <div className="form-row">
+            <TextField
+              label="Disbursed date"
+              type="date"
+              required
+              value={disbursedDate}
+              onChange={(e) => setDisbursedDate(e.target.value)}
+            />
+            <TextField
+              label="First due date"
+              type="date"
+              required
+              value={firstDueDate}
+              onChange={(e) => setFirstDueDate(e.target.value)}
+            />
+          </div>
+          <TextField
+            label="Purpose"
+            required
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setLoanOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Issue loan
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(repayTarget)}
+        onClose={() => setRepayTarget(null)}
+        title={`Repay ${repayTarget?.loan_no ?? ''}`}
+      >
+        <form onSubmit={recordRepay} style={{ display: 'grid', gap: 12 }}>
+          <MoneyField
+            label="Repayment amount"
+            required
+            value={repayAmt}
+            onChange={(e) => setRepayAmt(e.target.value)}
+          />
+          <TextField
+            label="Payment date"
+            type="date"
+            required
+            value={repayDate}
+            onChange={(e) => setRepayDate(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setRepayTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Save repayment
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}

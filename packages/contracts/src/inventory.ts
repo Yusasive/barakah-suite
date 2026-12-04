@@ -84,6 +84,7 @@ export const inventoryItemSchema = z
     reorderLevel: positiveQty.optional(),
     taxRateBp: z.number().int().min(0).max(10_000).optional(),
     trackStock: z.boolean().optional(),
+    publishToVendorNetwork: z.boolean().optional(),
   })
   .strict();
 

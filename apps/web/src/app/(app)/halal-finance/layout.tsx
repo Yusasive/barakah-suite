@@ -5,16 +5,26 @@ import type { ReactNode } from 'react';
 import { SectionSelect } from '@/components/list-kit';
 import { useSession } from '@/lib/session';
 
-/**
- * Halal Finance sub-sections.
- * Upcoming M5 Islamic finance tabs (Zakah, Donations & Funds, Waqf, Qard Hasan, Investments)
- * slot into this list as each slice ships.
- */
 const TABS = [
+  { href: '/halal-finance/overview', label: 'Overview', permission: 'islamic:zakah:read' },
+  { href: '/halal-finance/zakah', label: 'Zakah', permission: 'islamic:zakah:read' },
+  { href: '/halal-finance/funds', label: 'Funds & Donations', permission: 'islamic:fund:read' },
   {
-    href: '/halal-finance/funding',
-    label: 'Funding',
-    permission: 'funding:readiness:read',
+    href: '/halal-finance/disbursements',
+    label: 'Disbursements',
+    permission: 'islamic:disbursement:read',
+  },
+  { href: '/halal-finance/waqf', label: 'Waqf', permission: 'islamic:waqf:read' },
+  {
+    href: '/halal-finance/qard-hasan',
+    label: 'Qard Hasan',
+    permission: 'islamic:qard_hasan:read',
+  },
+  { href: '/halal-finance/funding', label: 'Funding', permission: 'funding:readiness:read' },
+  {
+    href: '/halal-finance/investments',
+    label: 'Investments',
+    permission: 'funding:investment:read',
   },
 ];
 
@@ -33,7 +43,7 @@ export default function HalalFinanceLayout({ children }: { children: ReactNode }
       <nav className="subnav" aria-label="Halal Finance sections">
         <SectionSelect
           label="Halal Finance section"
-          current={shown.find(isTabCurrent)?.href ?? '/halal-finance/funding'}
+          current={shown.find(isTabCurrent)?.href ?? shown[0]!.href}
           groups={[{ label: 'Halal Finance', items: shown }]}
         />
         <div className="subnav-group">

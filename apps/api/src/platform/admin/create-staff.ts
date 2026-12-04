@@ -22,7 +22,7 @@ export function generatePassword(): string {
  * run by whoever holds the platform database credentials. Returns what the person needs once; none of it is stored in the clear.
  */
 export async function createStaff(
-  pool: pg.Pool,
+  pool: Pick<pg.Pool, 'query'>,
   totpKey: Buffer,
   i: { email: string; name: string; role: StaffRole; reset?: boolean; password?: string },
 ): Promise<{ created: boolean; password?: string; secret?: string; otpauthUrl?: string }> {
