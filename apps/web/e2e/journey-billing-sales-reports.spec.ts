@@ -80,7 +80,10 @@ test.describe('quick sale and reports', () => {
   }) => {
     await signUpAndLogIn(page, { business: 'Kano Grain Co.', owner: 'Kabiru Kano' });
     await page.getByRole('link', { name: 'Accounting' }).click();
-    await page.getByRole('link', { name: 'Quick sale' }).click();
+    // wait for Accounting to open: the dashboard has its own Quick sale button, and clicking it while
+    // the first navigation is still running ends on the Invoices page
+    await expect(page).toHaveURL(/\/accounting\/invoices/);
+    await page.getByRole('link', { name: 'Quick sale', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Quick sale' })).toBeVisible();
 
     await page.getByLabel('Item, line 1').fill('Cement');
