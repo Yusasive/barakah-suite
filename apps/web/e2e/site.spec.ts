@@ -7,7 +7,7 @@ const APP = 'http://localhost:3101';
 test.describe('the public site', () => {
   test('the pages read, link to the product and pass the accessibility scan', async ({ page }) => {
     await page.goto(SITE);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Run your business');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('You need one system');
     await expect(page.getByText('Barakah Suite does not guarantee financing.')).toBeVisible();
     await expectAccessible(page);
     await expect(
@@ -45,8 +45,14 @@ test.describe('the public site', () => {
     expect(plans.plans.length).toBeGreaterThan(0);
     await page.goto(`${SITE}/pricing`);
     await expect(page.getByRole('heading', { level: 1, name: 'Pricing' })).toBeVisible();
-    const first = plans.plans[0]!;
-    const card = page.getByRole('article', { name: first.name });
+    // A free plan reads "Free forever"; the prices are checked on the first paid plan.
+    const free = plans.plans.find((p) => BigInt(p.monthlyPrice) === 0n);
+    if (free)
+      await expect(page.getByRole('article', { name: free.name, exact: true })).toContainText(
+        'Free forever',
+      );
+    const first = plans.plans.find((p) => BigInt(p.monthlyPrice) > 0n)!;
+    const card = page.getByRole('article', { name: first.name, exact: true });
     const naira = (kobo: string) => `₦${(BigInt(kobo) / 100n).toLocaleString('en-NG')}.00`;
     await expect(card).toContainText(naira(first.monthlyPrice));
     await expect(card).toContainText('a month');

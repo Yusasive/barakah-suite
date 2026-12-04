@@ -67,7 +67,8 @@ test.describe('the admin console shell', () => {
       .getByRole('link', { name: /^Plans and pricing/ })
       .click();
     await expect(page.getByRole('heading', { name: 'Plans and pricing' })).toBeVisible();
-    await expect(page.getByText('Arrives in Milestone 5', { exact: true })).toBeVisible();
+    await expect(page.getByText('Growth Standard', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New plan' })).toBeVisible();
     await page.goto(`${ADMIN}/not-a-section`);
     await expect(page.getByText(/could not be found|404/i).first()).toBeVisible();
 

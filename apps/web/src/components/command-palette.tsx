@@ -548,7 +548,8 @@ export function CommandPalette() {
       <button
         type="button"
         className="cmd-trigger"
-        aria-label="Quick jump to any page or action (Command K)"
+        aria-label="Jump to page or action… ⌘K"
+        aria-keyshortcuts="Meta+K Control+K"
         onClick={() => setOpen(true)}
       >
         <Icon name="search" size="sm" />
