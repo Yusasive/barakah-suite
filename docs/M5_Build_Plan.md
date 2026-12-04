@@ -26,7 +26,7 @@ Every slice delivers numbered SQL migrations (`0053_...` onward) with `ENABLE` +
 
 ## Where each slice stands
 
-- **M5-S1 (Shared KYC) & M5-S2 (BAI Core Engine & UI):** in progress — migration `0053_kyc_and_amanah_index.sql`, shared contracts `packages/contracts/src/amanah.ts`, pure scoring engine + unit tests `apps/api/src/amanah/amanah-scoring.ts`, API module `apps/api/src/amanah/`, daily cron wiring in `JobsController`, and `/amanah` Sovereign Editorial Fintech dashboard in `apps/web`.
-- **M5-S3 (AFCR & Funding Console):** planned next (migration `0054_financing_compliance.sql`).
-- **M5-S4 (Vendor Network Core):** planned (migration `0055_vendor_network.sql`).
-- **M5-S5 (Vendor Engagement & Analytics):** planned (migration `0056_vendor_engagement.sql`).
+- **M5-S1 (Shared KYC) & M5-S2 (BAI Core Engine & UI):** implemented — migration `0053_kyc_and_amanah_index.sql`, shared contracts `packages/contracts/src/amanah.ts`, pure scoring engine + unit tests `apps/api/src/amanah/amanah-scoring.ts`, API module `apps/api/src/amanah/`, daily cron wiring in `JobsController`, and `/amanah` + `/halal-finance/funding` Sovereign Editorial Fintech dashboard in `apps/web`.
+- **M5-S3 (AFCR & Funding Console):** implemented — migration `0058_financing_compliance.sql`, contracts `packages/contracts/src/funding.ts`, pure AFCR engine `apps/api/src/amanah/afcr-engine.ts`, live BAI/AFCR integration, tenant Funding & Disputes API (`apps/api/src/amanah/funding.*`), Admin `/funding` console (`apps/admin/src/app/(console)/funding/page.tsx`, `apps/api/src/platform/admin/platform-funding.*`) with four-eyes overrides, and Customer Financing Ledger in `apps/web`.
+- **M5-S4 (Vendor Network Core):** core profiles/catalogue/discovery implemented (`0054_vendor_network.sql`, `0055_vendor_rls_alignment.sql`); independent Vendor subscriptions & ERP Inventory auto-sync remaining.
+- **M5-S5 (Vendor Engagement & Analytics):** planned (`0059_vendor_engagement.sql`).

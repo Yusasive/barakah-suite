@@ -33,6 +33,10 @@ export const PERMISSIONS = [
   'kyc:review',
   /** See partners and what they are owed. */
   'partners:read',
+  /** Review financing applications, record facilities/repayments, and resolve disputes. */
+  'funding:review',
+  /** Secondary four-eyes approval for manual AFCR compliance overrides. */
+  'funding:approve_override',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -57,6 +61,7 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'subscriptions:manage',
     'notes:write',
     'partners:read',
+    'funding:review',
   ]),
   kyc_reviewer: new Set<Permission>(['companies:read', 'kyc:review', 'notes:write']),
 };

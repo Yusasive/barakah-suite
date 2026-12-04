@@ -6,19 +6,47 @@ import {
   Button,
   buttonClass,
   Card,
+  EmptyState,
+  formatNaira,
   Icon,
   Modal,
+  MoneyField,
   PageHead,
+  parseNairaToKobo,
+  SelectField,
   Skeleton,
   Stat,
+  StatusBadge,
+  TextAreaField,
+  TextField,
   useToast,
 } from '@barakah/ui';
-import { MANDATORY_AMANAH_NOTICE, type KycCriterionKey, type KycStatus } from '@barakah/contracts';
+import {
+  DISPUTE_CATEGORIES,
+  DISPUTE_CATEGORY_LABELS,
+  FACILITY_STRUCTURES,
+  FACILITY_STRUCTURE_LABELS,
+  FUNDING_NEEDS,
+  FUNDING_NEED_LABELS,
+  MANDATORY_AMANAH_NOTICE,
+  REJECTION_CATEGORY_LABELS,
+  type DisputeCategory,
+  type DisputeStatus,
+  type FacilityStatus,
+  type FacilityStructure,
+  type FundingApplicationStatus,
+  type FundingNeed,
+  type KycCriterionKey,
+  type KycStatus,
+  type RejectionCategory,
+  type RepaymentStatus,
+} from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
+import { useSession } from '@/lib/session';
 
 interface KycItem {
   id: string | null;
@@ -29,11 +57,23 @@ interface KycItem {
   status: KycStatus;
 }
 
+interface ComplianceState {
+  recoveryEndsAt: string | null;
+  recoveryDaysRemaining: number;
+  recoveryReason: string | null;
+  hasFraudOrComplianceFlag: boolean;
+  complianceFlagReason: string | null;
+  manualDeductionOverride: number | null;
+  manualOverrideExpiresAt: string | null;
+  manualOverrideReason: string | null;
+}
+
 interface AmanahSummary {
   snapshotDate: string;
   activeHistoryDays: number;
   notice: string;
   kyc: KycItem[];
+  complianceState: ComplianceState;
   score: {
     recordsScore: number;
     incomeScore: number;
@@ -57,6 +97,87 @@ interface AmanahSummary {
   };
 }
 
+interface PartnerItem {
+  id: string;
+  name: string;
+  code: string;
+  institutionType: string;
+  supportedStructures: FacilityStructure[];
+}
+
+interface ApplicationItem {
+  id: string;
+  applicationNo: string;
+  partnerId: string | null;
+  partnerName: string | null;
+  fundingNeed: FundingNeed;
+  facilityStructure: FacilityStructure;
+  title: string;
+  purpose: string;
+  requestedAmountKobo: string;
+  preferredTenureMonths: number;
+  status: FundingApplicationStatus;
+  rejectionCategory: RejectionCategory | null;
+  decisionNote: string | null;
+  snapshotEffectiveScore: number | null;
+  submittedAt: string | null;
+  createdAt: string;
+}
+
+interface RepaymentItem {
+  id: string;
+  facilityId: string;
+  instalmentNo: number;
+  dueDate: string;
+  amountDueKobo: string;
+  amountPaidKobo: string;
+  status: RepaymentStatus;
+  effectiveStatus: RepaymentStatus;
+  daysOverdue: number;
+  paidAt: string | null;
+  paymentReference: string | null;
+  maxDaysOverdue: number;
+}
+
+interface FacilityItem {
+  id: string;
+  partnerName: string;
+  facilityRef: string;
+  facilityStructure: FacilityStructure;
+  principalAmountKobo: string;
+  markupAmountKobo: string;
+  totalRepayableKobo: string;
+  tenureMonths: number;
+  disbursedAt: string;
+  maturityDate: string;
+  status: FacilityStatus;
+  completedOnTime: boolean;
+  hadArrears: boolean;
+  defaultReason: string | null;
+  repaidAt: string | null;
+  repayments: RepaymentItem[];
+}
+
+interface DisputeItem {
+  id: string;
+  facilityId: string | null;
+  facilityRef: string | null;
+  repaymentId: string | null;
+  category: DisputeCategory;
+  description: string;
+  evidenceReference: string | null;
+  status: DisputeStatus;
+  resolutionNote: string | null;
+  createdAt: string;
+}
+
+interface FundingOverview {
+  applications: ApplicationItem[];
+  facilities: FacilityItem[];
+  disputes: DisputeItem[];
+  complianceState: ComplianceState;
+}
+
 const BAND_LABEL: Record<string, string> = {
   foundation: 'Foundation',
   developing: 'Developing',
@@ -75,7 +196,29 @@ const COMPLIANCE_LABEL: Record<string, string> = {
   restricted: 'Restricted',
 };
 
-/** Semicircular Amanah Index Gauge (0–100) matching the Board Proposal visual bands. */
+const APP_TONE: Record<
+  FundingApplicationStatus,
+  'neutral' | 'info' | 'warning' | 'success' | 'danger'
+> = {
+  draft: 'neutral',
+  submitted: 'info',
+  under_review: 'info',
+  more_info_needed: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  withdrawn: 'neutral',
+  disbursed: 'success',
+};
+
+const FAC_TONE: Record<FacilityStatus, 'success' | 'info' | 'danger' | 'warning' | 'neutral'> = {
+  active: 'info',
+  repaid: 'success',
+  defaulted: 'danger',
+  written_off: 'danger',
+  restructured: 'warning',
+};
+
+/** Semicircular Amanah Index Gauge (0-100) matching the Board Proposal visual bands. */
 function AmanahGauge({ score, band }: { score: number; band: string }) {
   const clamped = Math.min(100, Math.max(0, score));
   const angleDeg = -90 + (clamped / 100) * 180;
@@ -86,7 +229,6 @@ function AmanahGauge({ score, band }: { score: number; band: string }) {
         style={{ inlineSize: '100%', maxInlineSize: 280 }}
         aria-hidden="true"
       >
-        {/* Background track arcs for the 5 bands: 0-40, 40-60, 60-75, 75-90, 90-100 */}
         <path d="M 24 120 A 96 96 0 0 1 90.3 28.7" fill="none" stroke="#b94a43" strokeWidth="18" />
         <path d="M 93 27.9 A 96 96 0 0 1 147 27.9" fill="none" stroke="#d38b37" strokeWidth="18" />
         <path
@@ -102,7 +244,6 @@ function AmanahGauge({ score, band }: { score: number; band: string }) {
           strokeWidth="18"
         />
         <path d="M 212.1 93 A 96 96 0 0 1 216 120" fill="none" stroke="#1f6b45" strokeWidth="18" />
-        {/* Needle */}
         <g transform={`translate(120, 120) rotate(${angleDeg})`}>
           <line
             x1="0"
@@ -157,15 +298,59 @@ function AmanahGauge({ score, band }: { score: number; band: string }) {
 export default function HalalFinanceFundingPage() {
   const toast = useToast();
   const qc = useQueryClient();
+  const { can } = useSession();
+
   const q = useApi<AmanahSummary>('/amanah/summary');
+  const overviewQ = useApi<FundingOverview>('/funding/overview');
+  const partnersQ = useApi<{ partners: PartnerItem[] }>('/funding/partners');
+
   const [busy, setBusy] = useState(false);
+  const [ledgerTab, setLedgerTab] = useState<'applications' | 'facilities' | 'disputes'>(
+    'applications',
+  );
+
+  // Application creation modal state
   const [applyOpen, setApplyOpen] = useState(false);
+  const [partnerId, setPartnerId] = useState('');
+  const [fundingNeed, setFundingNeed] = useState<FundingNeed>('working_capital');
+  const [facilityStructure, setFacilityStructure] = useState<FacilityStructure>('murabahah');
+  const [title, setTitle] = useState('');
+  const [amountInput, setAmountInput] = useState('');
+  const [tenureMonths, setTenureMonths] = useState('6');
+  const [purpose, setPurpose] = useState('');
+  const [noticeAck, setNoticeAck] = useState(false);
+  const [consentAck, setConsentAck] = useState(false);
+  const [submittingApp, setSubmittingApp] = useState(false);
+
+  // Submit draft confirmation modal state
+  const [submitDraftTarget, setSubmitDraftTarget] = useState<ApplicationItem | null>(null);
+  const [draftNoticeAck, setDraftNoticeAck] = useState(false);
+  const [draftConsentAck, setDraftConsentAck] = useState(false);
+
+  // Dispute modal state
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [disputeFacilityId, setDisputeFacilityId] = useState('');
+  const [disputeRepaymentId, setDisputeRepaymentId] = useState('');
+  const [disputeCategory, setDisputeCategory] = useState<DisputeCategory>('payment_not_reflected');
+  const [disputeDescription, setDisputeDescription] = useState('');
+  const [disputeEvidence, setDisputeEvidence] = useState('');
+  const [submittingDispute, setSubmittingDispute] = useState(false);
+
+  const canCreateApp = can('funding:application:create');
+  const canEditApp = can('funding:application:edit');
+
+  const refreshAll = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['/amanah/summary'] }),
+      qc.invalidateQueries({ queryKey: ['/funding/overview'] }),
+    ]);
+  };
 
   const recalculate = async () => {
     setBusy(true);
     try {
       await api('/amanah/recalculate', { method: 'POST' });
-      await qc.invalidateQueries({ queryKey: ['/amanah/summary'] });
+      await refreshAll();
       toast('Amanah Index refreshed', 'success');
     } catch (e) {
       toast((e as Error).message, 'danger');
@@ -174,32 +359,165 @@ export default function HalalFinanceFundingPage() {
     }
   };
 
+  const resetApplyForm = () => {
+    setPartnerId('');
+    setFundingNeed('working_capital');
+    setFacilityStructure('murabahah');
+    setTitle('');
+    setAmountInput('');
+    setTenureMonths('6');
+    setPurpose('');
+    setNoticeAck(false);
+    setConsentAck(false);
+  };
+
+  const saveApplication = async (submitNow: boolean) => {
+    const kobo = parseNairaToKobo(amountInput);
+    if (!kobo || kobo <= 0n) {
+      toast('Enter a valid positive financing amount.', 'danger');
+      return;
+    }
+    const tenure = Number.parseInt(tenureMonths, 10);
+    if (!Number.isInteger(tenure) || tenure < 1 || tenure > 120) {
+      toast('Tenure must be between 1 and 120 months.', 'danger');
+      return;
+    }
+    if (submitNow && (!noticeAck || !consentAck)) {
+      toast('Please confirm both the mandatory notice and data-sharing consent.', 'danger');
+      return;
+    }
+
+    setSubmittingApp(true);
+    try {
+      await api('/funding/applications', {
+        method: 'POST',
+        body: {
+          partnerId: partnerId || null,
+          fundingNeed,
+          facilityStructure,
+          title,
+          purpose,
+          requestedAmountKobo: kobo.toString(),
+          preferredTenureMonths: tenure,
+          submit: submitNow,
+          noticeAcknowledged: submitNow ? true : undefined,
+          consentGranted: submitNow ? true : undefined,
+        },
+      });
+      toast(
+        submitNow
+          ? 'Financing application submitted for review'
+          : 'Financing application saved as draft',
+        'success',
+      );
+      setApplyOpen(false);
+      resetApplyForm();
+      await refreshAll();
+    } catch (e) {
+      toast((e as Error).message, 'danger');
+    } finally {
+      setSubmittingApp(false);
+    }
+  };
+
+  const submitDraft = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!submitDraftTarget) return;
+    setSubmittingApp(true);
+    try {
+      await api(`/funding/applications/${submitDraftTarget.id}/submit`, {
+        method: 'POST',
+        body: {
+          noticeAcknowledged: draftNoticeAck,
+          consentGranted: draftConsentAck,
+        },
+      });
+      toast(`Submitted ${submitDraftTarget.applicationNo}`, 'success');
+      setSubmitDraftTarget(null);
+      await refreshAll();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setSubmittingApp(false);
+    }
+  };
+
+  const withdrawApplication = async (app: ApplicationItem) => {
+    try {
+      await api(`/funding/applications/${app.id}/withdraw`, { method: 'POST' });
+      toast(`Withdrew application ${app.applicationNo}`, 'info');
+      await refreshAll();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    }
+  };
+
+  const openDisputeModal = (facilityId = '', repaymentId = '') => {
+    setDisputeFacilityId(facilityId);
+    setDisputeRepaymentId(repaymentId);
+    setDisputeCategory('payment_not_reflected');
+    setDisputeDescription('');
+    setDisputeEvidence('');
+    setDisputeOpen(true);
+  };
+
+  const submitDispute = async (e: FormEvent) => {
+    e.preventDefault();
+    setSubmittingDispute(true);
+    try {
+      await api('/funding/disputes', {
+        method: 'POST',
+        body: {
+          facilityId: disputeFacilityId || undefined,
+          repaymentId: disputeRepaymentId || undefined,
+          category: disputeCategory,
+          description: disputeDescription,
+          evidenceReference: disputeEvidence.trim() || undefined,
+        },
+      });
+      toast('Compliance dispute submitted for investigation', 'success');
+      setDisputeOpen(false);
+      setLedgerTab('disputes');
+      await refreshAll();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setSubmittingDispute(false);
+    }
+  };
+
   const d = q.data;
+  const ov = overviewQ.data;
+  const partners = partnersQ.data?.partners ?? [];
   const canApply = Boolean(d?.score.eligibleToApply);
   const approvedKyc = d ? d.kyc.filter((x) => x.status === 'approved').length : 0;
   const totalKyc = d ? d.kyc.length : 6;
+  const complianceState = d?.complianceState ?? ov?.complianceState;
 
   return (
     <>
       <PageHead
         title="Funding & Barakah Amanah Index"
-        sub="Continuous financial-readiness and ethical financing compliance assessment (40–30–30 framework)."
+        sub="Continuous financial-readiness and ethical financing compliance assessment (40-30-30 framework)."
         actions={
           <div className="actions">
             <Button variant="secondary" loading={busy} onClick={recalculate}>
               <Icon name="refresh-cw" size="sm" /> Recalculate score
             </Button>
-            <Button
-              disabled={!canApply}
-              title={
-                canApply
-                  ? 'Start a Shari’ah-compliant financing application'
-                  : 'Requires BAI score 75+, 30-day streak, 90-day history, and approved mandatory KYC'
-              }
-              onClick={() => setApplyOpen(true)}
-            >
-              <Icon name={canApply ? 'hand-coins' : 'lock'} size="sm" /> Apply for funding
-            </Button>
+            {canCreateApp && (
+              <Button
+                variant={canApply ? 'primary' : 'secondary'}
+                title={
+                  canApply
+                    ? 'Start a Shari’ah-compliant financing application'
+                    : 'Applications are locked; you can still prepare a draft'
+                }
+                onClick={() => setApplyOpen(true)}
+              >
+                <Icon name={canApply ? 'hand-coins' : 'lock'} size="sm" />{' '}
+                {canApply ? 'Apply for funding' : 'Prepare draft'}
+              </Button>
+            )}
           </div>
         }
       />
@@ -220,6 +538,25 @@ export default function HalalFinanceFundingPage() {
 
       {d && (
         <>
+          {complianceState?.hasFraudOrComplianceFlag && (
+            <Alert tone="danger">
+              <strong>Compliance hold active:</strong>{' '}
+              {complianceState.complianceFlagReason ??
+                'An unresolved compliance or fraud investigation hold is active on your AFCR.'}
+            </Alert>
+          )}
+
+          {complianceState && complianceState.recoveryDaysRemaining > 0 && (
+            <Alert tone="warning">
+              <strong>Post-arrears recovery period active:</strong>{' '}
+              {complianceState.recoveryDaysRemaining} day
+              {complianceState.recoveryDaysRemaining === 1 ? '' : 's'} remaining (until{' '}
+              {complianceState.recoveryEndsAt}). Your arrears deduction has been lifted, and your
+              30-day qualification streak runs concurrently.
+              {complianceState.recoveryReason ? ` (${complianceState.recoveryReason})` : ''}
+            </Alert>
+          )}
+
           <div className="cols-3-1">
             <Card>
               <div className="card-head">
@@ -269,11 +606,13 @@ export default function HalalFinanceFundingPage() {
               {d.score.lockReasons.length === 0 ? (
                 <div style={{ display: 'grid', gap: 12 }}>
                   <Alert tone="success">
-                    All mandatory BAI & KYC eligibility criteria are currently satisfied.
+                    All mandatory BAI &amp; KYC eligibility criteria are currently satisfied.
                   </Alert>
-                  <Button onClick={() => setApplyOpen(true)}>
-                    <Icon name="hand-coins" size="sm" /> Apply for funding
-                  </Button>
+                  {canCreateApp && (
+                    <Button onClick={() => setApplyOpen(true)}>
+                      <Icon name="hand-coins" size="sm" /> Apply for funding
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <ul className="list">
@@ -320,7 +659,7 @@ export default function HalalFinanceFundingPage() {
           <Card>
             <div className="card-head">
               <div>
-                <h2>Business KYC & Verification</h2>
+                <h2>Business KYC &amp; Verification</h2>
                 <p className="small muted">
                   {approvedKyc} of {totalKyc} mandatory checks approved (
                   {d.score.kycScore.toFixed(1)}
@@ -334,33 +673,564 @@ export default function HalalFinanceFundingPage() {
             </div>
           </Card>
 
+          {/* Customer Financing Ledger (Applications, Facilities & Repayments, Disputes) */}
+          <Card>
+            <div className="card-head">
+              <div>
+                <h2>Financing Ledger &amp; Compliance Record</h2>
+                <p className="small muted">
+                  Track financing applications, partner-verified repayment schedules, and compliance
+                  disputes.
+                </p>
+              </div>
+              <div className="actions">
+                <div className="segmented" role="tablist" aria-label="Financing ledger sections">
+                  <button
+                    type="button"
+                    aria-pressed={ledgerTab === 'applications'}
+                    onClick={() => setLedgerTab('applications')}
+                  >
+                    Applications ({ov?.applications.length ?? 0})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={ledgerTab === 'facilities'}
+                    onClick={() => setLedgerTab('facilities')}
+                  >
+                    Facilities ({ov?.facilities.length ?? 0})
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={ledgerTab === 'disputes'}
+                    onClick={() => setLedgerTab('disputes')}
+                  >
+                    Disputes ({ov?.disputes.length ?? 0})
+                  </button>
+                </div>
+                {canCreateApp && (
+                  <Button variant="secondary" onClick={() => openDisputeModal()}>
+                    Raise dispute
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {overviewQ.isLoading && <Skeleton />}
+
+            {ov && ledgerTab === 'applications' && (
+              <>
+                {ov.applications.length === 0 ? (
+                  <EmptyState icon="hand-coins" title="No financing applications yet">
+                    Prepare a draft or submit a Shari&rsquo;ah-compliant financing application when
+                    your business meets the readiness threshold.
+                  </EmptyState>
+                ) : (
+                  <div className="table-wrap stack">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Reference</th>
+                          <th>Title &amp; Structure</th>
+                          <th>Partner</th>
+                          <th className="num-col">Amount</th>
+                          <th>Status</th>
+                          <th>Notes</th>
+                          <th className="num-col">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ov.applications.map((a) => (
+                          <tr key={a.id}>
+                            <td className="num">
+                              <strong>{a.applicationNo}</strong>
+                            </td>
+                            <td>
+                              <div>{a.title}</div>
+                              <div className="small muted">
+                                {FACILITY_STRUCTURE_LABELS[a.facilityStructure]} ·{' '}
+                                {FUNDING_NEED_LABELS[a.fundingNeed]} · {a.preferredTenureMonths}m
+                              </div>
+                            </td>
+                            <td>{a.partnerName ?? 'Barakah routing'}</td>
+                            <td className="num num-col">{formatNaira(a.requestedAmountKobo)}</td>
+                            <td>
+                              <Badge tone={APP_TONE[a.status]}>{a.status.replace(/_/g, ' ')}</Badge>
+                            </td>
+                            <td>
+                              {a.rejectionCategory && (
+                                <div className="small muted">
+                                  Non-punitive ({REJECTION_CATEGORY_LABELS[a.rejectionCategory]} —
+                                  does not lower BAI)
+                                </div>
+                              )}
+                              <div className="small">{a.decisionNote ?? '—'}</div>
+                            </td>
+                            <td className="num-col">
+                              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                                {(a.status === 'draft' || a.status === 'more_info_needed') &&
+                                  canCreateApp && (
+                                    <Button
+                                      small
+                                      disabled={!canApply}
+                                      onClick={() => {
+                                        setSubmitDraftTarget(a);
+                                        setDraftNoticeAck(false);
+                                        setDraftConsentAck(false);
+                                      }}
+                                    >
+                                      Submit
+                                    </Button>
+                                  )}
+                                {(a.status === 'draft' ||
+                                  a.status === 'submitted' ||
+                                  a.status === 'under_review' ||
+                                  a.status === 'more_info_needed') &&
+                                  canEditApp && (
+                                    <Button
+                                      small
+                                      variant="secondary"
+                                      onClick={() => withdrawApplication(a)}
+                                    >
+                                      Withdraw
+                                    </Button>
+                                  )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+
+            {ov && ledgerTab === 'facilities' && (
+              <>
+                {ov.facilities.length === 0 ? (
+                  <EmptyState icon="landmark" title="No disbursed facilities">
+                    Disbursed facilities and partner-verified repayment schedules appear here once a
+                    financing facility is active.
+                  </EmptyState>
+                ) : (
+                  <div style={{ display: 'grid', gap: 16 }}>
+                    {ov.facilities.map((f) => (
+                      <div
+                        key={f.id}
+                        style={{
+                          border: '1px solid var(--border)',
+                          borderRadius: 12,
+                          padding: 16,
+                          display: 'grid',
+                          gap: 12,
+                        }}
+                      >
+                        <div className="card-head" style={{ margin: 0 }}>
+                          <div>
+                            <strong>
+                              {f.facilityRef} · {f.partnerName}
+                            </strong>
+                            <div className="small muted">
+                              {FACILITY_STRUCTURE_LABELS[f.facilityStructure]} · Disbursed{' '}
+                              {f.disbursedAt} · Maturity {f.maturityDate}
+                            </div>
+                          </div>
+                          <div className="actions">
+                            <Badge tone={FAC_TONE[f.status]}>{f.status}</Badge>
+                            {f.status === 'repaid' && (
+                              <Badge tone={f.completedOnTime ? 'success' : 'warning'}>
+                                {f.completedOnTime ? 'Repaid on time' : 'Repaid with arrears'}
+                              </Badge>
+                            )}
+                            {canCreateApp && (
+                              <Button
+                                small
+                                variant="secondary"
+                                onClick={() => openDisputeModal(f.id)}
+                              >
+                                Dispute
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="kv" style={{ gap: '6px 20px' }}>
+                          <dt>Principal</dt>
+                          <dd className="num">{formatNaira(f.principalAmountKobo)}</dd>
+                          <dt>Markup / Return</dt>
+                          <dd className="num">{formatNaira(f.markupAmountKobo)}</dd>
+                          <dt>Total repayable</dt>
+                          <dd className="num">{formatNaira(f.totalRepayableKobo)}</dd>
+                        </div>
+
+                        {f.defaultReason && (
+                          <Alert tone="danger">
+                            <strong>Default confirmed:</strong> {f.defaultReason}
+                          </Alert>
+                        )}
+
+                        <div className="table-wrap stack">
+                          <table className="table">
+                            <thead>
+                              <tr>
+                                <th>#</th>
+                                <th>Due date</th>
+                                <th className="num-col">Due</th>
+                                <th className="num-col">Paid</th>
+                                <th>Status</th>
+                                <th>Overdue</th>
+                                <th>Reference</th>
+                                <th className="num-col">Action</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {f.repayments.map((r) => (
+                                <tr key={r.id}>
+                                  <td className="num">{r.instalmentNo}</td>
+                                  <td className="num">{r.dueDate}</td>
+                                  <td className="num num-col">{formatNaira(r.amountDueKobo)}</td>
+                                  <td className="num num-col">{formatNaira(r.amountPaidKobo)}</td>
+                                  <td>
+                                    <StatusBadge status={r.effectiveStatus} />
+                                  </td>
+                                  <td className="num">
+                                    {r.daysOverdue > 0
+                                      ? `${r.daysOverdue}d active`
+                                      : r.maxDaysOverdue > 0
+                                        ? `${r.maxDaysOverdue}d (resolved)`
+                                        : 'On schedule'}
+                                  </td>
+                                  <td className="small">{r.paymentReference ?? '—'}</td>
+                                  <td className="num-col">
+                                    {canCreateApp && (
+                                      <Button
+                                        small
+                                        variant="secondary"
+                                        onClick={() => openDisputeModal(f.id, r.id)}
+                                      >
+                                        Dispute
+                                      </Button>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {ov && ledgerTab === 'disputes' && (
+              <>
+                {ov.disputes.length === 0 ? (
+                  <EmptyState icon="shield-check" title="No compliance disputes">
+                    If you notice an unreflected verified payment or an incorrect arrears count,
+                    raise a dispute with your bank payment reference for review.
+                  </EmptyState>
+                ) : (
+                  <div className="table-wrap stack">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Category</th>
+                          <th>Facility</th>
+                          <th>Description</th>
+                          <th>Status</th>
+                          <th>Resolution</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ov.disputes.map((dp) => (
+                          <tr key={dp.id}>
+                            <td>{DISPUTE_CATEGORY_LABELS[dp.category]}</td>
+                            <td>{dp.facilityRef ?? 'General'}</td>
+                            <td>
+                              <div>{dp.description}</div>
+                              {dp.evidenceReference && (
+                                <div className="small muted">Ref: {dp.evidenceReference}</div>
+                              )}
+                            </td>
+                            <td>
+                              <StatusBadge status={dp.status} />
+                            </td>
+                            <td className="small">{dp.resolutionNote ?? 'Pending review'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </Card>
+
           <Alert tone="info">{d.notice || MANDATORY_AMANAH_NOTICE}</Alert>
         </>
       )}
 
-      <Modal open={applyOpen} onClose={() => setApplyOpen(false)} title="Apply for Halal Funding">
-        <div style={{ display: 'grid', gap: 16 }}>
-          <Alert tone="success">
-            Your business meets the Barakah Amanah Index readiness threshold (
-            <strong>{d ? d.score.effectiveScore.toFixed(1) : '75.0'} / 100</strong>) and all
-            mandatory KYC checks are approved.
-          </Alert>
-          <p className="small muted">
-            Qualification to apply for financing does not guarantee financing. Approval remains at
-            the bank’s discretion.
-          </p>
-          <p className="small muted">
-            Eligible businesses can apply for Shari’ah-compliant facilities including{' '}
-            <strong>Murabahah</strong>, <strong>Micro-Murabahah</strong>, <strong>Ijarah</strong>,{' '}
-            <strong>Istisna</strong>, <strong>Qard Hasan</strong>, <strong>Salam</strong>,{' '}
-            <strong>Musharakah</strong>, and <strong>Mudarabah</strong>.
-          </p>
+      {/* New Financing Application Modal */}
+      <Modal
+        open={applyOpen}
+        onClose={() => setApplyOpen(false)}
+        title="Halal Financing Application"
+      >
+        <div style={{ display: 'grid', gap: 14 }}>
+          {canApply ? (
+            <Alert tone="success">
+              Effective BAI score:{' '}
+              <strong>{d ? d.score.effectiveScore.toFixed(1) : '75.0'} / 100</strong>. Your business
+              is eligible to submit.
+            </Alert>
+          ) : (
+            <Alert tone="warning">
+              Applications are currently locked, so you can only save a draft until all readiness
+              criteria are met.
+            </Alert>
+          )}
+
+          <SelectField
+            label="Partner financial institution"
+            value={partnerId}
+            onChange={(e) => setPartnerId(e.target.value)}
+          >
+            <option value="">Let Barakah route to a matching partner</option>
+            {partners.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({p.code})
+              </option>
+            ))}
+          </SelectField>
+
+          <div className="form-row">
+            <SelectField
+              label="Funding need"
+              value={fundingNeed}
+              onChange={(e) => setFundingNeed(e.target.value as FundingNeed)}
+            >
+              {FUNDING_NEEDS.map((n) => (
+                <option key={n} value={n}>
+                  {FUNDING_NEED_LABELS[n]}
+                </option>
+              ))}
+            </SelectField>
+
+            <SelectField
+              label="Shari’ah facility structure"
+              value={facilityStructure}
+              onChange={(e) => setFacilityStructure(e.target.value as FacilityStructure)}
+            >
+              {FACILITY_STRUCTURES.map((s) => (
+                <option key={s} value={s}>
+                  {FACILITY_STRUCTURE_LABELS[s]}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+
+          <TextField
+            label="Application title"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Dry season rice inventory restock"
+          />
+
+          <div className="form-row">
+            <MoneyField
+              label="Requested amount"
+              required
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              placeholder="2,500,000"
+            />
+            <TextField
+              label="Preferred tenure (months)"
+              type="number"
+              min={1}
+              max={120}
+              required
+              value={tenureMonths}
+              onChange={(e) => setTenureMonths(e.target.value)}
+            />
+          </div>
+
+          <TextAreaField
+            label="Business purpose & utilisation plan"
+            required
+            rows={3}
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+            placeholder="Describe what the facility will fund and expected repayment cash flow."
+          />
+
+          <Alert tone="info">{MANDATORY_AMANAH_NOTICE}</Alert>
+
+          <label
+            style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: '0.875rem' }}
+          >
+            <input
+              type="checkbox"
+              checked={noticeAck}
+              onChange={(e) => setNoticeAck(e.target.checked)}
+            />
+            <span>
+              I understand that qualifying to apply does not guarantee financing and partner
+              approval remains at the bank&rsquo;s independent discretion.
+            </span>
+          </label>
+
+          <label
+            style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: '0.875rem' }}
+          >
+            <input
+              type="checkbox"
+              checked={consentAck}
+              onChange={(e) => setConsentAck(e.target.checked)}
+            />
+            <span>
+              I consent to share our verified KYC, Barakah Amanah Index, and AFCR compliance profile
+              with the reviewing financing partner.
+            </span>
+          </label>
+
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
-            <Button type="button" onClick={() => setApplyOpen(false)}>
-              Got it
+            <Button type="button" variant="secondary" onClick={() => setApplyOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              loading={submittingApp}
+              onClick={() => saveApplication(false)}
+            >
+              Save draft
+            </Button>
+            <Button
+              type="button"
+              disabled={!canApply || !noticeAck || !consentAck}
+              loading={submittingApp}
+              onClick={() => saveApplication(true)}
+            >
+              Submit application
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* Submit Draft Modal */}
+      <Modal
+        open={Boolean(submitDraftTarget)}
+        onClose={() => setSubmitDraftTarget(null)}
+        title={`Submit ${submitDraftTarget?.applicationNo ?? ''}`}
+      >
+        <form onSubmit={submitDraft} style={{ display: 'grid', gap: 14 }}>
+          <Alert tone="info">{MANDATORY_AMANAH_NOTICE}</Alert>
+          <label
+            style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: '0.875rem' }}
+          >
+            <input
+              type="checkbox"
+              required
+              checked={draftNoticeAck}
+              onChange={(e) => setDraftNoticeAck(e.target.checked)}
+            />
+            <span>I acknowledge the mandatory financing disclosure notice above.</span>
+          </label>
+          <label
+            style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: '0.875rem' }}
+          >
+            <input
+              type="checkbox"
+              required
+              checked={draftConsentAck}
+              onChange={(e) => setDraftConsentAck(e.target.checked)}
+            />
+            <span>
+              I consent to share our verified KYC and Amanah Index readiness profile with the
+              reviewing partner.
+            </span>
+          </label>
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setSubmitDraftTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={!canApply || !draftNoticeAck || !draftConsentAck}
+              loading={submittingApp}
+            >
+              Confirm &amp; submit
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Raise Dispute Modal */}
+      <Modal
+        open={disputeOpen}
+        onClose={() => setDisputeOpen(false)}
+        title="Raise Financing Compliance Dispute"
+      >
+        <form onSubmit={submitDispute} style={{ display: 'grid', gap: 14 }}>
+          <SelectField
+            label="Dispute category"
+            value={disputeCategory}
+            onChange={(e) => setDisputeCategory(e.target.value as DisputeCategory)}
+          >
+            {DISPUTE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {DISPUTE_CATEGORY_LABELS[c]}
+              </option>
+            ))}
+          </SelectField>
+
+          {ov && ov.facilities.length > 0 && (
+            <SelectField
+              label="Facility (optional)"
+              value={disputeFacilityId}
+              onChange={(e) => {
+                setDisputeFacilityId(e.target.value);
+                setDisputeRepaymentId('');
+              }}
+            >
+              <option value="">General AFCR / no specific facility</option>
+              {ov.facilities.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.facilityRef} ({f.partnerName})
+                </option>
+              ))}
+            </SelectField>
+          )}
+
+          <TextField
+            label="Bank / payment reference (optional)"
+            value={disputeEvidence}
+            onChange={(e) => setDisputeEvidence(e.target.value)}
+            placeholder="e.g. NIP-20261201-88912"
+          />
+
+          <TextAreaField
+            label="Explanation & evidence details"
+            required
+            rows={4}
+            value={disputeDescription}
+            onChange={(e) => setDisputeDescription(e.target.value)}
+            placeholder="Explain the discrepancy and include dates, amounts, and bank receipt references."
+          />
+
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setDisputeOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={submittingDispute}>
+              Submit dispute
+            </Button>
+          </div>
+        </form>
       </Modal>
     </>
   );

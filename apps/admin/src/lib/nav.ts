@@ -91,9 +91,9 @@ export const SECTIONS: Section[] = [
     label: 'Funding and investments',
     short: 'Funding',
     icon: 'hand-coins',
-    built: false,
-    summary: 'Funding applications and investments.',
-    will: ['Review applications', 'Follow each through to a decision'],
+    built: true,
+    summary: 'Financing applications, AFCR compliance, facilities, and partner institutions.',
+    will: [],
   },
   {
     key: 'referrals',

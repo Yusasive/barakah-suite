@@ -20,3 +20,4 @@ export * from './assets.js';
 export * from './projects.js';
 export * from './talent.js';
 export * from './amanah.js';
+export * from './funding.js';

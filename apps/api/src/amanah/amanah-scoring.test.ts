@@ -170,4 +170,23 @@ describe('Barakah Amanah Index (BAI) scoring engine', () => {
       ),
     ).toBe('distinguished');
   });
+
+  it('applies approved manualDeductionOverride while preserving independent overdue/default locks', () => {
+    const res = calculateAmanahIndex(
+      baseHealthyInput({
+        compliance: {
+          maxActiveOverdueDays: 10,
+          confirmedDefault: false,
+          hasActiveFraudOrComplianceFlag: false,
+          completedOnTimeFacilities: 1,
+          hasActiveFacility: true,
+          manualDeductionOverride: 2,
+        },
+      }),
+    );
+    expect(res.complianceDeduction).toBe(2);
+    expect(res.effectiveScore).toBe(98);
+    expect(res.applicationLocked).toBe(true);
+    expect(res.complianceClassification).toBe('non_compliant');
+  });
 });

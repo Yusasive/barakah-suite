@@ -33,6 +33,8 @@ export interface ComplianceInput {
   hasActiveFacility: boolean;
   /** ISO date (YYYY-MM-DD) when an ongoing post-resolution recovery period ends, if any. */
   recoveryEndsAt?: string | null;
+  /** Optional approved secondary-approval override for compliance deduction (0..100). */
+  manualDeductionOverride?: number | null;
 }
 
 export interface AmanahScoreInput {
@@ -196,8 +198,12 @@ export function calculateAmanahIndex(input: AmanahScoreInput): AmanahScoreResult
   const baseScore = round4(clamp(recordsScore + vaScore + kycScore, 0, 100));
 
   // AFCR deduction & effective score (Sections 7, 8, 11)
-  const { deduction: complianceDeduction, recoveryDays: recommendedRecoveryDays } =
+  const { deduction: rawComplianceDeduction, recoveryDays: recommendedRecoveryDays } =
     evaluateOverdueBand(compliance.maxActiveOverdueDays, compliance.confirmedDefault);
+  const complianceDeduction =
+    compliance.manualDeductionOverride != null
+      ? round4(clamp(compliance.manualDeductionOverride, 0, 100))
+      : rawComplianceDeduction;
 
   let effectiveScore = Math.max(0, round4(baseScore - complianceDeduction));
   if (!mandatoryKycComplete && effectiveScore > 74) {

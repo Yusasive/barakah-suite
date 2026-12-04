@@ -67,6 +67,7 @@ describe('who may do what', () => {
       'subscriptions:manage',
       'notes:write',
       'partners:read',
+      'funding:review',
     ]);
     expect(grants('kyc_reviewer')).toEqual(['companies:read', 'notes:write', 'kyc:review']);
     expect(staffCan('nobody', 'companies:read')).toBe(false);

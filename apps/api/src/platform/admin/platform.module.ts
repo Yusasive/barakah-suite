@@ -15,6 +15,8 @@ import { PlatformAuthService } from './platform-auth.service.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDirectoryService } from './platform-directory.service.js';
 import { PlatformDbService } from './platform-db.service.js';
+import { PlatformFundingController } from './platform-funding.controller.js';
+import { PlatformFundingService } from './platform-funding.service.js';
 import { PlatformKycVendorController } from './platform-kyc-vendor.controller.js';
 import { PlatformOverviewService } from './platform-overview.service.js';
 import { PlatformTokenService } from './platform-token.service.js';
@@ -34,6 +36,7 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformApprovalsController,
     PlatformBulkController,
     PlatformKycVendorController,
+    PlatformFundingController,
   ],
   providers: [
     PlatformDbService,
@@ -48,6 +51,7 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformTokenService,
     PlatformAuthService,
     PlatformGuard,
+    PlatformFundingService,
   ],
 })
 export class PlatformModule {}
