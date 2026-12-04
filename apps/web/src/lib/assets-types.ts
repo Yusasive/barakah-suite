@@ -16,6 +16,8 @@ export interface AssetCategory {
 export interface FixedAsset {
   id: string;
   code: string;
+  /** The code on the physical label, exactly as printed (e.g. LAP-0042). */
+  tagCode: string | null;
   name: string;
   categoryId: string;
   categoryName: string;
@@ -110,3 +112,11 @@ export const ASSET_STATUS_TONE: Record<
   disposed: 'neutral',
   written_off: 'danger',
 };
+
+/** The answer to "is this tag code free?": and if not, the asset holding it, when this person may see that asset. */
+export interface TagCheck {
+  tagCode: string;
+  available: boolean;
+  problem: string | null;
+  holder: { id: string; code: string; name: string; tagCode: string } | null;
+}

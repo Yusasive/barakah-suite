@@ -28,8 +28,40 @@ export const updateAssetCategorySchema = assetCategorySchema.partial().extend({
   isActive: z.boolean().optional(),
 });
 
+/**
+ * Asset Tag Code: the code printed on the physical label (e.g. LAP-0042). Kept exactly as written: letters keep their case,
+ * hyphens stay, and it is always text so leading zeros are never lost. Letters, digits, and - _ . / or single spaces between
+ * them, up to 60 characters. Unique within the company (ignoring case), across every branch.
+ */
+export const ASSET_TAG_MAX = 60;
+const TAG_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9._/-]| (?! ))*$/;
+const TAG_MESSAGE = 'Use letters, digits and - _ . / (no leading or trailing symbols)';
+
+/** The reason a tag code cannot be used, or null if it can. Shared by the form, the API and the importer. */
+export function assetTagProblem(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return 'Enter a tag code';
+  if (v.length > ASSET_TAG_MAX) return `Tag code must be at most ${ASSET_TAG_MAX} characters`;
+  if (!TAG_PATTERN.test(v) || /[ ._/-]$/.test(v)) return TAG_MESSAGE;
+  return null;
+}
+
+export const assetTagCode = z
+  .string()
+  .trim()
+  .superRefine((v, ctx) => {
+    const p = assetTagProblem(v);
+    if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, message: p });
+  });
+
+export const assetImportSchema = z
+  .object({ csv: z.string().min(1).max(1_000_000), commit: z.boolean() })
+  .strict();
+
 export const fixedAssetSchema = z.object({
   code: z.string().trim().min(2).max(60),
+  /** Optional at registration: an item can be labelled later from its record. */
+  tagCode: assetTagCode.optional().nullable(),
   name: z.string().trim().min(2).max(200),
   categoryId: uuid,
   purchaseDate: date,
@@ -52,6 +84,8 @@ export const fixedAssetSchema = z.object({
 
 export const updateFixedAssetSchema = z.object({
   name: z.string().trim().min(2).max(200).optional(),
+  /** Set to tag an item already in the register, or to correct a tag; null removes it. */
+  tagCode: assetTagCode.optional().nullable(),
   location: z.string().trim().max(200).optional().nullable(),
   custodianId: uuid.optional().nullable(),
   serialNumber: z.string().trim().max(120).optional().nullable(),

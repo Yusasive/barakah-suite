@@ -285,6 +285,7 @@ export const EXPORTS = {
     permission: 'assets:asset:export',
     fileName: 'fixed-assets',
     columns: [
+      { title: 'Tag Code', value: (r) => r.tagCode },
       { title: 'Code', value: (r) => r.code },
       { title: 'Name', value: (r) => r.name },
       { title: 'Category', value: (r) => r.categoryName },

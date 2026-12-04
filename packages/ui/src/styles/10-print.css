@@ -273,6 +273,39 @@
   max-inline-size: 420px;
   margin-block-end: var(--s-3);
 }
+/* Asset labels: a QR code that opens the asset, with its tag code in plain text beneath. */
+.asset-label {
+  justify-items: center;
+  text-align: center;
+  max-inline-size: 200px;
+}
+.asset-label-qr {
+  inline-size: 100%;
+  max-inline-size: 140px;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+.asset-label-code {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+.asset-label .barcode-name {
+  max-inline-size: 100%;
+}
+/* The Asset Tag Code field with its Generate button beside it. */
+.tag-field-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+.tag-field-row > .btn {
+  margin-block-start: 1.6rem;
+}
+.tag-field .input {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
 @media print {
   body.printing-labels * {
     visibility: hidden !important;

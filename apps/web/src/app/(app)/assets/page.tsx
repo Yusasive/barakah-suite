@@ -20,8 +20,10 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
+import { TagCodeField, TagScanBox } from '@/components/asset-tag';
+import { ImportCsv } from '@/components/csv-import';
 import { Pager, SearchBox } from '@/components/list-kit';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { ASSET_STATUS_TONE, type AssetCategory, type FixedAsset } from '@/lib/assets-types';
 import type { Employee } from '@/lib/hr-types';
 import { lagosToday, showDate } from '@/lib/invoice-form';
@@ -45,6 +47,7 @@ export default function AssetsRegisterPage() {
 
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
+  const [tagCode, setTagCode] = useState('');
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(lagosToday());
@@ -109,6 +112,7 @@ export default function AssetsRegisterPage() {
         method: 'POST',
         body: {
           code: code.trim().toUpperCase(),
+          tagCode: tagCode.trim() || null,
           name: name.trim(),
           categoryId,
           purchaseDate,
@@ -129,6 +133,7 @@ export default function AssetsRegisterPage() {
       toast('Fixed asset registered');
       setOpen(false);
       setCode('');
+      setTagCode('');
       setName('');
       setCapitalisationDate('');
       setPurchaseCost('');
@@ -159,6 +164,7 @@ export default function AssetsRegisterPage() {
                 categoryId: catFilter || undefined,
               }}
             />
+            <ImportCsv kind="assets" />
             {can('assets:asset:create') && (
               <Button onClick={() => setOpen(true)}>
                 <Icon name="plus" size="sm" /> Register asset
@@ -178,6 +184,7 @@ export default function AssetsRegisterPage() {
       </div>
 
       <Card>
+        <TagScanBox />
         <div className="toolbar">
           <SearchBox
             value={search}
@@ -185,7 +192,7 @@ export default function AssetsRegisterPage() {
               setSearch(v);
               setOffset(0);
             }}
-            placeholder="Code, name or serial..."
+            placeholder="Tag code, asset code, name or serial..."
           />
           <SelectField
             label="Category"
@@ -232,6 +239,7 @@ export default function AssetsRegisterPage() {
               <table className="table">
                 <thead>
                   <tr>
+                    <th>Asset Tag Code</th>
                     <th>Asset</th>
                     <th>Category</th>
                     <th>Purchased</th>
@@ -245,6 +253,9 @@ export default function AssetsRegisterPage() {
                 <tbody>
                   {assets.map((a) => (
                     <tr key={a.id}>
+                      <td className="mono">
+                        {a.tagCode ?? <span className="muted">Not tagged</span>}
+                      </td>
                       <td>
                         <Link href={`/assets/${a.id}`}>
                           <strong>{a.name}</strong>
@@ -293,6 +304,7 @@ export default function AssetsRegisterPage() {
         open={open}
         onClose={() => setOpen(false)}
         title="Register fixed asset"
+        sub="One physical item, one record, one tag: five identical laptops are five assets, each with its own tag code."
         error={s.message}
       >
         <form onSubmit={registerAsset}>
@@ -310,6 +322,12 @@ export default function AssetsRegisterPage() {
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Delivery Van"
               required
+            />
+            <TagCodeField
+              value={tagCode}
+              onChange={setTagCode}
+              categoryId={categoryId || undefined}
+              error={s.error instanceof ApiError ? s.error.field('tagCode') : undefined}
             />
             <SelectField
               label="Category"

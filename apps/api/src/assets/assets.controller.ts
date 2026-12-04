@@ -14,6 +14,7 @@ import {
 import type { Response } from 'express';
 import {
   assetCategorySchema,
+  assetImportSchema,
   depreciationRunSchema,
   disposeAssetSchema,
   fixedAssetSchema,
@@ -30,6 +31,11 @@ import { ExportService } from '../reports/export.service.js';
 import { AssetsService } from './assets.service.js';
 
 const uuid = new ParseUUIDPipe();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** An optional id in the query string must be a UUID when given. */
+function assertUuid(v: string | undefined) {
+  if (v && !UUID_RE.test(v)) throw new DomainError('VALIDATION_FAILED', 422, 'Invalid id');
+}
 
 @Controller('assets')
 @RequireModule('assets')
@@ -97,6 +103,44 @@ export class AssetsController {
     @Body(new ZodValidationPipe(fixedAssetSchema)) body: ReturnType<typeof fixedAssetSchema.parse>,
   ) {
     return this.svc.createAsset(actor(), body);
+  }
+
+  // ---------------------------------------------------------------- tag codes (labelling)
+
+  /** Is this tag code free? If not, which asset holds it (only if this person may see that asset). */
+  @Get('tags/check')
+  @RequirePermission('assets:asset:read')
+  checkTag(@Query('code') code?: string, @Query('exceptId') exceptId?: string) {
+    assertUuid(exceptId);
+    return this.svc.checkTag(actor(), code ?? '', exceptId || undefined);
+  }
+
+  /** The next free tag code for an unlabelled item, e.g. LAP-0043. */
+  @Get('tags/suggest')
+  @RequirePermission('assets:asset:read')
+  suggestTag(@Query('prefix') prefix?: string, @Query('categoryId') categoryId?: string) {
+    assertUuid(categoryId);
+    return this.svc.suggestTag(actor(), {
+      prefix: prefix || undefined,
+      categoryId: categoryId || undefined,
+    });
+  }
+
+  /** The asset a label belongs to: what a scanned QR label opens. */
+  @Get('by-tag')
+  @RequirePermission('assets:asset:read')
+  getByTag(@Query('code') code?: string) {
+    return this.svc.getAssetByTag(actor(), code ?? '');
+  }
+
+  @Post('import')
+  @HttpCode(200)
+  @RequirePermission('assets:asset:create')
+  importAssets(
+    @Body(new ZodValidationPipe(assetImportSchema))
+    body: ReturnType<typeof assetImportSchema.parse>,
+  ) {
+    return this.svc.importCsv(actor(), body);
   }
 
   @Get('depreciation-runs')
