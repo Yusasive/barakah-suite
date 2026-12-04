@@ -681,4 +681,79 @@ describe('waybills', () => {
     for (const t of ['waybills', 'waybill_lines'])
       expect(await rows(b, `SELECT 1 FROM ${t}`)).toHaveLength(0);
   });
+
+  it('allows inventory officer to pack, dispatch packed waybills without DB trigger error, and print drafts, while blocking accountants from packing/dispatching/delivering', async () => {
+    const c = await company();
+    const k = await customer(c);
+    const inv = await invoice(c, k.id, [line(100, { quantity: '5' })]);
+    const accountant = await person(c, 'accountant');
+    const storeOfficer = await person(c, 'store_officer');
+
+    // Accountant creates draft waybill & can print draft PDF
+    const draft = (
+      await http
+        .post('/accounting/waybills')
+        .set(bearer(accountant.token))
+        .send(forInvoice(inv, [[1, '5']]))
+        .expect(201)
+    ).body;
+    await http
+      .get(`/accounting/waybills/${draft.id}/pdf`)
+      .set(bearer(accountant.token))
+      .expect(200);
+
+    // Accountant is refused on pack, dispatch, and deliver on both /accounting and /inventory routes
+    await http
+      .post(`/accounting/waybills/${draft.id}/pack`)
+      .set(bearer(accountant.token))
+      .send({})
+      .expect(403);
+    await http
+      .post(`/accounting/waybills/${draft.id}/dispatch`)
+      .set(bearer(accountant.token))
+      .send({})
+      .expect(403);
+    await http
+      .post(`/accounting/waybills/${draft.id}/deliver`)
+      .set(bearer(accountant.token))
+      .send({ receiverName: 'Ada', lines: [{ lineNo: 1, delivered: '5' }] })
+      .expect(403);
+    await http
+      .post(`/inventory/waybills/${draft.id}/pack`)
+      .set(bearer(accountant.token))
+      .send({})
+      .expect(403);
+
+    // Store officer prints draft PDF, packs, dispatches packed waybill (0066 trigger fix), and confirms delivery
+    await http
+      .get(`/inventory/waybills/${draft.id}/pdf`)
+      .set(bearer(storeOfficer.token))
+      .expect(200);
+    const packed = (
+      await http
+        .post(`/inventory/waybills/${draft.id}/pack`)
+        .set(bearer(storeOfficer.token))
+        .send({ driver: 'Suleiman', vehicle: 'KMC-299VK' })
+        .expect(200)
+    ).body;
+    expect(packed).toMatchObject({ status: 'packed', number: null, driver: 'Suleiman' });
+
+    const dispatched = (
+      await http
+        .post(`/inventory/waybills/${draft.id}/dispatch`)
+        .set(bearer(storeOfficer.token))
+        .send({ driver: 'Suleiman', vehicle: 'KMC-299VK' })
+        .expect(200)
+    ).body;
+    expect(dispatched).toMatchObject({ status: 'dispatched', number: 'WB-00001' });
+
+    const delivered = (
+      await http
+        .post(`/inventory/waybills/${draft.id}/deliver`)
+        .set(bearer(storeOfficer.token))
+        .send({ receiverName: 'Ada Customer', lines: [{ lineNo: 1, delivered: '5' }] })
+        .expect(200)
+    ).body;
+    expect(delivered.status).toBe('delivered');
+  });
 });

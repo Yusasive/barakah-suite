@@ -31,6 +31,12 @@ export const PERMISSIONS = [
   'approvals:decide',
   /** Review identity verification. */
   'kyc:review',
+  /** Create, edit, archive and price subscription plans. */
+  'plans:manage',
+  /** Review customer financing applications and request additional info. */
+  'funding:review',
+  /** Approve, decline, and configure Shari’ah financing rules. */
+  'funding:approve',
   /** See partners and what they are owed. */
   'partners:read',
 ] as const;
@@ -55,10 +61,18 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'companies:read',
     'companies:billing',
     'subscriptions:manage',
+    'plans:manage',
+    'funding:review',
+    'funding:approve',
     'notes:write',
     'partners:read',
   ]),
-  kyc_reviewer: new Set<Permission>(['companies:read', 'kyc:review', 'notes:write']),
+  kyc_reviewer: new Set<Permission>([
+    'companies:read',
+    'kyc:review',
+    'funding:review',
+    'notes:write',
+  ]),
 };
 
 export const staffCan = (role: string, p: Permission): boolean =>

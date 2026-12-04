@@ -22,6 +22,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { InvoiceRow, Receipt } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
+import { whatsappUrl } from '@/lib/whatsapp';
 
 export default function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -57,25 +58,62 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
       : BigInt(r.unallocated)
     : 0n;
   const tooMuch = kobo !== null && kobo > max;
+  const canExportReceipt = can('accounting:payment:export') || can('accounting:invoice:export');
+  const receiptWhatsAppHref = whatsappUrl(
+    r.contact.phone,
+    [
+      `Hello ${r.contact.name},`,
+      `Payment Receipt ${r.number} (${showDate(r.date)})`,
+      `Amount received: ${formatNaira(r.amount)} via ${METHOD_LABEL[r.method] ?? r.method}.`,
+      r.allocations.length
+        ? `Applied to: ${r.allocations.map((a) => `Invoice ${a.invoice}`).join(', ')}.`
+        : 'Held as customer credit.',
+    ].join('\n'),
+  );
   return (
     <>
       <PageHead
         title={`Receipt ${r.number}`}
         sub={r.contact.name}
         actions={
-          can('accounting:invoice:export') && (
-            <Button
-              allowReadOnly
-              variant="secondary"
-              onClick={() =>
-                void act.run(async () => {
-                  const f = await apiFile(`/accounting/receipts/${r.id}/pdf`);
-                  saveFile(f.blob, f.fileName);
-                })
-              }
-            >
-              Download PDF
-            </Button>
+          canExportReceipt && (
+            <>
+              <Button
+                allowReadOnly
+                variant="secondary"
+                onClick={() =>
+                  void act.run(async () => {
+                    const f = await apiFile(`/accounting/receipts/${r.id}/pdf`);
+                    saveFile(f.blob, f.fileName);
+                  })
+                }
+              >
+                Download PDF
+              </Button>
+              <Button
+                variant="secondary"
+                loading={act.pending}
+                onClick={() =>
+                  void act.run(async () => {
+                    const res = await api<{ sentTo: string }>(`/accounting/receipts/${r.id}/send`, {
+                      method: 'POST',
+                      body: {},
+                    });
+                    toast(`Receipt emailed to ${res.sentTo}`, 'success');
+                  })
+                }
+              >
+                E-mail receipt
+              </Button>
+              <a
+                className="btn btn-secondary"
+                href={receiptWhatsAppHref}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Send via WhatsApp
+              </a>
+            </>
           )
         }
       />

@@ -31,6 +31,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Invoice } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
+import { whatsappUrl } from '@/lib/whatsapp';
 
 const qty = (milli: string) => {
   const v = BigInt(milli);
@@ -57,6 +58,14 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
   const [panel, setPanel] = useState<'none' | 'pay' | 'cancel' | 'share'>('none');
   const [shareUrl, setShareUrl] = useState('');
   const refresh = () => qc.invalidateQueries();
+  const buildWhatsAppLink = (url: string, invObj: Invoice) => {
+    const msg = [
+      `Hello ${invObj.contact.name},`,
+      `Invoice ${invObj.number ?? 'draft'} (Total: ${formatNaira(invObj.totals.total)}, Balance due: ${formatNaira(invObj.outstanding)}).`,
+      `View or download PDF: ${url}`,
+    ].join('\n');
+    return whatsappUrl(invObj.contact.phone, msg);
+  };
 
   if (q.isPending) return <Skeleton lines={6} />;
   if (q.isError)
@@ -243,6 +252,14 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             >
               Copy
             </Button>
+            <a
+              className={buttonClass('secondary')}
+              href={buildWhatsAppLink(shareUrl, inv)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              WhatsApp
+            </a>
           </div>
         </Card>
       )}
@@ -449,6 +466,25 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
                     }
                   >
                     {inv.status === 'overdue' ? 'Send reminder' : 'E-mail to customer'}
+                  </Button>
+                )}
+                {exportable && inv.status !== 'cancelled' && (
+                  <Button
+                    variant="secondary"
+                    loading={act.pending}
+                    onClick={() =>
+                      void act.run(async () => {
+                        const s = await api<{ url: string }>(
+                          `/accounting/invoices/${inv.id}/share`,
+                          { method: 'POST', body: {} },
+                        );
+                        setShareUrl(s.url);
+                        window.open(buildWhatsAppLink(s.url, inv), '_blank', 'noopener,noreferrer');
+                        toast('Opening WhatsApp with invoice link');
+                      })
+                    }
+                  >
+                    Send via WhatsApp
                   </Button>
                 )}
                 {open && can('accounting:invoice:approve') && (

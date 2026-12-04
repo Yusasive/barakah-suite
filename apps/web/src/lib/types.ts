@@ -35,7 +35,7 @@ export interface Invoice {
   approval?: string | null;
   approvalsGiven?: number;
   approvalsRequired?: number;
-  contact: { id: string; name: string };
+  contact: { id: string; name: string; phone?: string | null; email?: string | null };
   branchId?: string | null;
   branch?: { id: string; code: string; name: string } | null;
   salesPerson?: { id: string; name: string } | null;
@@ -123,7 +123,12 @@ export interface Plan {
   description: string | null;
   userLimit: number | null;
   modules: string[];
-  features: { multi_currency?: boolean; api_access?: boolean };
+  features: {
+    multi_currency?: boolean;
+    api_access?: boolean;
+    priority_support?: boolean;
+    custom_pricing?: boolean;
+  };
   monthlyPrice: string;
   yearlyPrice: string;
   yearlySavings: string;
@@ -451,7 +456,7 @@ export interface ReceiptRow {
   bank?: string | null;
   amount: string;
   unallocated: string;
-  contact: { id: string; name: string };
+  contact: { id: string; name: string; phone?: string | null; email?: string | null };
 }
 export interface Receipt extends Omit<ReceiptRow, 'bank'> {
   salesPerson?: { id: string; name: string } | null;

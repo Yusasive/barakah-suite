@@ -204,8 +204,16 @@ export default function BillingPage() {
               {p.key === 'growth-standard' && <Badge tone="success">Most popular</Badge>}
               {dir === 'current' && <Badge tone="warning">Your plan</Badge>}
               <div className="price">
-                {formatNaira(price, { symbol: true }).replace(/\.00$/, '')}
-                <small> / {period === 'monthly' ? 'month' : 'year'}</small>
+                {BigInt(price) === 0n ? (
+                  <>
+                    Free <small> / bookkeeping</small>
+                  </>
+                ) : (
+                  <>
+                    {formatNaira(price, { symbol: true }).replace(/\.00$/, '')}
+                    <small> / {period === 'monthly' ? 'month' : 'year'}</small>
+                  </>
+                )}
               </div>
               {period === 'yearly' && BigInt(p.yearlySavings) > 0n && (
                 <p className="muted small" style={{ margin: 0 }}>

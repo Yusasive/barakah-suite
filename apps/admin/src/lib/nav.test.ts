@@ -26,9 +26,11 @@ describe('the console sections', () => {
       'overview',
       'companies',
       'requests',
+      'plans',
       'approvals',
       'kyc',
       'vendors',
+      'funding',
       'referrals',
       'audit',
     ]);

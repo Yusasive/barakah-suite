@@ -5,6 +5,7 @@ import { APP_URL } from '@/lib/config';
 import { planPoints, type PublicPlan } from '@/lib/plans';
 
 const TIER: Record<string, { title: string; blurb: string }> = {
+  free: { title: 'Free', blurb: 'Essential bookkeeping for a solo business getting started.' },
   starter: { title: 'Starter', blurb: 'For a small business getting its books in order.' },
   growth: { title: 'Growth', blurb: 'For a business with a team and more to keep track of.' },
   enterprise: { title: 'Enterprise', blurb: 'For a larger team with more users and needs.' },
@@ -55,8 +56,16 @@ export function PricingView({ plans }: { plans: PublicPlan[] }) {
                   <h2>{p.name}</h2>
                   {p.description && <p className="plan-desc">{p.description}</p>}
                   <div className="price">
-                    {formatNaira(price)}{' '}
-                    <small>{period === 'monthly' ? 'a month' : 'a year'}</small>
+                    {BigInt(price) === 0n ? (
+                      <>
+                        Free <small>forever</small>
+                      </>
+                    ) : (
+                      <>
+                        {formatNaira(price)}{' '}
+                        <small>{period === 'monthly' ? 'a month' : 'a year'}</small>
+                      </>
+                    )}
                     {period === 'yearly' && BigInt(p.yearlySavings) > 0n && (
                       <div>
                         <small className="plan-save">

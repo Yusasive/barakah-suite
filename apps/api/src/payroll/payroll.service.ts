@@ -764,6 +764,8 @@ export class PayrollService implements OnModuleInit {
 
     const items = await tx.query(
       `SELECT i.*,
+              e.email AS employee_email,
+              e.phone AS employee_phone,
               COALESCE(NULLIF(btrim(e.bank_name), ''), i.bank_name) AS bank_name,
               COALESCE(NULLIF(btrim(e.bank_account_name), ''), i.bank_account_name) AS bank_account_name,
               COALESCE(e.bank_account_last4, i.bank_account_last4) AS bank_account_last4
@@ -815,6 +817,8 @@ export class PayrollService implements OnModuleInit {
         id: i.id as string,
         employeeId: i.employee_id as string,
         employeeName: i.employee_name as string,
+        employeeEmail: (i.employee_email as string | null) ?? null,
+        employeePhone: (i.employee_phone as string | null) ?? null,
         staffNo: i.staff_no as string,
         departmentName: (i.department_name as string | null) ?? null,
         designationName: (i.designation_name as string | null) ?? null,

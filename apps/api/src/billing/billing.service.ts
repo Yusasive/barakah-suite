@@ -280,6 +280,33 @@ export class BillingService {
         partner = priceFor(partnerPrices(target), input.period);
       }
 
+      if (amount === 0n) {
+        await tx.query(
+          `UPDATE subscriptions
+              SET plan_version_id=$1, status='active', billing_period=$2,
+                  current_period_start=$3, current_period_end=$4,
+                  pending_plan_version_id=NULL, pending_billing_period=NULL,
+                  cancel_at_period_end=false, version=version+1, updated_at=$3`,
+          [
+            target.version_id,
+            input.period,
+            now.toISOString(),
+            periodEnd(now, input.period).toISOString(),
+          ],
+        );
+        await this.audit.record(tx, {
+          actorId: a.userId,
+          module: 'billing',
+          action: 'plan_changed',
+          category: 'financial',
+          entityType: 'subscription',
+          entityId: sub.id,
+          summary: `Activated ${target.name} (${input.period}) at no charge`,
+          changes: { plan: { from: current.name, to: target.name } },
+        });
+        return { kind: 'applied' as const, planName: target.name };
+      }
+
       const number = await this.nextInvoiceNumber(tx);
       const id = randomUUID();
       const reference = newReference(a.tenantId);

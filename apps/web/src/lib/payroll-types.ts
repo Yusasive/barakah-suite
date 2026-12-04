@@ -103,6 +103,8 @@ export interface PayrollRunItem {
   id: string;
   employeeId: string;
   employeeName: string;
+  employeeEmail?: string | null;
+  employeePhone?: string | null;
   staffNo: string;
   departmentName: string | null;
   designationName: string | null;

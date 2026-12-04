@@ -687,6 +687,7 @@ export class SalesService implements OnModuleInit {
     const i = (
       await tx.query(
         `SELECT i.*, i.issue_date::text AS issue_d, i.due_date::text AS due_d, c.name AS contact_name,
+                c.phone AS contact_phone, c.email AS contact_email,
                 w.state AS wf_state, w.approvals AS wf_approvals, w.required_approvals AS wf_required,
                 sp.name AS sales_person_name, loc.label AS location_label, loc.address AS location_address,
                 loc.phone AS location_phone, loc.contact_person AS location_person,
@@ -729,7 +730,12 @@ export class SalesService implements OnModuleInit {
         dueDate: i.due_d,
         today: this.today(),
       }),
-      contact: { id: i.contact_id, name: i.contact_name },
+      contact: {
+        id: i.contact_id,
+        name: i.contact_name,
+        phone: (i.contact_phone as string | null) ?? null,
+        email: (i.contact_email as string | null) ?? null,
+      },
       /** The account the amount owed is recorded in, against this customer. Automatic. */
       receivableAccount: ar ? { code: ar.code as string, name: ar.name as string } : null,
       /** Where the invoice stands in approval, or null when it is not subject to it. */
@@ -967,7 +973,7 @@ export class SalesService implements OnModuleInit {
   private async receiptIn(tx: Tx, id: string) {
     const r = (
       await tx.query(
-        `SELECT r.*, r.received_date::text AS d, c.name AS contact_name, ba.id AS bank_id, ba.name AS bank_name, su.name AS sales_person_name FROM receipts r LEFT JOIN users su ON su.id = r.sales_person_id JOIN contacts c ON c.id=r.contact_id AND c.tenant_id=r.tenant_id LEFT JOIN bank_accounts ba ON ba.tenant_id=r.tenant_id AND r.method <> 'cash' AND ((r.bank_account_id IS NOT NULL AND ba.id = r.bank_account_id) OR (r.bank_account_id IS NULL AND ba.is_default)) WHERE r.id=$1`,
+        `SELECT r.*, r.received_date::text AS d, c.name AS contact_name, c.phone AS contact_phone, c.email AS contact_email, ba.id AS bank_id, ba.name AS bank_name, su.name AS sales_person_name FROM receipts r LEFT JOIN users su ON su.id = r.sales_person_id JOIN contacts c ON c.id=r.contact_id AND c.tenant_id=r.tenant_id LEFT JOIN bank_accounts ba ON ba.tenant_id=r.tenant_id AND r.method <> 'cash' AND ((r.bank_account_id IS NOT NULL AND ba.id = r.bank_account_id) OR (r.bank_account_id IS NULL AND ba.is_default)) WHERE r.id=$1`,
         [id],
       )
     ).rows[0];
@@ -982,7 +988,12 @@ export class SalesService implements OnModuleInit {
     return {
       id: r.id,
       number: r.number,
-      contact: { id: r.contact_id, name: r.contact_name },
+      contact: {
+        id: r.contact_id,
+        name: r.contact_name,
+        phone: (r.contact_phone as string | null) ?? null,
+        email: (r.contact_email as string | null) ?? null,
+      },
       branchId: (r.branch_id as string | null) ?? null,
       date: r.d,
       method: r.method,

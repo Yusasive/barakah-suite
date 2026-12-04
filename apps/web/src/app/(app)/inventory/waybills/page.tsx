@@ -1,8 +1,18 @@
 'use client';
-import { Alert, EmptyState, PageHead, SelectField, Skeleton, StatusBadge } from '@barakah/ui';
+import {
+  Alert,
+  Button,
+  EmptyState,
+  PageHead,
+  SelectField,
+  Skeleton,
+  StatusBadge,
+  useToast,
+} from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { PartyCell } from '@/components/list-kit';
+import { apiFile, saveFile } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -63,10 +73,24 @@ function SummaryCards({ onPick }: { onPick: (status: string) => void }) {
 
 export default function InventoryWaybillsPage() {
   const { can } = useSession();
+  const toast = useToast();
   const [status, setStatus] = useState('');
+  const [printingId, setPrintingId] = useState<string | null>(null);
   const q = useApi<{ waybills: WaybillRow[] }>('/inventory/waybills', { status, limit: 100 });
   const canOpenCustomer = can('accounting:contact:read');
   const canOpenInvoice = can('accounting:invoice:read');
+
+  const printPdf = async (w: WaybillRow) => {
+    setPrintingId(w.id);
+    try {
+      const f = await apiFile(`/inventory/waybills/${w.id}/pdf`);
+      saveFile(f.blob, f.fileName);
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setPrintingId(null);
+    }
+  };
 
   return (
     <>
@@ -105,6 +129,7 @@ export default function InventoryWaybillsPage() {
                 <th>Invoice</th>
                 <th>Sent</th>
                 <th>Status</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -140,6 +165,23 @@ export default function InventoryWaybillsPage() {
                   <td>{w.dispatchDate ? showDate(w.dispatchDate) : '—'}</td>
                   <td>
                     <StatusBadge status={w.status} />
+                  </td>
+                  <td className="num-col">
+                    {w.status !== 'cancelled' && (
+                      <Button
+                        allowReadOnly
+                        small
+                        variant="secondary"
+                        loading={printingId === w.id}
+                        onClick={() => void printPdf(w)}
+                      >
+                        {w.status === 'draft'
+                          ? 'Print draft'
+                          : w.status === 'packed'
+                            ? 'Packing list'
+                            : 'PDF'}
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}

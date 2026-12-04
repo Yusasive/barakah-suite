@@ -168,7 +168,7 @@ export class FulfilmentController {
   }
   @Post('waybills/:id/pack')
   @HttpCode(200)
-  @RequirePermission('accounting:waybill:edit')
+  @RequirePermission('inventory:stock_entry:create')
   pack(
     @Param('id', uuid) id: string,
     @Body(new ZodValidationPipe(packSchema)) b: z.infer<typeof packSchema>,
@@ -177,7 +177,7 @@ export class FulfilmentController {
   }
   @Post('waybills/:id/dispatch')
   @HttpCode(200)
-  @RequirePermission('accounting:waybill:edit')
+  @RequirePermission('inventory:stock_entry:create')
   dispatch(
     @Param('id', uuid) id: string,
     @Body(new ZodValidationPipe(dispatchSchema)) b: z.infer<typeof dispatchSchema>,
@@ -186,7 +186,7 @@ export class FulfilmentController {
   }
   @Post('waybills/:id/deliver')
   @HttpCode(200)
-  @RequirePermission('accounting:waybill:edit')
+  @RequirePermission('inventory:stock_entry:create')
   deliver(
     @Param('id', uuid) id: string,
     @Body(new ZodValidationPipe(deliverSchema)) b: z.infer<typeof deliverSchema>,

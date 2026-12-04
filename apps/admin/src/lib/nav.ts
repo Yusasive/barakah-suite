@@ -42,7 +42,7 @@ export const SECTIONS: Section[] = [
     key: 'plans',
     label: 'Plans and pricing',
     icon: 'credit-card',
-    built: false,
+    built: true,
     summary: 'What each plan includes and costs.',
     will: [
       'Edit prices, limits and modules',
@@ -91,7 +91,7 @@ export const SECTIONS: Section[] = [
     label: 'Funding and investments',
     short: 'Funding',
     icon: 'hand-coins',
-    built: false,
+    built: true,
     summary: 'Funding applications and investments.',
     will: ['Review applications', 'Follow each through to a decision'],
   },

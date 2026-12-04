@@ -33,6 +33,8 @@ export function planPoints(p: Pick<Plan, 'userLimit' | 'modules' | 'features'>):
     );
   if (p.features.multi_currency) points.push('Multi-currency');
   if (p.features.api_access) points.push('API access');
+  if (p.features.priority_support) points.push('Priority support');
+  if (p.features.custom_pricing) points.push('Custom organisation pricing available');
   return points;
 }
 

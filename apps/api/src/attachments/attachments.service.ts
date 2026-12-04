@@ -103,6 +103,11 @@ export const ATTACHABLE: Record<string, Attachable> = {
     write: 'hr:appraisal:edit',
     guard: ownOrManaged('appraisal_kpis'),
   },
+  funding_application: {
+    table: 'funding_applications',
+    read: 'funding:application:read',
+    write: 'funding:application:create',
+  },
 };
 export const MAX_ATTACHMENT_BASE64 = 14_000_000;
 
@@ -282,13 +287,33 @@ export class AttachmentsService {
   async download(type: string, id: string, attId: string) {
     const r = this.rule(type, 'read');
     const a = actor();
-    const meta = await this.db.forTenant(a.tenantId, async (tx) => {
-      await this.allowed(tx, r, id, 'read');
+    return this.downloadInternal(a.tenantId, type, id, attId, r.table, (tx) =>
+      this.allowed(tx, r, id, 'read'),
+    );
+  }
+
+  /** Used by authorised platform staff reviewers (e.g. funding review) to stream a tenant attachment safely. */
+  async downloadForTenant(tenantId: string, type: string, id: string, attId: string) {
+    const r = ATTACHABLE[type];
+    if (!r) throw fail('UNKNOWN_ENTITY', 404, 'Documents cannot be attached to that');
+    return this.downloadInternal(tenantId, type, id, attId, r.table);
+  }
+
+  private async downloadInternal(
+    tenantId: string,
+    type: string,
+    id: string,
+    attId: string,
+    table: string,
+    check?: (tx: Tx) => Promise<void>,
+  ) {
+    const meta = await this.db.forTenant(tenantId, async (tx) => {
+      if (check) await check(tx);
       const x = (
         await tx.query(
           `SELECT file_name, mime, content, storage_provider, storage_key, scan_status
              FROM attachments
-            WHERE id=$1 AND entity_type=$2 AND entity_id=$3 AND EXISTS (SELECT 1 FROM ${r.table} WHERE id=$3)`,
+            WHERE id=$1 AND entity_type=$2 AND entity_id=$3 AND EXISTS (SELECT 1 FROM ${table} WHERE id=$3)`,
           [attId, type, id],
         )
       ).rows[0];
