@@ -133,7 +133,6 @@ export class DocumentsController {
   }
 }
 
-/** What a customer opens from the link they were sent. No sign-in: the link itself is the credential. */
 @Controller('public')
 export class PublicDocumentsController {
   constructor(@Inject(DocumentsService) private readonly docs: DocumentsService) {}

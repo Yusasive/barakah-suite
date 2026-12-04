@@ -354,10 +354,6 @@ export class CrmService {
     });
   }
 
-  /**
-   * CRM-004: a won lead becomes a customer and, optionally, a draft invoice for its expected value.
-   * One transaction: the customer, the invoice and the link back to the lead are saved together or not at all.
-   */
   async convertLead(a: CrmActor, id: string, i: z.infer<typeof convertLeadSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const lead = (await tx.query(`SELECT * FROM leads WHERE id=$1 FOR UPDATE`, [id])).rows[0];
@@ -536,7 +532,6 @@ export class CrmService {
     });
   }
 
-  /** Sends a direct e-mail message to a lead and logs it as a completed CRM activity. */
   async emailLead(a: CrmActor, id: string, i: { subject: string; message: string }) {
     const lead = await this.getLead(a.tenantId, id);
     if (!lead.email) {
@@ -591,7 +586,6 @@ export class CrmService {
     return { sent: true, to: lead.email };
   }
 
-  /** The numbers on top of the CRM page, and the overdue count for the dashboard. */
   async summary(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const l = await tx.query(
@@ -870,10 +864,6 @@ export class CrmService {
     };
   }
 
-  /**
-   * Sales rep performance report: leads handled, leads won, customers converted,
-   * and invoiced + collected income from those converted customers (per staff member).
-   */
   async staffPerformance(
     tenantId: string,
     q: { ownerId?: string; from?: string; to?: string } = {},
@@ -1176,7 +1166,6 @@ export class CrmService {
     });
   }
 
-  /** Converts a potential customer (prospect) into a qualified sales lead in the pipeline. */
   async convertProspectToLead(
     a: CrmActor,
     id: string,

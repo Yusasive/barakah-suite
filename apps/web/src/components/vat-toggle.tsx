@@ -1,7 +1,6 @@
 'use client';
 import { percentToBp } from '@/lib/invoice-form';
 
-/** VAT on a line is one click: ticked charges the standard 7.5%, unticked charges none. A rate set on an item stays until it is clicked. */
 export const STANDARD_VAT = '7.5';
 
 export function VatToggle({

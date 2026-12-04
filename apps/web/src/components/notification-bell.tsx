@@ -9,7 +9,6 @@ import { ago, CATEGORY, ICON, TONE } from '@/lib/notification-ui';
 import { useApi } from '@/lib/queries';
 import type { NotificationPage } from '@/lib/types';
 
-/** The bell: a badge with the unread count, and a panel of the latest few with a way on to the full page. */
 export function NotificationBell({ unread }: { unread: number }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);

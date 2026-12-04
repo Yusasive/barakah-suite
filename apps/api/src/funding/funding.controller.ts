@@ -10,9 +10,16 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { fundingProductKeySchema } from '@barakah/contracts';
+import {
+  createDisputeSchema,
+  createFundingApplicationSchema,
+  fundingProductKeySchema,
+  submitFundingApplicationSchema,
+  updateFundingApplicationSchema,
+} from '@barakah/contracts';
 import { z } from 'zod';
 import { RequirePermission } from '../access/require.decorators.js';
+import { FundingService as AfcrFundingService } from '../amanah/funding.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { actor } from '../org/org.guards.js';
@@ -65,7 +72,39 @@ const supplierRequestSchema = z
 
 @Controller('funding')
 export class FundingController {
-  constructor(@Inject(FundingService) private readonly funding: FundingService) {}
+  constructor(
+    @Inject(FundingService) private readonly funding: FundingService,
+    @Inject(AfcrFundingService) private readonly afcr: AfcrFundingService,
+  ) {}
+
+  @Get('partners')
+  @RequirePermission('funding:readiness:read')
+  async listPartners() {
+    return { partners: await this.afcr.listPartners(actor().tenantId) };
+  }
+
+  @Get('overview')
+  @RequirePermission('funding:readiness:read')
+  async overview() {
+    return this.afcr.getOverview(actor().tenantId);
+  }
+
+  @Post('disputes')
+  @RequirePermission('funding:application:create')
+  async createDispute(@Body() body: unknown) {
+    const parsed = createDisputeSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsed.error.issues[0]?.message ?? 'Invalid dispute submission.',
+      );
+    }
+    const who = actor();
+    return this.afcr.createDispute(who.tenantId, who.userId, parsed.data);
+  }
+
+  // ---- 8-Product Halal Finance Catalogue & Applications ---------------------
 
   @Get('catalogue')
   @RequirePermission('funding:readiness:read')
@@ -110,35 +149,81 @@ export class FundingController {
 
   @Post('applications')
   @RequirePermission('funding:application:create')
-  createDraft(
-    @Body(new ZodValidationPipe(createDraftSchema)) body: z.infer<typeof createDraftSchema>,
-  ) {
+  async createApplication(@Body() raw: unknown) {
     const a = actor();
-    return this.funding.createDraft(a.tenantId, a.userId, body.productKey);
+    if (raw && typeof raw === 'object' && 'productKey' in (raw as Record<string, unknown>)) {
+      const parsed = createDraftSchema.safeParse(raw);
+      if (!parsed.success) {
+        throw new DomainError(
+          'VALIDATION_ERROR',
+          422,
+          parsed.error.issues[0]?.message ?? 'Invalid product key.',
+        );
+      }
+      return this.funding.createDraft(a.tenantId, a.userId, parsed.data.productKey);
+    }
+    const parsedAfcr = createFundingApplicationSchema.safeParse(raw ?? {});
+    if (!parsedAfcr.success) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsedAfcr.error.issues[0]?.message ?? 'Invalid financing application.',
+      );
+    }
+    return this.afcr.createApplication(a.tenantId, a.userId, parsedAfcr.data);
   }
 
   @Patch('applications/:id')
   @RequirePermission('funding:application:create')
-  updateDraft(
-    @Param('id', uuid) id: string,
-    @Body(new ZodValidationPipe(updateDraftSchema)) body: z.infer<typeof updateDraftSchema>,
-  ) {
-    if (!body || typeof body.answers !== 'object' || Array.isArray(body.answers)) {
-      throw new DomainError('VALIDATION_ERROR', 422, 'answers object is required.');
-    }
+  async updateApplication(@Param('id', uuid) id: string, @Body() raw: unknown) {
     const a = actor();
-    return this.funding.updateDraft(a.tenantId, a.userId, id, body.answers);
+    if (await this.funding.hasApplication(a.tenantId, id)) {
+      const parsed = updateDraftSchema.safeParse(raw ?? {});
+      if (!parsed.success) {
+        throw new DomainError(
+          'VALIDATION_ERROR',
+          422,
+          parsed.error.issues[0]?.message ?? 'answers object is required.',
+        );
+      }
+      return this.funding.updateDraft(a.tenantId, a.userId, id, parsed.data.answers);
+    }
+    const parsedAfcr = updateFundingApplicationSchema.safeParse(raw ?? {});
+    if (!parsedAfcr.success) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsedAfcr.error.issues[0]?.message ?? 'Invalid application update.',
+      );
+    }
+    return this.afcr.updateApplication(a.tenantId, id, parsedAfcr.data);
   }
 
   @Post('applications/:id/submit')
   @HttpCode(200)
   @RequirePermission('funding:application:create')
-  submit(
-    @Param('id', uuid) id: string,
-    @Body(new ZodValidationPipe(submitSchema)) body: z.infer<typeof submitSchema>,
-  ) {
+  async submit(@Param('id', uuid) id: string, @Body() raw: unknown) {
     const a = actor();
-    return this.funding.submit(a.tenantId, a.userId, id, body?.answers);
+    if (await this.funding.hasApplication(a.tenantId, id)) {
+      const parsed = submitSchema.safeParse(raw ?? {});
+      if (!parsed.success) {
+        throw new DomainError(
+          'VALIDATION_ERROR',
+          422,
+          parsed.error.issues[0]?.message ?? 'Invalid submission payload.',
+        );
+      }
+      return this.funding.submit(a.tenantId, a.userId, id, parsed.data.answers);
+    }
+    const parsedAfcr = submitFundingApplicationSchema.safeParse(raw ?? {});
+    if (!parsedAfcr.success) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsedAfcr.error.issues[0]?.message ?? 'Notice acknowledgement and consent are required.',
+      );
+    }
+    return this.afcr.submitApplication(a.tenantId, a.userId, id, parsedAfcr.data);
   }
 
   @Post('applications/:id/respond')
@@ -163,11 +248,15 @@ export class FundingController {
   @Post('applications/:id/withdraw')
   @HttpCode(200)
   @RequirePermission('funding:application:create')
-  withdraw(
-    @Param('id', uuid) id: string,
-    @Body(new ZodValidationPipe(withdrawSchema)) body: z.infer<typeof withdrawSchema>,
-  ) {
+  async withdraw(@Param('id', uuid) id: string, @Body() raw: unknown) {
     const a = actor();
-    return this.funding.withdraw(a.tenantId, a.userId, id, body?.reason);
+    if (await this.funding.hasApplication(a.tenantId, id)) {
+      const parsed = withdrawSchema.safeParse(raw ?? {});
+      if (!parsed.success) {
+        throw new DomainError('VALIDATION_ERROR', 422, 'Invalid withdrawal payload.');
+      }
+      return this.funding.withdraw(a.tenantId, a.userId, id, parsed.data.reason);
+    }
+    return this.afcr.withdrawApplication(a.tenantId, id);
   }
 }

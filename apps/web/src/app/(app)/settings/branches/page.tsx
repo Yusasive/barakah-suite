@@ -41,10 +41,6 @@ const empty: Draft = {
   invoicePrefix: '',
 };
 
-/**
- * Branches that run on their own: each has its own address and phone on its documents, its own bank account for customers to
- * pay into, and (if wanted) its own invoice numbers. People can be limited to their branch from Users.
- */
 export default function BranchesPage() {
   const { state, can } = useSession();
   const toast = useToast();

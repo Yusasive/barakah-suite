@@ -21,7 +21,6 @@ const when = (iso: string) =>
   });
 const WARN = new Set(['sign_in_failed', 'account_locked']);
 
-/** What platform staff have done: every sign-in and failed sign-in, and every change. Append-only, and only a super admin may read it. */
 export default function StaffAuditPage() {
   const { state } = useSession();
   const [rows, setRows] = useState<Entry[]>([]);

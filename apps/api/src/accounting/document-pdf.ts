@@ -3,7 +3,6 @@ import QRCode from 'qrcode';
 import { collect, registerFonts, stampFooters } from '../reports/export.service.js';
 import { formatKobo } from '../reports/table-doc.js';
 
-/** One layout for every printed business document: company header, document number and dates, the other party, lines, totals, payment details. */
 export interface DocColumn {
   label: string;
   align?: 'left' | 'right';
@@ -11,12 +10,11 @@ export interface DocColumn {
 }
 export type DocTemplate = 'classic' | 'modern' | 'minimal';
 export interface DocLayout {
-  /** The logo, PNG or JPEG, drawn at the top left when the business has one. */
   company: { name: string; lines: string[]; logo?: Buffer };
   kind: string; // INVOICE, RECEIPT, CREDIT NOTE, WAYBILL
   number: string | null;
   status?: string;
-  /** Large faint word across the page: DRAFT or CANCELLED. */
+
   watermark?: string;
   meta: Array<[string, string]>;
   party: { label: string; lines: string[] };
@@ -25,15 +23,15 @@ export interface DocLayout {
   totals: Array<{ label: string; value: bigint; strong?: boolean }>;
   payment?: { title: string; lines: string[] };
   notes?: string | null;
-  /** Terms and conditions, printed under the notes. */
+
   terms?: string | null;
-  /** Labels under the signature lines, e.g. "Sales person: Ada Obi". */
+
   signatures?: string[];
-  /** How the page looks. Classic unless the company chose otherwise. */
+
   template?: DocTemplate;
-  /** "Created with Barakah Suite" at the foot of every page. On unless the company turned it off. */
+
   branding?: boolean;
-  /** Text carried by a QR code beside the payment details: the document's key facts, so a scan confirms them. */
+
   qr?: string | null;
 }
 
@@ -42,11 +40,11 @@ const MUTED = '#55655c';
 const BRAND = '#1f6b45';
 const BRAND_SOFT = '#e7f3ec';
 const RULE = '#dfe5e0';
-/** Space kept clear at the foot of each page for the footer lines. */
+
 const FOOT = 64;
 
 export const naira = (kobo: bigint) => `NGN ${formatKobo(kobo)}`;
-/** 1500 thousandths prints as 1.5. */
+
 export const qty = (milli: string | bigint) => {
   const m = BigInt(milli);
   const whole = m / 1000n;
@@ -85,7 +83,7 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
   const L = 40;
   const W = doc.page.width - 80;
   const limit = () => doc.page.height - FOOT;
-  /** Starts a new page when the next `h` points would run into the footer. Text is always placed, never left to flow. */
+
   const room = (y: number, h: number) => {
     if (y + h <= limit()) return y;
     doc.addPage();
@@ -105,9 +103,7 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
     try {
       doc.image(d.company.logo, L, top, { fit: [64, 48] });
       textX = L + 76;
-    } catch {
-      /* a logo that cannot be drawn must never stop an invoice being produced */
-    }
+    } catch {}
   }
   const nameW = W * 0.6 - (textX - L);
   doc
@@ -314,9 +310,7 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
             align: 'center',
             lineBreak: false,
           });
-      } catch {
-        /* drawn or not, the document still goes out */
-      }
+      } catch {}
       y = Math.max(y, startY + QR + 12);
     }
     y += 6;

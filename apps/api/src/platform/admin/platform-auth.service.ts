@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { decrypt, randomToken, sha256Hex } from '../../auth/crypto.js';
-import { DUMMY_HASH, verifyPassword } from '../../auth/password.js';
+import {
+  checkPasswordPolicy,
+  DUMMY_HASH,
+  hashPassword,
+  verifyPassword,
+} from '../../auth/password.js';
 import { base32Decode, verifyTotp } from '../../auth/totp.js';
 import { Clock } from '../../common/clock.js';
 import { DomainError } from '../../common/domain-error.js';
@@ -10,10 +15,9 @@ import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
 import { PlatformTokenService } from './platform-token.service.js';
 
-/** Five wrong passwords or codes lock the account for 15 minutes (the same rule as business users). */
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
-/** A staff session that is not used for 30 minutes ends (TRD 11.2); nothing lasts longer than 12 hours in total. */
+
 const IDLE_MINUTES = 30;
 const ABSOLUTE_HOURS = 12;
 
@@ -22,6 +26,7 @@ export interface StaffProfile {
   email: string;
   name: string;
   role: string;
+  permissions?: string[];
 }
 interface Meta {
   ip?: string;
@@ -48,7 +53,6 @@ export class PlatformAuthService {
     if (!this.db.enabled) throw fail('NOT_FOUND', 404, 'Not found');
   }
 
-  /** Step one: e-mail and password. Always answers with a short-lived pass to the second step, never a session. */
   async login(email: string, password: string, meta: Meta = {}): Promise<{ mfaToken: string }> {
     this.enabled();
     const now = this.clock.now();
@@ -75,7 +79,6 @@ export class PlatformAuthService {
     return { mfaToken: await this.tokens.signMfa(user.id) };
   }
 
-  /** Step two: the six-digit code from the authenticator app. A code works once. */
   async verifyCode(mfaToken: string, code: string, meta: Meta) {
     this.enabled();
     const userId = await this.tokens.verifyMfa(mfaToken);
@@ -116,7 +119,6 @@ export class PlatformAuthService {
     };
   }
 
-  /** Silent renewal. The presented token is spent and replaced; presenting a spent one again ends the whole sign-in. */
   async refresh(refreshToken: string, meta: Meta) {
     this.enabled();
     const now = this.clock.now();
@@ -182,19 +184,114 @@ export class PlatformAuthService {
     });
   }
 
-  /** The signed-in staff member, from a valid access token. A disabled account loses access at once, not when the token expires. */
   async staff(userId: string): Promise<StaffProfile> {
     this.enabled();
     const u = (
-      await this.db.tx((tx) => tx.query(`SELECT * FROM platform_users WHERE id=$1`, [userId]))
+      await this.db.tx((tx) =>
+        tx.query(
+          `SELECT pu.*, pr.permissions AS role_permissions, pr.is_active AS role_active
+             FROM platform_users pu
+             LEFT JOIN platform_roles pr ON pr.key = pu.role
+            WHERE pu.id = $1`,
+          [userId],
+        ),
+      )
     ).rows[0];
-    if (!u || u.status !== 'active')
+    if (!u || u.status !== 'active' || u.role_active === false)
       throw fail('UNAUTHENTICATED', 401, 'Your session is not valid. Please sign in again');
     return this.profile(u);
   }
 
-  private profile(u: { id: string; email: string; name: string; role: string }): StaffProfile {
-    return { id: u.id, email: u.email, name: u.name, role: u.role };
+  async updateOwnProfile(
+    staff: StaffProfile,
+    input: { name: string; email: string },
+    ip?: string,
+  ): Promise<StaffProfile> {
+    this.enabled();
+    const email = input.email.trim().toLowerCase();
+    const name = input.name.trim();
+    return this.db.tx(async (tx) => {
+      try {
+        await tx.query(`UPDATE platform_users SET name = $2, email = $3 WHERE id = $1`, [
+          staff.id,
+          name,
+          email,
+        ]);
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505') {
+          throw fail('EMAIL_EXISTS', 409, 'Another staff member already uses that e-mail address');
+        }
+        throw e;
+      }
+      await this.audit.record(
+        tx,
+        { id: staff.id, name },
+        {
+          action: 'staff.profile_updated',
+          entityType: 'platform_user',
+          entityId: staff.id,
+          summary: `Updated own profile (${name} <${email}>)`,
+          ip,
+        },
+      );
+      return { ...staff, name, email };
+    });
+  }
+
+  async changeOwnPassword(
+    staff: StaffProfile,
+    input: { currentPassword: string; newPassword: string },
+    ip?: string,
+  ): Promise<{ ok: true }> {
+    this.enabled();
+    const issues = checkPasswordPolicy(input.newPassword, staff.email);
+    if (issues.length) {
+      throw fail('WEAK_PASSWORD', 400, `Password does not meet requirements: ${issues.join(', ')}`);
+    }
+    return this.db.tx(async (tx) => {
+      const u = (
+        await tx.query<{ id: string; password_hash: string }>(
+          `SELECT id, password_hash FROM platform_users WHERE id = $1 FOR UPDATE`,
+          [staff.id],
+        )
+      ).rows[0];
+      if (!u || !(await verifyPassword(u.password_hash, input.currentPassword))) {
+        throw fail('INVALID_CREDENTIALS', 401, 'Current password is incorrect');
+      }
+      const nextHash = await hashPassword(input.newPassword);
+      await tx.query(`UPDATE platform_users SET password_hash = $2 WHERE id = $1`, [
+        staff.id,
+        nextHash,
+      ]);
+      await tx.query(
+        `UPDATE platform_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+        [staff.id],
+      );
+      await this.audit.record(tx, staff, {
+        action: 'staff.password_changed',
+        entityType: 'platform_user',
+        entityId: staff.id,
+        summary: 'Changed own password and revoked active refresh sessions',
+        ip,
+      });
+      return { ok: true };
+    });
+  }
+
+  private profile(u: {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    role_permissions?: string[] | null;
+  }): StaffProfile {
+    return {
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      ...(Array.isArray(u.role_permissions) ? { permissions: u.role_permissions } : {}),
+    };
   }
 
   private async openSession(

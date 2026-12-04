@@ -67,7 +67,6 @@ async function company(): Promise<Co> {
   return { tenantId: r.body.tenantId, userId: r.body.userId, token: l.body.accessToken };
 }
 
-/** A member added straight into the database, as before employee records were automatic: no employee record yet. */
 async function member(tenantId: string, roleKey: string, name = `Staff ${roleKey}`): Promise<Co> {
   const userId = randomUUID();
   await db.run({ tenantId, userId }, async (tx) => {

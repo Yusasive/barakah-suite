@@ -3,7 +3,6 @@ import { Injectable, NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { runWithContext } from './request-context.js';
 
-/** Gives every request an ID (reusing a sane inbound one) and a context that lives for the whole request. */
 @Injectable()
 export class RequestContextMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction): void {

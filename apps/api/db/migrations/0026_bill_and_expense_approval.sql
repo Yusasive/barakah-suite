@@ -1,10 +1,6 @@
--- Purchase invoices (bills) can go through approval, like sales invoices: a bill drafted while the company has approval on
--- carries its workflow instance, and is posted by its approval.
 ALTER TABLE bills ADD COLUMN workflow_id UUID;
 CREATE INDEX bills_workflow_idx ON bills (tenant_id, workflow_id) WHERE workflow_id IS NOT NULL;
 
--- Expense claims: always approved by someone other than the claimant before they reach the books. A claim the company paid is
--- posted when approved; one the employee paid out of pocket is approved, then reimbursed, and posted when reimbursed.
 CREATE TABLE expense_claims (
   id            UUID PRIMARY KEY,
   tenant_id     UUID NOT NULL REFERENCES tenants(id),

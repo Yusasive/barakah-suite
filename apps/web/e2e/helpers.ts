@@ -14,7 +14,7 @@ interface Mail {
   text: string;
   token: string;
 }
-/** "Opens the inbox": the latest message of a kind sent to an address. Waits for it to arrive. */
+
 export async function latestMail(kind: string, to: string): Promise<Mail> {
   let found: Mail | undefined;
   await expect
@@ -36,7 +36,6 @@ export async function latestMail(kind: string, to: string): Promise<Mail> {
 let n = 0;
 export const uniqueEmail = (tag: string) => `${tag}.${Date.now()}.${++n}@example.ng`;
 
-/** Signs a new business up, confirms its e-mail, and logs in, all through the screens. */
 export async function signUpAndLogIn(
   page: Page,
   over: { business?: string; owner?: string; email?: string } = {},
@@ -66,11 +65,8 @@ export async function logIn(page: Page, email: string, password = PASSWORD) {
   await page.getByRole('button', { name: 'Log in' }).click();
 }
 
-/** No serious or critical accessibility problem, by the same rules the design was checked with. */
 export async function expectAccessible(page: Page) {
   await expect(page).toHaveTitle(/.+/); // every page has a title, and a client-side navigation has finished setting it
-  // Next swaps the title element while a client-side navigation settles, so a scan can land in the gap. That one finding is
-  // transient, never a real missing title (the line above proves the title is set), so it alone is retried.
   let bad: string[] = [];
   for (let attempt = 0; attempt < 4; attempt++) {
     await expect.poll(() => page.title(), { timeout: 10_000 }).not.toBe('');
@@ -85,13 +81,11 @@ export async function expectAccessible(page: Page) {
   expect(bad).toEqual([]);
 }
 
-/** The page never scrolls sideways (design notes, section 5). */
 export async function expectNoHorizontalScroll(page: Page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);
 }
 
-/** A 6-digit code from an authenticator app's base32 secret (RFC 6238: HMAC-SHA1, 30-second steps), so the tests can really use two-step sign-in. */
 export function totp(secretBase32: string, at = Date.now()): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = '';
@@ -106,7 +100,6 @@ export function totp(secretBase32: string, at = Date.now()): string {
   return String(n % 1_000_000).padStart(6, '0');
 }
 
-/** Signs in through the API with its own cookie jar, so it never disturbs the browser page's session. */
 export async function apiLogin(
   request: import('@playwright/test').APIRequestContext,
   email: string,
@@ -118,7 +111,6 @@ export async function apiLogin(
   return { Authorization: `Bearer ${accessToken}` };
 }
 
-/** The colleague accepts the invitation in a browser of their own. */
 export async function acceptInvitation(browser: Browser, email: string, name: string) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -133,7 +125,6 @@ export async function acceptInvitation(browser: Browser, email: string, name: st
   return { ctx, page };
 }
 
-/** Open the account menu in the top bar and log out. */
 export async function logOut(page: Page) {
   await page.locator('.user-trigger').click();
   await page.getByRole('button', { name: 'Log out' }).click();

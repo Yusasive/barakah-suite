@@ -1,5 +1,3 @@
--- Milestone 4 Slice 2: Human Resources (PRD HR-001 to HR-013, TRD 6.4 & 8.2).
--- Departments, designations, shifts, employees, leave types & requests, and attendance records.
 
 -- 1. Departments ------------------------------------------------------------
 CREATE TABLE departments (

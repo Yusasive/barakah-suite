@@ -12,7 +12,6 @@ import {
 } from './email-sender.js';
 import { Logger } from '../logger/logger.js';
 
-/** E-mail is shared infrastructure: sign-up, invitations and notifications all send through the same port. */
 @Global()
 @Module({
   providers: [

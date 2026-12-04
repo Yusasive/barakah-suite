@@ -5,12 +5,13 @@ Client: MTECH Noble Hub International Ltd. See [docs/](docs/) for the PRD and TR
 
 ## Project status
 
-| Milestone                      | Status                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M1 Discovery and documentation | Accepted. See `docs/`                                                                                                                                                                                                                                                                                                          |
-| M2 UI/UX design                | Accepted. See `design/`                                                                                                                                                                                                                                                                                                        |
-| M3 Core platform               | In progress. Slices S1 to S7 are built and tested; S8 (staging on AWS) is written but not yet applied, and the real Paystack adapter has not run with live keys. Slice-by-slice status and what is still open: [docs/M3_Build_Plan.md](docs/M3_Build_Plan.md). Decisions: [docs/adr/](docs/adr/). Not usable by end users yet. |
-| M4 to M6                       | Not started                                                                                                                                                                                                                                                                                                                    |
+| Milestone                      | Status                                                                                                                                                                                                   |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1 Discovery and documentation | Accepted. See `docs/`                                                                                                                                                                                    |
+| M2 UI/UX design                | Accepted. See `design/`                                                                                                                                                                                  |
+| M3 Core platform               | Built and tested locally across S1 to S7; S8 (staging on AWS) and live Paystack verification require deployment keys. [docs/M3_Build_Plan.md](docs/M3_Build_Plan.md). Decisions: [docs/adr/](docs/adr/). |
+| M4 ERP & Operations            | Implemented (Inventory, HR/Leave, Payroll, CRM, Fixed Assets, Projects, Workflows, Attachments, Reports).                                                                                                |
+| M5 Ecosystem, Islamic & Admin  | Implemented across M5-S1 to M5-S5, PRD Module 13 (Halal Finance), Module 14 (Investments), and all 15 Admin Console sections. [docs/M5_Build_Plan.md](docs/M5_Build_Plan.md).                            |
 
 ## What you can run today
 
@@ -85,7 +86,7 @@ pnpm --filter @barakah/api platform:create-staff --email you@company.com --name 
 # add --reset to issue a new password and secret for an existing account; --role support|kyc_reviewer|finance for other roles
 ```
 
-It needs `DATABASE_PLATFORM_URL` and `PLATFORM_JWT_SECRET` in `.env` (both are in `.env.example`). Staff sign-in always asks for a code from the app. Business logins do not work here, and staff logins do not work in the business app. The console currently has the sign-in and the frame; its working screens arrive in M5.
+It needs `DATABASE_PLATFORM_URL` and `PLATFORM_JWT_SECRET` in `.env` (both are in `.env.example`). Staff sign-in always asks for a code from the app. Business logins do not work here, and staff logins do not work in the business app. All 15 admin console sections are built under `apps/admin`.
 
 **Or make your own:** open http://localhost:3001/signup, create a business, then confirm your e-mail. E-mail is not sent in development: the API prints it in its terminal, so copy the link from there. After logging in you have a 14-day trial of the default plan. Paying for a plan uses a stand-in payment page (`/dev/fake-pay`) that exists only in development.
 

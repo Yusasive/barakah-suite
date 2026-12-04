@@ -1,6 +1,3 @@
--- Milestone 4 Slice 6 (M4-S6): Projects (PRD PRJ-001 .. PRJ-007).
--- Unified status list, positive budget with configurable ceiling, budget lines, tasks/milestones,
--- timesheets, and project_id links on invoices, bills, expenses, requisitions & payroll runs.
 
 -- Configurable budget ceiling per company (PRJ-007: default ₦1,000,000,000 = 100,000,000,000 kobo)
 ALTER TABLE tenants
@@ -68,7 +65,6 @@ CREATE POLICY platform_read ON project_budget_lines FOR SELECT TO barakah_platfo
 GRANT SELECT ON project_budget_lines TO barakah_platform;
 GRANT SELECT, INSERT, UPDATE, DELETE ON project_budget_lines TO barakah_app;
 
--- 3. Tasks & milestones (PRJ-004) --------------------------------------------
 CREATE TABLE project_tasks (
   id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id    UUID        NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,

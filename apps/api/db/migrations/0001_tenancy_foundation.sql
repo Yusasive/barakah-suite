@@ -1,5 +1,3 @@
--- Tenancy foundation: tenants, users, memberships, chart of accounts.
--- Every tenant-owned table gets RLS (see apps/api/test/rls.test.ts which enforces this).
 
 CREATE TABLE tenants (
   id          UUID PRIMARY KEY,
@@ -47,8 +45,6 @@ CREATE TABLE accounts (
 );
 CREATE INDEX accounts_tenant_code_idx ON accounts (tenant_id, code);
 
--- ---------- Row-level security ----------
--- tenants: the row itself is the tenant.
 ALTER TABLE tenants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tenants FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON tenants FOR ALL TO barakah_app

@@ -10,6 +10,7 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { applyIssue, applyReceipt, divHalfUp } from '../inventory/inventory.logic.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { fail, lagosDate } from './shared.js';
+import { syncInventoryItemToVendor } from '../vendor/vendor-inventory-sync.js';
 
 export type StockKind =
   | 'purchase'
@@ -26,24 +27,20 @@ export type StockKind =
 
 interface Movement {
   itemId: string;
-  /** Positive puts stock in, negative takes it out. */
+
   quantityMilli: bigint;
-  /** Optional alternate UoM; converted to the item's base UoM via `uom_conversions` (INV-003). */
+
   uomId?: string | null;
   kind: StockKind;
   sourceType: string;
   sourceId: string;
   date: string;
   warehouseId?: string;
-  /** Optional unit cost in kobo per base unit (for purchases/receipts). */
+
   unitCost?: bigint;
   note?: string;
 }
 
-/**
- * Quantity and weighted-average valuation in stock. Every change is a movement and updates `stock_balances`
- * per warehouse under deterministic `FOR UPDATE` row locks so concurrent issues cannot oversell.
- */
 @Injectable()
 export class StockService {
   constructor(
@@ -54,7 +51,6 @@ export class StockService {
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
-  /** Total quantity on hand (thousandths) across warehouses for tracked items. Untracked items are omitted. */
   async onHand(tx: Tx, itemIds?: string[]): Promise<Map<string, bigint>> {
     const r = await tx.query(
       `SELECT i.id, COALESCE(SUM(sb.quantity_milli), 0) AS q
@@ -72,10 +68,6 @@ export class StockService {
       ?.negative_stock_policy ?? 'block') as 'block' | 'warn' | 'allow';
   }
 
-  /**
-   * Records movements for tracked items in `stock_balances` and `stock_movements`, refusing negative stock
-   * when the company's policy is `block`. Returns total absolute COGS/value moved (in kobo).
-   */
   async record(
     tx: Tx,
     tenantId: string,
@@ -241,7 +233,7 @@ export class StockService {
       );
     }
 
-    // Emit low-stock alerts if any tracked item crossed at/below reorder level.
+    // Emit low-stock alerts & sync Vendor Network stock for any tracked item.
     const nextTotals = await this.onHand(tx, liveItemIds);
     for (const itemId of liveItemIds) {
       await this.inventory.checkLowStockAlert(
@@ -251,12 +243,12 @@ export class StockService {
         prevTotals.get(itemId) ?? 0n,
         nextTotals.get(itemId) ?? 0n,
       );
+      await syncInventoryItemToVendor(tx, tenantId, itemId);
     }
 
     return totalAbsValue;
   }
 
-  /** Undoes what a document did to stock, when it is cancelled. Cancelling must never be blocked by stock having moved since. */
   async reverseDocument(
     tx: Tx,
     tenantId: string,
@@ -291,7 +283,6 @@ export class StockService {
     );
   }
 
-  /** An invoice's goods leave stock when it is issued. */
   async forInvoice(
     tx: Tx,
     tenantId: string,
@@ -324,7 +315,6 @@ export class StockService {
     );
   }
 
-  /** A bill's goods come into stock when it is posted, updating weighted-average cost from the bill line's net cost. */
   async forBill(
     tx: Tx,
     tenantId: string,
@@ -362,7 +352,6 @@ export class StockService {
     );
   }
 
-  /** Goods a customer sent back (credit note lines marked returned) go back into stock. */
   async forSalesReturn(
     tx: Tx,
     tenantId: string,
@@ -389,7 +378,6 @@ export class StockService {
     );
   }
 
-  /** Goods sent back to a supplier (supplier credit note lines marked returned) leave stock. */
   async forPurchaseReturn(
     tx: Tx,
     tenantId: string,
@@ -415,10 +403,6 @@ export class StockService {
     );
   }
 
-  /**
-   * A single-item correction (kept for backwards compatibility with `/accounting/items/:id/stock/adjust`).
-   * Moves stock in the default warehouse and posts the value to the ledger.
-   */
   async adjust(
     a: { tenantId: string; userId: string },
     itemId: string,
@@ -503,7 +487,6 @@ export class StockService {
     });
   }
 
-  /** The history of one item's stock, newest first. */
   async history(tenantId: string, itemId: string, limit = 50) {
     return this.db.forTenant(tenantId, async (tx) => {
       const item = (
@@ -544,7 +527,6 @@ export class StockService {
   }
 }
 
-/** Thousandths as a plain number: 1500 is "1.5". */
 export const fmt = (milli: bigint): string => {
   const neg = milli < 0n;
   const v = neg ? -milli : milli;

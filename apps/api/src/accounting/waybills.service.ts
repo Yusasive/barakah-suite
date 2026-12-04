@@ -12,11 +12,6 @@ import { committed, deliveryStatus, remaining, type SentLine } from './waybill.l
 
 type Input = z.infer<typeof waybillSchema>;
 
-/**
- * Waybills / delivery notes (ACC-049): what was sent, to whom, and what arrived. Linked to an invoice, the quantities sent can
- * never exceed what was sold; a shortfall confirmed at delivery can be sent again. Waybills do not touch the ledger or stock yet
- * (inventory arrives with its module in M4).
- */
 @Injectable()
 export class WaybillsService {
   constructor(
@@ -25,7 +20,6 @@ export class WaybillsService {
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
-  /** What other waybills have already taken from each line of an invoice. */
   private async sentByLine(
     tx: Tx,
     invoiceId: string,
@@ -49,7 +43,6 @@ export class WaybillsService {
     return m;
   }
 
-  /** Resolves and checks the lines of a waybill against its invoice. Called when saving a draft and again at dispatch. */
   private async resolveLines(tx: Tx, i: Input, exceptWaybill?: string) {
     if (!i.invoiceId) {
       if (i.lines.some((l) => l.invoiceLineNo !== undefined))
@@ -149,10 +142,6 @@ export class WaybillsService {
       );
   }
 
-  /**
-   * The customer site a waybill goes to: the one chosen, or the invoice's. Its address is used when none is typed, so goods for
-   * one of a customer's many locations are addressed there without registering the site as a separate customer.
-   */
   private async location(
     tx: Tx,
     contactId: string,
@@ -281,7 +270,6 @@ export class WaybillsService {
     });
   }
 
-  /** Inventory packs the goods and optionally assigns vehicle/driver before dispatch. */
   async pack(
     a: Actor,
     id: string,
@@ -323,7 +311,6 @@ export class WaybillsService {
     });
   }
 
-  /** The goods leave: the number is taken and the quantities are checked again, with the invoice locked so two waybills cannot both take the last of it. */
   async dispatch(
     a: Actor,
     id: string,
@@ -390,7 +377,6 @@ export class WaybillsService {
     });
   }
 
-  /** Records who received the goods and how much of each line arrived. Anything short can be sent again on a new waybill. */
   async deliver(a: Actor, id: string, i: z.infer<typeof deliverSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const w = (await tx.query(`SELECT * FROM waybills WHERE id=$1 FOR UPDATE`, [id])).rows[0];
@@ -525,10 +511,6 @@ export class WaybillsService {
     return this.db.forTenant(tenantId, (tx) => this.getIn(tx, id));
   }
 
-  /**
-   * Where the company's orders stand. A cancelled waybill is not an order. "Packed" is made up and waiting to go; "on the way"
-   * has been dispatched, including part-delivered ones; "pending" is everything not yet delivered, so packed plus on the way.
-   */
   async summary(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = (
@@ -581,7 +563,6 @@ export class WaybillsService {
     });
   }
 
-  /** For an invoice: each line, how much was sold, how much is spoken for by waybills, and how much is left to send. */
   async deliveryStatus(tenantId: string, invoiceId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const inv = (

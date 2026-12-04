@@ -8,7 +8,6 @@ import {
 
 export const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
-/** An unguessable URL-safe token. Only its hash is stored. */
 export const randomToken = (bytes = 32): string => randomBytes(bytes).toString('base64url');
 
 export function safeEqual(a: string, b: string): boolean {
@@ -17,7 +16,6 @@ export function safeEqual(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** AES-256-GCM with a random nonce. Output: v1.<nonce>.<tag>.<ciphertext>, each base64url. */
 export function encrypt(plain: string, key: Buffer): string {
   if (key.length !== 32) throw new Error('Encryption key must be 32 bytes');
   const nonce = randomBytes(12);

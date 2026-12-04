@@ -8,15 +8,15 @@ export interface EmailMessage {
   to: string;
   subject: string;
   text: string;
-  /** Machine-readable purpose, used by tests and delivery logs. */
+
   kind: 'verify_email' | 'reset_password' | 'invitation' | 'notification' | 'document_share';
-  /** The company this message is sent for, named in the footer. */
+
   brand?: { name: string };
-  /** The finished HTML version. Set by HtmlEmailSender; a provider falls back to rendering it itself. */
+
   html?: string;
-  /** The secret link token. Never logged in production. */
+
   token: string;
-  /** Files sent with the message, such as a payslip PDF. Small (a few hundred KB at most). */
+
   attachments?: EmailAttachment[];
 }
 
@@ -26,12 +26,10 @@ export interface EmailAttachment {
   content: Buffer;
 }
 
-/** The port every e-mail provider implements (SES, Resend, ...). Business code depends only on this. */
 export abstract class EmailSender {
   abstract send(msg: EmailMessage): Promise<{ messageId?: string } | void>;
 }
 
-/** Development adapter: writes the message to the log so a developer can click the link. Silent in production. */
 @Injectable()
 export class LogEmailSender extends EmailSender {
   constructor(
@@ -50,10 +48,6 @@ export class LogEmailSender extends EmailSender {
   }
 }
 
-/**
- * End-to-end test adapter: appends each message, secret link included, to a file as one JSON line, so a browser test can
- * "open the e-mail". Refused in production by the environment check; never selected unless asked for.
- */
 export class FileEmailSender extends EmailSender {
   constructor(private readonly file: string) {
     super();
@@ -72,7 +66,6 @@ export class FileEmailSender extends EmailSender {
   }
 }
 
-/** Test adapter: keeps messages in memory. */
 export class MemoryEmailSender extends EmailSender {
   readonly sent: EmailMessage[] = [];
   async send(msg: EmailMessage): Promise<{ messageId?: string } | void> {
@@ -83,15 +76,10 @@ export class MemoryEmailSender extends EmailSender {
   }
 }
 
-/** The minimal slice of the SES client the adapter uses, so tests can stand in for AWS. */
 export interface SesLike {
   send(command: { input: unknown }): Promise<{ MessageId?: string }>;
 }
 
-/**
- * Sends through Amazon SES (plain text only: every message here is a short instruction or a link). The sending identity
- * must be verified in SES. A refusal from SES throws, so the caller records the failure and the person can ask again.
- */
 export class SesEmailSender extends EmailSender {
   constructor(
     private readonly ses: SesLike,
@@ -131,16 +119,11 @@ export class SesEmailSender extends EmailSender {
   }
 }
 
-/** The slice of fetch the Resend adapter uses, so tests can stand in for the network. */
 export type FetchLike = (
   url: string,
   init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-/**
- * Sends through Resend's HTTPS API (plain text). It needs no extra library and no SMTP port, which some hosts (Render's free plan)
- * block. The sending domain must be verified in Resend. A refusal throws, so the caller records the failure and the person can ask again.
- */
 export class ResendEmailSender extends EmailSender {
   constructor(
     private readonly apiKey: string,
@@ -179,19 +162,12 @@ export class ResendEmailSender extends EmailSender {
   }
 }
 
-/** Splits `Barakah Suite <no-reply@example.com>` into a name and an address; a bare address has no name. */
 export function parseSender(from: string): { address: string; name?: string } {
   const m = /^\s*(?:"?([^"<]*?)"?\s*)?<([^<>\s]+)>\s*$/.exec(from);
   if (m) return m[1]?.trim() ? { address: m[2]!, name: m[1].trim() } : { address: m[2]! };
   return { address: from.trim() };
 }
 
-/**
- * Sends through ZeptoMail's HTTPS API (plain text). Like Resend it needs no SMTP port, which some hosts (Render's free plan) block.
- * The token is the Mail Agent's "Send Mail Token" and may be given with or without its `Zoho-enczapikey ` prefix. The sending
- * domain must be verified in ZeptoMail, and `base` must be the address for the data centre the account is in (.com, .eu, .in, ...).
- * A refusal throws, so the caller records the failure and the person can ask again.
- */
 export class ZeptoMailEmailSender extends EmailSender {
   private readonly auth: string;
   constructor(
@@ -238,7 +214,6 @@ export class ZeptoMailEmailSender extends EmailSender {
   }
 }
 
-/** Adds the branded HTML version to every message, whichever provider then sends it. The header logo and icons are Barakah Suite's own, served from the web app. */
 export class HtmlEmailSender extends EmailSender {
   constructor(
     private readonly inner: EmailSender,

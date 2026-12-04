@@ -12,10 +12,6 @@ export const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join('');
 
-/**
- * A picture the page cannot fetch by itself (it needs the person's sign-in header), shown from a temporary local address. The
- * version is part of the cache key, so a new picture replaces the old one everywhere at once, and an unchanged one is fetched once.
- */
 export function useAvatarUrl(path: string | null, version: number | null): string | null {
   const q = useQuery({
     queryKey: ['avatar', path, version],
@@ -35,7 +31,6 @@ export function useAvatarUrl(path: string | null, version: number | null): strin
   return url;
 }
 
-/** The round picture, or the person's initials until there is one (and if it fails to load). Decorative: the name is always next to it. */
 export function Avatar({
   name,
   src,
@@ -55,7 +50,6 @@ export function Avatar({
   );
 }
 
-/** The signed-in person's own picture. */
 export function MyAvatar({ className }: { className?: string }) {
   const { state } = useSession();
   const me = state.status === 'ready' ? state.me : null;
@@ -63,7 +57,6 @@ export function MyAvatar({ className }: { className?: string }) {
   return <Avatar name={me?.name ?? ''} src={src} className={className} />;
 }
 
-/** A colleague's picture (the team list). */
 export function MemberAvatar({
   userId,
   name,

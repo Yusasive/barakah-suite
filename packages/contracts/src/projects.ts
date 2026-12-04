@@ -10,7 +10,6 @@ const kobo = z
   ])
   .transform((v) => BigInt(v));
 
-/** Single unified status list used in forms, filters, API, and database (PRJ-001). */
 export const PROJECT_STATUSES = [
   'planning',
   'active',
@@ -57,7 +56,7 @@ export const updateProjectTaskSchema = projectTaskSchema.partial();
 export const projectTimesheetSchema = z.object({
   employeeId: uuid.optional().nullable(),
   workDate: date,
-  /** Hours worked in hundredths (e.g. 750 = 7.50 hours). */
+
   hoursHundredths: z.number().int().min(1).max(2400),
   hourlyRate: kobo.optional(),
   category: z.string().trim().min(2).max(100).optional(),

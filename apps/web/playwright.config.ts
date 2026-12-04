@@ -1,9 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/**
- * Browser tests against the real API and a real database. Own ports and own database (barakah_e2e), so they never touch
- * development data or a running dev server. E-mails are appended to a file the tests read, in place of an inbox.
- */
 const API = 'http://localhost:3100';
 const WEB = 'http://localhost:3101';
 const SITE = 'http://localhost:3102';

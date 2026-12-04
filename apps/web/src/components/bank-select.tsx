@@ -11,11 +11,6 @@ interface Option {
   isDefault: boolean;
 }
 
-/**
- * Which bank account money goes into (a receipt) or comes out of (a payment): a list of the bank accounts set up under Banking.
- * The main account is first and stands for "no particular account" (empty value). Cash never touches a bank account, so nothing
- * is shown for it.
- */
 export function BankSelect({
   method,
   value,
@@ -26,10 +21,7 @@ export function BankSelect({
   method: string;
   value: string;
   onChange: (id: string) => void;
-  /**
-   * When given, the list also offers Cash on hand, so the account is chosen first and the method follows: picking Cash on hand
-   * makes the payment cash, and picking a bank while the method is cash makes it a bank transfer.
-   */
+
   onMethod?: (method: string) => void;
   label: string;
 }) {

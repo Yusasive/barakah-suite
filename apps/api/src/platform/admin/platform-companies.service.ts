@@ -21,13 +21,12 @@ export interface ActivityQuery {
   from?: string;
   to?: string;
 }
-/** Text for a LIKE pattern with its own wildcards made literal. */
+
 const like = (t: string) => t.replace(/[\\%_]/g, (c) => '\\' + c);
 const iso = (d: unknown): string | null => (d ? (d as Date).toISOString() : null);
 const clip = (s: unknown, n: number): string | null =>
   typeof s === 'string' ? s.slice(0, n) : null;
 
-/** The yes/no signals about one business, worked out in the database with the same wording the filters use. */
 const SIGNALS = `
   (lifecycle = 'trialing' AND trial_ends_at <= now() + interval '7 days') AS sig_trial_ending,
   (invoices = 0 AND created_at < now() - interval '3 days' AND lifecycle IN ('trialing', 'active')) AS sig_stalled,
@@ -37,11 +36,11 @@ const SIGNALS = `
 export interface CompanyListRow {
   id: string;
   name: string;
-  /** Whether staff have suspended or closed the business: active, suspended or closed. */
+
   status: string;
-  /** Where the subscription stands today: trialing, active, past_due, expired, cancelled, or none. */
+
   subscription: string;
-  /** Suspended or closed if staff did that; otherwise the same as subscription. */
+
   lifecycle: Lifecycle;
   statusReason: string | null;
   state: string | null;
@@ -98,7 +97,6 @@ const toRow = (x: Record<string, unknown>): CompanyListRow => ({
   },
 });
 
-/** A value for a spreadsheet. Text that begins with = + - or @ would be run as a formula by Excel, so it is made plain text. */
 export function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
@@ -107,10 +105,6 @@ export function csvCell(v: unknown): string {
 
 const EXPORT_MAX = 10_000;
 
-/**
- * Read-only views across every business: the list with its filters and counts, the export, and one business in full. What a person
- * sees of one business depends on their role, and opening one is written to the staff record.
- */
 @Injectable()
 export class PlatformCompaniesService {
   constructor(
@@ -141,7 +135,6 @@ export class PlatformCompaniesService {
     });
   }
 
-  /** The numbers on the tabs. Always for the whole platform, whatever filter is on, so the tabs do not shift as you click. */
   private async counts(tx: PTx): Promise<CompanyCounts> {
     const r = (
       await tx.query(
@@ -162,7 +155,6 @@ export class PlatformCompaniesService {
     };
   }
 
-  /** The choices the filter bar offers. */
   async facets() {
     return this.db.tx(async (tx) => {
       const [plans, states, tags, staff] = await Promise.all([
@@ -186,7 +178,6 @@ export class PlatformCompaniesService {
     });
   }
 
-  /** The filtered list as a spreadsheet file, up to 10,000 rows. Written to the staff record, with the filters used. */
   async exportCsv(staff: StaffProfile, f: CompanyFilters, ip?: string): Promise<string> {
     const { where, order, params } = filterSql(f);
     return this.db.tx(async (tx) => {
@@ -241,7 +232,6 @@ export class PlatformCompaniesService {
     });
   }
 
-  /** What needs a person's attention today, across the platform. */
   async alerts() {
     return this.db.tx(async (tx) => {
       const pick = async (cond: string, order: string) =>
@@ -300,7 +290,6 @@ export class PlatformCompaniesService {
     });
   }
 
-  /** One business in full. Each section is included only if the person's role may see it, and the opening is recorded. */
   async detail(staff: StaffProfile, id: string, ip?: string) {
     const can = (p: Parameters<typeof staffCan>[1]) => staffCan(staff.role, p);
     return this.db.tx(async (tx) => {
@@ -477,7 +466,6 @@ export class PlatformCompaniesService {
     };
   }
 
-  /** The first page of each list, for the business's page to open with. The Activity tab then pages and filters through activityPage. */
   private async activity(tx: PTx, id: string) {
     const [events, emails] = await Promise.all([
       this.eventRows(tx, id, { limit: 40, offset: 0 }),
@@ -552,7 +540,6 @@ export class PlatformCompaniesService {
     };
   }
 
-  /** One page of one list (what happened, or e-mails), filtered. Needs the activity right, like the tab it feeds. */
   async activityPage(
     staff: StaffProfile,
     id: string,

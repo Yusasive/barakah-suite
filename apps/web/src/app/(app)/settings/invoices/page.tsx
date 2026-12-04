@@ -46,11 +46,6 @@ const TEMPLATES: Array<{ key: Template; label: string; blurb: string }> = [
   },
 ];
 
-/**
- * How invoices (and receipts, credit notes and waybills) look when printed or downloaded: the template, the terms and payment
- * details printed on every invoice, the signature spaces, the QR code and the Barakah footer. A paid-plan feature: a company on
- * trial sees the defaults it prints with, and a way to upgrade.
- */
 export default function InvoiceSettingsPage() {
   const { can } = useSession();
   const toast = useToast();

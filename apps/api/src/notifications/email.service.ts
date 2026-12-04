@@ -6,15 +6,10 @@ import { EmailSender, type EmailMessage } from '../auth/email-sender.js';
 import { Logger } from '../logger/logger.js';
 import { WorkerDbService } from './worker-db.service.js';
 
-/** Delay before each retry (PRD NOTIF-002, TRD 7.13): five attempts in all, then the message is parked as dead. */
 export const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 12 * 3_600_000];
 export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length;
 const clip = (s: string) => s.replace(/https?:\/\/\S+/g, '[link]').slice(0, 300);
 
-/**
- * Sends e-mails that carry a secret link (verification, reset, invitation) straight away and records only that it happened.
- * The body, which holds the secret, is never stored. Failure never breaks the caller; the person can ask for another.
- */
 @Injectable()
 export class MailService {
   constructor(
@@ -24,7 +19,6 @@ export class MailService {
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
-  /** The company this message is sent for, named in its footer. The logo in the header is always Barakah Suite's own. */
   private async brandOf(tenantId: string): Promise<EmailMessage['brand'] | undefined> {
     try {
       return await this.db.forTenant(tenantId, async (tx) => {
@@ -81,7 +75,6 @@ export class MailService {
   }
 }
 
-/** Queued notification e-mails (no secrets in them). The dispatcher sends them with retries. */
 @Injectable()
 export class EmailQueueService {
   constructor(@Inject(Clock) private readonly clock: Clock) {}
@@ -124,7 +117,6 @@ export class EmailDispatcher {
     @Inject(Logger) private readonly log: Logger,
   ) {}
 
-  /** Claims due messages with a short lease (so two workers never send the same one), sends them, and records the outcome. */
   async tick(limit = 20): Promise<{ sent: number; failed: number; dead: number }> {
     if (!this.worker.enabled) return { sent: 0, failed: 0, dead: 0 };
     const now = this.clock.now();
@@ -186,7 +178,6 @@ export class EmailDispatcher {
     return out;
   }
 
-  /** A provider reports a bounce: flag the message so nobody keeps mailing a dead address (PRD NOTIF-002). */
   async markBounced(providerMessageId: string): Promise<boolean> {
     const r = await this.worker.run((tx) =>
       tx.query(`UPDATE email_log SET status='bounced' WHERE provider_message_id=$1 RETURNING id`, [

@@ -19,7 +19,6 @@ const blank = {
   terms: '',
 };
 
-/** Suggestions when typing a category. What the company already uses is added to these. */
 const PRESETS = {
   customer: [
     'Retail Customer',
@@ -31,7 +30,6 @@ const PRESETS = {
   supplier: ['Local Supplier', 'Manufacturer', 'Distributor', 'Service Provider', 'Importer'],
 };
 
-/** Adds a customer or supplier, or changes one. Opens empty, or filled in when a contact is given. */
 export function ContactModal({
   kind,
   contact,
@@ -51,7 +49,7 @@ export function ContactModal({
       wide
     >
       {open && <ContactForm kind={kind} contact={contact} onClose={onClose} />}
-      {/* suppliers have no page of their own, so their sites are managed here */}
+      {}
       {open && contact && kind === 'supplier' && (
         <ContactLocations contactId={contact.id} name={contact.name} bare />
       )}

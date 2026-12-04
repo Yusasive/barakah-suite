@@ -39,7 +39,7 @@ const offlineBody = z
   .object({
     planKey: z.string().trim().min(1).max(60),
     period: z.enum(['monthly', 'yearly']),
-    /** In kobo. Leave out to use the plan's list price. */
+
     amountKobo: z
       .string()
       .regex(/^\d{1,13}$/)
@@ -93,7 +93,6 @@ function paidAt(day?: string): Date | undefined {
   return d;
 }
 
-/** What staff do to one business and the people in it. Every route asks for one named permission and records what was done. */
 @Public()
 @UseGuards(PlatformGuard)
 @Controller('admin/companies/:id')
@@ -273,7 +272,6 @@ export class PlatformActionsController {
   }
 }
 
-/** Asking for a sensitive action, and deciding other people's requests. */
 @Public()
 @UseGuards(PlatformGuard)
 @Controller('admin')

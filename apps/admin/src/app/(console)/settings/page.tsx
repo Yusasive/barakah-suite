@@ -1,0 +1,476 @@
+'use client';
+
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  formatNaira,
+  Modal,
+  MoneyField,
+  PageHead,
+  parseNairaToKobo,
+  SelectField,
+  Skeleton,
+  StatusBadge,
+  TextField,
+  useToast,
+} from '@barakah/ui';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { act, ApiError, get } from '@/lib/api';
+
+interface PlatformSettings {
+  platform_name: string;
+  support_email: string;
+  default_trial_days: number;
+  default_grace_days: number;
+  default_partner_share_bps: number;
+  maintenance_mode: boolean;
+}
+
+interface StaffRow {
+  id: string;
+  email: string;
+  name: string;
+  role: 'super_admin' | 'support' | 'kyc_reviewer' | 'finance';
+  status: 'active' | 'disabled';
+  last_login_at: string | null;
+}
+
+interface NisabRow {
+  id: string;
+  standard: 'gold' | 'silver';
+  weight_grams: string;
+  price_per_gram_kobo: string;
+  nisab_kobo: string;
+  effective_date: string;
+  source_note: string;
+}
+
+export default function AdminSettingsPage() {
+  const toast = useToast();
+  const [tab, setTab] = useState<'platform' | 'staff' | 'nisab'>('platform');
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+  const [staffRows, setStaffRows] = useState<StaffRow[] | null>(null);
+  const [nisabRows, setNisabRows] = useState<NisabRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Settings form
+  const [platformName, setPlatformName] = useState('');
+  const [supportEmail, setSupportEmail] = useState('');
+  const [trialDays, setTrialDays] = useState('14');
+  const [graceDays, setGraceDays] = useState('7');
+  const [partnerBps, setPartnerBps] = useState('2000');
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+
+  // Create staff modal + one-time credentials reveal
+  const [staffOpen, setStaffOpen] = useState(false);
+  const [sName, setSName] = useState('');
+  const [sEmail, setSEmail] = useState('');
+  const [sRole, setSRole] = useState<StaffRow['role']>('support');
+  const [credentials, setCredentials] = useState<{
+    email: string;
+    password?: string;
+    secret?: string;
+    otpauthUrl?: string;
+  } | null>(null);
+
+  // Nisab form
+  const [nStd, setNStd] = useState<'gold' | 'silver'>('gold');
+  const [nPrice, setNPrice] = useState('110000');
+  const [nDate, setNDate] = useState(new Date().toISOString().slice(0, 10));
+  const [nNote, setNNote] = useState('Updated spot benchmark');
+
+  const load = useCallback(async () => {
+    try {
+      const [cfg, st, ni] = await Promise.all([
+        get<PlatformSettings>('/admin/settings'),
+        get<{ staff: StaffRow[] }>('/admin/staff'),
+        get<{ rates: NisabRow[] }>('/admin/nisab'),
+      ]);
+      setSettings(cfg);
+      setPlatformName(cfg.platform_name);
+      setSupportEmail(cfg.support_email);
+      setTrialDays(String(cfg.default_trial_days));
+      setGraceDays(String(cfg.default_grace_days));
+      setPartnerBps(String(cfg.default_partner_share_bps));
+      setMaintenanceMode(cfg.maintenance_mode);
+      setStaffRows(st.staff);
+      setNisabRows(ni.rates);
+      setError(null);
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.status === 403
+          ? 'Only Super Admins can manage platform settings and staff accounts.'
+          : (e as Error).message,
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function saveSettings(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await act('PATCH', '/admin/settings', {
+        platformName: platformName.trim(),
+        supportEmail: supportEmail.trim(),
+        defaultTrialDays: Number(trialDays),
+        defaultGraceDays: Number(graceDays),
+        defaultPartnerShareBps: Number(partnerBps),
+        maintenanceMode,
+      });
+      toast('Platform settings saved', 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createStaff(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await act<{
+        email: string;
+        password?: string;
+        secret?: string;
+        otpauthUrl?: string;
+      }>('POST', '/admin/staff', {
+        name: sName.trim(),
+        email: sEmail.trim(),
+        role: sRole,
+      });
+      setCredentials(res);
+      setStaffOpen(false);
+      setSName('');
+      setSEmail('');
+      toast('Staff account created', 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleStaff(row: StaffRow) {
+    setBusy(true);
+    try {
+      await act('PATCH', `/admin/staff/${row.id}`, {
+        status: row.status === 'active' ? 'disabled' : 'active',
+      });
+      toast(`Updated ${row.email}`, 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publishNisab(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const kobo = parseNairaToKobo(nPrice) ?? 0n;
+      await act('POST', '/admin/nisab', {
+        standard: nStd,
+        pricePerGramKobo: Number(kobo),
+        effectiveDate: nDate,
+        sourceNote: nNote.trim(),
+      });
+      toast(`Published new ${nStd} Nisab benchmark`, 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHead
+        title="Settings, Staff & Nisab"
+        sub="Platform defaults, two-factor authenticated admin staff accounts, and global Gold/Silver Zakah Nisab benchmarks."
+      />
+
+      {error && <Alert tone="danger">{error}</Alert>}
+
+      <div className="panel-tabs">
+        <button type="button" aria-selected={tab === 'platform'} onClick={() => setTab('platform')}>
+          Platform Defaults
+        </button>
+        <button type="button" aria-selected={tab === 'staff'} onClick={() => setTab('staff')}>
+          Staff &amp; Roles
+        </button>
+        <button type="button" aria-selected={tab === 'nisab'} onClick={() => setTab('nisab')}>
+          Zakah Nisab Benchmarks
+        </button>
+      </div>
+
+      {tab === 'platform' && (
+        <Card title="Global Platform Defaults">
+          {!settings ? (
+            <Skeleton lines={5} />
+          ) : (
+            <form onSubmit={saveSettings} className="stack" style={{ maxWidth: 520 }}>
+              <TextField
+                label="Platform display name"
+                value={platformName}
+                onChange={(e) => setPlatformName(e.target.value)}
+                required
+              />
+              <TextField
+                label="Support email"
+                value={supportEmail}
+                onChange={(e) => setSupportEmail(e.target.value)}
+                required
+              />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+                <TextField
+                  label="Default trial days"
+                  value={trialDays}
+                  onChange={(e) => setTrialDays(e.target.value)}
+                />
+                <TextField
+                  label="Grace days"
+                  value={graceDays}
+                  onChange={(e) => setGraceDays(e.target.value)}
+                />
+                <TextField
+                  label="Partner share (bps)"
+                  value={partnerBps}
+                  onChange={(e) => setPartnerBps(e.target.value)}
+                />
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={maintenanceMode}
+                  onChange={(e) => setMaintenanceMode(e.target.checked)}
+                />
+                <span className="small">Maintenance mode banner active</span>
+              </label>
+              <div>
+                <Button type="submit" loading={busy}>
+                  Save defaults
+                </Button>
+              </div>
+            </form>
+          )}
+        </Card>
+      )}
+
+      {tab === 'staff' && (
+        <Card>
+          <div className="card-head">
+            <div>
+              <h2>Platform Staff Accounts</h2>
+              <p className="small muted">Every staff member uses mandatory TOTP 2FA.</p>
+            </div>
+            <Button onClick={() => setStaffOpen(true)}>Add staff member</Button>
+          </div>
+
+          {!staffRows ? (
+            <Skeleton lines={4} />
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Staff</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Last sign-in</th>
+                    <th className="num-col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {staffRows.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <strong>{s.name}</strong>
+                        <div className="small muted">{s.email}</div>
+                      </td>
+                      <td>
+                        <Badge tone="info">{s.role}</Badge>
+                      </td>
+                      <td>
+                        <StatusBadge status={s.status} />
+                      </td>
+                      <td className="small">{s.last_login_at?.slice(0, 10) ?? 'Never'}</td>
+                      <td className="num-col">
+                        <Button
+                          small
+                          variant="secondary"
+                          loading={busy}
+                          onClick={() => toggleStaff(s)}
+                        >
+                          {s.status === 'active' ? 'Disable' : 'Enable'}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'nisab' && (
+        <div style={{ display: 'grid', gap: 16 }}>
+          <Card title="Publish New Nisab Rate (85g Gold / 595g Silver)">
+            <form
+              onSubmit={publishNisab}
+              style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}
+            >
+              <SelectField
+                label="Standard"
+                value={nStd}
+                onChange={(e) => setNStd(e.target.value as 'gold' | 'silver')}
+              >
+                <option value="gold">Gold (85g)</option>
+                <option value="silver">Silver (595g)</option>
+              </SelectField>
+              <MoneyField
+                label="Price per gram"
+                value={nPrice}
+                onChange={(e) => setNPrice(e.target.value)}
+              />
+              <TextField
+                label="Effective date"
+                type="date"
+                value={nDate}
+                onChange={(e) => setNDate(e.target.value)}
+                required
+              />
+              <TextField
+                label="Source note"
+                value={nNote}
+                onChange={(e) => setNNote(e.target.value)}
+                required
+              />
+              <Button type="submit" loading={busy}>
+                Publish benchmark
+              </Button>
+            </form>
+          </Card>
+
+          <Card title="Historical Nisab Benchmarks">
+            {!nisabRows ? (
+              <Skeleton lines={4} />
+            ) : (
+              <div className="table-wrap stack">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Standard</th>
+                      <th className="num-col">Weight</th>
+                      <th className="num-col">Price / gram</th>
+                      <th className="num-col">Total Nisab</th>
+                      <th>Effective</th>
+                      <th>Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {nisabRows.map((n) => (
+                      <tr key={n.id}>
+                        <td>
+                          <Badge tone={n.standard === 'gold' ? 'warning' : 'neutral'}>
+                            {n.standard}
+                          </Badge>
+                        </td>
+                        <td className="num num-col">{n.weight_grams}g</td>
+                        <td className="num num-col">{formatNaira(n.price_per_gram_kobo)}</td>
+                        <td className="num num-col">
+                          <strong>{formatNaira(n.nisab_kobo)}</strong>
+                        </td>
+                        <td className="num">{n.effective_date}</td>
+                        <td className="small muted">{n.source_note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      <Modal
+        open={staffOpen}
+        title="Invite platform staff member"
+        onClose={() => setStaffOpen(false)}
+      >
+        <form onSubmit={createStaff} className="stack">
+          <TextField
+            label="Full name"
+            value={sName}
+            onChange={(e) => setSName(e.target.value)}
+            required
+          />
+          <TextField
+            label="Work email"
+            value={sEmail}
+            onChange={(e) => setSEmail(e.target.value)}
+            required
+          />
+          <SelectField
+            label="Role"
+            value={sRole}
+            onChange={(e) => setSRole(e.target.value as StaffRow['role'])}
+          >
+            <option value="support">Support</option>
+            <option value="finance">Finance</option>
+            <option value="kyc_reviewer">KYC Reviewer</option>
+            <option value="super_admin">Super Admin</option>
+          </SelectField>
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button variant="secondary" type="button" onClick={() => setStaffOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Create account &amp; generate TOTP
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(credentials)}
+        title="One-time staff credentials (copy now)"
+        onClose={() => setCredentials(null)}
+      >
+        {credentials && (
+          <div className="stack">
+            <Alert tone="warning">
+              This temporary password and TOTP authenticator secret are shown once only. Deliver
+              them securely to {credentials.email}.
+            </Alert>
+            <div className="small">
+              <strong>Password:</strong> <code>{credentials.password}</code>
+            </div>
+            <div className="small">
+              <strong>TOTP Secret:</strong> <code>{credentials.secret}</code>
+            </div>
+            <div className="small" style={{ wordBreak: 'break-all' }}>
+              <strong>Authenticator URI:</strong> <code>{credentials.otpauthUrl}</code>
+            </div>
+            <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <Button onClick={() => setCredentials(null)}>Done</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}

@@ -1,6 +1,3 @@
--- Stock on hand. A tracked item's quantity is the sum of its movements, so it can never drift from what happened:
--- purchases and sales returns put stock in, sales and purchase returns take it out, and an adjustment corrects a count.
--- Services and anything not counted stay untracked.
 ALTER TABLE items ADD COLUMN track_stock BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE bill_lines ADD COLUMN item_id UUID;
 

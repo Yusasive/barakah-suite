@@ -8,10 +8,6 @@ import { useSubmit } from '@/lib/use-submit';
 
 type Method = 'accrual' | 'cash';
 
-/**
- * How the business recognises revenue and expenses in its Profit and Loss Statement. The books themselves are the same either
- * way: no transaction is changed or copied, only how the statement reads them.
- */
 export function AccountingMethodCard({ canEdit }: { canEdit: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();

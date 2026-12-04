@@ -3,7 +3,6 @@ import pino, { type Logger as Pino } from 'pino';
 import { type Env, ENV } from '../config/env.js';
 import { currentContext } from '../common/request-context.js';
 
-/** Structured JSON logs, one line per event, always with request and tenant IDs. No secrets or personal data. */
 @Injectable()
 export class Logger {
   private readonly p: Pino;

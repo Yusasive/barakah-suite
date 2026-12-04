@@ -54,7 +54,6 @@ const when = (iso: string) =>
     timeStyle: 'short',
   });
 
-/** One applicant: everything they sent, where they are in the process, interviews and feedback, and hiring them. */
 export default function ApplicationPage() {
   const { id } = useParams<{ id: string }>();
   const { can } = useSession();

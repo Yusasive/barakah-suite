@@ -6,7 +6,6 @@ import { IS_PUBLIC } from '../common/public.decorator.js';
 import { currentContext } from '../common/request-context.js';
 import { TokenService } from './token.service.js';
 
-/** Deny by default: every route needs a valid access token unless it is marked @Public(). */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(

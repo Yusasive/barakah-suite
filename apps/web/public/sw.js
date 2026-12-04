@@ -1,7 +1,3 @@
-// Barakah Suite service worker. It does two small things and nothing risky:
-//  1. If a page cannot be fetched because there is no connection, show a friendly offline page instead of the browser's error.
-//  2. Keep the app's own static files (scripts, styles, fonts, icons) so the app opens faster and an open page keeps working.
-// It never stores pages, API answers or anything about a person or a business: money data is never served from a stale copy.
 const VERSION = 'v2'; // bumped so visitors drop the old cached icons
 const STATIC = `static-${VERSION}`;
 const OFFLINE = '/offline.html';

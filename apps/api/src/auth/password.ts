@@ -5,7 +5,6 @@ const OPTS = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 
 export const hashPassword = (password: string): Promise<string> => hash(password, OPTS);
 
-/** False for an account with no password (one that signs in with Google), so a password can never open it. */
 export async function verifyPassword(stored: string | null, password: string): Promise<boolean> {
   if (!stored) return false;
   try {
@@ -15,7 +14,6 @@ export async function verifyPassword(stored: string | null, password: string): P
   }
 }
 
-/** Verified against when an account does not exist, so response time does not reveal which e-mails are registered. */
 export const DUMMY_HASH = await hashPassword('this-account-does-not-exist');
 
 const COMMON = new Set(
@@ -31,7 +29,6 @@ export type PasswordIssue =
   | 'REPEATED'
   | 'CONTAINS_EMAIL';
 
-/** PRD AUTH-005: at least 10 characters, not a common password. Also letters plus numbers, as the sign-up form promises. */
 export function checkPasswordPolicy(password: string, email?: string): PasswordIssue[] {
   const issues: PasswordIssue[] = [];
   if (password.length < 10) issues.push('TOO_SHORT');

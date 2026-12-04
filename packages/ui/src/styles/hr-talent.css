@@ -1,6 +1,3 @@
-/* HR: My HR, recruitment, performance and appraisals, the employee profile and the public careers page. */
-
-/* My HR: today's clock-in */
 .clock-row {
   display: flex;
   flex-wrap: wrap;
@@ -21,7 +18,6 @@
   margin-inline-start: auto;
 }
 
-/* short lists of things to open or do */
 .todo-list {
   list-style: none;
   margin: 0;
@@ -40,7 +36,6 @@
   margin: 0;
 }
 
-/* plans, interviews, templates: one block each */
 .plan-list {
   list-style: none;
   margin: 0;
@@ -81,7 +76,6 @@
   display: block;
 }
 
-/* appraisal: the two assessments side by side */
 .appraisal-compare td {
   vertical-align: top;
 }
@@ -100,7 +94,6 @@
   background: transparent;
 }
 
-/* horizontal bars: applications by job, ratings, departments */
 .bar-list {
   list-style: none;
   margin: 0;
@@ -137,7 +130,6 @@
   gap: var(--s-2);
 }
 
-/* recruitment */
 .share-link {
   display: flex;
   flex-wrap: wrap;
@@ -170,7 +162,6 @@
   white-space: nowrap;
 }
 
-/* the public careers page */
 .careers {
   max-inline-size: 820px;
   margin-inline: auto;

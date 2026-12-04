@@ -4,10 +4,6 @@ import { survivePoolErrors } from '../db/pool-errors.js';
 import { type Env, ENV } from '../config/env.js';
 import type { Tx } from '../db/db.service.js';
 
-/**
- * The background worker's own connection. Its database role can see only the two cross-company queues (outbox and
- * e-mail log), so a bug in a job cannot read company data. Real company work always goes through DbService with a scope.
- */
 @Injectable()
 export class WorkerDbService implements OnModuleDestroy {
   private readonly pool?: pg.Pool;

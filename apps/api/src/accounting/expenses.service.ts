@@ -21,7 +21,7 @@ import { type Method, requisitionLines } from './sales.logic.js';
 export interface ExpenseActor {
   tenantId: string;
   userId: string;
-  /** May see and decide on other people's claims. */
+
   seeAll: boolean;
 }
 
@@ -49,15 +49,11 @@ const view = (e: any) => ({
   entryId: (e.entry_id as string | null) ?? null,
   approvalsGiven: e.wf_approvals ? (e.wf_approvals as unknown[]).length : 0,
   approvalsRequired: Number(e.wf_required ?? 1),
-  /** Approved and in the books as owed to the employee, who has not yet been paid back. */
+
   awaitingReimbursement: e.status === 'posted' && e.paid_by === 'employee' && !e.reimbursed_at,
   reimbursedAt: (e.reimbursed_at as Date | null) ?? null,
 });
 
-/**
- * Expense claims: a person records a cost they incurred, attaches the receipt, and submits it. Someone else approves. A claim the
- * company paid is posted when approved; one the employee paid is reimbursed afterwards, and posted when reimbursed.
- */
 @Injectable()
 export class ExpensesService implements OnModuleInit {
   constructor(
@@ -143,7 +139,6 @@ export class ExpensesService implements OnModuleInit {
     });
   }
 
-  /** Only the claimant, and only while the claim is with them. */
   async update(a: ExpenseActor, id: string, i: z.infer<typeof expenseSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const cur = (await tx.query(`SELECT * FROM expense_claims WHERE id=$1 FOR UPDATE`, [id]))
@@ -221,7 +216,6 @@ export class ExpensesService implements OnModuleInit {
     });
   }
 
-  /** Posts to the books: the expense up, and cash or bank down (company paid) or the employee's reimbursement owed (employee paid). */
   private async postIn(tx: Tx, a: { tenantId: string; userId: string }, id: string) {
     const e = (
       await tx.query(
@@ -277,7 +271,6 @@ export class ExpensesService implements OnModuleInit {
     });
   }
 
-  /** Pays an employee back for an expense they paid out of pocket: what is owed to them goes down, cash or bank goes down. */
   async reimburse(a: ExpenseActor, id: string, i: z.infer<typeof reimburseExpenseSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const e = (await tx.query(`SELECT * FROM expense_claims WHERE id=$1 FOR UPDATE`, [id]))
@@ -334,7 +327,6 @@ export class ExpensesService implements OnModuleInit {
     });
   }
 
-  /** The expense accounts a claim can be filed under. People who claim expenses may not be allowed to read the chart of accounts. */
   async categories(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(

@@ -1,5 +1,37 @@
 import { z } from 'zod';
 
+const kobo = z.string().regex(/^\d{1,15}$/, 'Amount in kobo, digits only');
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
+export const INSTITUTION_TYPES = [
+  'non_interest_bank',
+  'microfinance',
+  'dfi',
+  'cooperative',
+  'fintech',
+] as const;
+export type InstitutionType = (typeof INSTITUTION_TYPES)[number];
+
+export const INSTITUTION_TYPE_LABELS: Record<InstitutionType, string> = {
+  non_interest_bank: 'Non-Interest Bank',
+  microfinance: 'Islamic Microfinance',
+  dfi: 'Development Finance Institution',
+  cooperative: 'Cooperative / Takaful',
+  fintech: 'Ethical Fintech Partner',
+};
+
+export const FACILITY_STRUCTURES = [
+  'murabahah',
+  'micro_murabahah',
+  'ijarah',
+  'istisna',
+  'qard_hasan',
+  'salam',
+  'musharakah',
+  'mudarabah',
+] as const;
+export type FacilityStructure = (typeof FACILITY_STRUCTURES)[number];
+
 export const FUNDING_DISCRETION_NOTICE =
   'Qualification to apply for financing does not guarantee financing. Approval remains at the bank’s discretion.';
 
@@ -132,6 +164,391 @@ export const fundingProductKeySchema = z.enum([
   'musharakah',
   'mudarabah',
 ]);
+
+export const FACILITY_STRUCTURE_LABELS: Record<FacilityStructure, string> = {
+  murabahah: 'Murabahah (Cost-Plus)',
+  micro_murabahah: 'Micro-Murabahah',
+  ijarah: 'Ijarah (Asset Lease)',
+  istisna: 'Istisna (Manufacturing / Project)',
+  qard_hasan: 'Qard Hasan (Benevolent Loan)',
+  salam: 'Salam (Forward Supply)',
+  musharakah: 'Musharakah (Joint Partnership)',
+  mudarabah: 'Mudarabah (Profit-Sharing)',
+};
+
+export const FUNDING_NEEDS = [
+  'working_capital',
+  'inventory_stock',
+  'equipment_assets',
+  'purchase_order',
+  'contract_execution',
+  'receivables',
+  'local_trade',
+  'import_export',
+  'agriculture',
+  'expansion',
+  'projects',
+  'growth_capital',
+  'social_concessionary',
+] as const;
+export type FundingNeed = (typeof FUNDING_NEEDS)[number];
+
+export const FUNDING_NEED_LABELS: Record<FundingNeed, string> = {
+  working_capital: 'Working Capital',
+  inventory_stock: 'Inventory & Stock',
+  equipment_assets: 'Equipment & Assets',
+  purchase_order: 'Purchase Order Financing',
+  contract_execution: 'Contract Execution',
+  receivables: 'Invoices & Receivables',
+  local_trade: 'Local Trade',
+  import_export: 'Import & Export Trade',
+  agriculture: 'Agriculture & Agribusiness',
+  expansion: 'Business Expansion',
+  projects: 'Projects & Infrastructure',
+  growth_capital: 'Growth Capital',
+  social_concessionary: 'Social & Concessionary Finance',
+};
+
+export const FUNDING_APPLICATION_STATUSES = [
+  'draft',
+  'submitted',
+  'under_review',
+  'more_info_needed',
+  'approved',
+  'rejected',
+  'withdrawn',
+  'disbursed',
+] as const;
+export type AfcrApplicationStatus = (typeof FUNDING_APPLICATION_STATUSES)[number];
+
+export const REJECTION_CATEGORIES = [
+  'partner_policy',
+  'sector_exposure',
+  'documentation_gap',
+  'affordability',
+  'collateral_or_guarantee',
+  'other',
+] as const;
+export type RejectionCategory = (typeof REJECTION_CATEGORIES)[number];
+
+export const REJECTION_CATEGORY_LABELS: Record<RejectionCategory, string> = {
+  partner_policy: 'Partner Institution Policy',
+  sector_exposure: 'Sector Exposure Limit',
+  documentation_gap: 'Documentation Gap',
+  affordability: 'Cash-Flow / Affordability',
+  collateral_or_guarantee: 'Collateral or Guarantee Requirement',
+  other: 'Other Non-Punitive Commercial Reason',
+};
+
+export const FACILITY_STATUSES = [
+  'active',
+  'repaid',
+  'defaulted',
+  'written_off',
+  'restructured',
+] as const;
+export type FacilityStatus = (typeof FACILITY_STATUSES)[number];
+
+export const REPAYMENT_STATUSES = ['scheduled', 'partial', 'paid', 'overdue', 'waived'] as const;
+export type RepaymentStatus = (typeof REPAYMENT_STATUSES)[number];
+
+export const DISPUTE_CATEGORIES = [
+  'payment_not_reflected',
+  'incorrect_overdue_days',
+  'wrong_amount',
+  'default_dispute',
+  'recovery_period',
+  'other',
+] as const;
+export type DisputeCategory = (typeof DISPUTE_CATEGORIES)[number];
+
+export const DISPUTE_CATEGORY_LABELS: Record<DisputeCategory, string> = {
+  payment_not_reflected: 'Verified Payment Not Reflected',
+  incorrect_overdue_days: 'Incorrect Overdue Days Count',
+  wrong_amount: 'Incorrect Instalment or Balance Amount',
+  default_dispute: 'Contested Default Marker',
+  recovery_period: 'Recovery Period Calculation Dispute',
+  other: 'Other Compliance Record Dispute',
+};
+
+export const DISPUTE_STATUSES = ['open', 'under_review', 'upheld', 'rejected'] as const;
+export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
+
+export const AFCR_ADJUSTMENT_TYPES = [
+  'waive_recovery',
+  'set_compliance_flag',
+  'clear_compliance_flag',
+  'override_deduction',
+  'clear_default',
+] as const;
+export type AfcrAdjustmentType = (typeof AFCR_ADJUSTMENT_TYPES)[number];
+
+export const AFCR_ADJUSTMENT_TYPE_LABELS: Record<AfcrAdjustmentType, string> = {
+  waive_recovery: 'Waive or Shorten Recovery Period',
+  set_compliance_flag: 'Set Material Fraud / Compliance Flag',
+  clear_compliance_flag: 'Clear Fraud / Compliance Flag',
+  override_deduction: 'Override Compliance Deduction',
+  clear_default: 'Clear Confirmed Default Marker',
+};
+
+// ---------------------------------------------------------------- Partner schemas
+
+export const createPartnerSchema = z
+  .object({
+    name: z.string().trim().min(2).max(150),
+    code: z
+      .string()
+      .trim()
+      .min(2)
+      .max(24)
+      .regex(/^[A-Z0-9_-]+$/, 'Use uppercase letters, numbers, hyphens, or underscores'),
+    institutionType: z.enum(INSTITUTION_TYPES),
+    supportedStructures: z.array(z.enum(FACILITY_STRUCTURES)).min(1),
+    minAmountKobo: kobo.default('10000000'),
+    maxAmountKobo: kobo.default('10000000000'),
+    contactEmail: z.string().trim().email().max(200).optional(),
+  })
+  .strict()
+  .refine((v) => BigInt(v.maxAmountKobo) >= BigInt(v.minAmountKobo), {
+    message: 'Maximum amount must be at least the minimum amount',
+    path: ['maxAmountKobo'],
+  });
+
+export const updatePartnerSchema = z
+  .object({
+    name: z.string().trim().min(2).max(150).optional(),
+    institutionType: z.enum(INSTITUTION_TYPES).optional(),
+    supportedStructures: z.array(z.enum(FACILITY_STRUCTURES)).min(1).optional(),
+    minAmountKobo: kobo.optional(),
+    maxAmountKobo: kobo.optional(),
+    contactEmail: z.string().trim().email().max(200).nullable().optional(),
+    status: z.enum(['active', 'inactive']).optional(),
+  })
+  .strict();
+
+// ---------------------------------------------------------------- Application schemas
+
+export const createFundingApplicationSchema = z
+  .object({
+    partnerId: z.string().uuid().nullable().optional(),
+    fundingNeed: z.enum(FUNDING_NEEDS),
+    facilityStructure: z.enum(FACILITY_STRUCTURES),
+    title: z.string().trim().min(3).max(160),
+    purpose: z.string().trim().min(10).max(2000),
+    requestedAmountKobo: kobo.refine((v) => BigInt(v) > 0n, 'Requested amount must be positive'),
+    preferredTenureMonths: z.coerce.number().int().min(1).max(120),
+    submit: z.boolean().optional(),
+    noticeAcknowledged: z.boolean().optional(),
+    consentGranted: z.boolean().optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.submit) {
+      if (v.noticeAcknowledged !== true) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            'You must acknowledge the mandatory financing disclosure notice before submitting.',
+          path: ['noticeAcknowledged'],
+        });
+      }
+      if (v.consentGranted !== true) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Explicit consent to share financial readiness data is required.',
+          path: ['consentGranted'],
+        });
+      }
+    }
+  });
+
+export const updateFundingApplicationSchema = z
+  .object({
+    partnerId: z.string().uuid().nullable().optional(),
+    fundingNeed: z.enum(FUNDING_NEEDS).optional(),
+    facilityStructure: z.enum(FACILITY_STRUCTURES).optional(),
+    title: z.string().trim().min(3).max(160).optional(),
+    purpose: z.string().trim().min(10).max(2000).optional(),
+    requestedAmountKobo: kobo
+      .refine((v) => BigInt(v) > 0n, 'Requested amount must be positive')
+      .optional(),
+    preferredTenureMonths: z.coerce.number().int().min(1).max(120).optional(),
+  })
+  .strict();
+
+export const submitFundingApplicationSchema = z
+  .object({
+    noticeAcknowledged: z.literal(true, {
+      errorMap: () => ({
+        message: 'You must acknowledge the mandatory financing disclosure notice.',
+      }),
+    }),
+    consentGranted: z.literal(true, {
+      errorMap: () => ({
+        message: 'Explicit consent to share your financial profile is required.',
+      }),
+    }),
+  })
+  .strict();
+
+export const reviewFundingApplicationSchema = z
+  .object({
+    action: z.enum(['start_review', 'request_info', 'approve', 'reject']),
+    partnerId: z.string().uuid().optional(),
+    rejectionCategory: z.enum(REJECTION_CATEGORIES).optional(),
+    decisionNote: z.string().trim().max(1000).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.action === 'reject') {
+      if (!v.rejectionCategory) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Select a non-punitive rejection category.',
+          path: ['rejectionCategory'],
+        });
+      }
+      if (!v.decisionNote || v.decisionNote.length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Provide an explanation note (at least 5 characters).',
+          path: ['decisionNote'],
+        });
+      }
+    }
+    if (v.action === 'request_info' && (!v.decisionNote || v.decisionNote.length < 5)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Explain what additional information is needed.',
+        path: ['decisionNote'],
+      });
+    }
+  });
+
+// ---------------------------------------------------------------- Facility & repayment schemas
+
+const facilityFields = {
+  facilityRef: z.string().trim().min(2).max(80),
+  partnerId: z.string().uuid(),
+  facilityStructure: z.enum(FACILITY_STRUCTURES),
+  principalAmountKobo: kobo.refine((v) => BigInt(v) > 0n, 'Principal must be positive'),
+  markupAmountKobo: kobo.default('0'),
+  tenureMonths: z.coerce.number().int().min(1).max(120),
+  disbursedAt: isoDate,
+  firstDueDate: isoDate,
+};
+
+export const disburseFacilitySchema = z
+  .object(facilityFields)
+  .strict()
+  .refine((v) => v.facilityStructure !== 'qard_hasan' || BigInt(v.markupAmountKobo) === 0n, {
+    message: 'Qard Hasan facilities cannot carry profit markup or fees.',
+    path: ['markupAmountKobo'],
+  });
+
+export const createDirectFacilitySchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    ...facilityFields,
+  })
+  .strict()
+  .refine((v) => v.facilityStructure !== 'qard_hasan' || BigInt(v.markupAmountKobo) === 0n, {
+    message: 'Qard Hasan facilities cannot carry profit markup or fees.',
+    path: ['markupAmountKobo'],
+  });
+
+export const verifyRepaymentSchema = z
+  .object({
+    amountPaidKobo: kobo.refine((v) => BigInt(v) > 0n, 'Verified payment amount must be positive'),
+    paidDate: isoDate,
+    paymentReference: z.string().trim().min(2).max(120),
+  })
+  .strict();
+
+export const confirmDefaultSchema = z
+  .object({
+    reason: z.string().trim().min(10).max(1000),
+  })
+  .strict();
+
+// ---------------------------------------------------------------- Dispute schemas
+
+export const createDisputeSchema = z
+  .object({
+    facilityId: z.string().uuid().optional(),
+    repaymentId: z.string().uuid().optional(),
+    category: z.enum(DISPUTE_CATEGORIES),
+    description: z.string().trim().min(10).max(2000),
+    evidenceReference: z.string().trim().max(200).optional(),
+  })
+  .strict();
+
+export const resolveDisputeSchema = z
+  .object({
+    status: z.enum(['under_review', 'upheld', 'rejected']),
+    resolutionNote: z.string().trim().min(5).max(1500),
+  })
+  .strict();
+
+// ---------------------------------------------------------------- AFCR adjustment schemas
+
+export const afcrAdjustmentPayloadSchema = z
+  .object({
+    facilityId: z.string().uuid().optional(),
+    deduction: z.number().min(0).max(100).optional(),
+    expiresAt: isoDate.optional(),
+    recoveryEndsAt: isoDate.nullable().optional(),
+    flagReason: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const requestAfcrAdjustmentSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    adjustmentType: z.enum(AFCR_ADJUSTMENT_TYPES),
+    reason: z.string().trim().min(10).max(1000),
+    evidenceReference: z.string().trim().min(3).max(200),
+    payload: afcrAdjustmentPayloadSchema.default({}),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.adjustmentType === 'override_deduction' && v.payload.deduction === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Specify the override deduction value (0-100).',
+        path: ['payload', 'deduction'],
+      });
+    }
+    if (v.adjustmentType === 'clear_default' && !v.payload.facilityId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Specify the defaulted facility ID to clear.',
+        path: ['payload', 'facilityId'],
+      });
+    }
+  });
+
+export const decideAfcrAdjustmentSchema = z
+  .object({
+    decision: z.enum(['approved', 'rejected']),
+    decisionNote: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export type CreatePartnerInput = z.infer<typeof createPartnerSchema>;
+export type UpdatePartnerInput = z.infer<typeof updatePartnerSchema>;
+export type CreateFundingApplicationInput = z.infer<typeof createFundingApplicationSchema>;
+export type UpdateFundingApplicationInput = z.infer<typeof updateFundingApplicationSchema>;
+export type SubmitFundingApplicationInput = z.infer<typeof submitFundingApplicationSchema>;
+export type ReviewFundingApplicationInput = z.infer<typeof reviewFundingApplicationSchema>;
+export type DisburseFacilityInput = z.infer<typeof disburseFacilitySchema>;
+export type CreateDirectFacilityInput = z.infer<typeof createDirectFacilitySchema>;
+export type VerifyRepaymentInput = z.infer<typeof verifyRepaymentSchema>;
+export type ConfirmDefaultInput = z.infer<typeof confirmDefaultSchema>;
+export type CreateDisputeInput = z.infer<typeof createDisputeSchema>;
+export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;
+export type RequestAfcrAdjustmentInput = z.infer<typeof requestAfcrAdjustmentSchema>;
+export type DecideAfcrAdjustmentInput = z.infer<typeof decideAfcrAdjustmentSchema>;
 
 export const fundingStatusSchema = z.enum(FUNDING_STATUSES);
 

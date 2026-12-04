@@ -1,8 +1,3 @@
-/* Dashboard and menus
-   The dashboard, the free-trial banner, the account menu, notifications and the bell panel.
-   Order matters: files load in number order (see index.css) and later rules win. */
-
-/* Dashboard */
 .stat-link {
   display: block;
   text-decoration: none;
@@ -81,7 +76,7 @@
   color: var(--danger-text);
   font-weight: 500;
 }
-/* Free trial banner */
+
 .trial {
   display: flex;
   align-items: center;
@@ -138,7 +133,7 @@
 .trial.ending .trial-meter span {
   background: #b58900;
 }
-/* Account menu */
+
 .user-menu {
   position: relative;
 }
@@ -223,7 +218,7 @@
     display: none;
   }
 }
-/* Notifications */
+
 .icon-btn .count {
   position: absolute;
   inset-block-start: -5px;
@@ -381,7 +376,7 @@
   gap: var(--s-2) var(--s-5);
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
-/* Bell panel */
+
 .bell {
   position: relative;
 }
@@ -458,7 +453,6 @@
   }
 }
 
-/* First-run checklist */
 .setup .setup-hide {
   border: 0;
   background: none;
@@ -519,7 +513,6 @@
   }
 }
 
-/* Appearance choice inside the account menu */
 .theme-pick {
   display: grid;
   gap: var(--s-2);
@@ -533,7 +526,6 @@
   flex: 1;
 }
 
-/* Offline notices at the top of every page */
 .offline-banner {
   display: grid;
   gap: var(--s-2);
@@ -545,7 +537,6 @@
   display: none;
 }
 
-/* Dashboard: sales people ranked by this month's sales */
 .leaderboard {
   list-style: none;
   margin: 0;

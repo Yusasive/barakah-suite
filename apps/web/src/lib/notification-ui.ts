@@ -25,7 +25,6 @@ export const TONE: Record<string, string> = {
 export const lagosDay = (d: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(d);
 
-/** "Just now", "5 min ago", "3 h ago", then the clock time for earlier today is enough: the day is the group heading. */
 export function ago(iso: string): string {
   const d = new Date(iso);
   const mins = Math.round((Date.now() - d.getTime()) / 60_000);

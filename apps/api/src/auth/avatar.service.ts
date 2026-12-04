@@ -2,12 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service.js';
 import { checkAvatar } from '../files/avatar.js';
 
-/** A person's profile picture. Checked by content and size on the way in; the browser has already cropped and shrunk it. */
 @Injectable()
 export class AvatarService {
   constructor(@Inject(DbService) private readonly db: DbService) {}
 
-  /** Stores (or replaces) the picture. Returns its version, which changes every time so the app can refresh what it has cached. */
   async set(userId: string, dataBase64: string): Promise<{ version: number }> {
     const { mime, content } = checkAvatar(dataBase64);
     const r = await this.db.forUser(userId, (tx) =>

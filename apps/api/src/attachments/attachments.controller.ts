@@ -25,7 +25,6 @@ const fileSchema = z
   })
   .strict();
 
-/** Documents on a record. Who may look or add is decided per record type in the service (permission of the record itself). */
 @Controller('attachments')
 @TenantMember()
 export class AttachmentsController {

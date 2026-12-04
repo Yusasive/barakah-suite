@@ -1,9 +1,3 @@
-/**
- * The permission catalogue (PRD RBAC-001) and the default role grants (PRD Appendix 19.2).
- * Defined once, here, so the API, the web apps and the tests can never disagree about what exists.
- * A permission is written module:resource:action, for example accounting:invoice:create.
- */
-
 export const ACTIONS = ['read', 'create', 'edit', 'delete', 'approve', 'export'] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -22,7 +16,6 @@ const ALL: readonly Action[] = ['read', 'create', 'edit', 'delete', 'approve', '
 const NO_APPROVE: readonly Action[] = ['read', 'create', 'edit', 'delete', 'export'];
 const WORKFLOW: readonly Action[] = ['read', 'create', 'edit', 'approve', 'export'];
 
-/** Business areas, as in the PRD role matrix. Each lists the resources a grant in that area covers. */
 export const AREAS = {
   dashboard: [R('dashboard', 'overview', ['read'])],
   sales: [
@@ -31,7 +24,7 @@ export const AREAS = {
     R('accounting', 'waybill', NO_APPROVE),
     R('accounting', 'quick_sale', ['read', 'create']),
     R('accounting', 'contact', NO_APPROVE),
-    /** The price list: products and services that can be picked when writing an invoice. Stock levels come with the inventory module. */
+
     R('accounting', 'item', NO_APPROVE),
   ],
   purchases_payments: [
@@ -39,9 +32,9 @@ export const AREAS = {
     R('accounting', 'payment', WORKFLOW),
     R('accounting', 'bank_reconciliation', WORKFLOW),
   ],
-  /** Every employee can ask for money. Seeing and deciding on other people's requests is what the approve permission is for. */
+
   requisitions: [R('accounting', 'requisition', ALL)],
-  /** Anyone can claim an expense they incurred; the permission to approve is what lets someone decide on other people's. */
+
   expenses: [R('accounting', 'expense', WORKFLOW)],
   journals: [
     R('accounting', 'journal', WORKFLOW),
@@ -58,14 +51,11 @@ export const AREAS = {
     R('hr', 'leave', WORKFLOW),
     R('hr', 'attendance', ['read', 'create', 'edit', 'export']),
   ],
-  /**
-   * What every member does for themselves: see their own record, clock in and out, ask for leave, complete their own appraisal,
-   * assess the people who report to them, and give feedback on interviews they sit on. Nobody else's data comes with it.
-   */
+
   self_service: [R('hr', 'self', ['read', 'create'])],
-  /** Vacancies, applicants (personal data, CVs), interviews and hiring. Kept apart from general HR so access can be narrow. */
+
   recruitment: [R('hr', 'recruitment', ALL)],
-  /** Appraisal cycles, templates, KPIs, everyone's appraisals, improvement plans and recommendations. Confidential. */
+
   performance: [R('hr', 'appraisal', ALL)],
   payroll: [
     R('payroll', 'run', WORKFLOW),
@@ -106,7 +96,6 @@ export type AreaKey = keyof typeof AREAS;
 export const permissionKey = (module: string, resource: string, action: Action | '*'): string =>
   `${module}:${resource}:${action}`;
 
-/** Every permission that exists, sorted. */
 export const PERMISSION_CATALOGUE: readonly string[] = Object.values(AREAS)
   .flat()
   .flatMap((r) => r.actions.map((a) => permissionKey(r.module, r.resource, a)))
@@ -115,7 +104,6 @@ export const PERMISSION_CATALOGUE: readonly string[] = Object.values(AREAS)
 const CATALOGUE_SET = new Set(PERMISSION_CATALOGUE);
 export const isPermission = (key: string): boolean => CATALOGUE_SET.has(key);
 
-/** Roles are allowed to hold wildcard grants such as accounting:*:read. They are expanded to real permissions when checked. */
 export function expandPermissions(granted: Iterable<string>): Set<string> {
   const out = new Set<string>();
   for (const g of granted) {
@@ -136,7 +124,6 @@ export function expandPermissions(granted: Iterable<string>): Set<string> {
   return out;
 }
 
-/** True when the pattern is a valid permission or a wildcard that matches at least one. */
 export const isValidGrant = (g: string): boolean =>
   /^[a-z_*]+:[a-z_*]+:[a-z*]+$/.test(g) && expandPermissions([g]).size > 0;
 
@@ -153,12 +140,11 @@ export const DEFAULT_ROLE_KEYS = [
   'project_manager',
   'foundation_admin',
   'read_only',
-  /** An ordinary employee: their own HR, requisitions and expense claims. The role HR gives the people it adds. */
+
   'staff',
 ] as const;
 export type DefaultRoleKey = (typeof DEFAULT_ROLE_KEYS)[number];
 
-/** V view, C create and edit, A approve, X export, D delete. Columns follow DEFAULT_ROLE_KEYS. Transcribed from PRD Appendix 19.2. */
 const MATRIX: Record<AreaKey, string> = {
   dashboard: 'V V V V V V V V V V V',
   sales: 'VCAXD VCAX VCAX - - V VC V V V -',
@@ -192,15 +178,10 @@ const LETTER_TO_ACTIONS: Record<string, Action[]> = {
   D: ['delete'],
 };
 
-/**
- * Grants a role needs that its matrix row cannot express. HR adds people to the company (invites them, and manages who is in
- * it), but does not edit roles, settings or billing.
- */
 const EXTRA_GRANTS: Partial<Record<DefaultRoleKey, string[]>> = {
   hr_officer: ['org:user:read', 'org:user:create', 'org:user:edit'],
 };
 
-/** The permissions a default role starts with. The Owner holds every permission (see ADR 0004). */
 export function defaultRolePermissions(role: DefaultRoleKey): string[] {
   if (role === 'owner') return [...PERMISSION_CATALOGUE];
   const col = DEFAULT_ROLE_KEYS.indexOf(role);
@@ -217,7 +198,6 @@ export function defaultRolePermissions(role: DefaultRoleKey): string[] {
   return [...out].sort();
 }
 
-/** Catalogue grouped for the role editor screen: module, then resource, then the actions that exist. */
 export function catalogueTree(): Array<{
   module: string;
   resources: Array<{ resource: string; actions: Action[] }>;

@@ -266,7 +266,7 @@ export default function BankingPage() {
                   return (
                     <tr key={a.accountId}>
                       <td>
-                        {/* one block that wraps, so a long name or number never pushes the page wider than the phone */}
+                        {}
                         <div
                           style={{ minInlineSize: 0, textAlign: 'start', overflowWrap: 'anywhere' }}
                         >
@@ -313,7 +313,7 @@ export default function BankingPage() {
                         <Money kobo={a.balance} />
                       </td>
                       <td>
-                        {/* separate, equal buttons: the three used to read as one long link */}
+                        {}
                         <div
                           role="group"
                           style={{

@@ -22,7 +22,6 @@ import { useSubmit } from '@/lib/use-submit';
 
 const naira = (k: string | null) => (k ? formatNaira(k, { symbol: false }) : '');
 
-/** Creates or edits a vacancy: the details applicants read, and any extra questions for the application form. */
 export function JobForm({ job, open, onClose }: { job?: Job; open: boolean; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();

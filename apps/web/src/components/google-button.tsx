@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react';
 import { api, API_URL } from '@/lib/api';
 
-/** Whether this API has Google sign-in turned on. Off (or unreachable) means the buttons simply are not shown. */
 function useGoogleEnabled(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -40,10 +39,6 @@ function GoogleG() {
   );
 }
 
-/**
- * "Continue with Google", then an "or" divider. A plain link to the API, which sends the person to Google and brings them
- * back, so no Google script runs on our pages.
- */
 export function GoogleSignIn({ label, next }: { label: string; next: string }) {
   const enabled = useGoogleEnabled();
   const [busy, setBusy] = useState(false);

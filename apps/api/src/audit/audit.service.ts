@@ -12,9 +12,9 @@ export interface AuditEvent {
   entityType?: string;
   entityId?: string;
   summary?: string;
-  /** {field: {from, to}}. Redacted on the way in, so callers cannot leak a secret by mistake. */
+
   changes?: Record<string, unknown>;
-  /** Defaults to the current request's company. Pass null for events that belong to no company. */
+
   tenantId?: string | null;
   actorType?: 'tenant_user' | 'platform_user' | 'system' | 'anonymous';
   actorId?: string | null;
@@ -64,10 +64,6 @@ const MAP = (r: Record<string, unknown>): AuditRow => ({
 export class AuditService {
   constructor(@Inject(DbService) private readonly db: DbService) {}
 
-  /**
-   * Writes an entry inside the caller's transaction, so the change and its record commit together or not at all.
-   * The transaction's scope decides which company the row belongs to.
-   */
   async record(tx: Tx, ev: AuditEvent): Promise<string> {
     const c = currentContext();
     const id = randomUUID();
@@ -103,14 +99,12 @@ export class AuditService {
     return id;
   }
 
-  /** For events that are not part of a data change (sign-in, sign-out). Opens its own transaction in the right scope. */
   async recordStandalone(ev: AuditEvent): Promise<void> {
     const tenantId = ev.tenantId === undefined ? (currentContext()?.tenantId ?? null) : ev.tenantId;
     if (tenantId) await this.db.forTenant(tenantId, (tx) => this.record(tx, { ...ev, tenantId }));
     else await this.db.withoutTenant((tx) => this.record(tx, { ...ev, tenantId: null }));
   }
 
-  /** Newest first, with keyset pagination so deep pages stay fast. The caller's transaction scopes it to one company. */
   async list(
     tx: Tx,
     q: Pick<

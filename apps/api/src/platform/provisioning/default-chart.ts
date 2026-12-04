@@ -1,8 +1,3 @@
-/**
- * Default chart of accounts, version 1 (PRD ACC-001, ACC-002). One numbering pattern:
- * 1xxx assets, 2xxx liabilities, 3xxx equity, 4xxx income, 5xxx cost of sales, 6xxx expenses.
- * Islamic accounts are system accounts: they cannot be deleted.
- */
 export const CHART_VERSION = 1;
 
 export interface ChartAccount {
@@ -281,7 +276,6 @@ export const DEFAULT_CHART: ChartAccount[] = [
   },
 ];
 
-/** Which account each kind of posting uses (TRD 7.1). Editable per company without code changes. */
 export const DEFAULT_MAPPINGS: Record<string, string> = {
   CASH: '1100',
   BANK_DEFAULT: '1110',
@@ -321,7 +315,6 @@ export const DEFAULT_ROLES: Array<{ key: string; name: string }> = [
   { key: 'staff', name: 'Staff' },
 ];
 
-/** Gap-free document numbering (PRD ACC-041). */
 export const DEFAULT_SEQUENCES: Array<{ docType: string; prefix: string }> = [
   { docType: 'sales_invoice', prefix: 'INV-' },
   { docType: 'bill', prefix: 'BILL-' },

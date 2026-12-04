@@ -41,7 +41,7 @@ export default function Contact() {
         <div className="wrap">
           <div className="contact-grid">
             <div>
-              {/* Modernized prompt banner */}
+              {}
               <div className="contact-prompt-banner">
                 <div className="prompt-header">
                   <span className="prompt-icon-badge" aria-hidden="true">

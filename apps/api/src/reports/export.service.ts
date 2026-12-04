@@ -22,14 +22,12 @@ const MUTED = '#6b6b6b';
 const BRAND = '#1f6b45';
 const STRIPE = '#f4f6f5';
 
-/** Fonts every PDF in the product uses. Poppins is the brand face; it has no naira sign, so amounts are written without a symbol. */
 export function registerFonts(doc: PDFKit.PDFDocument) {
   doc.registerFont('r', FONT('Regular'));
   doc.registerFont('s', FONT('SemiBold'));
   doc.registerFont('b', FONT('Bold'));
 }
 
-/** Collects a PDF into memory. */
 export function collect(doc: PDFKit.PDFDocument): Promise<Buffer> {
   const chunks: Buffer[] = [];
   return new Promise((resolve, reject) => {
@@ -39,14 +37,8 @@ export function collect(doc: PDFKit.PDFDocument): Promise<Buffer> {
   });
 }
 
-/** The line every document printed from the product carries, unless a paying company turns it off. */
 export const BRAND_LINE = 'Created with Barakah Suite (The Ethical Finance Engine for MSMEs)';
 
-/**
- * "Page 1 of 3" and a footer on every page. Call before end(), with bufferPages on.
- * The footer sits inside the bottom margin, where pdfkit would otherwise start a new (blank) page for each line of it: the
- * margin is lifted while the footer is written, so a one-page document stays one page.
- */
 export function stampFooters(
   doc: PDFKit.PDFDocument,
   left: string,
@@ -103,7 +95,6 @@ export class ExportService {
     @Inject(EntitlementsService) private readonly entitlements: EntitlementsService,
   ) {}
 
-  /** Whether the company's documents carry the Barakah line: always, unless it pays and turned it off. */
   private async branding(): Promise<boolean> {
     const tenantId = currentContext()?.tenantId;
     if (!tenantId) return true;

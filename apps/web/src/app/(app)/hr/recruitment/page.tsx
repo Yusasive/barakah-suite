@@ -50,7 +50,6 @@ interface Dash {
 }
 const JOB_TONE = { open: 'success', draft: 'neutral', closed: 'warning' } as const;
 
-/** Recruitment: the dashboard, every vacancy, and every applicant, searchable and filterable. */
 export default function RecruitmentPage() {
   const { can } = useSession();
   const [creating, setCreating] = useState(false);

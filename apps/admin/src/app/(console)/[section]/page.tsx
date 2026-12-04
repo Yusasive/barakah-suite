@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { use } from 'react';
 import { sectionOf, showUpcoming } from '@/lib/nav';
 
-/** A section whose working screens arrive in Milestone 5: its place in the console, and what staff will do there. */
 export default function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = use(params);
   const s = sectionOf(section);

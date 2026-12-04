@@ -3,10 +3,6 @@ import { SelectField } from '@barakah/ui';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
-/**
- * Who made the sale. Starts empty: a name chosen here is printed on the receipt, and with nothing chosen the receipt simply has no
- * sales person on it. The list is the team, so a person who may not take payments is never offered it.
- */
 export function SalesPersonSelect({
   value,
   onChange,

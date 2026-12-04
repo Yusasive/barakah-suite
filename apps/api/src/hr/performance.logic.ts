@@ -1,15 +1,9 @@
-/**
- * Performance scoring: KPI achievement, criteria ratings, the overall score and its rating, and the order an appraisal moves
- * through. Pure, so it is tested on its own and the screens can show exactly what the server will compute.
- */
-
 export type KpiKind = 'numeric' | 'milestone' | 'rating';
 export interface Band {
   min: number;
   label: string;
 }
 
-/** The default rating structure. A company can set its own ranges. */
 export const DEFAULT_BANDS: Band[] = [
   { min: 90, label: 'Outstanding' },
   { min: 80, label: 'Exceeds Expectations' },
@@ -20,11 +14,6 @@ export const DEFAULT_BANDS: Band[] = [
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/**
- * How much of a KPI was achieved, as a percentage, before any cap: ₦800,000 against a ₦1,000,000 target is 80. For a KPI to keep
- * low (complaints, late deliveries) it is the other way round: 4 complaints against a limit of 5 is 125, and none at all counts
- * as fully achieved. A milestone is done (100) or not (0). Null when nothing has been recorded yet.
- */
 export function kpiAchievement(k: {
   kind: KpiKind;
   target: number;
@@ -39,10 +28,6 @@ export function kpiAchievement(k: {
   return round2((k.target / k.actual) * 100);
 }
 
-/**
- * The KPI part of the score: each KPI's achievement (capped at 100, so over-achieving one target cannot hide missing another)
- * weighted by its weight. A KPI with nothing recorded counts as 0. Null when there are no weighted KPIs.
- */
 export function kpiScore(
   kpis: Array<{ weight: number; achievement: number | null }>,
 ): number | null {
@@ -55,7 +40,6 @@ export function kpiScore(
   return round2(sum / total);
 }
 
-/** The criteria part of the score: ratings of 1 to 5 as 20 to 100, weighted. Only rated criteria count. Null when none is rated. */
 export function criteriaScore(
   criteria: Array<{ key: string; weight: number }>,
   ratings: Record<string, { rating: number | null } | undefined>,
@@ -71,7 +55,6 @@ export function criteriaScore(
   return weight > 0 ? round2(sum / weight) : null;
 }
 
-/** The overall score: the template's KPI share from KPIs, the rest from the criteria. Either part alone stands for the whole. */
 export function overallScore(
   kpiWeight: number,
   kpi: number | null,
@@ -84,7 +67,6 @@ export function overallScore(
   return round2(w * kpi + (1 - w) * criteria);
 }
 
-/** The rating a score earns: the band with the highest starting point the score reaches. */
 export function ratingFor(score: number | null, bands: Band[] = DEFAULT_BANDS): string | null {
   if (score === null) return null;
   const sorted = [...bands].sort((a, b) => b.min - a.min);
@@ -105,7 +87,6 @@ export interface Flow {
   acknowledgement: boolean;
 }
 
-/** Where an appraisal goes when the person at `stage` passes it on: Employee → Line manager → HR → Final approver → Employee. */
 export function nextStage(stage: Stage, f: Flow): Stage {
   const after = (s: Stage): Stage => {
     if (s === 'manager_review' && f.hrReview) return 'hr_review';
@@ -118,7 +99,6 @@ export function nextStage(stage: Stage, f: Flow): Stage {
   return after(stage);
 }
 
-/** Where an appraisal goes when it is sent back for clarification: one step back. */
 export function previousStage(stage: Stage, f: Flow): Stage {
   if (stage === 'manager_review') return 'self_review';
   if (stage === 'hr_review') return 'manager_review';

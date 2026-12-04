@@ -19,7 +19,7 @@ test.describe('users and roles', () => {
     browser,
   }) => {
     await signUpAndLogIn(page, { business: 'Roles Co', owner: 'Rabi Roles' });
-    await page.getByRole('link', { name: 'Users and roles' }).click();
+    await page.getByRole('link', { name: 'Organization' }).click();
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible();
     await expect(page.getByText('1 of 10 seats in use on Growth Standard.')).toBeVisible();
     await expect(page.getByText('You', { exact: true })).toBeVisible();
@@ -173,14 +173,14 @@ test.describe('users and roles', () => {
   test('a colleague without permission does not see the settings', async ({ page, browser }) => {
     await signUpAndLogIn(page);
     const viewer = uniqueEmail('viewer');
-    await page.getByRole('link', { name: 'Users and roles' }).click();
+    await page.getByRole('link', { name: 'Organization' }).click();
     await page.getByRole('button', { name: 'Invite someone' }).click();
     await page.getByLabel('Email').fill(viewer);
     await page.getByLabel('Role').selectOption({ label: 'Read-only' });
     await page.getByRole('button', { name: 'Send invitation' }).click();
     await expect(page.getByRole('cell', { name: viewer })).toBeVisible();
     const { ctx, page: theirs } = await acceptInvitation(browser, viewer, 'Vera Viewer');
-    await expect(theirs.getByRole('link', { name: 'Users and roles' })).toHaveCount(0);
+    await expect(theirs.getByRole('link', { name: 'Organization' })).toHaveCount(0);
     await theirs.goto('/settings/users');
     await expect(
       theirs.getByText(/not have permission|cannot|denied|forbidden/i).first(),
@@ -197,7 +197,7 @@ test.describe('approvals and notifications', () => {
   }) => {
     const owner = await signUpAndLogIn(page, { business: 'Approvals Co', owner: 'Omar Owner' });
     const accountant = uniqueEmail('approver');
-    await page.getByRole('link', { name: 'Users and roles' }).click();
+    await page.getByRole('link', { name: 'Organization' }).click();
     await page.getByRole('button', { name: 'Invite someone' }).click();
     await page.getByLabel('Email').fill(accountant);
     await page.getByLabel('Role').selectOption({ label: 'Accountant' });
@@ -245,8 +245,8 @@ test.describe('approvals and notifications', () => {
 
     await page.goto('/approvals?tab=mine');
     await page.getByRole('link', { name: 'Generator fuel' }).click();
-    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
-    await expect(page.getByText(/own|yourself|author|creator/i).first()).toBeVisible();
+    // the Owner may approve their own (a one-person company has no one else); here the accountant decides
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
 
     await theirs.getByRole('link', { name: 'Generator fuel' }).click();
     await expectAccessible(theirs);

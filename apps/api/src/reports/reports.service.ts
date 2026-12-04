@@ -22,7 +22,7 @@ const fail = (code: string, status: number, msg: string) => new DomainError(code
 export type Format = 'json' | 'xlsx' | 'pdf';
 const s = (v: bigint) => v.toString();
 const money = (v: bigint) => v;
-/** Thousandths as a quantity: 2500 is "2.5". */
+
 const milli = (m: string) => {
   const v = BigInt(m);
   const f = (v % 1000n).toString().padStart(3, '0').replace(/0+$/, '');
@@ -34,7 +34,6 @@ const MIME: Record<Exclude<Format, 'json'>, string> = {
   pdf: 'application/pdf',
 };
 
-/** Turns a report into what was asked for: JSON for the screen, or a file. Files need the export permission and are audited. */
 @Injectable()
 export class ReportOutput {
   constructor(
@@ -88,7 +87,6 @@ export class ReportsService {
     return { name: t.name, fyStart: t.fiscal_year_start_month };
   }
 
-  /** Debit and credit totals per account for entries dated from..to (from may be open). Every account is returned, including empty ones. */
   private async totals(tx: Tx, from: string | null, to: string): Promise<AccountTotals[]> {
     const r = await tx.query(
       `SELECT a.id, a.code, a.name, a.type, a.subtype, COALESCE(t.d,0) AS debit, COALESCE(t.c,0) AS credit
@@ -108,21 +106,6 @@ export class ReportsService {
     }));
   }
 
-  /**
-   * Account totals for the profit and loss read on a cash basis. Nothing is stored or changed: the same ledger is read, with
-   * the timing of two kinds of entry replaced by the timing of the money.
-   *
-   *  - Sales: revenue is recognised as customers pay, in proportion to what each payment settles of an invoice's net amount
-   *    (the VAT part of a payment is not revenue). A credit note moves no cash, so it recognises nothing.
-   *  - Bills: the cost on each bill line is recognised as the supplier is paid, in proportion to the payment.
-   *  - An employee's out-of-pocket expense is recognised when they are paid back.
-   *  - Everything else (expenses the business paid, requisitions, manual journals, depreciation) keeps its own date.
-   *
-   * Inventory and cost of goods sold follow one rule on both bases, so cost never depends on when anyone paid: stock bought is
-   * an asset (a bill posted to the inventory account never reaches the statement), and its cost becomes cost of goods sold when
-   * the goods are sold, at the item's cost price. That cost is the one posted with the invoice, so it is kept as it is.
-   * Payments are apportioned cumulatively, so an invoice paid in full recognises exactly its net amount, to the kobo.
-   */
   private async cashTotals(tx: Tx, from: string | null, to: string): Promise<AccountTotals[]> {
     const r = await tx.query(
       `WITH base AS (
@@ -372,7 +355,7 @@ export class ReportsService {
   }
 
   // -------------------------------------------------------------- VAT summary
-  /** Output VAT, input VAT and the net, from the VAT control accounts, so it agrees to the ledger (ACC-103). */
+
   async vatSummary(tenantId: string, q: { from?: string; to?: string }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const co = await this.company(tx);
@@ -486,12 +469,7 @@ export class ReportsService {
   }
 
   // ---------------------------------------------------------- sales analytics
-  /**
-   * What sold in a period: total sales, the cost of what was sold and the profit on it, and the best and worst sellers.
-   * Cost is the item's cost price copied onto the line when the sale was written, so profit is sale price minus cost
-   * (sold for 5,000, bought for 3,000: profit 2,000). Lines with no known cost are counted in sales but not in profit.
-   * Credit notes issued in the period are taken off the sales (and the profit) of the item they name; they do not change cost or quantity. Cancelled and draft invoices are left out.
-   */
+
   async salesAnalytics(tenantId: string, q: { from?: string; to?: string }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const co = await this.company(tx);
@@ -602,10 +580,7 @@ export class ReportsService {
   }
 
   // ------------------------------------------------------- sales by sales person
-  /**
-   * What each sales person sold in a period (invoices issued, VAT excluded, less nothing), what they collected (receipts naming
-   * them), and what is still owed on their invoices. Sales with no one named are shown together as "Not assigned".
-   */
+
   async salesByPerson(tenantId: string, q: { from?: string; to?: string }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const co = await this.company(tx);
@@ -946,7 +921,7 @@ export class ReportsService {
   }
 
   // ------------------------------------------------ general ledger, every account
-  /** Every account that has a balance brought forward or a movement in the period, each with its entries and a running balance. */
+
   async generalLedgerAll(tenantId: string, q: { from?: string; to?: string }) {
     const CAP = 5000;
     return this.db.forTenant(tenantId, async (tx) => {
@@ -1073,7 +1048,6 @@ export class ReportsService {
     });
   }
 
-  /** The accounts to choose from on the general ledger. Anyone who may read reports may, whether or not they may read the chart. */
   async ledgerAccounts(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => ({
       accounts: (
@@ -1087,7 +1061,6 @@ export class ReportsService {
     }));
   }
 
-  /** The company's name, for documents built elsewhere. */
   companyName(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => (await this.company(tx)).name);
   }

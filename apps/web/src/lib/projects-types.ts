@@ -1,6 +1,5 @@
 export type ProjectStatus = 'planning' | 'active' | 'on_hold' | 'completed' | 'cancelled';
 
-/** Single unified status list shared across forms, filters, and data (PRJ-001). */
 export const PROJECT_STATUSES: Array<{ key: ProjectStatus; label: string }> = [
   { key: 'planning', label: 'Planning' },
   { key: 'active', label: 'Active' },
@@ -91,7 +90,7 @@ export interface ProjectDetail extends Omit<ProjectSummary, 'totalTasks' | 'done
       paid: string;
       balance: string;
       status: string;
-      /** For payment follow-up: what is still owed on it. */
+
       paymentStatus: 'draft' | 'cancelled' | 'paid' | 'partially_paid' | 'unpaid' | 'overdue';
       contact: { id: string; name: string };
     }>;

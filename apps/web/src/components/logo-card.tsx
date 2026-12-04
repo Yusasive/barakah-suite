@@ -18,7 +18,6 @@ const toBase64 = (f: File) =>
     r.readAsDataURL(f);
   });
 
-/** The business's logo: shown on invoices, receipts and the page customers open. PNG or JPEG, up to 2 MB. */
 export function LogoCard({ hasLogo, canEdit }: { hasLogo: boolean; canEdit: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();

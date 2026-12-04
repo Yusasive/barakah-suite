@@ -35,10 +35,6 @@ import {
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
-/**
- * Two requests with the same Idempotency-Key can both pass the "have I seen this?" check before either commits. The loser then
- * hits the unique index. It is not an error: run it again and it finds the winner's result.
- */
 export async function retryOnKeyRace<T>(
   key: string | undefined,
   run: () => Promise<T>,
@@ -60,7 +56,7 @@ export interface Actor {
   userId: string;
   tenantId: string;
 }
-/** Who is recording money: a person, or no one (the system, when a customer pays online). */
+
 export type MoneyActor = { tenantId: string; userId: string | null };
 
 export { lagosDate };
@@ -96,7 +92,7 @@ function buildLines(lines: LineIn[]) {
 }
 
 const OUTSTANDING = `i.total - COALESCE((SELECT SUM(a.amount) FROM allocations a WHERE a.tenant_id = i.tenant_id AND a.invoice_id = i.id), 0)`;
-/** The same rule as invoiceStatus(), for filtering in SQL. A test keeps the two in step. */
+
 const STATUS_SQL = `CASE WHEN i.status = 'cancelled' THEN 'cancelled' WHEN i.status = 'draft' THEN 'draft'
   WHEN ${OUTSTANDING} <= 0 THEN 'paid' WHEN i.due_date < $TODAY::date THEN 'overdue'
   WHEN ${OUTSTANDING} < i.total THEN 'partially_paid' ELSE 'submitted' END`;
@@ -112,7 +108,6 @@ export class SalesService implements OnModuleInit {
     @Inject(StockService) private readonly stock: StockService,
   ) {}
 
-  /** The last approval issues the invoice, in the same transaction: the customer never waits on a second click. */
   onModuleInit() {
     this.wf.registerApprovedHook('sales_invoice', async (tx, d) => {
       await this.issueIn(tx, { tenantId: d.tenantId, userId: d.actorId ?? '' }, d.docId);
@@ -123,13 +118,12 @@ export class SalesService implements OnModuleInit {
 
   // ----------------------------------------------------------------- helpers
 
-  /** Gap-free numbering (ACC-041): the sequence row is locked until the document is saved. */
   private async nextNumber(
     tx: Tx,
     tenantId: string,
     docType: string,
     defaultPrefix: string,
-    /** A sequence of its own (a branch's numbering); '' is the company-wide one. */
+
     scope = '',
   ): Promise<string> {
     await tx.query(
@@ -143,7 +137,6 @@ export class SalesService implements OnModuleInit {
     return `${r.rows[0].prefix}${String(r.rows[0].n).padStart(5, '0')}`;
   }
 
-  /** One lock per customer serialises everything that moves their balance: issuing, paying, crediting, cancelling. */
   private async lockContact(tx: Tx, contactId: string, need: 'customer' | 'any' = 'customer') {
     const c = (await tx.query(`SELECT * FROM contacts WHERE id=$1 FOR UPDATE`, [contactId]))
       .rows[0];
@@ -170,7 +163,6 @@ export class SalesService implements OnModuleInit {
     return id;
   }
 
-  /** The sales person must be someone in the company, and the location one of this customer's own. */
   private async checkSaleDetails(
     tx: Tx,
     contactId: string,
@@ -204,7 +196,6 @@ export class SalesService implements OnModuleInit {
     );
   }
 
-  /** Applies money to invoices. Callers hold the customer lock, so what is outstanding cannot change underneath. */
   private async allocate(
     tx: Tx,
     a: MoneyActor,
@@ -267,7 +258,6 @@ export class SalesService implements OnModuleInit {
     return this.db.forTenant(a.tenantId, (tx) => this.createDraftIn(tx, a, i));
   }
 
-  /** The same work inside a transaction the caller already holds, so it can be combined with other steps atomically. */
   async createDraftIn(
     tx: Tx,
     a: Actor,
@@ -331,7 +321,6 @@ export class SalesService implements OnModuleInit {
     return this.getIn(tx, id);
   }
 
-  /** Every income account named on a line must be live, an income account, and one that can be posted to (not a heading). */
   private async checkRevenueAccounts(tx: Tx, lines: ReturnType<typeof buildLines>) {
     const ids = [...new Set(lines.map((l) => l.revenueAccountId).filter((x): x is string => !!x))];
     if (!ids.length) return;
@@ -352,7 +341,6 @@ export class SalesService implements OnModuleInit {
         );
   }
 
-  /** How an invoice's net amount splits over its income accounts, as ledger codes (a missing code is the default account). */
   private async revenueSplit(tx: Tx, invoiceId: string) {
     const r = await tx.query(
       `SELECT a.code, SUM(l.net) AS net FROM sales_invoice_lines l LEFT JOIN accounts a ON a.id = l.revenue_account_id AND a.tenant_id = l.tenant_id
@@ -518,12 +506,10 @@ export class SalesService implements OnModuleInit {
     });
   }
 
-  /** Takes the number and posts to the ledger, in one transaction: either both happen or neither (ACC-043). */
   async issue(a: Actor, id: string) {
     return this.db.forTenant(a.tenantId, (tx) => this.issueIn(tx, a, id));
   }
 
-  /** The same work inside a transaction the caller already holds, so it can be combined with other steps atomically. */
   async issueIn(tx: Tx, a: Actor, id: string, opts: { skipCreditLimit?: boolean } = {}) {
     const pre = (await tx.query(`SELECT contact_id FROM sales_invoices WHERE id=$1`, [id])).rows[0];
     if (!pre) throw fail('INVOICE_NOT_FOUND', 404, 'Invoice not found');
@@ -567,8 +553,6 @@ export class SalesService implements OnModuleInit {
           `${c.name} would owe more than the credit limit of ${c.credit_limit} kobo`,
         );
     }
-    // The goods leave stock with the invoice first (blocking negative stock before consuming an invoice number),
-    // returning the exact weighted-average COGS for tracked stock items so the ledger matches stock_balances to the kobo.
     const trackedCogs = await this.stock.forInvoice(
       tx,
       a.tenantId,
@@ -577,8 +561,6 @@ export class SalesService implements OnModuleInit {
       inv.issue_d,
       inv.warehouse_id ?? undefined,
     );
-    // A branch with its own prefix numbers its invoices on its own (IKJ-00001); the rest share the company's sequence. The
-    // counter belongs to the prefix, not the branch, so a prefix handed to another branch carries on and never repeats a number.
     const own = inv.branch_id
       ? ((await tx.query(`SELECT invoice_prefix FROM branches WHERE id=$1`, [inv.branch_id]))
           .rows[0]?.invoice_prefix as string | null | undefined)
@@ -635,7 +617,6 @@ export class SalesService implements OnModuleInit {
     return this.getIn(tx, id);
   }
 
-  /** An issued invoice is never edited or deleted. Cancelling reverses its entry, and is refused once any money is applied to it. */
   async cancel(a: Actor, id: string, reason: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const pre = (await tx.query(`SELECT contact_id FROM sales_invoices WHERE id=$1`, [id]))
@@ -736,9 +717,9 @@ export class SalesService implements OnModuleInit {
         phone: (i.contact_phone as string | null) ?? null,
         email: (i.contact_email as string | null) ?? null,
       },
-      /** The account the amount owed is recorded in, against this customer. Automatic. */
+
       receivableAccount: ar ? { code: ar.code as string, name: ar.name as string } : null,
-      /** Where the invoice stands in approval, or null when it is not subject to it. */
+
       workflowId: (i.workflow_id as string | null) ?? null,
       approval: (i.wf_state as string | null) ?? null,
       approvalsGiven: i.wf_approvals ? (i.wf_approvals as unknown[]).length : 0,
@@ -863,14 +844,12 @@ export class SalesService implements OnModuleInit {
 
   // ---------------------------------------------------------------- receipts
 
-  /** Records money received. Posts cash or bank against the customer's receivable, and applies it to invoices (ACC-080, ACC-081). */
   async receipt(a: Actor, i: z.infer<typeof receiptSchema>, idempotencyKey?: string) {
     return retryOnKeyRace(idempotencyKey, () =>
       this.db.forTenant(a.tenantId, (tx) => this.receiptWithin(tx, a, i, idempotencyKey)),
     );
   }
 
-  /** The same work inside a transaction the caller already holds, so it can be combined with other steps atomically. */
   async receiptWithin(
     tx: Tx,
     a: MoneyActor,
@@ -997,9 +976,9 @@ export class SalesService implements OnModuleInit {
       branchId: (r.branch_id as string | null) ?? null,
       date: r.d,
       method: r.method,
-      /** The bank account the money went into (the main one when none was named); null for cash. */
+
       bank: r.bank_id ? { id: r.bank_id as string, name: r.bank_name as string } : null,
-      /** Who made the sale, when someone was named. Printed on the receipt. */
+
       salesPerson: r.sales_person_id
         ? { id: r.sales_person_id as string, name: r.sales_person_name as string }
         : null,
@@ -1043,7 +1022,6 @@ export class SalesService implements OnModuleInit {
     });
   }
 
-  /** Applies a receipt's (or credit note's) leftover to invoices raised later: customer credit used up (ACC-081). */
   async applyCredit(
     a: Actor,
     sourceType: 'receipt' | 'credit_note',
@@ -1308,8 +1286,6 @@ export class SalesService implements OnModuleInit {
 
   // ----------------------------------------------------------------- ageing
 
-  /** Receivables ageing (ACC-023). Each open invoice is bucketed by days past its due date; customer credit is shown separately,
-   *  so the net total agrees with the receivable control account in the ledger. */
   async ageing(tenantId: string, asOf?: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const date = asOf ?? this.today();

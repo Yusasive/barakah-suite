@@ -46,7 +46,7 @@ export const uomConversionSchema = z
     itemId: z.string().uuid().optional(),
     fromUomId: z.string().uuid(),
     toUomId: z.string().uuid(),
-    /** How many toUom units equal 1 fromUom unit (e.g. "12" for 1 carton = 12 pieces). */
+
     factor: positiveQty,
   })
   .strict()
@@ -84,6 +84,7 @@ export const inventoryItemSchema = z
     reorderLevel: positiveQty.optional(),
     taxRateBp: z.number().int().min(0).max(10_000).optional(),
     trackStock: z.boolean().optional(),
+    publishToVendorNetwork: z.boolean().optional(),
   })
   .strict();
 
@@ -95,14 +96,14 @@ export const updateInventoryItemSchema = inventoryItemSchema
 export const stockEntryLineSchema = z
   .object({
     itemId: z.string().uuid(),
-    /** Optional alternate UoM; converted to the item's base UoM using uom_conversions. */
+
     uomId: z.string().uuid().optional(),
-    /** Signed for adjustments; positive for receipts, issues, transfers and opening stock. */
+
     quantity: signedQty,
-    /** Unit cost in kobo per base unit (required for receipts, opening stock, and positive adjustments when value should be booked). */
+
     unitCost: kobo.optional(),
     note: optText(300),
-    /** The dates printed on the pack, for consumables coming in (receipts, opening stock, positive adjustments). */
+
     manufactureDate: date.optional(),
     expiryDate: date.optional(),
   })
@@ -118,7 +119,7 @@ export const stockEntrySchema = z
     entryDate: date,
     warehouseId: z.string().uuid().optional(),
     toWarehouseId: z.string().uuid().optional(),
-    /** Contra ledger account (e.g. Owner's capital for opening stock, expense for issue/loss, etc.). */
+
     contraAccountId: z.string().uuid().optional(),
     reference: optText(120),
     note: optText(500),

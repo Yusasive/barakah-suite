@@ -1,6 +1,5 @@
 import { formatNaira } from '@barakah/ui';
 
-/** What a business is, in one word. Suspended and closed come from staff; the rest from where its subscription stands today. */
 export type Lifecycle =
   | 'trialing'
   | 'active'
@@ -62,7 +61,6 @@ export interface Alerts {
   emails: Array<{ id: string; name: string; count: number }>;
 }
 
-/** The filters on the list. They live in the address, so a link shows a colleague the same view. */
 export const FILTER_KEYS = [
   'search',
   'status',
@@ -117,7 +115,6 @@ export const when = (iso: string | null | undefined) =>
       })
     : '—';
 
-/** "3 days ago", "today", "in 5 days". Rounded to whole days: the exact hour is on hover where it matters. */
 export function relative(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return 'never';
   const d = Math.round((new Date(iso).getTime() - now) / 86_400_000);

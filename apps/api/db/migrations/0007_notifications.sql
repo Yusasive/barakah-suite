@@ -1,4 +1,3 @@
--- In-app notifications, e-mail preferences and delivery log, and the outbox lease (PRD NOTIF-001 to NOTIF-003, TRD 7.13).
 
 CREATE TABLE notifications (
   id         UUID PRIMARY KEY,

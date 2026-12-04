@@ -43,8 +43,8 @@ test('the audit log shows what was done, by whom, with what changed, and can be 
   const exportBtn = page.getByRole('button', { name: 'Export CSV' });
   await expect(exportBtn).toBeDisabled();
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
-  await page.getByLabel('From').fill(day);
-  await page.getByLabel('To').fill(day);
+  await page.getByLabel('From', { exact: true }).fill(day);
+  await page.getByLabel('To', { exact: true }).fill(day);
   await expect(exportBtn).toBeEnabled();
   const [file] = await Promise.all([page.waitForEvent('download'), exportBtn.click()]);
   expect(file.suggestedFilename()).toMatch(

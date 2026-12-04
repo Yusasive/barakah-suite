@@ -10,10 +10,6 @@ const qty = (milli: string) => {
   return `${v / 1000n}${f ? `.${f}` : ''}`;
 };
 
-/**
- * The till receipt: who it was for, what was sold, how it was paid, and when. It is hidden on screen and is the only thing that
- * prints when the sale's "Print receipt" button is used (see the print rules in the shared styles).
- */
 export function SaleReceipt({
   sale,
   methodLabel,
@@ -111,7 +107,7 @@ export function SaleReceipt({
         {branding !== false && (
           <span className="sale-receipt-brand">
             <span>Created with</span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {}
             <img
               className="brand-footer-logo"
               src="/brand/logo.png"

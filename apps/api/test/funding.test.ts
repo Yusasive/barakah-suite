@@ -23,7 +23,6 @@ async function loginBusiness(name: string) {
   return { ...b, tenantId: b.id, token: l.body.accessToken as string };
 }
 
-/** Seeds 12+ qualifying weeks of income/expenditure + 30-day BAI streak >= 75 + approved mandatory KYC. */
 async function makeEligibleTenant(name: string) {
   const b = await loginBusiness(name);
 
@@ -135,7 +134,6 @@ async function makeEligibleTenant(name: string) {
   return b;
 }
 
-/** Creates an active, verified vendor with one fixed-price catalogue item in the vendor database. */
 async function createVerifiedVendor(adminToken: string, name: string) {
   const vb = await loginBusiness(name);
   const onboard = await ctx.http

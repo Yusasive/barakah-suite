@@ -11,7 +11,6 @@ import { readContactsCsv } from './contacts.import.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
-/** Digits only, with Nigeria's +234 and leading 0 treated alike, so "+234 803 123 4567" and "0803-123-4567" are one number. */
 export function phoneDigits(p: string | undefined | null): string | null {
   if (!p) return null;
   let d = p.replace(/\D/g, '');
@@ -19,7 +18,6 @@ export function phoneDigits(p: string | undefined | null): string | null {
   return d.length >= 7 ? d : null;
 }
 
-/** The chart of accounts, for choosing where a cost or income belongs. Postable accounts only, with their type. */
 export async function listAccounts(
   db: DbService,
   tenantId: string,
@@ -44,7 +42,6 @@ export async function listAccounts(
   });
 }
 
-/** The ledger balance of one contact's receivable: positive means they owe us, negative means we hold their credit. */
 export async function receivableBalance(tx: Tx, contactId: string, upTo?: string): Promise<bigint> {
   const r = await tx.query(
     `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS bal
@@ -57,7 +54,6 @@ export async function receivableBalance(tx: Tx, contactId: string, upTo?: string
   return BigInt(r.rows[0].bal);
 }
 
-/** The ledger balance of one contact's payable: positive means we owe them, negative means they hold our prepayment. */
 export async function payableBalance(tx: Tx, contactId: string, upTo?: string): Promise<bigint> {
   const r = await tx.query(
     `SELECT COALESCE(SUM(jl.credit - jl.debit), 0) AS bal FROM journal_lines jl
@@ -108,7 +104,6 @@ export class ContactsService {
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
-  /** People who look like the same contact: same name, phone number or e-mail (ACC-024). */
   private async similar(
     tx: Tx,
     i: { name?: string; phone?: string; email?: string },
@@ -189,11 +184,6 @@ export class ContactsService {
     });
   }
 
-  /**
-   * Adds many customers or suppliers from a spreadsheet saved as CSV. Always checks the whole file first; with commit=false it only
-   * reports what would happen, so the person sees problems before anything is saved. People who look like someone already in the book
-   * (same name, phone or e-mail) are skipped, never doubled up. Bad rows are skipped and named; the rest are added together or not at all.
-   */
   async importCsv(
     tenantId: string,
     userId: string,
@@ -355,7 +345,6 @@ export class ContactsService {
     });
   }
 
-  /** The categories already in use for customers or suppliers, to suggest when typing a new one. */
   async categories(tenantId: string, kind: 'customer' | 'supplier') {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
@@ -448,7 +437,6 @@ export class ContactsService {
 
   // ------------------------------------------------------------ locations
 
-  /** A contact's sites (branches, warehouses, offices), so one customer or supplier with many locations stays one contact. */
   async locations(tenantId: string, contactId: string, includeInactive = false) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
@@ -554,7 +542,6 @@ export class ContactsService {
     });
   }
 
-  /** Every receivable movement for a contact, with a running balance, straight from the ledger (ACC-022). */
   async statement(tenantId: string, id: string, from?: string, to?: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const c = (await tx.query(`SELECT id, name FROM contacts WHERE id=$1`, [id])).rows[0];
@@ -606,10 +593,6 @@ export class ContactsService {
     });
   }
 
-  /**
-   * What we owe one supplier, movement by movement, from the payable control account: bills raise it, payments and supplier
-   * credit notes bring it down. The mirror of the customer statement.
-   */
   async supplierStatement(tenantId: string, id: string, from?: string, to?: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const c = (await tx.query(`SELECT id, name FROM contacts WHERE id=$1`, [id])).rows[0];

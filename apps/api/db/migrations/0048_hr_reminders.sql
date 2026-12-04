@@ -1,6 +1,3 @@
--- Reminders the HR job has sent: appraisal deadlines (coming up and missed), plan review dates and KPI deadlines.
--- One row per reminder. The row is written in the same transaction as the notifications it sends, so a crash, a restart
--- or two runs at once can never send the same reminder twice. A moved deadline is a new due date, so it is reminded again.
 CREATE TABLE hr_reminders (
   tenant_id  UUID NOT NULL REFERENCES tenants(id),
   kind       TEXT NOT NULL CHECK (kind ~ '^[a-z0-9_:]{2,60}$'),

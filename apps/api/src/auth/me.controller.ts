@@ -112,7 +112,6 @@ export class MeController {
     await this.auth.disableTotp(who().userId, body.password ?? '', body.code);
   }
 
-  /** Replaces the profile picture. The app crops it to a square and shrinks it first; the server still checks what it receives. */
   @RateLimit({ name: 'avatar', limit: 30, windowSeconds: 3600, by: 'ip' })
   @Put('avatar')
   @HttpCode(200)
@@ -127,7 +126,6 @@ export class MeController {
     await this.avatars.remove(who().userId);
   }
 
-  /** The picture itself. A "no change" answer when the browser already has this version, so it is cheap to ask again. */
   @Get('avatar')
   async avatar(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const a = await this.avatars.get(who().userId);

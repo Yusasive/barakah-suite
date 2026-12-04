@@ -12,7 +12,7 @@ export const ACTIVITY_KINDS = ['call', 'meeting', 'task'] as const;
 export const leadSchema = z
   .object({
     title: text(200).min(2),
-    /** An existing contact, or leave blank and give the prospect's details instead. */
+
     contactId: z.string().uuid().nullable().optional(),
     prospectName: optText(200),
     prospectPhone: optText(40),
@@ -37,10 +37,9 @@ export const leadStageSchema = z
 
 export const convertLeadSchema = z
   .object({
-    /** Also write a draft invoice for the expected value. Default yes. */
     createInvoice: z.boolean().optional(),
     description: optText(300),
-    /** Optional VAT rate in basis points for the drafted invoice line (e.g. 750 = 7.5%, 0 = VAT-exempt/inclusive). Defaults to 0. */
+
     taxRateBp: z.number().int().min(0).max(10_000).optional(),
   })
   .strict();

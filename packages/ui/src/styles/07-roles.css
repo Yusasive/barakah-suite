@@ -1,8 +1,3 @@
-/* Roles
-   The roles list and the role editor.
-   Order matters: files load in number order (see index.css) and later rules win. */
-
-/* Role editor */
 .perm-bulk {
   display: flex;
   gap: var(--s-2);
@@ -51,7 +46,7 @@
     justify-content: flex-start;
   }
 }
-/* Compact tables: for lists with many columns and an action at the end */
+
 .table.compact th,
 .table.compact td {
   padding-inline: var(--s-3);
@@ -63,7 +58,7 @@
 .table.compact td:last-child {
   white-space: nowrap;
 }
-/* Role names: the badge beside the name, the description underneath */
+
 .role-name {
   display: flex;
   flex-wrap: wrap;
@@ -73,7 +68,7 @@
 .role-name .muted {
   flex-basis: 100%;
 }
-/* Role editor: each area folds away */
+
 .perm-card {
   padding: 0;
 }
@@ -114,8 +109,6 @@
   padding-inline: var(--s-2);
 }
 
-/* Audit log */
-/* The logo card in company settings */
 .logo-row {
   display: flex;
   gap: var(--s-5);

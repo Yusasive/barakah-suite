@@ -124,7 +124,7 @@ const getBill = async (c: Co, id: string) =>
   (await http.get(`/accounting/bills/${id}`).set(bearer(c.token)).expect(200)).body;
 const wfAct = (token: string, wfId: string, action: string, body: Record<string, unknown> = {}) =>
   http.post(`/workflow/instances/${wfId}/${action}`).set(bearer(token)).send(body);
-/** Drafts a payment and takes it through approval: the owner submits, a different person approves. */
+
 async function approvedPayment(c: Co, approver: Co, body: Record<string, unknown>) {
   const p = (
     await http

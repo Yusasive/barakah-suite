@@ -8,7 +8,6 @@ import { DbService } from '../db/db.service.js';
 export class EnquiriesService {
   constructor(@Inject(DbService) private readonly db: DbService) {}
 
-  /** Stores a request from the public site. A filled-in hidden field means a robot: say thanks and keep nothing. */
   async receive(i: z.infer<typeof enquirySchema>, ip: string | undefined): Promise<void> {
     if (i.website) return;
     await this.db.withoutTenant((tx) =>

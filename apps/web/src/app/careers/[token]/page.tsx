@@ -43,7 +43,6 @@ const QUALIFICATIONS = [
   'Other',
 ];
 
-/** Reads a chosen file as base64 (without the data: prefix). */
 const asBase64 = (f: File) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader();
@@ -66,10 +65,6 @@ async function call<T>(path: string, init: RequestInit & { key?: string } = {}):
   return body as T;
 }
 
-/**
- * The page an applicant opens from a shared job link: the vacancy, and the application form. No account is needed. The form
- * is sent first, then the CV and documents one by one, then the application is submitted.
- */
 export default function CareersPage() {
   const { token } = useParams<{ token: string }>();
   const [job, setJob] = useState<PublicJob | null>(null);
@@ -338,7 +333,7 @@ export default function CareersPage() {
                 onChange={(e) => setDocs(Array.from(e.target.files ?? []).slice(0, 4))}
               />
             </div>
-            {/* left empty by people; filled in by bots */}
+            {}
             <input
               className="visually-hidden"
               tabIndex={-1}
@@ -367,7 +362,7 @@ export default function CareersPage() {
       <footer className="muted small public-foot">
         <span className="public-brand">
           <span>Created with</span>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {}
           <img
             className="brand-footer-logo brand-footer-logo-light"
             src="/brand/logo.png"
@@ -375,7 +370,7 @@ export default function CareersPage() {
             width={73}
             height={18}
           />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {}
           <img
             className="brand-footer-logo brand-footer-logo-dark"
             src="/brand/logo-white.png"

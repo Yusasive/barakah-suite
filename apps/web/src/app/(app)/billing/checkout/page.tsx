@@ -11,7 +11,6 @@ import { useSession } from '@/lib/session';
 import type { CheckoutResult, Plan } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
-/** The checkout is two honest steps: raise the invoice and show the exact amount, then go and pay for it. */
 function Checkout() {
   const { can } = useSession();
   const router = useRouter();

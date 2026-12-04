@@ -4,7 +4,6 @@ import { PlatformAuditService } from './platform-audit.service.js';
 import type { PTx } from './platform-db.service.js';
 import type { StaffProfile } from './platform-auth.service.js';
 
-/** A message to send once the change is saved (never before: a message about something that then failed would be a lie). */
 export interface Notice {
   to: string;
   subject: string;
@@ -14,10 +13,6 @@ export interface Notice {
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
-/**
- * The few changes that exist in two routes: done at once by someone allowed to, or done when a second person approves. Written once
- * so both routes do exactly the same thing. Each takes the open transaction, so the change and its record are saved together.
- */
 @Injectable()
 export class CompanyOperations {
   constructor(@Inject(PlatformAuditService) private readonly audit: PlatformAuditService) {}
@@ -31,7 +26,6 @@ export class CompanyOperations {
     return r.rows[0] ? { email: r.rows[0].email as string, name: r.rows[0].name as string } : null;
   }
 
-  /** Suspend, reinstate or close. A closed business stays closed. Staying in the same state is refused, so a double click does nothing. */
   async setStatus(
     tx: PTx,
     staff: StaffProfile,
@@ -80,7 +74,6 @@ export class CompanyOperations {
     return { to: owner.email, subject, text, tenantId: companyId };
   }
 
-  /** The person must belong to the business: staff act on a business's people through it, never on a person found by id alone. */
   async member(tx: PTx, companyId: string, userId: string) {
     const r = await tx.query(
       `SELECT u.id, u.email, u.name, u.email_verified_at FROM tenant_users tu JOIN users u ON u.id = tu.user_id
@@ -96,7 +89,6 @@ export class CompanyOperations {
     };
   }
 
-  /** Turns a person's two-step check off and signs them out everywhere, so they sign in again and set it up afresh. */
   async resetTwoStep(
     tx: PTx,
     staff: StaffProfile,

@@ -22,7 +22,6 @@ import { useSession } from '@/lib/session';
 import type { Expense } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
-/** Records or edits a draft expense. The receipt is attached on the expense's own page, then it is submitted. */
 export function ExpenseForm({ expense }: { expense?: Expense }) {
   const router = useRouter();
   const toast = useToast();

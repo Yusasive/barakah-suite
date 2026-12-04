@@ -1,7 +1,3 @@
--- Every employee can raise a requisition and claim an expense. New companies get these grants when they are created; this gives
--- the same to the default roles of companies that already exist. It only adds, and removes nothing. (If a company had hand-removed
--- one of these from a default role, it is granted again: the people's role editor can take it away once more.) The Owner holds
--- every permission already.
 INSERT INTO role_permissions (tenant_id, role_id, permission)
 SELECT r.tenant_id, r.id, g.permission
   FROM roles r

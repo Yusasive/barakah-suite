@@ -1,9 +1,5 @@
--- Sign in with Google. A person who signs up with Google has no password, so a password is no longer required.
--- An account without one can only be entered through Google (or after they set a password with "forgot password").
 ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 
--- Which outside account (an identity provider's stable subject id) belongs to which person. The subject, not the e-mail
--- address, is what identifies a Google account, because an address can be reassigned to someone else.
 CREATE TABLE user_identities (
   id         UUID PRIMARY KEY,
   user_id    UUID NOT NULL REFERENCES users(id),

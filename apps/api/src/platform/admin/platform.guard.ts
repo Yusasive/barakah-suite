@@ -6,7 +6,6 @@ import { PlatformTokenService } from './platform-token.service.js';
 
 export type StaffRequest = Request & { staff?: StaffProfile };
 
-/** Staff routes need a platform access token. A tenant token fails here (different key, issuer and audience). */
 @Injectable()
 export class PlatformGuard implements CanActivate {
   constructor(

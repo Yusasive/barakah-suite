@@ -23,6 +23,12 @@ interface Overview {
     subscription: string | null;
   }>;
   enquiriesWaiting: number;
+  totals?: {
+    employees: number;
+    inventoryItems: number;
+    documents: number;
+    assets: number;
+  };
   recentEnquiries: Array<{
     id: string;
     kind: string;
@@ -37,7 +43,6 @@ const n = (v: number | undefined) => (v ?? 0).toLocaleString('en-NG');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthName = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym;
 
-/** "3 hours ago", "yesterday", or the date once it is more than a week old. */
 function ago(iso: string): string {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
   if (mins < 1) return 'just now';
@@ -86,7 +91,6 @@ const SUB_BADGE: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'neu
   cancelled: 'neutral',
 };
 
-/** Revenue against last month, in words: a percentage once there is something to compare with. */
 function revenueTrend(thisMonth: bigint, lastMonth: bigint): string {
   if (lastMonth === 0n) return thisMonth === 0n ? 'No payments yet' : 'First payments this month';
   const pct = Number(((thisMonth - lastMonth) * 1000n) / lastMonth) / 10;
@@ -199,6 +203,37 @@ export default function OverviewPage() {
           }
         />
       </div>
+
+      {data.totals && (
+        <div className="stats">
+          <Stat
+            label="Employees"
+            icon="users"
+            chip="blue"
+            value={n(data.totals.employees)}
+            hint="Staff records across tenants"
+          />
+          <Stat
+            label="Inventory Items"
+            icon="package"
+            value={n(data.totals.inventoryItems)}
+            hint="Active SKU catalogue"
+          />
+          <Stat
+            label="Documents"
+            icon="file-text"
+            chip="gold"
+            value={n(data.totals.documents)}
+            hint="Stored repository files"
+          />
+          <Stat
+            label="Fixed Assets"
+            icon="landmark"
+            value={n(data.totals.assets)}
+            hint="Tracked company assets"
+          />
+        </div>
+      )}
 
       <div className="cols-2">
         <Card>

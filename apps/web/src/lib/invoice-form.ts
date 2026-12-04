@@ -1,7 +1,6 @@
 import { documentTotals, lineAmounts, toMilli } from '@barakah/contracts';
 import { formatNaira, isQuantity, parseNairaToKobo } from '@barakah/ui';
 
-/** The invoice form's state and its arithmetic. The sums come from the same code the API posts with. */
 export interface FormLine {
   key: string;
   description: string;
@@ -9,7 +8,7 @@ export interface FormLine {
   unitPrice: string; // naira text, as typed
   discountPercent: string;
   vatPercent: string;
-  /** The catalogue item picked for this line, so its cost is saved with the sale. Empty for a typed description. */
+
   itemId?: string;
 }
 export const blankLine = (): FormLine => ({
@@ -21,7 +20,6 @@ export const blankLine = (): FormLine => ({
   vatPercent: '7.5',
 });
 
-/** "7.5" becomes 750 basis points; anything that is not a percentage between 0 and 100 with at most two decimals is null. */
 export function percentToBp(text: string): number | null {
   const t = text.trim().replace(/%$/, '');
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return null;
@@ -88,12 +86,10 @@ export function previewTotals(lines: FormLine[]) {
   };
 }
 
-/** Today's date in Lagos as YYYY-MM-DD: the day a Nigerian business means by "today". */
 export const lagosToday = (now = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now);
 export const monthStart = (today: string): string => `${today.slice(0, 7)}-01`;
 
-/** 2026-11-07 becomes "7 Nov 2026". */
 export function showDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
@@ -115,17 +111,12 @@ export function showDate(iso: string | null | undefined): string {
   return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
-/** A date plus a number of days, as YYYY-MM-DD, without any time-zone drift. */
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
-/**
- * A scanned item into the sale's lines: one more of it when it is already there, otherwise into the first empty line, otherwise
- * a new line, priced from the item.
- */
 export function addScanned(
   lines: FormLine[],
   item: { name: string; unitPrice: string; taxRateBp: number },

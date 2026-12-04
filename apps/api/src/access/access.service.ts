@@ -10,13 +10,12 @@ export interface Access {
   roleName?: string;
   tenantName?: string;
   permissions: ReadonlySet<string>;
-  /** 'all' or the branch ids this person is limited to (PRD RBAC-006). */
+
   branchScope: 'all' | string[];
   tenantStatus: string;
   membershipStatus: string;
 }
 
-/** Works out what a person may do in a company. Read fresh on every request, so changes apply at once. */
 @Injectable()
 export class AccessService {
   constructor(
@@ -28,7 +27,6 @@ export class AccessService {
     return this.db.forTenant(tenantId, (tx) => this.resolveInTx(tx, userId, tenantId), { userId });
   }
 
-  /** Resolves membership permissions and plan entitlements inside one transaction (used by PermissionGuard and /me/access). */
   async resolveWithEntitlements(
     userId: string,
     tenantId: string,

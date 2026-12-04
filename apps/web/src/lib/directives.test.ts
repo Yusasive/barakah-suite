@@ -13,7 +13,6 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** The first line that is code, ignoring blank lines and comments. */
 function firstStatement(source: string): string {
   let inBlock = false;
   for (const raw of source.split('\n')) {
@@ -33,8 +32,6 @@ function firstStatement(source: string): string {
 }
 
 describe('"use client" and "use server" directives', () => {
-  // The formatter happily turns a directive that has something above it into an ordinary expression, and type-checking,
-  // formatting and unit tests all still pass. Only a production build notices, so this catches it first.
   it('are the very first statement of any file that has one', () => {
     const wrong: string[] = [];
     for (const dir of SOURCES) {

@@ -21,6 +21,7 @@ import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { fail, lagosDate, likePattern, nextNumber } from '../accounting/shared.js';
 import { fmt } from '../accounting/stock.service.js';
+import { syncInventoryItemToVendor } from '../vendor/vendor-inventory-sync.js';
 import {
   applyIssue,
   applyReceipt,
@@ -57,7 +58,6 @@ export class InventoryService {
 
   // ---------------------------------------------------------------- warehouses
 
-  /** Returns the active default warehouse for this tenant, creating "Main warehouse" lazily if none exists. */
   async ensureDefaultWarehouse(tx: Tx, tenantId: string): Promise<string> {
     const existing = await tx.query(
       `SELECT id FROM warehouses WHERE is_default AND is_active ORDER BY created_at LIMIT 1`,
@@ -468,14 +468,12 @@ export class InventoryService {
     });
   }
 
-  /** Public helper for Sales/Purchases stock movements: converts an alternate UoM to the item's base UoM (INV-003). */
   async conversionFactorToBase(tx: Tx, itemId: string, fromUomId: string): Promise<bigint> {
     const base = (await tx.query(`SELECT uom_id FROM items WHERE id=$1`, [itemId])).rows[0]
       ?.uom_id as string | null | undefined;
     return this.resolveConversionFactor(tx, itemId, fromUomId, base ?? null);
   }
 
-  /** Resolves how many base-UoM thousandths equal 1 unit of `fromUomId` for an item. */
   private async resolveConversionFactor(
     tx: Tx,
     itemId: string,
@@ -673,8 +671,8 @@ export class InventoryService {
         await tx.query(
           `INSERT INTO items
              (id, tenant_id, name, description, sku, item_type, item_group_id, uom_id, unit,
-              unit_price, cost_price, reorder_level_milli, tax_rate_bp, track_stock, created_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+              unit_price, cost_price, reorder_level_milli, tax_rate_bp, track_stock, publish_to_vendor_network, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
           [
             id,
             a.tenantId,
@@ -690,9 +688,13 @@ export class InventoryService {
             reorderMilli.toString(),
             i.taxRateBp ?? 0,
             trackStock,
+            Boolean(i.publishToVendorNetwork),
             a.userId,
           ],
         );
+        if (i.publishToVendorNetwork) {
+          await syncInventoryItemToVendor(tx, a.tenantId, id);
+        }
         await this.audit.record(tx, {
           module: 'inventory',
           action: 'item_created',
@@ -741,7 +743,8 @@ export class InventoryService {
           `UPDATE items
               SET name=$2, description=$3, sku=$4, item_type=$5, item_group_id=$6, uom_id=$7,
                   unit=$8, unit_price=$9, cost_price=$10, reorder_level_milli=$11,
-                  tax_rate_bp=$12, is_active=$13, track_stock=$14, updated_at=now()
+                  tax_rate_bp=$12, is_active=$13, track_stock=$14,
+                  publish_to_vendor_network=$15, updated_at=now()
             WHERE id=$1`,
           [
             id,
@@ -758,8 +761,10 @@ export class InventoryService {
             i.taxRateBp ?? cur.tax_rate_bp,
             i.isActive ?? cur.is_active,
             nextTrack,
+            i.publishToVendorNetwork ?? cur.publish_to_vendor_network ?? false,
           ],
         );
+        await syncInventoryItemToVendor(tx, a.tenantId, id);
         await this.audit.record(tx, {
           module: 'inventory',
           action: 'item_updated',
@@ -785,10 +790,6 @@ export class InventoryService {
       ?.negative_stock_policy ?? 'block') as 'block' | 'warn' | 'allow';
   }
 
-  /**
-   * Ensures a stock_balances row exists for (itemId, warehouseId) and locks it with FOR UPDATE.
-   * Callers moving multiple pairs MUST sort pairs by `(itemId, warehouseId)` first to prevent deadlocks (TRD 7.2).
-   */
   async lockBalance(
     tx: Tx,
     tenantId: string,
@@ -830,9 +831,16 @@ export class InventoryService {
         next.value.toString(),
       ],
     );
+    const tid = (
+      await tx.query<{ t: string | null }>(
+        `SELECT NULLIF(current_setting('app.tenant_id', true), '') AS t`,
+      )
+    ).rows[0]?.t;
+    if (tid) {
+      await syncInventoryItemToVendor(tx, tid, itemId);
+    }
   }
 
-  /** Emits an outbox low-stock alert when a tracked item's total stock crosses at or below its reorder level. */
   async checkLowStockAlert(
     tx: Tx,
     tenantId: string,
@@ -969,7 +977,6 @@ export class InventoryService {
         });
       }
 
-      // Lock all (itemId, warehouseId) balance rows in deterministic order to avoid deadlocks (TRD 7.2).
       const lockKeys = new Map<string, { itemId: string; warehouseId: string }>();
       for (const l of resolvedLines) {
         lockKeys.set(`${l.itemId}:${warehouseId}`, { itemId: l.itemId, warehouseId });

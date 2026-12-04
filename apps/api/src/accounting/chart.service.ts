@@ -9,7 +9,7 @@ import { parseCsv } from './banking.logic.js';
 import { fail } from './shared.js';
 
 type Type = (typeof ACCOUNT_TYPES)[number];
-/** Money an account holds, the natural way round: assets and expenses grow with debits, the rest with credits. */
+
 const debitNormal = (t: string) => t === 'asset' || t === 'expense';
 export const IMPORT_MAX_ACCOUNTS = 500;
 
@@ -32,10 +32,6 @@ interface Row {
   flags: { header?: boolean } | null;
 }
 
-/**
- * The chart of accounts: every account the company posts to, grouped under headings. Balances come straight from the ledger, so
- * they are always what has been posted (the ledger refuses an entry whose debits and credits differ).
- */
 @Injectable()
 export class ChartService {
   constructor(
@@ -51,7 +47,6 @@ export class ChartService {
     ).rows as Row[];
   }
 
-  /** The whole chart with each account's balance and the total of everything under a heading. */
   async tree(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const rows = await this.all(tx);
@@ -86,9 +81,9 @@ export class ChartService {
           isActive: r.is_active,
           isSystem: r.is_system,
           isGroup: Boolean(r.flags?.header),
-          /** Posted to already, so its code can no longer change. */
+
           hasPostings: sums.has(r.id),
-          /** Used by the system to find the right account for a kind of posting. */
+
           isMapped: mapped.has(r.id),
           balance: own(r).toString(),
           total: rolled(r).toString(),
@@ -97,7 +92,6 @@ export class ChartService {
     });
   }
 
-  /** The account a kind of posting uses (AR_CONTROL: accounts receivable), as the company has set it up. */
   async mapped(tenantId: string, key: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = (
@@ -110,7 +104,6 @@ export class ChartService {
     });
   }
 
-  /** Active accounts of one kind that can be posted to (not headings): what a dropdown on a document offers. */
   async postable(tenantId: string, ...types: Type[]) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
@@ -259,7 +252,6 @@ export class ChartService {
     });
   }
 
-  /** An account is deactivated, never deleted: its history stays. Refused while it would leave the books or the system short. */
   async setActive(a: { tenantId: string }, id: string, active: boolean) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const cur = await this.load(tx, id);
@@ -323,7 +315,6 @@ export class ChartService {
 
   // ---------------------------------------------------------------- CSV
 
-  /** The chart as a file that can be imported again (in another company, say). Balances are in the screen and the reports. */
   async exportCsv(tenantId: string): Promise<string> {
     return this.db.forTenant(tenantId, async (tx) => {
       const rows = await this.all(tx);
@@ -346,10 +337,6 @@ export class ChartService {
     });
   }
 
-  /**
-   * Adds accounts from a file. Existing codes are skipped, never overwritten. A parent may be earlier in the same file or
-   * already in the chart. With `commit` false nothing is saved: the person sees what would happen first.
-   */
   async importCsv(a: { tenantId: string; userId: string }, i: { csv: string; commit: boolean }) {
     let table: string[][];
     try {
@@ -385,7 +372,7 @@ export class ChartService {
       line: n + 2,
       code: cell(r, c.code),
       name: cell(r, c.name),
-      /** Spaces before the name: how some systems show that an account sits under the one above it. */
+
       indent: (r[c.name] ?? '').length - (r[c.name] ?? '').trimStart().length,
       type: cell(r, c.type).toLowerCase() as Type,
       parent: cell(r, c.parent),

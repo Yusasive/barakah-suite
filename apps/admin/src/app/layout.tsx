@@ -5,10 +5,6 @@ import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 
-/**
- * The console has no setting for its own public address, and a preview image needs an absolute one, so it is read from the
- * request (the page is rendered per request anyway). Staff-only and not indexed, so a preview is only for a pasted link.
- */
 export async function generateMetadata(): Promise<Metadata> {
   const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host');
@@ -36,7 +32,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#231f20' };
 
-/** Reading the request headers makes every page render per request, so Next can stamp this request's CSP nonce on its scripts. */
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (

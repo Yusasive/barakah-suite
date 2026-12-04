@@ -29,7 +29,6 @@ const SECTIONS: Array<[ChartAccount['type'], string]> = [
   ['expense', 'Expenses'],
 ];
 
-/** Every account the business posts to, grouped under headings, with what each holds now. */
 export default function ChartPage() {
   const { can } = useSession();
   const toast = useToast();
@@ -140,7 +139,7 @@ export default function ChartPage() {
                     <tr key={a.id} className={a.isActive ? undefined : 'muted'}>
                       <td>{a.code}</td>
                       <td style={{ paddingLeft: `${0.75 + depth * 1.25}rem` }}>
-                        {/* one wrapping block, so a long name and its badges never push the page wider than the phone */}
+                        {}
                         <div
                           style={{ minInlineSize: 0, textAlign: 'start', overflowWrap: 'anywhere' }}
                         >
@@ -153,7 +152,7 @@ export default function ChartPage() {
                         <Money kobo={a.isGroup ? a.total : a.balance} />
                       </td>
                       <td>
-                        {/* separate buttons that wrap, so a row never grows wider than a small phone */}
+                        {}
                         <div
                           style={{
                             display: 'flex',

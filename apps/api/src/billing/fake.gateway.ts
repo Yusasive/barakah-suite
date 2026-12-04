@@ -18,10 +18,6 @@ interface Txn {
   amountKobo: bigint;
 }
 
-/**
- * A deterministic in-memory provider for development and tests. It behaves like the real one where it matters: references
- * are checked, amounts are in kobo, and webhooks are signed with HMAC-SHA512 over the raw body. Never used in production.
- */
 @Injectable()
 export class FakeGateway extends PaymentGateway {
   readonly name = 'fake';
@@ -31,7 +27,6 @@ export class FakeGateway extends PaymentGateway {
   failVerify = false;
   private n = 1000;
 
-  /** Where the stand-in payment page lives: a development screen in the web app. */
   constructor(private readonly appBaseUrl = 'http://localhost:3001') {
     super();
   }
@@ -52,7 +47,6 @@ export class FakeGateway extends PaymentGateway {
     };
   }
 
-  /** Test control: the customer pays (optionally a different amount, to test mismatches). */
   succeed(reference: string, over: { amountKobo?: bigint; now?: Date } = {}): void {
     const t = this.transactions.get(reference)!;
     t.status = 'success';
@@ -83,7 +77,7 @@ export class FakeGateway extends PaymentGateway {
     { name: 'GTBank', code: '058' },
     { name: 'Zenith Bank', code: '057' },
   ];
-  /** Account numbers the fake bank knows: ending in 0000 are unknown, anything else belongs to "Test Account Holder". */
+
   async listBanks(): Promise<Bank[]> {
     return this.banks;
   }
@@ -102,7 +96,6 @@ export class FakeGateway extends PaymentGateway {
     return { code };
   }
 
-  /** Builds a webhook delivery exactly as the provider would send it. */
   webhookFor(reference: string, event = 'charge.success'): { body: Buffer; signature: string } {
     const t = this.transactions.get(reference)!;
     const body = Buffer.from(

@@ -16,7 +16,6 @@ import { bpToPercent } from '@/lib/invoice-form';
 import type { Item } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
-/** Adds a product or service to the price list, or changes one. */
 export function ItemModal({
   item,
   open,

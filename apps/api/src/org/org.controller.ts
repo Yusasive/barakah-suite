@@ -179,7 +179,6 @@ export class OrgController {
     return this.org.acceptInvitation(b);
   }
 
-  /** For someone already signed in (with Google, say, so with no password): join the company the invitation is for, as themselves. */
   @AuthenticatedOnly()
   @RateLimit({ name: 'invite-accept', limit: 20, windowSeconds: 600, by: 'ip' })
   @Post('invitations/accept-as-me')
@@ -260,7 +259,6 @@ export class OrgController {
     return new StreamableFile(l.content);
   }
 
-  /** Whether printed pages carry the Barakah footer: needed by everyone who prints, so open to every member. */
   @Get('document-branding')
   @TenantMember()
   documentBranding() {

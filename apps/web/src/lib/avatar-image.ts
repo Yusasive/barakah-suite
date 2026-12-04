@@ -1,10 +1,8 @@
-/** The picture is cropped to a square and shrunk to this many pixels before it is sent: small to store, sharp at every size we show. */
 export const AVATAR_PIXELS = 256;
-/** Largest file a person may choose. It is only decoded in their own browser, then replaced by the small version. */
+
 export const MAX_CHOSEN_BYTES = 15 * 1024 * 1024;
 const QUALITY = 0.86;
 
-/** The biggest square that fits in a picture, centred. Pure, so it can be tested without a browser. */
 export function centerSquare(
   width: number,
   height: number,
@@ -13,18 +11,12 @@ export function centerSquare(
   return { x: Math.floor((width - size) / 2), y: Math.floor((height - size) / 2), size };
 }
 
-/** What to tell a person about a file we cannot use. Null when it is fine to try. */
 export function problemWith(file: { type: string; size: number }): string | null {
   if (!file.type.startsWith('image/')) return 'Choose a picture (a JPEG or PNG photo works best).';
   if (file.size > MAX_CHOSEN_BYTES) return 'That picture is too large. Choose one under 15 MB.';
   return null;
 }
 
-/**
- * Turns whatever picture a person chose into what the server wants: a square JPEG, 256 pixels wide, as base64. It is cropped from
- * the centre, turned the right way up (phone photos carry a rotation note), and a transparent background becomes white.
- * Everything happens in the browser; nothing is sent until this has succeeded.
- */
 export async function prepareAvatar(file: File): Promise<{ dataBase64: string; preview: Blob }> {
   const problem = problemWith(file);
   if (problem) throw new Error(problem);

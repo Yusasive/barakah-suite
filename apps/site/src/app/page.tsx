@@ -105,7 +105,7 @@ const AUDIENCES = [
 export default function Home() {
   return (
     <>
-      {/* Centered Hero Section */}
+      {}
       <section className="hero">
         <div className="wrap">
           <div className="hero-centered">
@@ -144,16 +144,15 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Centered Elevated Showcase */}
-          {/* A picture of the product with sample data, not content: hidden from screen readers and out of the tab order (inert), so the
-              table inside it that scrolls sideways on a phone is not a keyboard trap, and its <main> is not a second page landmark. */}
+          {}
+          {}
           <div className="hero-showcase" aria-hidden="true" inert>
             <DashboardMockup />
           </div>
         </div>
       </section>
 
-      {/* Trust & Highlights Bar */}
+      {}
       <section className="trust-bar" aria-label="Key highlights">
         <div className="wrap">
           <div className="trust-grid">
@@ -167,7 +166,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Three Pillars Section */}
+      {}
       <section className="section">
         <div className="wrap">
           <div style={{ textAlign: 'center', maxWidth: 720, margin: '0 auto var(--s-6)' }}>
@@ -190,7 +189,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Redesigned How It Works Section */}
+      {}
       <section className="section tint">
         <div className="wrap">
           <div style={{ textAlign: 'center', maxWidth: 720, margin: '0 auto' }}>
@@ -222,7 +221,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Stakeholders Section */}
+      {}
       <section className="section">
         <div className="wrap">
           <h2>Tailored for your business ecosystem</h2>
@@ -246,7 +245,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Conversion Banner Section */}
+      {}
       <section className="section">
         <div className="wrap">
           <div className="cta-banner">

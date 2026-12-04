@@ -50,7 +50,7 @@ const chunk = (type: string, data: Buffer) => {
   crc.writeUInt32BE(crc32(body));
   return Buffer.concat([len, body, crc]);
 };
-/** A real PNG (a flat colour). With pixels:false only the header is written: enough for the server's checks, and tiny whatever size it claims. */
+
 function png(w: number, h: number, pixels = true): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(w, 0);
@@ -67,7 +67,7 @@ function png(w: number, h: number, pixels = true): Buffer {
   parts.push(chunk('IEND', Buffer.alloc(0)));
   return Buffer.concat(parts);
 }
-/** A JPEG with a correct header and frame size (the server reads the header; it never decodes the picture). */
+
 function jpeg(w: number, h: number): Buffer {
   const dim = Buffer.alloc(4);
   dim.writeUInt16BE(h, 0);

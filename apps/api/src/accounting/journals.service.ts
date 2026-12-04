@@ -11,7 +11,6 @@ import { type WorkflowActor, WorkflowService } from '../workflow/workflow.servic
 import { fail, lagosDate, likePattern, nextNumber } from './shared.js';
 import type { Actor } from './sales.service.js';
 
-/** The books as entries: every posting in the company, newest first, and manual journals for adjustments the documents cannot make. */
 @Injectable()
 export class JournalsService {
   constructor(
@@ -97,7 +96,7 @@ export class JournalsService {
         postedBy: (e.by as string | null) ?? null,
         journalId: (e.journal_id as string | null) ?? null,
         reversedBy: (e.reversed_by as string | null) ?? null,
-        /** Only a manual journal can be reversed here; documents are cancelled or credited from their own page. */
+
         reversible: e.source_type === 'manual_journal' && !e.reversal_of_id && !e.reversed_by,
         lines: l.rows.map((x) => ({
           code: x.code as string,
@@ -180,7 +179,6 @@ export class JournalsService {
     return this.db.forTenant(tenantId, (tx) => this.docView(tx, id));
   }
 
-  /** Journals that are not yet in the books, and recent posted ones: what is waiting, and on whom. */
   async listDocs(tenantId: string, q: { limit?: number; offset?: number }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
@@ -205,7 +203,6 @@ export class JournalsService {
     });
   }
 
-  /** Accounts must be live, and each line one-sided; the entry must balance. Same rules the ledger enforces, said before anyone is asked to approve. */
   private async cleanLines(tx: import('../db/db.service.js').Tx, i: z.infer<typeof journalSchema>) {
     let debits = 0n;
     let credits = 0n;
@@ -251,7 +248,6 @@ export class JournalsService {
       throw fail('FUTURE_DATE', 422, 'A journal cannot be dated in the future');
   }
 
-  /** A draft. It reaches the books only after someone else approves it and it is posted. */
   async create(a: Actor, i: z.infer<typeof journalSchema>) {
     this.checkDate(i.date);
     return this.db.forTenant(a.tenantId, async (tx) => {
@@ -281,7 +277,6 @@ export class JournalsService {
     });
   }
 
-  /** Only the author, and only while it is a draft (a rejected one is reopened first). */
   async update(a: Actor, id: string, i: z.infer<typeof journalSchema>) {
     this.checkDate(i.date);
     return this.db.forTenant(a.tenantId, async (tx) => {
@@ -323,7 +318,6 @@ export class JournalsService {
     });
   }
 
-  /** Starts a reversal of a manual journal that is in the books. It is a draft like any journal, and needs approval too. */
   async reverse(a: Actor, entryId: string, i: { date?: string; reason: string }) {
     const date = i.date ?? lagosDate(this.clock.now());
     this.checkDate(date);
@@ -393,7 +387,6 @@ export class JournalsService {
     });
   }
 
-  /** The last step: once approved, put it in the books. The workflow refuses unless it is approved. */
   async post(a: Actor, id: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const j = (

@@ -11,7 +11,6 @@ import {
   logOut,
 } from './helpers';
 
-/** Invites someone into the owner's company through the API, as an owner's browser would. */
 async function invite(
   page: import('@playwright/test').Page,
   ownerEmail: string,

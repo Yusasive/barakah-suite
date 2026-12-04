@@ -1,6 +1,3 @@
--- The price list: products and services a business sells, to pick from when writing an invoice (ACC items).
--- Invoice lines copy the description, price and VAT rate they need and do not point back here, so editing or retiring an
--- item can never change a document already written. Stock levels belong to the inventory module and extend this table later.
 CREATE TABLE items (
   id           UUID PRIMARY KEY,
   tenant_id    UUID NOT NULL REFERENCES tenants(id),

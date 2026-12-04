@@ -61,10 +61,6 @@ function readCookie(req: Request): string | undefined {
   return undefined;
 }
 
-/**
- * The platform (admin console) realm. @Public() here only switches off the tenant guards; every route that returns
- * anything private carries PlatformGuard instead, and the sign-in routes need no token because they issue one.
- */
 @Public()
 @Controller('admin')
 export class PlatformController {
@@ -76,7 +72,6 @@ export class PlatformController {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /** Cookie endpoints take browser requests only from the admin console's own origin, beside SameSite=Strict. */
   private origin(req: Request) {
     const o = req.header('origin');
     if (o && o !== new URL(this.env.ADMIN_BASE_URL).origin)
@@ -151,14 +146,51 @@ export class PlatformController {
     return req.staff;
   }
 
-  /** The overview's figures (ADM-001 to ADM-003): see PlatformOverviewService. */
+  @UseGuards(PlatformGuard)
+  @Patch('auth/profile')
+  updateProfile(
+    @Body(
+      new ZodValidationPipe(
+        z
+          .object({
+            name: z.string().trim().min(2).max(120),
+            email: z.string().trim().email().max(254),
+          })
+          .strict(),
+      ),
+    )
+    b: { name: string; email: string },
+    @Req() req: StaffRequest,
+  ) {
+    return this.auth.updateOwnProfile(req.staff!, b, req.ip);
+  }
+
+  @UseGuards(PlatformGuard)
+  @Post('auth/change-password')
+  @HttpCode(200)
+  changePassword(
+    @Body(
+      new ZodValidationPipe(
+        z
+          .object({
+            currentPassword: z.string().min(1).max(200),
+            newPassword: z.string().min(12).max(200),
+          })
+          .strict(),
+      ),
+    )
+    b: { currentPassword: string; newPassword: string },
+    @Req() req: StaffRequest,
+  ) {
+    return this.auth.changeOwnPassword(req.staff!, b, req.ip);
+  }
+
   @UseGuards(PlatformGuard)
   @Get('overview')
   overview() {
     return this.overview_.get();
   }
 
-  /** Contact and demo requests from the public site (PRD WEB-005): the leads. */
   @UseGuards(PlatformGuard)
   @Get('enquiries')
   enquiries(@Query(new ZodValidationPipe(enquiriesQuery)) q: z.infer<typeof enquiriesQuery>) {
@@ -176,7 +208,6 @@ export class PlatformController {
     await this.directory.setHandled(req.staff!, id, b.handled, req.ip);
   }
 
-  /** What staff have done. Only a super admin may read it. */
   @UseGuards(PlatformGuard)
   @Get('audit')
   async staffAudit(

@@ -3,10 +3,6 @@ import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { Alert } from './basics';
 import { Icon } from './icon';
 
-/**
- * A dialog over the page, built on the native <dialog>: focus stays inside, Escape and the backdrop close it,
- * and focus returns to the button that opened it. Its content is only built while it is open, so a form starts fresh each time.
- */
 export function Modal({
   open,
   onClose,

@@ -538,6 +538,13 @@ export class FundingService {
     });
   }
 
+  async hasApplication(tenantId: string, applicationId: string): Promise<boolean> {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(`SELECT 1 FROM funding_applications WHERE id = $1`, [applicationId]);
+      return Boolean(r.rowCount);
+    });
+  }
+
   async listApplications(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const config = await this.getConfig(tx);

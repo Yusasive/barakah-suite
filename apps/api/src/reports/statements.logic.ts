@@ -1,7 +1,3 @@
-/**
- * Pure financial statements built from per-account debit and credit totals (PRD ACC-100 to ACC-103). Money is integer kobo.
- * Nothing here knows about the database: the same functions serve the screens, the PDF and the Excel export, so the three agree.
- */
 export type AccountType = 'asset' | 'liability' | 'equity' | 'income' | 'expense';
 
 export interface AccountTotals {
@@ -14,7 +10,6 @@ export interface AccountTotals {
   credit: bigint;
 }
 
-/** Assets and expenses grow with debits; liabilities, equity and income grow with credits. */
 export const natural = (a: Pick<AccountTotals, 'type' | 'debit' | 'credit'>): bigint =>
   a.type === 'asset' || a.type === 'expense' ? a.debit - a.credit : a.credit - a.debit;
 
@@ -32,7 +27,7 @@ export interface TrialLine {
   debit: bigint;
   credit: bigint;
 }
-/** Each account's net balance in the debit or the credit column. Debits and credits must total the same. */
+
 export function trialBalance(rows: AccountTotals[]): {
   lines: TrialLine[];
   totalDebit: bigint;
@@ -76,7 +71,6 @@ const section = (
   return { lines, total: sum(lines.map((l) => l.amount)) };
 };
 
-/** Income less expenses for a period. Rows are the movement within the period, not cumulative. */
 export function profitAndLoss(rows: AccountTotals[]) {
   const income = section(rows, 'income');
   const expenses = section(rows, 'expense');
@@ -98,7 +92,6 @@ export function profitAndLoss(rows: AccountTotals[]) {
 
 // --------------------------------------------------------------- cash flow
 
-/** One account's balance at the start and the end of a period, debit-positive (assets and expenses grow with debits). */
 export interface BalanceMove {
   id: string;
   code: string;
@@ -115,17 +108,6 @@ export interface FlowLine {
   amount: bigint;
 }
 
-/**
- * The cash flow statement, worked from how every balance in the books moved. Because every entry balances, the movement of
- * all the other accounts explains the movement of cash exactly:
- *
- *   change in cash = net profit, less the increase in every other asset, plus the increase in every liability and in equity.
- *
- * Operating activities start from net profit, add back depreciation (a cost that paid no cash) and carry the change in each
- * working-capital balance: receivables, stock, payables, tax and the like. Investing is money spent on or received from fixed
- * assets. Financing is owner's capital and borrowing. Moves between cash and bank accounts cancel out. `reconciles` is true
- * when the three sections add up to the change in cash, which is a check on the books, not on this function.
- */
 export function cashFlow(rows: BalanceMove[], accumulatedDepreciationIds: string[]) {
   const delta = (r: BalanceMove) => r.close - r.open;
   const isCash = (r: BalanceMove) =>
@@ -187,10 +169,6 @@ export function cashFlow(rows: BalanceMove[], accumulatedDepreciationIds: string
 
 // ----------------------------------------------------------- balance sheet
 
-/**
- * Position at a date. Rows are cumulative to that date. Profit not yet closed into equity (this system has no year-end close
- * yet) is shown as "earnings to date", so assets always equal liabilities plus equity as long as the ledger balances.
- */
 export function balanceSheet(rows: AccountTotals[]) {
   const assets = section(rows, 'asset');
   const liabilities = section(rows, 'liability');
@@ -210,7 +188,6 @@ export function balanceSheet(rows: AccountTotals[]) {
 
 // --------------------------------------------------------------------- VAT
 
-/** Output VAT collected less input VAT paid. Positive means owed to the tax authority; negative means refundable. */
 export const vatPosition = (outputVat: bigint, inputVat: bigint) => ({
   outputVat,
   inputVat,
@@ -219,7 +196,6 @@ export const vatPosition = (outputVat: bigint, inputVat: bigint) => ({
 
 // ------------------------------------------------------------ general ledger
 
-/** Running balance in the account's natural direction. */
 export function runningLedger(
   type: AccountType,
   opening: bigint,
@@ -231,7 +207,6 @@ export function runningLedger(
   return { balances, closing: bal };
 }
 
-/** The first day of the fiscal year that contains `today`, for companies whose year does not start in January. */
 export function fiscalYearStart(today: string, startMonth: number): string {
   const [y, m] = today.split('-').map(Number) as [number, number];
   const year = m >= startMonth ? y : y - 1;

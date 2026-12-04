@@ -30,21 +30,16 @@ export interface ApprovalRow {
   requestedById: string;
   requestedAt: string;
   expiresAt: string;
-  /** What it is now: a pending request past its time reads as expired. */
+
   status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'expired';
   decidedBy: string | null;
   decidedAt: string | null;
   note: string | null;
   mine: boolean;
-  /** Whether the person asking may decide it: someone else, with the right, and still pending. */
+
   canDecide: boolean;
 }
 
-/**
- * Sensitive actions (closing a business, resetting someone's two-step sign-in) need a second person. One staff member asks, with a
- * reason; a different super admin approves or refuses; only then does it happen. A request lapses after a week. If the person asking
- * is the ONLY super admin there is nobody else to ask, so it is done at once and the record says so.
- */
 @Injectable()
 export class PlatformApprovalsService {
   constructor(
@@ -214,7 +209,6 @@ export class PlatformApprovalsService {
     });
   }
 
-  /** Approve (and do it) or refuse. Never the person who asked. */
   async decide(
     staff: StaffProfile,
     id: string,
@@ -256,7 +250,6 @@ export class PlatformApprovalsService {
     await this.send(notice);
   }
 
-  /** Withdraws a request that is still waiting: by the person who made it, or any super admin. */
   async cancel(staff: StaffProfile, id: string, ip?: string): Promise<void> {
     await this.db.tx(async (tx) => {
       const a = (await tx.query(`SELECT * FROM platform_approvals WHERE id = $1 FOR UPDATE`, [id]))

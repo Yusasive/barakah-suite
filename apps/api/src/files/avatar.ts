@@ -1,15 +1,13 @@
 import { DomainError } from '../common/domain-error.js';
 import { checkUpload } from './upload-policy.js';
 
-/** What the app sends is a 256 pixel square JPEG of well under 100 KB; this is the most the server will keep. */
 export const AVATAR_MAX_BYTES = 256 * 1024;
-/** A small file can still decode into an enormous image and freeze the browser of everyone who sees it, so the size in pixels is capped too. */
+
 export const AVATAR_MIN_PIXELS = 32;
 export const AVATAR_MAX_PIXELS = 1024;
 
 const refuse = (code: string, message: string) => new DomainError(code, 422, message);
 
-/** Width and height, read from the file's own header (no decoding). Null if it is not a PNG or JPEG laid out as expected. */
 export function imageSize(b: Buffer): { width: number; height: number } | null {
   // PNG: 8-byte signature, then the IHDR chunk holds width and height as 32-bit numbers
   if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47 && b.toString('latin1', 12, 16) === 'IHDR')
@@ -39,10 +37,6 @@ export function imageSize(b: Buffer): { width: number; height: number } | null {
   return null;
 }
 
-/**
- * Checks a profile picture sent as base64 and returns what to store. The CONTENT decides what it is (PNG or JPEG), never the name
- * or the type the browser claims, and its size in pixels is read from its own header.
- */
 export function checkAvatar(dataBase64: string): {
   mime: 'image/png' | 'image/jpeg';
   content: Buffer;

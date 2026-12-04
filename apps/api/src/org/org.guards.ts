@@ -17,10 +17,6 @@ export function actor() {
   };
 }
 
-/**
- * You can only give away what you hold. Without this an Admin who may edit roles could create a role with every
- * permission and assign it to themselves. Wildcards are expanded first, so 'accounting:*:*' cannot hide a grant.
- */
 export function assertCanGrant(held: ReadonlySet<string>, grants: Iterable<string>): void {
   const wanted = expandPermissions(grants);
   const over = [...wanted].filter((p) => !held.has(p));

@@ -36,7 +36,6 @@ const view = (r: any) => ({
   createdAt: r.created_at,
 });
 
-/** Requisitions (ACC-063): a staff member asks for money for a stated purpose. Approval is the workflow engine's; paying posts to the ledger. */
 @Injectable()
 export class RequisitionsService {
   constructor(
@@ -59,8 +58,6 @@ export class RequisitionsService {
     };
   }
 
-  /** The people a requisition can be made for: everyone active in the company. */
-  /** Everyone for the Owner, who may choose; only the person themselves for anyone else. */
   async employees(tenantId: string, viewer: { userId: string; isOwner: boolean }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
@@ -71,7 +68,6 @@ export class RequisitionsService {
     });
   }
 
-  /** Only the Owner may raise or change a requisition on behalf of someone else. Everyone else's are their own. */
   private assertOwnOrOwner(a: Actor, requestedForId?: string | null) {
     if (!requestedForId || requestedForId === a.userId) return;
     if (!currentContext()?.permissions?.has('org:user:approve'))
@@ -139,7 +135,6 @@ export class RequisitionsService {
     });
   }
 
-  /** Only the requester may change it, and only while it is a draft (the workflow sends a rejected one back to draft). */
   async update(a: Actor, id: string, i: z.infer<typeof updateRequisitionSchema>) {
     this.assertOwnOrOwner(a, i.requestedForId);
     return this.db.forTenant(a.tenantId, async (tx) => {
@@ -184,7 +179,6 @@ export class RequisitionsService {
     });
   }
 
-  /** One click from approved to paid: the workflow moves to paid and the expense is posted, in one transaction (ACC-063). */
   async pay(a: Actor, id: string, i: z.infer<typeof payRequisitionSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const r = (await tx.query(`${SELECT} WHERE r.id=$1 FOR UPDATE OF r`, [id])).rows[0];
@@ -236,7 +230,6 @@ export class RequisitionsService {
     return this.db.forTenant(tenantId, (tx) => this.getIn(tx, id));
   }
 
-  /** Everyone sees their own; people who may read requisitions see all. */
   async list(
     tenantId: string,
     viewer: { userId: string; seeAll: boolean },

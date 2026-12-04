@@ -1,5 +1,6 @@
 'use client';
 import { Badge, Icon, ThemePicker } from '@barakah/ui';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Staff } from '@/lib/api';
@@ -18,7 +19,6 @@ const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join('');
 
-/** Who is signed in. A button that opens a small panel with their details, the session rule, and the way out. */
 export function StaffMenu({ staff, onSignOut }: { staff: Staff; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -75,6 +75,10 @@ export function StaffMenu({ staff, onSignOut }: { staff: Staff; onSignOut: () =>
             <Icon name="clock" size="sm" /> Your session ends after 15 minutes without activity.
           </p>
           <ThemePicker />
+          <Link href="/profile" className="user-item" onClick={() => setOpen(false)}>
+            <Icon name="user" />
+            Profile &amp; password
+          </Link>
           <button type="button" className="user-item" onClick={onSignOut}>
             <Icon name="log-out" />
             Sign out

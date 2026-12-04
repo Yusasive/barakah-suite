@@ -17,7 +17,6 @@ export function readCookie(req: Request, name: string): string | undefined {
 export const readRefreshCookie = (req: Request): string | undefined =>
   readCookie(req, REFRESH_COOKIE);
 
-/** HttpOnly so scripts cannot read it, Strict so other sites cannot send it, and scoped to the auth endpoints only. */
 export function setRefreshCookie(res: Response, token: string, env: Env): void {
   res.cookie(REFRESH_COOKIE, token, {
     httpOnly: true,
@@ -30,7 +29,6 @@ export function setRefreshCookie(res: Response, token: string, env: Env): void {
 export const clearRefreshCookie = (res: Response): void =>
   void res.clearCookie(REFRESH_COOKIE, { path: '/auth' });
 
-/** Cookie-authenticated endpoints accept browser requests only from the app's own origin (defence in depth beside SameSite). */
 export function assertAllowedOrigin(req: Request, env: Env): void {
   const origin = req.header('origin');
   if (origin && origin !== new URL(env.APP_BASE_URL).origin)

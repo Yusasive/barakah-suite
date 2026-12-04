@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
+import { assetTagProblem } from '@barakah/contracts';
 import type {
   assetCategorySchema,
+  assetImportSchema,
   depreciationRunSchema,
   disposeAssetSchema,
   fixedAssetSchema,
@@ -11,9 +13,12 @@ import type {
   updateAssetCategorySchema,
   updateFixedAssetSchema,
 } from '@barakah/contracts';
+import { day, money, readTable } from '../accounting/imports.logic.js';
+import type { ImportResult } from '../accounting/imports.service.js';
 import { fail, lagosDate } from '../accounting/shared.js';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
+import { DomainError } from '../common/domain-error.js';
 import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import type { TableDoc } from '../reports/table-doc.js';
@@ -30,7 +35,35 @@ export interface AssetsActor {
   tenantId: string;
   userId: string;
   branchScope?: 'all' | string[];
+
+  permissions?: ReadonlySet<string>;
 }
+
+export interface TagHolder {
+  id: string;
+  code: string;
+  name: string;
+  tagCode: string;
+}
+
+function canSeeAsset(a: AssetsActor, branchId: string | null): boolean {
+  if (a.permissions && !a.permissions.has('assets:asset:read')) return false;
+  const scope = a.branchScope;
+  return !scope || scope === 'all' || !branchId || scope.includes(branchId);
+}
+
+export function tagTakenMessage(tag: string, holder: TagHolder | null): string {
+  return holder
+    ? `Tag code "${tag}" is already used by ${holder.code} — ${holder.name}`
+    : `Tag code "${tag}" is already used by another asset you do not have access to`;
+}
+
+const tagTaken = (tag: string, holder: TagHolder | null) => {
+  const msg = tagTakenMessage(tag, holder);
+  return new DomainError('DUPLICATE_TAG_CODE', 409, msg, [
+    { path: 'tagCode', message: msg, code: 'duplicate' },
+  ]);
+};
 
 const isUnique = (e: unknown, constraint: string) =>
   (e as { code?: string; constraint?: string })?.code === '23505' &&
@@ -253,7 +286,8 @@ export class AssetsService {
            LEFT JOIN contacts sup ON sup.id = a.supplier_id
           WHERE ($1::text IS NULL OR a.status = $1)
             AND ($2::uuid IS NULL OR a.category_id = $2)
-            AND ($3::text IS NULL OR a.code ILIKE '%' || $3 || '%' OR a.name ILIKE '%' || $3 || '%' OR a.serial_number ILIKE '%' || $3 || '%')
+            AND ($3::text IS NULL OR a.code ILIKE '%' || $3 || '%' OR a.name ILIKE '%' || $3 || '%'
+                 OR a.serial_number ILIKE '%' || $3 || '%' OR a.tag_code ILIKE '%' || $3 || '%')
             AND ($4::uuid[] IS NULL OR a.branch_id IS NULL OR a.branch_id = ANY($4))
           ORDER BY lower(a.code)
           LIMIT $5 OFFSET $6`,
@@ -269,6 +303,7 @@ export class AssetsService {
           return {
             id: x.id as string,
             code: x.code as string,
+            tagCode: (x.tag_code as string | null) ?? null,
             name: x.name as string,
             categoryId: x.category_id as string,
             categoryName: x.category_name as string,
@@ -339,6 +374,7 @@ export class AssetsService {
     return {
       id: x.id as string,
       code: x.code as string,
+      tagCode: (x.tag_code as string | null) ?? null,
       name: x.name as string,
       categoryId: x.category_id as string,
       categoryName: x.category_name as string,
@@ -406,6 +442,93 @@ export class AssetsService {
     });
   }
 
+  // ---------------------------------------------------------------- asset tag codes (labelling)
+
+  private async findTagHolder(
+    tx: Tx,
+    a: AssetsActor,
+    tag: string,
+    exceptId?: string,
+  ): Promise<{ holder: TagHolder | null; taken: boolean }> {
+    const r = await tx.query(
+      `SELECT id, code, name, tag_code, branch_id FROM fixed_assets
+        WHERE lower(tag_code) = lower($1) AND ($2::uuid IS NULL OR id <> $2)
+        LIMIT 1`,
+      [tag, exceptId ?? null],
+    );
+    const x = r.rows[0];
+    if (!x) return { holder: null, taken: false };
+    const holder = canSeeAsset(a, (x.branch_id as string | null) ?? null)
+      ? {
+          id: x.id as string,
+          code: x.code as string,
+          name: x.name as string,
+          tagCode: x.tag_code as string,
+        }
+      : null;
+    return { holder, taken: true };
+  }
+
+  private async assertTagFree(tx: Tx, a: AssetsActor, tag: string, exceptId?: string) {
+    const { holder, taken } = await this.findTagHolder(tx, a, tag, exceptId);
+    if (taken) throw tagTaken(tag, holder);
+  }
+
+  async checkTag(a: AssetsActor, tag: string, exceptId?: string) {
+    const problem = assetTagProblem(tag);
+    if (problem) return { tagCode: tag.trim(), available: false, problem, holder: null };
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const { holder, taken } = await this.findTagHolder(tx, a, tag.trim(), exceptId);
+      return {
+        tagCode: tag.trim(),
+        available: !taken,
+        problem: taken ? tagTakenMessage(tag.trim(), holder) : null,
+        holder,
+      };
+    });
+  }
+
+  async suggestTag(a: AssetsActor, q: { prefix?: string; categoryId?: string }) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      let prefix = (q.prefix ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!prefix && q.categoryId) {
+        const c = await tx.query(`SELECT code FROM asset_categories WHERE id=$1`, [q.categoryId]);
+        prefix = String(c.rows[0]?.code ?? '')
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '');
+      }
+      prefix = (prefix || 'AST').slice(0, 12);
+      // The prefix is letters and digits only, so it is safe inside the pattern.
+      const r = await tx.query(
+        `SELECT substring(tag_code FROM '[0-9]+$') AS n FROM fixed_assets
+          WHERE tag_code ~* ('^' || $1 || '-[0-9]+$')`,
+        [prefix],
+      );
+      let max = 0n;
+      let width = 4;
+      for (const row of r.rows) {
+        const n = String(row.n);
+        if (BigInt(n) > max) max = BigInt(n);
+        width = Math.max(width, n.length);
+      }
+      const next = `${prefix}-${(max + 1n).toString().padStart(width, '0')}`;
+      return { tagCode: next, prefix };
+    });
+  }
+
+  async getAssetByTag(a: AssetsActor, tag: string) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(`SELECT id FROM fixed_assets WHERE lower(tag_code) = lower($1)`, [
+        tag.trim(),
+      ]);
+      if (!r.rows[0])
+        throw fail('ASSET_NOT_FOUND', 404, `No asset has the tag code "${tag.trim()}"`);
+      const asset = await this.getAssetIn(tx, r.rows[0].id as string);
+      assertBranchAllowed(a.branchScope, asset.branchId);
+      return asset;
+    });
+  }
+
   async createAsset(a: AssetsActor, i: z.infer<typeof fixedAssetSchema>) {
     assertBranchAllowed(a.branchScope, i.branchId);
     const capDate = i.capitalisationDate ?? i.purchaseDate;
@@ -421,6 +544,8 @@ export class AssetsService {
         const cat = (await tx.query(`SELECT * FROM asset_categories WHERE id=$1`, [i.categoryId]))
           .rows[0];
         if (!cat) throw fail('CATEGORY_NOT_FOUND', 404, 'Asset category not found');
+        const tagCode = i.tagCode?.trim() || null;
+        if (tagCode) await this.assertTagFree(tx, a, tagCode);
 
         const residual =
           i.residualValue !== undefined
@@ -470,8 +595,8 @@ export class AssetsService {
              (id, tenant_id, code, name, category_id, purchase_date, capitalisation_date,
               purchase_cost, residual_value, useful_life_months, depreciation_method,
               supplier_id, bill_id, branch_id, location, custodian_id, serial_number,
-              capitalisation_journal_id, notes, created_by)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+              capitalisation_journal_id, notes, created_by, tag_code)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
           [
             id,
             a.tenantId,
@@ -493,6 +618,7 @@ export class AssetsService {
             capJournalId,
             i.notes?.trim() || null,
             a.userId,
+            tagCode,
           ],
         );
 
@@ -501,7 +627,9 @@ export class AssetsService {
           action: 'asset_created',
           entityType: 'fixed_asset',
           entityId: id,
-          summary: `Fixed asset ${i.code.trim().toUpperCase()} (${i.name.trim()}) registered`,
+          summary: `Fixed asset ${i.code.trim().toUpperCase()} (${i.name.trim()}) registered${
+            tagCode ? ` with tag ${tagCode}` : ''
+          }`,
         });
 
         return this.getAssetIn(tx, id);
@@ -509,6 +637,8 @@ export class AssetsService {
     } catch (e) {
       if (isUnique(e, 'fixed_assets_code_uniq'))
         throw fail('DUPLICATE_ASSET_CODE', 409, 'Another fixed asset already uses this code');
+      // Two people saving the same tag at once: the second is refused by the index.
+      if (isUnique(e, 'fixed_assets_tag_code_uniq')) throw tagTaken(i.tagCode!.trim(), null);
       throw e;
     }
   }
@@ -522,29 +652,241 @@ export class AssetsService {
       if (cur.status === 'disposed' || cur.status === 'written_off') {
         throw fail('ASSET_CLOSED', 409, `Cannot edit an asset that is already ${cur.status}`);
       }
-      await tx.query(
-        `UPDATE fixed_assets
-            SET name=$2, location=$3, custodian_id=$4, serial_number=$5, status=$6, notes=$7, updated_at=now()
-          WHERE id=$1`,
-        [
-          id,
-          i.name?.trim() ?? cur.name,
-          i.location !== undefined ? i.location?.trim() || null : cur.location,
-          i.custodianId !== undefined ? i.custodianId : cur.custodian_id,
-          i.serialNumber !== undefined ? i.serialNumber?.trim() || null : cur.serial_number,
-          i.status ?? cur.status,
-          i.notes !== undefined ? i.notes?.trim() || null : cur.notes,
-        ],
-      );
+      const oldTag = (cur.tag_code as string | null) ?? null;
+      const newTag = i.tagCode !== undefined ? i.tagCode?.trim() || null : oldTag;
+      if (newTag && newTag !== oldTag) await this.assertTagFree(tx, a, newTag, id);
+      try {
+        await tx.query(
+          `UPDATE fixed_assets
+              SET name=$2, location=$3, custodian_id=$4, serial_number=$5, status=$6, notes=$7,
+                  tag_code=$8, updated_at=now()
+            WHERE id=$1`,
+          [
+            id,
+            i.name?.trim() ?? cur.name,
+            i.location !== undefined ? i.location?.trim() || null : cur.location,
+            i.custodianId !== undefined ? i.custodianId : cur.custodian_id,
+            i.serialNumber !== undefined ? i.serialNumber?.trim() || null : cur.serial_number,
+            i.status ?? cur.status,
+            i.notes !== undefined ? i.notes?.trim() || null : cur.notes,
+            newTag,
+          ],
+        );
+      } catch (e) {
+        // Two people saving the same tag at once: the second is refused by the index.
+        if (isUnique(e, 'fixed_assets_tag_code_uniq')) throw tagTaken(newTag!, null);
+        throw e;
+      }
       await this.audit.record(tx, {
         module: 'assets',
         action: 'asset_updated',
         entityType: 'fixed_asset',
         entityId: id,
-        summary: `Fixed asset ${cur.code} updated`,
+        summary:
+          newTag !== oldTag
+            ? `Fixed asset ${cur.code} updated; tag code ${oldTag ?? '(none)'} → ${newTag ?? '(none)'}`
+            : `Fixed asset ${cur.code} updated`,
       });
       return this.getAssetIn(tx, id);
     });
+  }
+
+  // ---------------------------------------------------------------- bulk import
+
+  async importCsv(a: AssetsActor, i: z.infer<typeof assetImportSchema>): Promise<ImportResult> {
+    let t;
+    try {
+      t = readTable(
+        i.csv,
+        {
+          code: ['Asset Code', 'Code', 'Asset No', 'Asset number'],
+          name: ['Name', 'Asset Name', 'Asset', 'Description'],
+          category: ['Category', 'Asset Category', 'Class'],
+          purchaseDate: ['Purchase Date', 'Date Purchased', 'Acquisition Date', 'Date'],
+          cost: ['Purchase Cost', 'Cost', 'Amount'],
+          tag: ['Tag Code', 'Asset Tag Code', 'Asset Tag', 'Tag', 'Label'],
+          serial: ['Serial Number', 'Serial', 'Serial No'],
+          branch: ['Branch'],
+          location: ['Location'],
+          residual: ['Residual Value', 'Salvage Value'],
+          life: ['Useful Life (months)', 'Useful Life', 'Life (months)'],
+          notes: ['Notes'],
+        },
+        ['code', 'name', 'category', 'purchaseDate', 'cost'],
+      );
+    } catch (e) {
+      throw fail('INVALID_CSV', 422, (e as Error).message);
+    }
+    const ref = await this.db.forTenant(a.tenantId, async (tx) => {
+      await this.ensureDefaultCategories(tx, a.tenantId);
+      const [cats, branches, assets] = await Promise.all([
+        tx.query(`SELECT id, code, name FROM asset_categories WHERE is_active`),
+        tx.query(`SELECT id, code, name FROM branches`),
+        tx.query(`SELECT id, code, name, tag_code, branch_id FROM fixed_assets`),
+      ]);
+      return { cats: cats.rows, branches: branches.rows, assets: assets.rows };
+    });
+    const byKey = (rows: Array<Record<string, unknown>>) => {
+      const m = new Map<string, string>();
+      for (const r of rows) {
+        if (r.code) m.set(String(r.code).trim().toLowerCase(), r.id as string);
+        m.set(String(r.name).trim().toLowerCase(), r.id as string);
+      }
+      return m;
+    };
+    const catIds = byKey(ref.cats);
+    const branchIds = byKey(ref.branches);
+    const codes = new Set(ref.assets.map((x) => String(x.code).trim().toLowerCase()));
+    const tags = new Map(
+      ref.assets
+        .filter((x) => x.tag_code)
+        .map((x) => [String(x.tag_code).toLowerCase(), x] as const),
+    );
+
+    const out: ImportResult = {
+      committed: false,
+      summary: { rows: 0, ok: 0, invalid: 0, duplicate: 0, documents: 0, created: 0 },
+      ignoredColumns: t.ignored,
+      rows: [],
+      documents: [],
+      results: [],
+    };
+    const fileCodes = new Map<string, number>();
+    const fileTags = new Map<string, number>();
+    const ok: Array<z.infer<typeof fixedAssetSchema>> = [];
+
+    for (const r of t.rows) {
+      const code = r.get('code').toUpperCase();
+      const name = r.get('name');
+      const tag = r.get('tag');
+      const label = tag ? `${code} (${tag})` : code || name;
+      const problems: string[] = [];
+      if (code.length < 2 || code.length > 60)
+        problems.push('Asset code must be 2 to 60 characters');
+      if (name.length < 2 || name.length > 200) problems.push('Name must be 2 to 200 characters');
+      const categoryId = catIds.get(r.get('category').toLowerCase());
+      if (!categoryId) problems.push(`No asset category "${r.get('category')}"`);
+      const date = day(r.get('purchaseDate'), 'Purchase date');
+      if (date.error) problems.push(date.error);
+      else if (!date.date) problems.push('Purchase date is required');
+      const cost = money(r.get('cost'), 'Purchase cost');
+      if (cost.error) problems.push(cost.error);
+      else if (!cost.kobo || cost.kobo <= 0n) problems.push('Purchase cost must be more than zero');
+      const residual = money(r.get('residual'), 'Residual value');
+      if (residual.error) problems.push(residual.error);
+      const lifeRaw = r.get('life');
+      const life = lifeRaw ? Number(lifeRaw) : undefined;
+      if (lifeRaw && !(Number.isInteger(life) && life! >= 1 && life! <= 600))
+        problems.push(`Useful life "${lifeRaw}" must be 1 to 600 months`);
+      let branchId: string | null = null;
+      if (r.get('branch')) {
+        branchId = branchIds.get(r.get('branch').toLowerCase()) ?? null;
+        if (!branchId) problems.push(`No branch "${r.get('branch')}"`);
+        else if (a.branchScope && a.branchScope !== 'all' && !a.branchScope.includes(branchId))
+          problems.push(`You do not have access to the branch "${r.get('branch')}"`);
+      }
+      if (tag) {
+        const p = assetTagProblem(tag);
+        if (p) problems.push(`Tag code "${tag}": ${p}`);
+      }
+      if (problems.length) {
+        out.rows.push({ line: r.line, label, status: 'invalid', reason: problems.join('; ') });
+        continue;
+      }
+      // Asset code already registered: the row was imported before.
+      const codeKey = code.toLowerCase();
+      if (codes.has(codeKey)) {
+        out.rows.push({
+          line: r.line,
+          label,
+          status: 'duplicate',
+          reason: `Asset code ${code} is already in the register`,
+        });
+        continue;
+      }
+      if (fileCodes.has(codeKey)) {
+        out.rows.push({
+          line: r.line,
+          label,
+          status: 'invalid',
+          reason: `Asset code ${code} is also on line ${fileCodes.get(codeKey)} of this file`,
+        });
+        continue;
+      }
+      if (tag) {
+        const tagKey = tag.toLowerCase();
+        const held = tags.get(tagKey);
+        if (held) {
+          const visible = canSeeAsset(a, (held.branch_id as string | null) ?? null);
+          out.rows.push({
+            line: r.line,
+            label,
+            status: 'invalid',
+            reason: tagTakenMessage(
+              tag,
+              visible
+                ? {
+                    id: held.id as string,
+                    code: held.code as string,
+                    name: held.name as string,
+                    tagCode: held.tag_code as string,
+                  }
+                : null,
+            ),
+          });
+          continue;
+        }
+        if (fileTags.has(tagKey)) {
+          out.rows.push({
+            line: r.line,
+            label,
+            status: 'invalid',
+            reason: `Tag code "${tag}" is also on line ${fileTags.get(tagKey)} of this file. Each item needs its own tag`,
+          });
+          continue;
+        }
+        fileTags.set(tagKey, r.line);
+      }
+      fileCodes.set(codeKey, r.line);
+      out.rows.push({ line: r.line, label, status: 'ok', reason: null });
+      ok.push({
+        code,
+        tagCode: tag || null,
+        name,
+        categoryId: categoryId!,
+        purchaseDate: date.date!,
+        purchaseCost: cost.kobo!,
+        ...(residual.kobo !== null ? { residualValue: residual.kobo } : {}),
+        ...(life ? { usefulLifeMonths: life } : {}),
+        branchId,
+        serialNumber: r.get('serial').slice(0, 120) || null,
+        location: r.get('location').slice(0, 200) || null,
+        notes: r.get('notes').slice(0, 1000) || null,
+        postCapitalisation: false,
+      });
+    }
+
+    if (i.commit) {
+      for (const x of ok) {
+        try {
+          const made = await this.createAsset(a, x);
+          out.results.push({ ref: x.code, id: made.id, number: x.tagCode ?? null });
+        } catch (e) {
+          out.results.push({ ref: x.code, error: (e as Error).message });
+        }
+      }
+      out.committed = true;
+    }
+    out.summary = {
+      rows: out.rows.length,
+      ok: out.rows.filter((r) => r.status === 'ok').length,
+      invalid: out.rows.filter((r) => r.status === 'invalid').length,
+      duplicate: out.rows.filter((r) => r.status === 'duplicate').length,
+      documents: 0,
+      created: out.results.filter((r) => r.id).length,
+    };
+    out.rows.sort((x, y) => x.line - y.line);
+    return out;
   }
 
   // ---------------------------------------------------------------- monthly depreciation run (FA-004, idempotent)
@@ -1214,7 +1556,6 @@ export class AssetsService {
     };
   }
 
-  /** Assets with scheduled maintenance due within the next 14 days or overdue (FA-007). */
   async maintenanceDue(tenantId: string, branchScope: 'all' | string[] = 'all') {
     const allowedBranches = branchScope === 'all' ? null : branchScope;
     const today = this.today();

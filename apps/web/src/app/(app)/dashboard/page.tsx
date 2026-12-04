@@ -39,7 +39,6 @@ const BUCKETS = [
   { key: 'over_90', label: 'Over 90 days late', cls: 'b4' },
 ] as const;
 
-/** Where the money owed to you sits, by how late it is. */
 function AgeingCard({ totals }: { totals: Ageing['totals'] }) {
   const parts = BUCKETS.map((b) => ({ ...b, kobo: BigInt(totals[b.key]) }));
   const sum = parts.reduce((a, b) => a + (b.kobo > 0n ? b.kobo : 0n), 0n);
@@ -85,7 +84,6 @@ function AgeingCard({ totals }: { totals: Ageing['totals'] }) {
 
 const TRIAL_DAYS = 14;
 
-/** The free trial, shown as time remaining with a way to pick a plan. */
 function TrialBanner({ daysLeft, canChoose }: { daysLeft: number; canChoose: boolean }) {
   const used = Math.min(100, Math.max(0, ((TRIAL_DAYS - daysLeft) / TRIAL_DAYS) * 100));
   const ending = daysLeft <= 3;
@@ -147,7 +145,6 @@ interface DashboardSummary {
   } | null;
 }
 
-/** Real figures from the books, shown only to people allowed to see them. */
 export default function DashboardPage() {
   const { state, can, hasModule } = useSession();
   const today = lagosToday();
@@ -399,7 +396,6 @@ export default function DashboardPage() {
   );
 }
 
-/** One-click shortcuts for the daily tasks this person is allowed to do. */
 function QuickActions({
   can,
   hasModule,
@@ -459,7 +455,6 @@ function QuickActions({
   );
 }
 
-/** The sales people ranked by what they sold this month, leader first, with a link to the full report. */
 function TopSellers({ t }: { t: NonNullable<DashboardSummary['topSellers']> }) {
   const lead = t.people[0];
   return (

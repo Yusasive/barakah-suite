@@ -15,16 +15,16 @@ export const bankAccountSchema = z
       .string()
       .regex(/^[0-9]{6,20}$/, 'Digits only')
       .optional(),
-    /** The bank, from the bank list. With a 10-digit account number it is checked with the bank before the account is saved. */
+
     bankCode: z
       .string()
       .regex(/^[0-9]{2,6}$/)
       .optional(),
-    /** An existing bank account in the chart. Omit and one is created. */
+
     ledgerAccountId: z.string().uuid().optional(),
-    /** What is already in the account when it is added to the books, in kobo. Posted against the owner's capital. */
+
     openingBalance: kobo.optional(),
-    /** The day that balance is true. Defaults to today. */
+
     openingDate: date.optional(),
   })
   .strict()
@@ -33,7 +33,6 @@ export const bankAccountSchema = z
     path: ['accountNumber'],
   });
 
-/** Asks a bank whose account a number is, before it is saved. */
 export const verifyBankAccountSchema = z
   .object({
     bankCode: z.string().regex(/^[0-9]{2,6}$/),
@@ -50,7 +49,7 @@ export const updateBankAccountSchema = z
       .nullable()
       .optional(),
     isActive: z.boolean().optional(),
-    /** The bank, from the bank list. With a 10-digit account number it is checked with the bank before it is saved. */
+
     bankCode: z
       .string()
       .regex(/^[0-9]{2,6}$/)
@@ -71,7 +70,7 @@ const importRow = z
     balance: signedKobo.optional(),
   })
   .strict();
-/** A statement is sent as the bank's CSV text, or as rows already read by the app. Exactly one. */
+
 export const importStatementSchema = z
   .object({
     csv: z.string().min(1).max(900_000).optional(),
@@ -86,7 +85,7 @@ export const importStatementSchema = z
   });
 
 export const matchSchema = z.object({ journalLineId: z.string().uuid() }).strict();
-/** Book a statement line that the books do not have yet (a bank charge, interest) against an account. */
+
 export const bookLineSchema = z
   .object({ accountId: z.string().uuid(), memo: text(200).optional() })
   .strict();

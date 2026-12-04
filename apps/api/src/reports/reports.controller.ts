@@ -11,11 +11,10 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const format = z.enum(['json', 'xlsx', 'pdf']).optional();
 const asOfQuery = z.object({ asOf: date.optional(), format }).strict();
 const rangeQuery = z.object({ from: date.optional(), to: date.optional(), format }).strict();
-/** The profit and loss can be read on either basis for comparison; without one it follows the company's setting. */
+
 const plQuery = rangeQuery.extend({ basis: z.enum(['accrual', 'cash']).optional() });
 const uuid = new ParseUUIDPipe();
 
-/** Exports are heavier than reads, so they carry their own limit per person. */
 const EXPORT_LIMIT = { name: 'report-export', limit: 120, windowSeconds: 3600, by: 'ip' as const };
 
 @Controller('accounting/reports')
@@ -116,7 +115,6 @@ export class ReportsController {
     return this.reports.ledgerAccounts(actor().tenantId);
   }
 
-  /** Every account's ledger in one report. For one account, use general-ledger/:accountId. */
   @Get('general-ledger')
   @RequirePermission('reports:report:read')
   @RateLimit(EXPORT_LIMIT)

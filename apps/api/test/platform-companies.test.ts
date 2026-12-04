@@ -37,8 +37,6 @@ const find = async (search: string, extra = '') =>
   };
 
 describe('the effective status worked out in the database', () => {
-  // The Payment overdue and Expired tabs must agree with what each business itself is shown. The rule exists twice (SQL here, TypeScript
-  // in the subscription code), so this runs every awkward case through both.
   const cases: Array<[string, Record<string, unknown>]> = [
     ['trial still running', { status: 'trialing', trial: at(5) }],
     ['trial ended yesterday', { status: 'trialing', trial: at(-1) }],

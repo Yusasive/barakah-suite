@@ -17,7 +17,6 @@ import { useSubmit } from '@/lib/use-submit';
 
 const PAGE = 20;
 
-/** The price list: what the business sells, so an invoice line can be filled in by picking instead of typing. */
 export default function ItemsPage() {
   const { can } = useSession();
   const toast = useToast();

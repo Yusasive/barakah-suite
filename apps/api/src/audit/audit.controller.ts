@@ -36,7 +36,6 @@ export class AuditController {
       });
   }
 
-  /** CSV for a bounded date range. The export itself is recorded in the log (PRD AUD-001, AUD-005). */
   @Get('export')
   @RequirePermission('org:audit_log:export')
   @Header('Content-Type', 'text/csv; charset=utf-8')

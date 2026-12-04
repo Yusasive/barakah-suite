@@ -1,5 +1,3 @@
-/** What the recruitment and performance screens receive from the API. */
-
 export type ApplicationStatus =
   | 'received'
   | 'under_review'
@@ -366,7 +364,6 @@ export interface Appraisal {
   completedAt: string | null;
 }
 
-/** "₦1,000,000" style for KPI figures that are money, otherwise the number and its unit. */
 export function kpiFigure(v: number | null, unit: string | null): string {
   if (v === null || v === undefined) return '—';
   const n = v.toLocaleString('en-NG', { maximumFractionDigits: 2 });

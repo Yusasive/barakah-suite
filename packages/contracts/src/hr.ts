@@ -106,7 +106,7 @@ export const leaveRequestSchema = z
     leaveTypeId: z.string().uuid(),
     startDate: date,
     endDate: date,
-    /** Optional explicit day count (for half-days); defaults to working days in range. */
+
     days: z.number().positive().max(365).optional(),
     reason: optText(500),
   })

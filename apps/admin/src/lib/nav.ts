@@ -1,15 +1,14 @@
-/** The console's sections as designed (design/screens/admin-*.html). Only the overview is built in Milestone 3; the rest arrive in M5. */
 export interface Section {
   key: string;
-  /** The heading it sits under in the sidebar (none for the first set). */
+
   group?: string;
   label: string;
-  /** A shorter name for the sidebar, where space is tight. */
+
   short?: string;
   icon: string;
   built: boolean;
   summary: string;
-  /** What staff will do there, from the PRD's admin console requirements (section 12). */
+
   will: string[];
 }
 
@@ -44,18 +43,15 @@ export const SECTIONS: Section[] = [
     icon: 'credit-card',
     built: true,
     summary: 'What each plan includes and costs.',
-    will: [
-      'Edit prices, limits and modules',
-      'Changes show on the public pricing page and in the app',
-    ],
+    will: [],
   },
   {
     key: 'finance',
     label: 'Finance',
     icon: 'landmark',
-    built: false,
+    built: true,
     summary: 'Subscription revenue and settlement.',
-    will: ['Revenue by period', 'Settlement with the distribution partner'],
+    will: [],
   },
   {
     key: 'approvals',
@@ -92,8 +88,18 @@ export const SECTIONS: Section[] = [
     short: 'Funding',
     icon: 'hand-coins',
     built: true,
-    summary: 'Funding applications and investments.',
-    will: ['Review applications', 'Follow each through to a decision'],
+    summary: 'Financing applications, AFCR compliance, facilities, and partner institutions.',
+    will: [],
+  },
+  {
+    key: 'zakah-remittances',
+    group: 'Review',
+    label: 'Zakah remittances',
+    short: 'Zakah',
+    icon: 'heart-handshake',
+    built: true,
+    summary: 'Verify tenant Zakah remittances to recognised foundations.',
+    will: [],
   },
   {
     key: 'referrals',
@@ -110,27 +116,57 @@ export const SECTIONS: Section[] = [
     label: 'Agents and commissions',
     short: 'Agents',
     icon: 'handshake',
-    built: false,
+    built: true,
     summary: 'Agents and their commissions.',
-    will: ['Onboard agents', 'Track referrals and commissions'],
+    will: [],
   },
   {
     key: 'support',
     group: 'Operations',
     label: 'Support',
     icon: 'life-buoy',
-    built: false,
+    built: true,
     summary: 'Tickets and support access.',
-    will: ['Triage and assign tickets', 'Open a business with a time-limited, logged access grant'],
+    will: [],
   },
   {
     key: 'broadcasts',
     group: 'Operations',
     label: 'Broadcasts',
     icon: 'bell',
-    built: false,
+    built: true,
     summary: 'Messages to businesses.',
-    will: ['Send announcements in batches', 'See delivered, failed and opened counts'],
+    will: [],
+  },
+  {
+    key: 'linked-accounts',
+    group: 'Operations',
+    label: 'Linked accounts',
+    short: 'Bank Links',
+    icon: 'credit-card',
+    built: true,
+    summary: 'Masked tenant settlement accounts and audited revocations.',
+    will: [],
+  },
+  {
+    key: 'customers',
+    group: 'Operations',
+    label: 'Customers directory',
+    short: 'Customers',
+    icon: 'users',
+    built: true,
+    summary: 'Read-only cross-tenant customer directory with CSV export.',
+    will: [],
+  },
+  {
+    key: 'permissions',
+    group: 'Operations',
+    label: 'Roles & permissions',
+    short: 'Permissions',
+    icon: 'shield-check',
+    built: true,
+    summary: 'Manage admin roles and dynamic staff permission matrices.',
+    will: [],
   },
   {
     key: 'audit',
@@ -147,16 +183,12 @@ export const SECTIONS: Section[] = [
     label: 'Settings and staff',
     short: 'Settings',
     icon: 'settings',
-    built: false,
+    built: true,
     summary: 'Staff, roles and platform settings.',
-    will: ['Invite and manage staff', 'Set staff roles', 'Platform-wide settings'],
+    will: [],
   },
 ];
 
-/**
- * Sections not built yet are shown in development and in the browser tests so the shape of the console is visible, and hidden in
- * production, so staff are never shown a menu of things that do nothing. NEXT_PUBLIC_ADMIN_SHOW_UPCOMING overrides either way.
- */
 export const showUpcoming = (
   flag = process.env.NEXT_PUBLIC_ADMIN_SHOW_UPCOMING,
   env = process.env.NODE_ENV,

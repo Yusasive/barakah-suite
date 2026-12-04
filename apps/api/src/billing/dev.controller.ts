@@ -5,11 +5,6 @@ import { BillingService } from './billing.service.js';
 import { FakeGateway } from './fake.gateway.js';
 import { PaymentGateway } from './payment-gateway.js';
 
-/**
- * A stand-in for Paystack's payment page, for development and the browser tests. It exists only while the fake provider is
- * configured, and never in production: in every other case these routes do not exist (404). Paying here goes through the same
- * signed-webhook path a real payment takes, so the whole flow is exercised.
- */
 @Controller('dev/fake-gateway')
 export class DevGatewayController {
   constructor(

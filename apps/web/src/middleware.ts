@@ -1,10 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-/**
- * Every page gets a fresh content-security-policy nonce: only our own scripts, with that nonce, may run (TRD 11: no inline
- * scripts). The browser may talk only to this site and the API. Invoice links carry a secret in the address, so those pages
- * also refuse to leak it through the Referer header.
- */
 export function middleware(req: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';

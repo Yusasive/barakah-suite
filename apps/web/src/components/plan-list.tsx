@@ -3,7 +3,6 @@ import { Badge } from '@barakah/ui';
 import { showDate } from '@/lib/invoice-form';
 import type { Plan } from '@/lib/talent-types';
 
-/** Improvement and development plans, as the employee, their supervisor and HR read them. */
 export function PlanList({ plans }: { plans: Plan[] }) {
   return (
     <ul className="plan-list">

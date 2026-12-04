@@ -5,9 +5,8 @@ import { checkPasswordPolicy, hashPassword } from '../../auth/password.js';
 import { base32Encode, newTotpSecret, otpauthUrl } from '../../auth/totp.js';
 
 export const STAFF_ROLES = ['super_admin', 'support', 'kyc_reviewer', 'finance'] as const;
-export type StaffRole = (typeof STAFF_ROLES)[number];
+export type StaffRole = string;
 
-/** A password that passes the policy: 20 characters from a set with no look-alikes, always with a letter and a digit. */
 export function generatePassword(): string {
   const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
   const digits = '23456789';
@@ -17,12 +16,8 @@ export function generatePassword(): string {
   return chars.sort(() => randomBytes(1)[0]! - 128).join('');
 }
 
-/**
- * Creates (or, with reset, re-keys) a platform staff account. Staff do not sign themselves up: the first one comes from here,
- * run by whoever holds the platform database credentials. Returns what the person needs once; none of it is stored in the clear.
- */
 export async function createStaff(
-  pool: pg.Pool,
+  pool: Pick<pg.Pool, 'query'>,
   totpKey: Buffer,
   i: { email: string; name: string; role: StaffRole; reset?: boolean; password?: string },
 ): Promise<{ created: boolean; password?: string; secret?: string; otpauthUrl?: string }> {

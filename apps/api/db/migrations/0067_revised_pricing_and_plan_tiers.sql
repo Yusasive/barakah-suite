@@ -1,6 +1,3 @@
--- Revised Pricing Catalogue & Free tier support (BILL-001, BILL-003).
--- Widens plans.tier to include 'free' and updates existing plan catalogues with new commercial prices
--- while preserving frozen plan_versions for existing active subscribers.
 
 ALTER TABLE plans DROP CONSTRAINT IF EXISTS plans_tier_check;
 ALTER TABLE plans ADD CONSTRAINT plans_tier_check

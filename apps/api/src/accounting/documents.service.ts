@@ -15,7 +15,6 @@ import { EntitlementsService } from '../access/entitlements.service.js';
 import { loadDocumentSettings } from './document-settings.js';
 import { fail } from './shared.js';
 
-/** What the QR code on a document says: enough for anyone who scans it to check the document is what it claims. */
 function qrText(
   company: string,
   kind: string,
@@ -53,7 +52,6 @@ interface Company {
   logo: Buffer | undefined;
 }
 
-/** Printable business documents (ACC-048, ACC-049), and the links that let a customer open an invoice without an account. */
 @Injectable()
 export class DocumentsService {
   constructor(
@@ -67,10 +65,6 @@ export class DocumentsService {
     @Inject(EntitlementsService) private readonly entitlements: EntitlementsService,
   ) {}
 
-  /**
-   * The business as it prints on a document. A branch that runs on its own prints its own name, address and phone, and its own
-   * bank account for payment, instead of the head office's.
-   */
   private async company(
     tx: Tx,
     branchId?: string | null,
@@ -145,7 +139,6 @@ export class DocumentsService {
 
   // ----------------------------------------------------------------- layouts
 
-  /** The company's choices for printed documents (the defaults unless it pays), and the look they give. */
   private async look(tx: Tx) {
     const { settings } = await loadDocumentSettings(tx, this.entitlements);
     return {
@@ -447,7 +440,6 @@ export class DocumentsService {
     });
   }
 
-  /** Mails the link, not the file: a link can be withdrawn, and the customer always sees the current balance. */
   async send(
     a: { tenantId: string; userId: string },
     invoiceId: string,
@@ -496,7 +488,6 @@ export class DocumentsService {
     return { sentTo: address, delivered, expiresAt: share.expiresAt };
   }
 
-  /** Emails a receipt PDF directly to the customer as an attachment. */
   async sendReceipt(a: { tenantId: string; userId: string }, receiptId: string, to?: string) {
     const r = await this.sales.getReceipt(a.tenantId, receiptId);
     const contact = await this.db.forTenant(
@@ -548,7 +539,6 @@ export class DocumentsService {
     return { sentTo: address, delivered };
   }
 
-  /** Looks a link up. Every way of being wrong (malformed, unknown, expired, withdrawn) is the same answer. */
   async resolve(token: string, count = true): Promise<{ tenantId: string; invoiceId: string }> {
     const bad = () => fail('INVALID_LINK', 404, 'This link is not valid or has expired');
     const m = TOKEN_FORMAT.exec(token);
@@ -572,7 +562,6 @@ export class DocumentsService {
     return { tenantId, invoiceId: found.invoice_id };
   }
 
-  /** The logo shown on the page a customer opens. Reachable only with a valid share link, like the invoice itself. */
   async publicLogo(token: string): Promise<{ mime: string; content: Buffer }> {
     const { tenantId } = await this.resolve(token);
     const r = await this.db.forTenant(
@@ -583,7 +572,6 @@ export class DocumentsService {
     return { mime: r.mime, content: r.content };
   }
 
-  /** What a customer sees: the invoice and how to pay, and nothing internal (no ids, no audit trail, no other documents). */
   async publicInvoice(token: string) {
     const { tenantId, invoiceId } = await this.resolve(token);
     const inv = await this.sales.get(tenantId, invoiceId);

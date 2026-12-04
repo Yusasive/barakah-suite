@@ -1,10 +1,3 @@
-#!/usr/bin/env bash
-# Deploys images that are already in ECR, or runs a one-off database task. Used by CI and, in an emergency, by hand.
-#
-#   deploy.sh release <tag>                  migrate, then roll the services to <tag>
-#   deploy.sh tools <tag> <command...>       run one command in the tools task, for example: node dist/db/bootstrap-cli.js
-#
-# Needs: aws, jq, and the variables below (CI sets them from `terraform output`).
 set -euo pipefail
 : "${AWS_REGION:?}" "${CLUSTER:?}" "${PREFIX:?}" "${SUBNETS:?}" "${SECURITY_GROUP:?}" "${ECR_REGISTRY:?}" "${API_HOST:?}"
 REPO_PREFIX="${REPO_PREFIX:-$PREFIX}"   # the ECR repositories are named <prefix>/api, <prefix>/web, <prefix>/site

@@ -15,7 +15,6 @@ const PREFIX = 'bsp-';
 const OPEN = ['submitted', 'partially_paid', 'overdue'];
 const MAX_ATTEMPTS_PER_HOUR = 10;
 
-/** The reference carries the company id (not a secret) so the provider's message, which has no company, can still run under row-level security. */
 const newReference = (tenantId: string) => `${PREFIX}${tenantId}-${randomBytes(6).toString('hex')}`;
 const tenantOf = (ref: string): string | null =>
   /^bsp-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-[0-9a-f]{12}$/i
@@ -29,11 +28,6 @@ const gatewayDown = () =>
     'The payment service is not available right now. Please try again shortly',
   );
 
-/**
- * A customer paying an invoice by card (ACC-050). The money is settled straight into the business's own bank account through a
- * provider subaccount, never through the platform. A payment is only believed after asking the provider what really happened, and it
- * becomes a receipt applied to the invoice exactly once, however many times the customer returns or the provider repeats itself.
- */
 @Injectable()
 export class InvoicePaymentsService implements OnModuleInit {
   private banksCache: { at: number; banks: Bank[] } | null = null;
@@ -93,7 +87,6 @@ export class InvoicePaymentsService implements OnModuleInit {
     }
   }
 
-  /** Asks the bank whose account this is, so the owner can check the name before any money is pointed at it. */
   async lookup(bankCode: string, accountNumber: string) {
     const r = await this.gateway.resolveAccount(bankCode, accountNumber).catch((e) => {
       if (e instanceof GatewayError) throw gatewayDown();
@@ -193,7 +186,6 @@ export class InvoicePaymentsService implements OnModuleInit {
 
   // ------------------------------------------------------------ the customer's side
 
-  /** Starts a payment of the full balance. Only a valid, live invoice link can do this. */
   async start(token: string, email: string) {
     const { tenantId, invoiceId } = await this.docs.resolve(token, false);
     const inv = await this.sales.get(tenantId, invoiceId);
@@ -251,7 +243,6 @@ export class InvoicePaymentsService implements OnModuleInit {
     }
   }
 
-  /** The customer is back from the payment page: settle now rather than wait for the provider's message. Only for this link's own invoice. */
   async confirm(token: string, reference: string) {
     const { tenantId, invoiceId } = await this.docs.resolve(token, false);
     if (tenantOf(reference) !== tenantId) return { outcome: 'ignored' as const };
@@ -275,7 +266,6 @@ export class InvoicePaymentsService implements OnModuleInit {
     }
   }
 
-  /** Believes a payment only after asking the provider, checks it against what was asked for, and applies it once. */
   async settle(reference: string): Promise<SettleOutcome> {
     const tenantId = tenantOf(reference);
     if (!tenantId) return { outcome: 'ignored', note: 'not one of our references' };

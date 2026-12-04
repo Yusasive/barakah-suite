@@ -35,7 +35,6 @@ export function base32Decode(s: string): Buffer {
   return Buffer.from(out);
 }
 
-/** RFC 4226 HOTP. */
 export function hotp(secret: Buffer, counter: number, digits = 6): string {
   const msg = Buffer.alloc(8);
   msg.writeBigUInt64BE(BigInt(counter));
@@ -48,14 +47,9 @@ export function hotp(secret: Buffer, counter: number, digits = 6): string {
 export const STEP_SECONDS = 30;
 export const stepAt = (unixSeconds: number): number => Math.floor(unixSeconds / STEP_SECONDS);
 
-/** RFC 6238 TOTP for the 30-second step containing unixSeconds. */
 export const totp = (secret: Buffer, unixSeconds: number, digits = 6): string =>
   hotp(secret, stepAt(unixSeconds), digits);
 
-/**
- * Checks a code allowing one step of clock drift either way. Returns the matching step, or null.
- * lastStep is the last step already accepted for this user: anything at or before it is a replay and is refused.
- */
 export function verifyTotp(
   secret: Buffer,
   code: string,

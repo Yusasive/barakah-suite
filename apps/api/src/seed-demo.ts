@@ -5,11 +5,6 @@ import { EmailSender, MemoryEmailSender } from './auth/email-sender.js';
 import { ENV, type Env } from './config/env.js';
 import { configureApp } from './security/http.js';
 
-/**
- * Development only: a demo business with three people and some sample books, made through the real API exactly as a person
- * would make them (sign up, confirm the e-mail, invite, accept), so nothing here could not happen for real.
- * Safe to run twice: if the demo owner already exists it says so and stops. Refuses anything that is not this machine.
- */
 const PASSWORD = 'Harmattan-wind-2026';
 const PEOPLE = {
   owner: { email: 'owner@demo.example.ng', name: 'Demo Owner' },

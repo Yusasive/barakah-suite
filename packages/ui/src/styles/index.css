@@ -1,4 +1,3 @@
-/* The design system's styles, in cascade order. tokens and components first, then the screens that use them. */
 @import './tokens.css';
 @import './components.css';
 @import './01-foundation.css';

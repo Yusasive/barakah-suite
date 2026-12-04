@@ -20,7 +20,6 @@ import { ChartService } from './chart.service.js';
 
 const uuid = new ParseUUIDPipe();
 
-/** The chart of accounts. Posting to it is the ledger's job; this is how the chart itself is kept. */
 @Controller('accounting')
 @RequireModule('accounting')
 export class ChartController {

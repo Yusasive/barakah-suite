@@ -1,16 +1,6 @@
-/**
- * Pure Payroll calculation engine (M4-S3: PAY-001 .. PAY-012).
- *
- * - Safe recursive-descent expression parser for salary formulas (NO eval / Function).
- * - Versioned Nigerian statutory calculations (PITA PAYE bands + CRA + 1% min tax,
- *   PRA 2014 8%/10% pension on pensionable earnings, NHF 2.5% on basic).
- * - All monetary inputs and outputs are integer kobo (bigint).
- */
-
 export interface PayeBand {
-  /** Annual band width in kobo, or null for the top open-ended band. */
   widthAnnualKobo: bigint | null;
-  /** Rate in basis points (e.g. 700 = 7%). */
+
   rateBps: number;
 }
 
@@ -26,10 +16,6 @@ export interface StatutoryRule {
   nhfEnabled: boolean;
 }
 
-/**
- * Default Nigerian statutory table (PITA 2011 / Finance Act 2020 / PRA 2014 / NHF).
- * PRD PAY-003: shipped unverified ("to be confirmed by your tax adviser") until an accountant verifies it.
- */
 export const DEFAULT_NIGERIA_STATUTORY: StatutoryRule = {
   payeBands: [
     { widthAnnualKobo: 30_000_000n, rateBps: 700 }, // First ₦300,000 @ 7%
@@ -49,14 +35,12 @@ export const DEFAULT_NIGERIA_STATUTORY: StatutoryRule = {
   nhfEnabled: true,
 };
 
-/** Half-up integer division for non-negative bigints. */
 export function divHalfUp(num: bigint, den: bigint): bigint {
   if (den <= 0n) throw new Error('Division by zero');
   if (num <= 0n) return 0n;
   return (num + den / 2n) / den;
 }
 
-/** Basis-point percentage of a kobo amount, rounded half-up. */
 export function bpsOf(amount: bigint, bps: number): bigint {
   if (amount <= 0n || bps <= 0) return 0n;
   return divHalfUp(amount * BigInt(bps), 10_000n);
@@ -119,11 +103,6 @@ function tokenize(expr: string): Token[] {
   return tokens;
 }
 
-/**
- * Evaluates a safe arithmetic formula against named kobo variables (e.g. `basic * 0.10`, `min(basic * 0.15, 5000000)`).
- * Variables are passed in kobo (as bigint); numeric literals are treated as dimensionless multipliers or kobo as written.
- * Returns a non-negative integer kobo value.
- */
 export function evaluateFormula(expr: string, vars: Record<string, bigint>): bigint {
   const tokens = tokenize(expr);
   const env = new Map<string, number>();
@@ -238,7 +217,6 @@ export function evaluateFormula(expr: string, vars: Record<string, bigint>): big
   return result <= 0 ? 0n : BigInt(Math.round(result));
 }
 
-/** Validates a formula string using dummy variables (`basic`, `gross`). Returns an error message or null. */
 export function validateFormula(expr: string, extraVars: string[] = []): string | null {
   const vars: Record<string, bigint> = { basic: 10_000_000n, gross: 20_000_000n };
   for (const v of extraVars) vars[v.toLowerCase()] = 1_000_000n;
@@ -252,10 +230,6 @@ export function validateFormula(expr: string, extraVars: string[] = []): string 
 
 // --------------------------------------------------------------------------- Statutory PAYE (Nigeria PITA)
 
-/**
- * Computes monthly PAYE in kobo from monthly taxable pay and monthly tax-exempt statutory reliefs
- * (employee pension + NHF) using the versioned statutory table.
- */
 export function calculateMonthlyPaye(
   monthlyTaxableKobo: bigint,
   monthlyReliefsKobo: bigint,
@@ -545,14 +519,12 @@ export function calculatePayslip(input: {
 
 // --------------------------------------------------------------------------- Period Rules (PAY-005)
 
-/** Returns true if (year, month) is strictly in the future relative to todayIso (YYYY-MM-DD in Lagos time). */
 export function isFuturePeriod(year: number, month: number, todayIso: string): boolean {
   const curYear = Number(todayIso.slice(0, 4));
   const curMonth = Number(todayIso.slice(5, 7));
   return year > curYear || (year === curYear && month > curMonth);
 }
 
-/** Last calendar date of (year, month) as YYYY-MM-DD. */
 export function periodEndDate(year: number, month: number): string {
   const d = new Date(Date.UTC(year, month, 0));
   return d.toISOString().slice(0, 10);

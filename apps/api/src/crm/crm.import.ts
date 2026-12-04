@@ -45,7 +45,6 @@ export interface LeadImportRow {
   };
 }
 
-/** Reads a leads list. Throws a RangeError with a plain message when the file cannot be read at all. */
 export function readLeadsCsv(text: string): { rows: LeadImportRow[]; ignoredColumns: string[] } {
   const table = parseCsv(text);
   if (table.length < 2) throw new RangeError('The file needs a header row and at least one lead');

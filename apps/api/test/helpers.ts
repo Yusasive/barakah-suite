@@ -10,7 +10,6 @@ const TEST_DB = 'barakah_test';
 export const url = (user: string, pass: string, db = TEST_DB) =>
   `postgres://${user}:${pass}@${base.host}:${base.port}/${db}`;
 
-/** Creates a fresh database and applies all migrations. */
 export async function resetTestDatabase(): Promise<void> {
   const admin = new pg.Client({
     connectionString: url('barakah_migrator', 'migrator_dev', 'barakah'),
@@ -29,7 +28,6 @@ export const platformPool = () =>
 export const migratorPool = () =>
   new pg.Pool({ connectionString: url('barakah_migrator', 'migrator_dev') });
 
-/** Runs fn in a transaction with the tenant context set, as the API will. */
 export async function asTenant<T>(
   pool: pg.Pool,
   tenantId: string | null,
@@ -50,7 +48,6 @@ export async function asTenant<T>(
   }
 }
 
-/** A complete, valid environment for tests. Secrets here are for tests only. */
 export const testEnv = (over: Record<string, string> = {}): NodeJS.ProcessEnv =>
   ({
     NODE_ENV: 'test',

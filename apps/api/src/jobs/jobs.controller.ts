@@ -8,12 +8,6 @@ import { type Env, ENV } from '../config/env.js';
 import { HrReminderJobs } from '../hr/hr-reminders.jobs.js';
 import { RateLimit } from '../security/rate-limit.decorator.js';
 
-/**
- * The wake-up call for hosting without an always-on worker (Render's free plan sleeps when idle). An outside scheduler (for
- * example cron-job.org) calls this each morning with the shared secret: the API wakes, and the scheduled work runs at once
- * instead of waiting for someone to open the app. Off (404) unless CRON_SECRET is set. Safe to call any number of times:
- * every reminder is recorded and sent once.
- */
 @Controller('internal/jobs')
 export class JobsController {
   constructor(

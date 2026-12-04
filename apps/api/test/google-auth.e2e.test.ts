@@ -11,7 +11,6 @@ import { DomainError } from '../src/common/domain-error.js';
 import { DbService } from '../src/db/db.service.js';
 import { testEnv } from './helpers.js';
 
-/** Stands in for Google: whoever the test says just signed in. The real class is the only thing that talks to Google. */
 class FakeGoogle extends GoogleService {
   next: GoogleProfile | DomainError = { sub: 'x', email: 'x@example.ng', name: 'X' };
   override get enabled() {
@@ -60,7 +59,6 @@ const cookieOf = (res: request.Response, name: string) =>
     ?.find((c) => c.startsWith(`${name}=`))
     ?.split(';')[0];
 
-/** Walks the real start and callback routes, as a browser would after Google says yes. */
 async function signInAs(profile: GoogleProfile | DomainError, next = '/dashboard') {
   google.next = profile;
   const start = await http.get('/auth/google/start').query({ next }).expect(302);
@@ -315,7 +313,6 @@ describe('Google sign-in: an existing person', () => {
 });
 
 describe('Google sign-in: joining a team by invitation', () => {
-  /** A company owner who invites the given address, and that invitation's token. */
   async function invited(email: string) {
     const owner = fresh();
     await register(owner, true);
@@ -326,7 +323,7 @@ describe('Google sign-in: joining a team by invitation', () => {
     await http.post('/org/invitations').set(auth).send({ email, roleId }).expect(201);
     return { token: mail.last('invitation', email)!.token, tenantId: l.body.tenant.id as string };
   }
-  /** Someone whose account came from Google, so has no password. */
+
   async function googleOnly(p: GoogleProfile) {
     const ticket = fragment(await signInAs(p)).get('ticket')!;
     const done = await http.post('/auth/google/complete').send(business(ticket)).expect(200);

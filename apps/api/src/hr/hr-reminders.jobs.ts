@@ -10,7 +10,7 @@ import { WorkerDbService } from '../notifications/worker-db.service.js';
 import { deadlineReminder, dueText, kpiReminder, reviewReminder } from './hr-reminders.logic.js';
 
 const EVERY_MS = 15 * 60_000;
-/** Soon after waking: on the free plan the API sleeps, and this is when whatever fell due overnight is caught up. */
+
 const FIRST_RUN_MS = 30_000;
 
 export interface HrReminderResult {
@@ -28,12 +28,6 @@ const STAGE_TASK: Record<string, string> = {
   acknowledgement: 'Acknowledging your appraisal result',
 };
 
-/**
- * HR reminders: appraisal deadlines coming up and missed (to whoever has to act at that stage), plan review dates (to the
- * supervisor and the employee) and KPI deadlines with nothing recorded (to the employee). Runs in whichever process has
- * JOBS_ENABLED (the API itself on the free plan, while it is awake), and on demand from the wake-up endpoint.
- * The worker connection only lists the companies; each company's work runs in its own scoped transaction.
- */
 @Injectable()
 export class HrReminderJobs implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -94,7 +88,6 @@ export class HrReminderJobs implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  /** Records the reminder; false when it was already sent (by an earlier run, or one running at the same moment). */
   private async claim(tx: Tx, tenantId: string, kind: string, subjectId: string, due: string) {
     const r = await tx.query(
       `INSERT INTO hr_reminders (tenant_id, kind, subject_id, due_date) VALUES ($1,$2,$3,$4)
@@ -125,7 +118,6 @@ export class HrReminderJobs implements OnApplicationBootstrap, OnModuleDestroy {
       });
   }
 
-  /** Everything due today for one company. Runs inside that company's transaction. */
   async remindIn(tx: Tx, tenantId: string, today: string) {
     const out = { appraisals: 0, plans: 0, kpis: 0 };
     let hr: Awaited<ReturnType<typeof membersWithPermission>> | undefined;

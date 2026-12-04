@@ -1,13 +1,3 @@
-# Render Blueprint for Barakah Suite: API, business app, admin console, worker, Postgres and Redis.
-# The public marketing site runs here too (barakah-site). It can instead go on Netlify: docs/runbooks/netlify.md.
-# This is the PAID layout. Render only reads a file named render.yaml, so to deploy this one copy its contents over render.yaml first
-# (render.yaml holds the free layout). Read docs/runbooks/render.md first. Values marked `sync: false` are asked for once, in the Render dashboard, when the Blueprint is created;
-# secrets never live in this file. Replace `region` if you prefer another.
-#
-# IMPORTANT: the business app, admin console, API and marketing site must share one registrable domain (app.example.com,
-# admin.example.com, api.example.com and example.com). The sign-in cookie is SameSite=Strict; service hostnames onrender.com and
-# netlify.app are different sites. Attach these custom domains before anyone signs in.
-
 databases:
   - name: barakah-db
     databaseName: barakah
@@ -80,8 +70,6 @@ services:
         sync: false
       - key: PAYSTACK_SECRET_KEY
         sync: false
-      # Sign in with Google (optional). Leave GOOGLE_* empty to keep the button hidden. API_BASE_URL is this API's public address,
-      # for example https://api.example.com; Google's redirect URI is API_BASE_URL + /auth/google/callback (docs/runbooks/full-deployment-guide.md).
       - key: API_BASE_URL
         sync: false
       - key: GOOGLE_CLIENT_ID

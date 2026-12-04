@@ -52,7 +52,6 @@ function initialLines(inv?: Invoice): FormLine[] {
   }));
 }
 
-/** Creates or edits a draft invoice. The totals shown while typing use the same arithmetic the ledger posts with. */
 export function InvoiceForm({
   invoice,
   initialContactId,
@@ -115,8 +114,6 @@ export function InvoiceForm({
     { enabled: Boolean(contactId) },
   );
   const locations = locationsQ.data?.locations ?? [];
-  // The customer's project follows the customer: choosing the customer chooses their open project (the active one first,
-  // then one being planned, then one on hold). Theirs are listed first, and the person can always pick another.
   const projects = (prjQ.data?.projects ?? []).filter(
     (p) => !['completed', 'cancelled'].includes(p.status) || p.id === invoice?.project?.id,
   );

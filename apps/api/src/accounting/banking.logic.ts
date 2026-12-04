@@ -1,13 +1,7 @@
 import { createHash } from 'node:crypto';
 
-/**
- * Pure rules for bank statements and reconciliation (PRD ACC-082, ACC-083). Money is integer kobo, signed from the bank's point
- * of view: money in is positive, money out is negative. A ledger line on a bank account is debit minus credit, so it has the same sign.
- */
-
 // ------------------------------------------------------------------ parsing
 
-/** "1,234.50", "₦1,234.5", "(500.00)", "500.00 DR", "-500" become kobo. Empty is null. Anything else is an error, never a guess. */
 export function parseMoney(raw: string | undefined | null): bigint | null {
   if (raw === undefined || raw === null) return null;
   let s = raw.trim();
@@ -44,7 +38,6 @@ function ymd(y: number, m: number, d: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-/** 2026-11-05, 05/11/2026, 05-11-26, 5.11.2026, 05-Nov-2026 and "5 November 2026" become YYYY-MM-DD. Day first unless told otherwise (Nigerian banks). */
 export function parseDate(raw: string, order: DateOrder = 'dmy'): string {
   const s = raw.trim().replace(/\s+\d{1,2}:\d{2}(:\d{2})?.*$/, ''); // a time of day after the date is ignored
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
@@ -65,13 +58,10 @@ export function parseDate(raw: string, order: DateOrder = 'dmy'): string {
         order === 'dmy' ? a : b,
       );
     }
-  } catch {
-    /* fall through to the error below */
-  }
+  } catch {}
   throw new RangeError(`"${raw}" is not a date`);
 }
 
-/** Splits CSV text into rows. Handles quotes, commas inside quotes, doubled quotes, CRLF, a BOM, and ; or tab separators. */
 export function parseCsv(text: string): string[][] {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text; // a byte-order mark some banks' files start with
   const first = src.split(/\r?\n/, 1)[0] ?? '';
@@ -156,7 +146,6 @@ const HEADERS: Record<string, string[]> = {
 };
 const norm = (s: string) => s.trim().toLowerCase().replace(/[._]/g, ' ').replace(/\s+/g, ' ');
 
-/** Turns CSV rows into statement rows by recognising the header, so the same code reads most banks' exports. All problems are reported together. */
 export function readStatement(
   rows: string[][],
   order: DateOrder = 'dmy',
@@ -224,10 +213,6 @@ export function readStatement(
   return { rows: out, problems };
 }
 
-/**
- * Identifies a line so re-importing a file adds nothing new. Two genuinely identical lines in one file (two N500 POS sales the same day)
- * are told apart by their order, so both are kept.
- */
 export function fingerprints(rows: StatementRow[]): string[] {
   const seen = new Map<string, number>();
   return rows.map((r) => {
@@ -268,11 +253,10 @@ export interface Candidate {
 const DAY = 86_400_000;
 const daysBetween = (a: string, b: string) =>
   Math.abs(Math.round((Date.parse(a) - Date.parse(b)) / DAY));
-/** Reference-like tokens only: they must contain a digit (RCT-00007, INV-1042, TRX9981). Plain words such as "from" or "transfer" say nothing. */
+
 const words = (s: string | null) =>
   ((s ?? '').toLowerCase().match(/[a-z0-9-]{4,}/g) ?? []).filter((w) => /\d/.test(w));
 
-/** Ledger lines that could be this statement line: same amount, within the window, best first. The amount must be exactly equal. */
 export function candidates(s: StmtLine, book: BookLine[], windowDays = 7): Candidate[] {
   const sw = new Set([...words(s.description), ...words(s.reference)]);
   return book
@@ -294,10 +278,6 @@ export function candidates(s: StmtLine, book: BookLine[], windowDays = 7): Candi
     );
 }
 
-/**
- * Pairs that can be matched without asking: the statement line has exactly one possible ledger line within a few days and that
- * ledger line has no other claimant. Anything ambiguous is left for a person.
- */
 export function autoMatch(
   stmt: StmtLine[],
   book: BookLine[],
@@ -318,16 +298,13 @@ export function autoMatch(
 
 export interface ReconInput {
   statementBalance: bigint;
-  /** Net of every ledger line on the account up to the date. */
+
   ledgerBalance: bigint;
-  /** Net of ledger lines up to the date not yet cleared against the statement (cheques not presented, deposits in transit). */
+
   ledgerUnmatched: bigint;
-  /** Net of statement lines up to the date not yet booked (bank charges, interest, direct credits). */
+
   statementUnmatched: bigint;
 }
-/**
- * The bank's balance plus what we have booked but the bank has not yet seen must equal our balance plus what the bank has
- * done that we have not yet booked. Zero means reconciled.
- */
+
 export const reconciliationDifference = (r: ReconInput): bigint =>
   r.statementBalance + r.ledgerUnmatched - (r.ledgerBalance + r.statementUnmatched);

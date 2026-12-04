@@ -2,7 +2,6 @@ import { deflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { expectAccessible, signUpAndLogIn } from './helpers';
 
-/** A real PNG, wider than tall, so the app has something to crop. */
 function wideSwatch(w = 320, h = 200): Buffer {
   const crc = (buf: Buffer) => {
     let c = 0xffffffff;

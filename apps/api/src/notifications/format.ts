@@ -1,4 +1,3 @@
-/** ₦1,250,000.00 from kobo held as a string or bigint. Integer maths only: money never touches floating point. */
 export function formatNaira(kobo: string | bigint | null | undefined): string {
   if (kobo === null || kobo === undefined) return '';
   const v = BigInt(kobo);

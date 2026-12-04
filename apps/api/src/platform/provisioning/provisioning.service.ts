@@ -49,7 +49,6 @@ const MONTHS = [
   'December',
 ];
 
-/** The 12 monthly periods of the fiscal year that contains `today`. Pure, so it is easy to test. */
 export function fiscalPeriods(
   today: Date,
   startMonth: number,
@@ -67,11 +66,6 @@ export function fiscalPeriods(
   });
 }
 
-/**
- * Everything a new company needs, in the caller's transaction (TRD 5.6): the company, default roles, the owner,
- * chart of accounts with account mappings, fiscal periods, document numbering and settings, and a trial.
- * The caller's transaction must already be scoped to this tenant and the owner user.
- */
 @Injectable()
 export class ProvisioningService {
   async provision(tx: Tx, i: ProvisionInput): Promise<Provisioned> {
@@ -164,7 +158,6 @@ export class ProvisioningService {
     }
     await tx.query(`INSERT INTO tenant_settings (tenant_id) VALUES ($1)`, [t]);
 
-    // The trial: a subscription on the chosen plan, free until the trial ends (PRD BILL-004).
     const version = await tx.query(
       `SELECT pv.id FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id WHERE p.key = $1 AND p.is_active AND pv.is_current`,
       [i.planKey],

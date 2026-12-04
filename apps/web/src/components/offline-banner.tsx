@@ -3,7 +3,6 @@ import { Alert, Button } from '@barakah/ui';
 import Link from 'next/link';
 import { useOffline } from '@/lib/offline';
 
-/** Says plainly when the connection is down, and how many sales are waiting on this device to be sent. */
 export function OfflineBanner() {
   const { online, waiting, sending, send } = useOffline();
   const ready = waiting.filter((s) => !s.refused).length;

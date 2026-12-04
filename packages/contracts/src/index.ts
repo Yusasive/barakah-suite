@@ -21,3 +21,6 @@ export * from './projects.js';
 export * from './talent.js';
 export * from './amanah.js';
 export * from './funding.js';
+export * from './vendor.js';
+export * from './islamic.js';
+export * from './investments.js';

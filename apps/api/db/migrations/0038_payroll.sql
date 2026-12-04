@@ -1,6 +1,3 @@
--- Milestone 4 Slice 3 (M4-S3): Payroll module (PRD PAY-001 .. PAY-014)
--- Salary components, structures, effective-dated assignments, versioned statutory tables,
--- payroll runs with duplicate/future-period guards, frozen payslip snapshots, and adjustments.
 
 -- --------------------------------------------------------------------------- salary_components
 CREATE TABLE salary_components (

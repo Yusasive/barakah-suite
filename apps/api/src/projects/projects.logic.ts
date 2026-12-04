@@ -1,8 +1,3 @@
-/**
- * Pure Projects calculations (M4-S6: PRJ-003 .. PRJ-007).
- * Integer kobo (bigint) and basis points throughout.
- */
-
 export function timesheetCost(hoursHundredths: number, hourlyRateKobo: bigint): bigint {
   if (hoursHundredths <= 0 || hourlyRateKobo <= 0n) return 0n;
   return (BigInt(hoursHundredths) * hourlyRateKobo + 50n) / 100n;
@@ -13,7 +8,6 @@ export function progressPercent(done: number, total: number): number {
   return Math.min(100, Math.round((done * 100) / total));
 }
 
-/** Profit margin in basis points (e.g. 2500 = 25.0%). Returns null when revenue is zero. */
 export function marginBps(revenue: bigint, cost: bigint): number | null {
   if (revenue <= 0n) return null;
   const profit = revenue - cost;

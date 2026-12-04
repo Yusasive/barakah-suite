@@ -13,10 +13,6 @@ import {
   TENANT_MEMBER,
 } from './require.decorators.js';
 
-/**
- * Evaluation order (TRD 7.5): the AuthGuard has already proved who you are. Then, in order:
- * a company is selected, it is active, your membership is active, the module is in the plan, you hold the permission.
- */
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 @Injectable()
@@ -54,7 +50,6 @@ export class PermissionGuard implements CanActivate {
     if (!plan) throw new DomainError('FORBIDDEN', 403, 'You do not have access to this company');
 
     const module = this.reflector.getAllAndOverride<string | undefined>(MODULE_KEY, targets);
-    // A lapsed trial or subscription can view and export, but not create or change anything, until it pays (PRD BILL-009).
     const method = ctx.switchToHttp().getRequest<{ method: string }>().method;
     if (
       plan.readOnly &&

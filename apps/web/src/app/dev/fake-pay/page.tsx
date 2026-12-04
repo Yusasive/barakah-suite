@@ -5,10 +5,6 @@ import { Suspense, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSubmit } from '@/lib/use-submit';
 
-/**
- * A stand-in for Paystack's payment page, so checkout can be clicked through without Paystack keys. It works only while the API
- * is set to the fake provider outside production; anywhere else the API answers 404 and this page says so.
- */
 function FakePay() {
   const ref = useSearchParams().get('reference') ?? '';
   const router = useRouter();

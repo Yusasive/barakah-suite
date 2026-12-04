@@ -11,12 +11,6 @@ import { type Actor, lagosDate, retryOnKeyRace, SalesService } from './sales.ser
 
 const WALK_IN = 'Walk-in customer';
 
-/**
- * Quick sale (ACC-044): choose items, take payment, get a receipt, as one step. Behind it is an ordinary invoice, issued and
- * paid in the same transaction, so it appears in the books, the ageing and the customer's statement like any other sale,
- * and if any part fails (closed period, bad line) nothing at all is recorded and no number is used.
- * Stock is not reduced yet: inventory arrives with its own module (M4).
- */
 @Injectable()
 export class QuickSaleService {
   constructor(
@@ -26,7 +20,6 @@ export class QuickSaleService {
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
-  /** One walk-in customer per company, created the first time it is needed. Safe against two tills creating it at once. */
   private async walkIn(tx: Tx, tenantId: string): Promise<string> {
     await tx.query(
       `INSERT INTO contacts (id, tenant_id, name, is_customer, is_supplier, payment_terms_days, is_walk_in) VALUES ($1,$2,$3,true,false,0,true) ON CONFLICT (tenant_id) WHERE is_walk_in DO NOTHING`,
@@ -127,7 +120,6 @@ export class QuickSaleService {
     };
   }
 
-  /** The people a sale can be put under: everyone active on the team. */
   async salesPeople(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => ({
       people: (
@@ -139,7 +131,6 @@ export class QuickSaleService {
     }));
   }
 
-  /** Takings for a day, by how they were paid: the end-of-day cash-up. Cancelled sales are left out. */
   async summary(tenantId: string, date?: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const d = date ?? lagosDate(this.clock.now());
@@ -163,7 +154,6 @@ export class QuickSaleService {
     });
   }
 
-  /** The day's quick sales as a printable sheet: one row per sale and the total, built once for the screen, PDF and Excel. */
   async daySheet(tenantId: string, date?: string) {
     const d = date ?? lagosDate(this.clock.now());
     const [{ sales }, sum, name] = await Promise.all([

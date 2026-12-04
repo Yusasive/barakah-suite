@@ -17,7 +17,14 @@ import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDirectoryService } from './platform-directory.service.js';
 import { PlatformDbService } from './platform-db.service.js';
 import { PlatformFundingController } from './platform-funding.controller.js';
+import { PlatformFundingService } from './platform-funding.service.js';
+import { PlatformInvestmentsController } from './platform-investments.controller.js';
+import { PlatformInvestmentsService } from './platform-investments.service.js';
 import { PlatformKycVendorController } from './platform-kyc-vendor.controller.js';
+import { PlatformOpsController } from './platform-ops.controller.js';
+import { PlatformOpsService } from './platform-ops.service.js';
+import { PlatformParityController } from './platform-parity.controller.js';
+import { PlatformParityService } from './platform-parity.service.js';
 import { PlatformOverviewService } from './platform-overview.service.js';
 import { PlatformPlansController } from './platform-plans.controller.js';
 import { PlatformPlansService } from './platform-plans.service.js';
@@ -47,6 +54,9 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformKycVendorController,
     PlatformPlansController,
     PlatformFundingController,
+    PlatformInvestmentsController,
+    PlatformOpsController,
+    PlatformParityController,
   ],
   providers: [
     PlatformDbService,
@@ -62,6 +72,10 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformTokenService,
     PlatformAuthService,
     PlatformGuard,
+    PlatformFundingService,
+    PlatformInvestmentsService,
+    PlatformOpsService,
+    PlatformParityService,
   ],
   exports: [PlatformDbService, PlatformAuditService],
 })

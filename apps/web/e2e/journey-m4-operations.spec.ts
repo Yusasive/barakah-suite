@@ -17,7 +17,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
   await invDialog.getByLabel('Sales price (NGN)').fill('450000');
   await invDialog.getByLabel('Purchase / Cost price (NGN)').fill('350000');
   await invDialog.getByRole('button', { name: 'Add item' }).click();
-  await expect(page.getByText('Solar Inverter 5kVA')).toBeVisible();
+  await expect(page.getByText('Solar Inverter 5kVA', { exact: true })).toBeVisible();
 
   // 2. HR: add employee
   await page.goto('/hr');
@@ -27,7 +27,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
   await hrDialog.getByLabel('Staff number').fill('EMP-001');
   await hrDialog.getByLabel('Full name').fill('Musa Ibrahim');
   await hrDialog.getByRole('button', { name: 'Add employee' }).click();
-  await expect(page.getByText('Musa Ibrahim')).toBeVisible();
+  await expect(page.getByText('Musa Ibrahim', { exact: true })).toBeVisible(); // not the "added to staff" toast
 
   // 3. Payroll: verify runs & statutory tables pages load cleanly
   await page.goto('/payroll');
@@ -44,7 +44,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
   await crmDialog.getByLabel('Prospect name').fill('Al-Noor Plaza');
   await crmDialog.getByLabel('Expected value (NGN)').fill('2500000');
   await crmDialog.getByRole('button', { name: 'Save lead' }).click();
-  await expect(page.getByText('Kano Solar Retrofit')).toBeVisible();
+  await expect(page.getByText('Kano Solar Retrofit', { exact: true })).toBeVisible();
 
   // 5. Fixed Assets: register asset & view detail
   await page.goto('/assets');
@@ -56,7 +56,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
   await faDialog.getByLabel('Category').selectOption({ index: 1 });
   await faDialog.getByLabel('Purchase cost (NGN)').fill('12000000');
   await faDialog.getByRole('button', { name: 'Register asset' }).click();
-  await expect(page.getByText('Toyota Hiace Van')).toBeVisible();
+  await expect(page.getByText('Toyota Hiace Van', { exact: true })).toBeVisible();
 
   // 6. Projects: create project, add task & verify profitability view
   await page.goto('/projects');
@@ -72,5 +72,5 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
   const taskDialog = page.getByRole('dialog');
   await taskDialog.getByLabel('Title').fill('Install panels');
   await taskDialog.getByRole('button', { name: 'Add task' }).click();
-  await expect(page.getByText('Install panels')).toBeVisible();
+  await expect(page.getByText('Install panels', { exact: true })).toBeVisible();
 });

@@ -9,7 +9,6 @@ import { createStaff } from '../src/platform/admin/create-staff.js';
 import { configureApp } from '../src/security/http.js';
 import { appPool, asTenant, platformPool, testEnv, url } from './helpers.js';
 
-/** Shared set-up for the tests of the staff console: the app with the platform realm on, staff of any role, and businesses to look at. */
 export const PASSWORD = 'Harmattan-wind-2026';
 const TOTP_KEY = Buffer.alloc(32, 7);
 const ADMIN_ORIGIN = 'http://localhost:3003';
@@ -63,7 +62,7 @@ export async function bootPlatform() {
     if (m.status !== 200) throw new Error(`staff sign-in failed (${m.status})`);
     return m.body.accessToken as string;
   }
-  /** A staff member of a role, signed in. */
+
   async function staff(role = 'super_admin', name = 'Test Staff') {
     const s = await newStaff(role, name);
     return { s, token: await signIn(s) };
@@ -75,7 +74,6 @@ export async function bootPlatform() {
   const put = (t: string, p: string, body: object = {}) => http.put(p).set(bearer(t)).send(body);
   const del = (t: string, p: string) => http.delete(p).set(bearer(t));
 
-  /** A business made through the real sign-up. Its owner can be confirmed (like clicking the e-mailed link). */
   async function business(name: string, opts: { confirm?: boolean } = {}) {
     const email = `owner.${stamp}${++n}@dir.test`;
     const r = await http
@@ -95,7 +93,7 @@ export async function bootPlatform() {
         .expect(204);
     return { id: r.body.tenantId as string, userId: r.body.userId as string, email, name };
   }
-  /** Changes a business's own rows the way the business's own session could. For setting up states a test needs. */
+
   const asBusiness = <T>(tenantId: string, fn: Parameters<typeof asTenant<T>>[2]) =>
     asTenant(tenantApp, tenantId, fn);
 

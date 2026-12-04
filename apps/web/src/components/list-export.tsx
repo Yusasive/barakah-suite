@@ -12,7 +12,6 @@ interface Column {
   value: (r: Row) => string | number | boolean | null | undefined;
 }
 interface Preset {
-  /** The list endpoint, and the key its rows come back under. */
   path: string;
   key: string;
   permission: string;
@@ -20,7 +19,6 @@ interface Preset {
   columns: Column[];
 }
 
-/** Kobo as plain naira for a spreadsheet: 123450 is "1234.50", no symbol and no thousands separators. */
 const naira = (k: unknown) => {
   if (k === null || k === undefined || k === '') return '';
   const v = BigInt(String(k));
@@ -36,7 +34,6 @@ const milli = (m: unknown) => {
 };
 const pct = (bp: unknown) => (typeof bp === 'number' ? String(bp / 100) : '');
 
-/** Every list that can be exported, and the columns it is exported with. The titles match the importers where both exist. */
 export const EXPORTS = {
   invoices: {
     path: '/accounting/invoices',
@@ -285,6 +282,7 @@ export const EXPORTS = {
     permission: 'assets:asset:export',
     fileName: 'fixed-assets',
     columns: [
+      { title: 'Tag Code', value: (r) => r.tagCode },
       { title: 'Code', value: (r) => r.code },
       { title: 'Name', value: (r) => r.name },
       { title: 'Category', value: (r) => r.categoryName },
@@ -323,10 +321,6 @@ export const EXPORTS = {
 const PAGE = 200;
 const MAX_ROWS = 20_000;
 
-/**
- * "Export CSV" for any list: fetches every row matching what is on screen (the same filters), a page at a time, and saves a
- * CSV that opens straight in Excel. It reads only, so it stays available when the company is view-only.
- */
 export function ExportCsv({
   preset,
   query = {},

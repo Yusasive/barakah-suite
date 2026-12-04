@@ -1,5 +1,3 @@
--- What platform staff do, kept apart from every business's own audit log (PRD AUD-001: every sign-in, failed sign-in and change is recorded).
--- Append-only by permission: the staff role may add and read entries, and holds no right to change or remove one.
 CREATE TABLE platform_audit (
   id           UUID PRIMARY KEY,
   at           TIMESTAMPTZ NOT NULL DEFAULT now(),

@@ -9,11 +9,6 @@ export interface DomainEvent {
   payload?: Record<string, unknown>;
 }
 
-/**
- * Domain events are written to the outbox in the same transaction as the change that caused them, so a notification can
- * never be sent for something that rolled back, or lost for something that committed (TRD 7.14). A worker publishes them.
- * The company is taken from the transaction's scope.
- */
 @Injectable()
 export class EventsService {
   async emit(tx: Tx, e: DomainEvent): Promise<void> {

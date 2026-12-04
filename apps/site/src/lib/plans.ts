@@ -32,10 +32,9 @@ const MODULE_LABEL: Record<string, string> = {
   budgeting: 'Budgeting',
   qhse: 'QHSE',
 };
-/** On every plan, so not worth listing. */
+
 const CORE = new Set(['dashboard', 'reports', 'org', 'billing']);
 
-/** The bullet points on a plan card, from what the plan really includes. */
 export function planPoints(p: Pick<PublicPlan, 'userLimit' | 'modules' | 'features'>): string[] {
   const mods = p.modules.filter((m) => !CORE.has(m)).map((m) => MODULE_LABEL[m] ?? m);
   const points = [
@@ -56,10 +55,6 @@ export function planPoints(p: Pick<PublicPlan, 'userLimit' | 'modules' | 'featur
   return points;
 }
 
-/**
- * The live plans, straight from the same data the product bills from, so the page can never show a price the product does
- * not charge. Null when the API cannot be reached: the page then says so instead of showing nothing or a stale guess.
- */
 export async function loadPlans(): Promise<PublicPlan[] | null> {
   try {
     const res = await fetch(`${process.env.API_URL ?? API_URL}/billing/plans`, {

@@ -1,4 +1,3 @@
--- Bank accounts, statement import, matching, reconciliation and transfers (PRD ACC-082 to ACC-085).
 
 -- A bank account is a name and number a person recognises, tied to the ledger account its money is booked in.
 CREATE TABLE bank_accounts (

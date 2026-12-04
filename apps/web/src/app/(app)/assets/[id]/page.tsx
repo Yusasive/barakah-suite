@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  Icon,
   Modal,
   Money,
   PageHead,
@@ -18,8 +19,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
+import { AssetLabels, TagCodeField } from '@/components/asset-tag';
 import { Attachments } from '@/components/attachments';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { ASSET_STATUS_TONE, type FixedAssetDetail } from '@/lib/assets-types';
 import type { Employee } from '@/lib/hr-types';
 import { lagosToday, showDate } from '@/lib/invoice-form';
@@ -36,6 +38,8 @@ export default function AssetDetailPage() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState('');
+  const [editTag, setEditTag] = useState('');
+  const [labelOpen, setLabelOpen] = useState(false);
   const [editStatus, setEditStatus] = useState<'active' | 'under_maintenance'>('active');
   const [editLocation, setEditLocation] = useState('');
   const [editSerial, setEditSerial] = useState('');
@@ -89,6 +93,7 @@ export default function AssetDetailPage() {
         method: 'PATCH',
         body: {
           name: editName.trim(),
+          tagCode: editTag.trim() || null,
           status: editStatus,
           location: editLocation.trim() || null,
           serialNumber: editSerial.trim() || null,
@@ -184,6 +189,25 @@ export default function AssetDetailPage() {
 
       {s.message && <Alert tone="danger">{s.message}</Alert>}
 
+      <Card>
+        <div className="card-head">
+          <div>
+            <span className="muted small">Asset Tag Code</span>
+            <h2 className="mono">{a.tagCode ?? 'Not tagged yet'}</h2>
+            <p className="muted small">
+              {a.tagCode
+                ? 'Printed on the item. It stays the same when the asset changes branch, department or custodian.'
+                : 'Add the code from the item’s label, or generate one, under Edit details.'}
+            </p>
+          </div>
+          {a.tagCode && (
+            <Button variant="secondary" allowReadOnly onClick={() => setLabelOpen(true)}>
+              <Icon name="tag" size="sm" /> Print label
+            </Button>
+          )}
+        </div>
+      </Card>
+
       <div className="stats">
         <Stat label="Purchase cost" value={<Money kobo={a.purchaseCost} />} />
         <Stat label="Accum. depreciation" value={<Money kobo={a.accumulatedDepreciation} />} />
@@ -238,6 +262,7 @@ export default function AssetDetailPage() {
                   variant="secondary"
                   onClick={() => {
                     setEditName(a.name);
+                    setEditTag(a.tagCode ?? '');
                     setEditStatus(
                       a.status === 'under_maintenance' ? 'under_maintenance' : 'active',
                     );
@@ -410,6 +435,16 @@ export default function AssetDetailPage() {
       />
 
       <Modal
+        open={labelOpen}
+        onClose={() => setLabelOpen(false)}
+        wide
+        title={`Print label — ${a.tagCode ?? ''}`}
+        sub="Prints the same code again: use it for a new item's first label or to replace a worn one."
+      >
+        <AssetLabels asset={a} onClose={() => setLabelOpen(false)} />
+      </Modal>
+
+      <Modal
         open={editOpen}
         onClose={() => setEditOpen(false)}
         title="Edit asset details"
@@ -422,6 +457,13 @@ export default function AssetDetailPage() {
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               required
+            />
+            <TagCodeField
+              value={editTag}
+              onChange={setEditTag}
+              exceptId={a.id}
+              categoryId={a.categoryId}
+              error={s.error instanceof ApiError ? s.error.field('tagCode') : undefined}
             />
             <SelectField
               label="Status"

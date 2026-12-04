@@ -1,8 +1,3 @@
-/**
- * Pure Fixed Assets depreciation and disposal calculations (M4-S5: FA-003, FA-004, FA-006).
- * Integer kobo (bigint) throughout.
- */
-
 export type DepreciationMethod = 'straight_line' | 'reducing_balance';
 
 export function divHalfUp(num: bigint, den: bigint): bigint {
@@ -16,10 +11,6 @@ export function residualFromBps(cost: bigint, bps: number): bigint {
   return divHalfUp(cost * BigInt(bps), 10_000n);
 }
 
-/**
- * Computes one month's depreciation in integer kobo.
- * Never depreciates below residualValue (netBookValue >= residualValue always holds).
- */
 export function monthlyDepreciation(input: {
   purchaseCost: bigint;
   residualValue: bigint;
@@ -50,7 +41,6 @@ export function monthlyDepreciation(input: {
   return charge;
 }
 
-/** Net book value and gain (+) or loss (-) on disposal/write-off. */
 export function disposalOutcome(input: {
   purchaseCost: bigint;
   accumulatedDepreciation: bigint;

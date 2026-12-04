@@ -10,7 +10,6 @@ import { useSession } from '@/lib/session';
 import { useHydrated } from '@/lib/use-hydrated';
 import { useSubmit } from '@/lib/use-submit';
 
-/** The second step of "Sign up with Google": Google has said who they are; we only need the business. */
 function GoogleSignupForm() {
   const { completeGoogleSignup } = useSession();
   const router = useRouter();

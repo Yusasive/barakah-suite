@@ -2,7 +2,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { API, apiLogin, expectNoHorizontalScroll, signUpAndLogIn } from './helpers';
 
-/** Everything wider than the screen, so a failure says which element is to blame rather than only that the page scrolls. */
 async function overflowing(page: Page) {
   return page.evaluate(() => {
     const w = window.innerWidth;

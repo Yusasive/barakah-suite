@@ -9,8 +9,6 @@ CREATE INDEX receipts_sales_person_idx
   ON receipts (tenant_id, sales_person_id, received_date)
   WHERE sales_person_id IS NOT NULL;
 
--- 2. A customer or supplier with several sites: one contact, many delivery/billing locations, so each site is not registered as
---    a separate contact. An invoice or waybill can be addressed to one of them.
 CREATE TABLE contact_locations (
   id             UUID PRIMARY KEY,
   tenant_id      UUID NOT NULL REFERENCES tenants(id),
@@ -48,8 +46,6 @@ ALTER TABLE waybills
   ADD CONSTRAINT waybills_location_fk
     FOREIGN KEY (tenant_id, location_id) REFERENCES contact_locations (tenant_id, id);
 
--- 3. Branches that run on their own: their own address and phone on documents, their own bank account for payment details,
---    and (optionally) their own invoice numbering, e.g. IKJ-00001.
 ALTER TABLE branches
   ADD COLUMN address         TEXT,
   ADD COLUMN phone           TEXT,
@@ -60,12 +56,8 @@ CREATE UNIQUE INDEX branches_invoice_prefix_idx
   ON branches (tenant_id, invoice_prefix)
   WHERE invoice_prefix IS NOT NULL;
 
--- 4. How printed documents look: template, terms, payment details, signature lines, the Barakah footer, the QR code.
---    Only a paying company may change them; everyone else gets the defaults.
 ALTER TABLE tenant_settings ADD COLUMN document_settings JSONB NOT NULL DEFAULT '{}';
 
--- 5. Consumables (perishables, supplies) are counted in stock like stock items, and each receipt of one may carry the dates
---    printed on the pack, so the business is warned before it expires.
 UPDATE items SET track_stock = true WHERE item_type = 'consumable' AND NOT track_stock;
 ALTER TABLE stock_entry_lines
   ADD COLUMN manufacture_date DATE,

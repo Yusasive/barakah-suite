@@ -30,7 +30,6 @@ import {
 } from '@/lib/talent-types';
 import { useSubmit } from '@/lib/use-submit';
 
-/** One vacancy: its details, publishing and closing, the link to share, and its applicants grouped by stage. */
 export default function JobPage() {
   const { id } = useParams<{ id: string }>();
   const { can } = useSession();

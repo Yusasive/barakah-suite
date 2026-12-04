@@ -1,4 +1,3 @@
-/** CSV for spreadsheet users. Cells that start with = + - @ are prefixed so Excel never runs them as formulas. */
 export function csvCell(v: unknown): string {
   let s =
     v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);

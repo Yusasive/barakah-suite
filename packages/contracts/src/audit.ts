@@ -21,7 +21,6 @@ export const auditQuerySchema = z.object({
 });
 export type AuditQuery = z.infer<typeof auditQuerySchema>;
 
-/** Exports always need an explicit, bounded date range. */
 export const auditExportSchema = z
   .object({ from: date, to: date, module: word.optional(), action: word.optional() })
   .refine((v) => v.from <= v.to, { message: 'from must not be after to', path: ['to'] })

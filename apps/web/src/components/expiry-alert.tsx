@@ -32,10 +32,6 @@ const when = (l: Lot) =>
       ? 'expires today'
       : `expires in ${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'}`;
 
-/**
- * The standing reminder for consumables: stock received with an expiry date that has passed or falls within the next 30 days,
- * while the item is still in stock. It stays on the page until the stock is gone, so nobody has to remember to look.
- */
 export function ExpiryAlert({ from = '/inventory' }: { from?: string }) {
   const { can, hasModule } = useSession();
   const enabled = hasModule('inventory') && can('inventory:item:read');

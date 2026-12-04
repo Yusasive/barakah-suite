@@ -35,7 +35,6 @@ export interface JournalDraft {
   lines: Array<{ accountId: string; debit: string; credit: string }>;
 }
 
-/** Writing or changing a manual journal draft. Nothing reaches the books until it is approved and posted. */
 export function JournalForm({ draft }: { draft?: JournalDraft }) {
   const { can } = useSession();
   const router = useRouter();

@@ -14,10 +14,9 @@ const MODULE_LABEL: Record<string, string> = {
   budgeting: 'Budgeting',
   qhse: 'QHSE',
 };
-/** Always present on every plan, so not worth listing. */
+
 const CORE = new Set(['dashboard', 'reports', 'org', 'billing']);
 
-/** The bullet points on a plan card, from what the plan really includes. */
 export function planPoints(p: Pick<Plan, 'userLimit' | 'modules' | 'features'>): string[] {
   const mods = p.modules.filter((m) => !CORE.has(m)).map((m) => MODULE_LABEL[m] ?? m);
   const points = [
@@ -40,7 +39,6 @@ export function planPoints(p: Pick<Plan, 'userLimit' | 'modules' | 'features'>):
 
 export type Direction = 'current' | 'upgrade' | 'downgrade' | 'period' | 'choose';
 
-/** What choosing this plan means for the person's subscription. Mirrors how the API decides, so the button says the right thing. */
 export function directionFor(
   current: {
     key: string;

@@ -6,7 +6,6 @@ import { loadEnv } from '../src/config/env.js';
 import { migratorPool, url, testEnv } from './helpers.js';
 import { seedTenant, type Seed } from './ledger.helpers.js';
 
-/** Raw SQL against the guard rails, bypassing the engine: proves the database refuses bad data on its own. */
 let db: DbService;
 let owner: pg.Pool;
 let s: Seed;

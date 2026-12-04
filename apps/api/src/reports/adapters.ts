@@ -1,6 +1,5 @@
 import type { TableDoc } from './table-doc.js';
 
-/** Adapters from reports built elsewhere (ageing, statements, cash books) to the shared table, so they export the same way. */
 type Json = Record<string, any>;
 const k = (v: unknown) => BigInt(String(v));
 

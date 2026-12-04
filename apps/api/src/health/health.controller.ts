@@ -12,14 +12,12 @@ export class HealthController {
     @Inject(CatalogueSyncService) private readonly catalogue: CatalogueSyncService,
   ) {}
 
-  /** Liveness: the process is up. Never touches dependencies. */
   @Get('live')
   @HttpCode(200)
   live() {
     return { status: 'ok' };
   }
 
-  /** Readiness: dependencies are reachable. The load balancer uses this. */
   @Get('ready')
   async ready() {
     try {

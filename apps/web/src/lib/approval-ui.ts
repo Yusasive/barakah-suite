@@ -1,4 +1,3 @@
-/** Direct route to the underlying document so reviewers can inspect full details and decide there. */
 export function docHref(docType: string, docId?: string | null): string | null {
   if (!docId) {
     if (docType === 'leave_request') return '/hr/leave';
@@ -32,7 +31,6 @@ export function docHref(docType: string, docId?: string | null): string | null {
   }
 }
 
-/** An icon for the kind of thing waiting for a decision. */
 export const docIcon = (docType: string): string =>
   ({
     requisition: 'clipboard-list',
@@ -47,7 +45,6 @@ export const docIcon = (docType: string): string =>
     expense: 'banknote',
   })[docType] ?? 'file-check';
 
-/** How each step in a request's history looks on the timeline. */
 export const STEP_TONE: Record<string, string> = {
   create: 'grey',
   submit: 'blue',

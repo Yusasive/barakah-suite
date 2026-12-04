@@ -21,7 +21,6 @@ interface Result {
 }
 const MAX_BYTES = 400_000;
 
-/** Add many people at once from a spreadsheet saved as CSV: choose the file, see what will happen, then confirm. */
 export function ContactsImport({
   kind,
   open,

@@ -5,8 +5,6 @@ ALTER TABLE employees DROP CONSTRAINT employees_status_check;
 ALTER TABLE employees ADD CONSTRAINT employees_status_check
   CHECK (status IN ('onboarding','active','on_leave','suspended','exited'));
 
--- 2. Every member of a company is one of its employees. Existing employee records with the member's e-mail are linked first
---    (one per person); anyone still without a record gets one, numbered after the company's existing EMP- numbers.
 WITH m AS (
   SELECT DISTINCT ON (tu.tenant_id, u.id) e.id AS emp_id, u.id AS user_id
     FROM tenant_users tu
@@ -91,8 +89,6 @@ SELECT r.tenant_id, r.id, g.permission
   ) AS g(role_key, permission) ON g.role_key = r.key
 ON CONFLICT DO NOTHING;
 
--- 3b. Staff: the default role for an ordinary employee (their own HR, requisitions and expense claims). It is the role HR
---     gives the people it adds; an Owner or Admin can give someone more later. Added to every existing company.
 INSERT INTO roles (id, tenant_id, key, name, is_system)
 SELECT gen_random_uuid(), t.id, 'staff', 'Staff', true
   FROM tenants t

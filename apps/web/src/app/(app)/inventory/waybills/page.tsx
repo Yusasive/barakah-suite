@@ -35,7 +35,6 @@ interface Summary {
   pending: number;
 }
 
-/** Where the orders stand, at a glance. Each figure filters the list below when clicked. */
 function SummaryCards({ onPick }: { onPick: (status: string) => void }) {
   const q = useApi<Summary>('/inventory/waybills/summary');
   if (!q.data) return null;

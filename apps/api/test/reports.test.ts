@@ -76,7 +76,7 @@ async function company(): Promise<Co> {
   );
   return { tenantId: r.body.tenantId, userId: r.body.userId, token: l.body.accessToken, exp };
 }
-/** A person whose role holds exactly the permissions given. */
+
 async function withPermissions(c: Co, permissions: string[]): Promise<Co> {
   const userId = randomUUID();
   const roleId = randomUUID();
@@ -169,7 +169,6 @@ const bill = async (
 const report = async (c: Co, path: string) =>
   (await http.get(`/accounting/reports/${path}`).set(bearer(c.token)).expect(200)).body;
 
-/** A small trading history: two sales (one earlier in the year), a purchase, a part payment, a credit note. */
 async function trade() {
   const c = await company();
   const k = await customer(c);

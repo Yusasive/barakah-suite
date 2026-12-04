@@ -14,7 +14,7 @@ test.describe('buying: supplier, bill, payment with approval', () => {
   }) => {
     await signUpAndLogIn(page, { business: 'Buyers Co', owner: 'Bola Buyer' });
     const approver = uniqueEmail('approver');
-    await page.getByRole('link', { name: 'Users and roles' }).click();
+    await page.getByRole('link', { name: 'Organization' }).click();
     await page.getByRole('button', { name: 'Invite someone' }).click();
     await page.getByLabel('Email').fill(approver);
     await page.getByLabel('Role').selectOption({ label: 'Accountant' });

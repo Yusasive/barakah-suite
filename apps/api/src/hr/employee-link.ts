@@ -1,12 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Tx } from '../db/db.service.js';
 
-/**
- * Every member of a company is one of its employees. Called in the same transaction that adds the member, so the two never
- * disagree. An employee record HR already made with the person's e-mail is linked rather than duplicated; otherwise a new one
- * is made with the next EMP- number, which HR can complete (department, manager, shift) later.
- * People who are not users, such as factory workers, are still added by hand in HR.
- */
 export async function ensureEmployeeForUser(
   tx: Tx,
   m: { tenantId: string; userId: string; branchIds?: string[] | null; hireDate: string },
@@ -46,7 +40,6 @@ export async function ensureEmployeeForUser(
   return id;
 }
 
-/** The next EMP-0001 style number, after the highest one the company has. */
 export async function nextStaffNo(tx: Tx): Promise<string> {
   // two people joining at once must not be given the same number: the second waits for the first to commit
   await tx.query(

@@ -7,7 +7,7 @@ interface DashboardMockupProps {
 export function DashboardMockup({ compact = false }: DashboardMockupProps) {
   return (
     <div className={`dash-window${compact ? ' compact' : ''}`}>
-      {/* Window Titlebar */}
+      {}
       <div className="dash-window-bar">
         <div className="dash-window-dots">
           <span className="dot dot-red" />
@@ -25,7 +25,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
         </div>
       </div>
 
-      {/* Small-width app bar: stands in for the sidebar so the logo stays visible on phones. */}
+      {}
       <div className="dash-mobile-bar">
         <Icon name="menu" size="sm" />
         <img
@@ -39,7 +39,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
       </div>
 
       <div className="dash-body">
-        {/* Sidebar */}
+        {}
         <aside className="dash-sidebar">
           <div className="dash-sidebar-brand">
             <img
@@ -104,9 +104,9 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
           </div>
         </aside>
 
-        {/* Main Content Area */}
+        {}
         <main className="dash-main">
-          {/* Top Bar */}
+          {}
           <div className="dash-topbar">
             <div className="dash-company-pill">
               <Icon name="building-2" size="sm" />
@@ -121,7 +121,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
             </div>
           </div>
 
-          {/* Page Head */}
+          {}
           <div className="dash-head">
             <div>
               <h4 className="dash-welcome">Welcome, Chika</h4>
@@ -133,7 +133,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
             </button>
           </div>
 
-          {/* 4 Stats Grid */}
+          {}
           <div className="dash-stats-grid">
             <div className="dash-stat-card">
               <div className="dash-stat-top">
@@ -172,7 +172,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
             </div>
           </div>
 
-          {/* Receivables Ageing Bar */}
+          {}
           <div className="dash-card ageing-preview">
             <div className="dash-card-header">
               <span className="dash-card-title">Who owes you, and how late</span>
@@ -208,7 +208,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
             </div>
           </div>
 
-          {/* Recent Invoices Table */}
+          {}
           <div className="dash-card">
             <div className="dash-card-header">
               <span className="dash-card-title">Recent invoices</span>
@@ -232,7 +232,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
                     <td className="doc-num">INV-0084</td>
                     <td className="doc-customer">
                       Al-Madina Supermarket
-                      {/* Number and due date move under the customer when the table narrows. */}
+                      {}
                       <span className="dash-row-meta">INV-0084 · 18 Nov 2026</span>
                     </td>
                     <td>18 Nov 2026</td>
@@ -248,7 +248,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
                     <td className="doc-num">INV-0083</td>
                     <td className="doc-customer">
                       Kano Agro Ventures
-                      {/* Number and due date move under the customer when the table narrows. */}
+                      {}
                       <span className="dash-row-meta">INV-0083 · 10 Nov 2026</span>
                     </td>
                     <td className="text-danger">10 Nov 2026</td>
@@ -264,7 +264,7 @@ export function DashboardMockup({ compact = false }: DashboardMockupProps) {
                     <td className="doc-num">INV-0082</td>
                     <td className="doc-customer">
                       Arewa Commerce Hub
-                      {/* Number and due date move under the customer when the table narrows. */}
+                      {}
                       <span className="dash-row-meta">INV-0082 · 22 Nov 2026</span>
                     </td>
                     <td>22 Nov 2026</td>

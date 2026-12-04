@@ -8,7 +8,6 @@ export interface Recipient {
   roleId: string;
 }
 
-/** Active members of the company (in the transaction's scope) whose role grants a permission, wildcards expanded. */
 export async function membersWithPermission(tx: Tx, permission: string): Promise<Recipient[]> {
   const members = await tx.query(
     `SELECT tu.user_id, u.email, u.name, tu.role_id FROM tenant_users tu JOIN users u ON u.id = tu.user_id WHERE tu.status = 'active'`,

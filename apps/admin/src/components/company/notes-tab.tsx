@@ -19,7 +19,6 @@ interface StaffRow {
   name: string;
 }
 
-/** Notes, tags, follow-ups and who looks after this business. For staff only: the business never sees any of it. */
 export function NotesTab({ detail: d, reload }: { detail: CompanyDetail; reload: () => void }) {
   const toast = useToast();
   const base = `/admin/companies/${d.company.id}`;

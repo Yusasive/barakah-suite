@@ -1,4 +1,3 @@
--- Identity and tenant provisioning (TRD 5.2, 5.6, 7.5, 11.2).
 
 -- ---------- Users: credentials, verification, lockout, two-factor ----------
 ALTER TABLE users
@@ -82,8 +81,6 @@ CREATE TABLE signup_requests (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- ---------- Row-level security ----------
--- Standard isolation for the new tenant tables.
 DO $$
 DECLARE t TEXT;
 BEGIN
@@ -99,10 +96,6 @@ BEGIN
   END LOOP;
 END $$;
 
--- A signed-in person can list their own memberships and the companies they belong to, before any company is chosen.
--- Read-only: writes still need the company context.
--- These three policies apply only while NO company is selected. Inside a company, a query sees that company and nothing else,
--- so a person's other memberships can never leak into, or be mistaken for, the current company's data.
 CREATE POLICY own_memberships ON tenant_users FOR SELECT TO barakah_app
   USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid
          AND NULLIF(current_setting('app.tenant_id', true), '') IS NULL);
@@ -115,8 +108,6 @@ CREATE POLICY member_tenants ON tenants FOR SELECT TO barakah_app
                  AND tu.user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)
          AND NULLIF(current_setting('app.tenant_id', true), '') IS NULL);
 
--- Users hold password hashes and two-factor secrets, so they are protected too (TRD 11.3):
--- a request sees its own row, or the one row matching the e-mail being signed in, or colleagues in the current company.
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users FORCE ROW LEVEL SECURITY;
 CREATE POLICY self_or_sign_in ON users FOR ALL TO barakah_app

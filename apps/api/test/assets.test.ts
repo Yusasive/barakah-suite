@@ -224,6 +224,158 @@ describe('Fixed Assets module (M4-S5)', () => {
     expect(sumCr).toBe(41_000_000n);
   });
 
+  it('labels assets with unique tag codes: kept as written, searchable, scannable, and kept when the asset moves', async () => {
+    const c = await company();
+    const cats = (await get(c, '/assets/categories').expect(200)).body.categories;
+    const itCat = cats.find((x: { code: string }) => x.code === 'IT');
+    const base = { categoryId: itCat.id, purchaseDate: '2025-01-01', purchaseCost: '50000000' };
+
+    // An existing physical label: stored exactly as printed (case, hyphen, leading zeros).
+    const lap = (
+      await post(c, '/assets', {
+        ...base,
+        code: 'FA-L1',
+        name: 'Laptop 1',
+        tagCode: 'LAP-0042',
+      }).expect(201)
+    ).body;
+    expect(lap.tagCode).toBe('LAP-0042');
+    const lower = (
+      await post(c, '/assets', {
+        ...base,
+        code: 'FA-L2',
+        name: 'Laptop 2',
+        tagCode: 'lap-007',
+      }).expect(201)
+    ).body;
+    expect(lower.tagCode).toBe('lap-007');
+
+    // An unlabelled item can be registered without a tag and tagged later.
+    const untagged = (
+      await post(c, '/assets', { ...base, code: 'FA-L3', name: 'Laptop 3' }).expect(201)
+    ).body;
+    expect(untagged.tagCode).toBeNull();
+
+    // Duplicate tag (any case) is refused, and the person is told which asset holds it.
+    const dup = await post(c, '/assets', {
+      ...base,
+      code: 'FA-L4',
+      name: 'Laptop 4',
+      tagCode: 'lap-0042',
+    }).expect(409);
+    expect(dup.body.code).toBe('DUPLICATE_TAG_CODE');
+    expect(dup.body.detail).toContain('FA-L1');
+    expect(dup.body.errors[0].path).toBe('tagCode');
+
+    // Invalid characters are refused.
+    await post(c, '/assets', {
+      ...base,
+      code: 'FA-L5',
+      name: 'Laptop 5',
+      tagCode: '-LAP#1',
+    }).expect(422);
+
+    // Live check: taken, free, and its own tag is free when editing that asset.
+    const check = (await get(c, '/assets/tags/check?code=LAP-0042').expect(200)).body;
+    expect(check).toMatchObject({ available: false, holder: { id: lap.id, code: 'FA-L1' } });
+    expect((await get(c, '/assets/tags/check?code=LAP-9999').expect(200)).body.available).toBe(
+      true,
+    );
+    expect(
+      (await get(c, `/assets/tags/check?code=LAP-0042&exceptId=${lap.id}`).expect(200)).body
+        .available,
+    ).toBe(true);
+
+    // Tag an asset already in the register; a clash on edit is refused too.
+    const tagged = (
+      await http
+        .patch(`/assets/${untagged.id}`)
+        .set(bearer(c.token))
+        .send({ tagCode: 'LAP-0043' })
+        .expect(200)
+    ).body;
+    expect(tagged.tagCode).toBe('LAP-0043');
+    const clash = await http
+      .patch(`/assets/${untagged.id}`)
+      .set(bearer(c.token))
+      .send({ tagCode: 'LAP-0042' })
+      .expect(409);
+    expect(clash.body.code).toBe('DUPLICATE_TAG_CODE');
+
+    // Generated codes continue after the highest number with that prefix, keeping the zero-padding.
+    expect((await get(c, '/assets/tags/suggest?prefix=lap').expect(200)).body.tagCode).toBe(
+      'LAP-0044',
+    );
+    expect(
+      (await get(c, `/assets/tags/suggest?categoryId=${itCat.id}`).expect(200)).body.tagCode,
+    ).toBe('IT-0001');
+
+    // Searchable by tag, and a scanned label opens the record.
+    const found = (await get(c, '/assets?search=0043').expect(200)).body.assets;
+    expect(found.map((x: { id: string }) => x.id)).toEqual([untagged.id]);
+    expect((await get(c, '/assets/by-tag?code=lap-0042').expect(200)).body.id).toBe(lap.id);
+    await get(c, '/assets/by-tag?code=NOPE-1').expect(404);
+
+    // Moving branch, custodian and location keeps the tag.
+    const branches = (await get(c, '/org/branches').expect(200)).body.branches;
+    const emp = (
+      await post(c, '/hr/employees', {
+        staffNo: 'TAG-001',
+        fullName: 'Aisha Bello',
+        email: 'aisha.tag@example.ng',
+        phone: '08031112233',
+        hireDate: '2025-01-01',
+      }).expect(201)
+    ).body;
+    const moved = (
+      await post(c, `/assets/${lap.id}/transfer`, {
+        transferDate: TODAY,
+        toBranchId: branches[0].id,
+        toCustodianId: emp.id,
+        toLocation: 'Kano office',
+      }).expect(200)
+    ).body;
+    expect(moved.branchId).toBe(branches[0].id);
+    expect(moved.custodianId).toBe(emp.id);
+    expect(moved.tagCode).toBe('LAP-0042');
+
+    // Editing other details never drops the tag.
+    const renamed = (
+      await http
+        .patch(`/assets/${lap.id}`)
+        .set(bearer(c.token))
+        .send({ name: 'Laptop One' })
+        .expect(200)
+    ).body;
+    expect(renamed.tagCode).toBe('LAP-0042');
+
+    // Bulk import applies the same rules: clash with the register, clash within the file, bad characters.
+    const csv = [
+      'Asset Code,Name,Category,Purchase Date,Purchase Cost,Tag Code',
+      'FA-I1,Imported 1,IT,2025-02-01,1500,LAP-0100',
+      'FA-I2,Imported 2,IT & Computers,2025-02-01,1500,LAP-0042',
+      'FA-I3,Imported 3,IT,2025-02-01,1500,lap-0100',
+      'FA-I4,Imported 4,IT,2025-02-01,1500,BAD TAG!',
+      'FA-L1,Already there,IT,2025-02-01,1500,',
+      'FA-I5,Imported 5,IT,2025-02-01,1500,00017',
+    ].join('\n');
+    const preview = (await post(c, '/assets/import', { csv, commit: false }).expect(200)).body;
+    const byLine = (n: number) => preview.rows.find((r: { line: number }) => r.line === n);
+    expect(byLine(2).status).toBe('ok');
+    expect(byLine(3)).toMatchObject({ status: 'invalid' });
+    expect(byLine(3).reason).toContain('FA-L1');
+    expect(byLine(4).reason).toContain('line 2');
+    expect(byLine(5).status).toBe('invalid');
+    expect(byLine(6).status).toBe('duplicate');
+    expect(byLine(7).status).toBe('ok');
+    expect(preview.summary).toMatchObject({ ok: 2, invalid: 3, duplicate: 1, created: 0 });
+
+    const done = (await post(c, '/assets/import', { csv, commit: true }).expect(200)).body;
+    expect(done.summary.created).toBe(2);
+    // Leading zeros survive the import.
+    expect((await get(c, '/assets/by-tag?code=00017').expect(200)).body.tagCode).toBe('00017');
+  });
+
   it('enforces tenant isolation across fixed assets tables', async () => {
     const a = await company();
     const b = await company();

@@ -50,7 +50,6 @@ const STAGE_LABEL: Record<Stage, string> = {
   completed: 'Completed',
 };
 
-/** Who is looking at an appraisal, and in what capacity. Decides what they see and what they may do. */
 export interface Seat {
   hr: boolean;
   approver: boolean;
@@ -58,11 +57,6 @@ export interface Seat {
   reviewer: boolean;
 }
 
-/**
- * Performance and appraisals (HR): templates and cycles, KPIs, the appraisal itself as it moves from the employee to the line
- * manager, HR, the final approver and back to the employee, the score and rating, improvement and development plans, and
- * recommendations. Employees see their own; line managers see the people assigned to them; HR sees everyone.
- */
 @Injectable()
 export class PerformanceService {
   constructor(
@@ -312,10 +306,6 @@ export class PerformanceService {
       throw fail('USER_NOT_FOUND', 422, 'That person is not an active member of the team');
   }
 
-  /**
-   * Changes a cycle. Starting it ("active") makes an appraisal for each employee it covers, with their line manager as the
-   * reviewer and the template's criteria fixed as they stand, and tells each employee.
-   */
   async updateCycle(a: TalentActor, id: string, i: z.infer<typeof updateCycleSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const c = (await tx.query(`SELECT * FROM appraisal_cycles WHERE id=$1 FOR UPDATE`, [id]))
@@ -467,7 +457,6 @@ export class PerformanceService {
     }));
   }
 
-  /** HR (or the line manager, for their own people) sets targets: for one employee, or a copy for each in a department. */
   async createKpi(a: TalentActor, i: z.infer<typeof kpiSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const hr = a.permissions.has('hr:appraisal:create');
@@ -590,7 +579,6 @@ export class PerformanceService {
     });
   }
 
-  /** The employee records what they achieved on their own KPI. */
   async recordProgress(a: TalentActor, id: string, i: z.infer<typeof kpiProgressSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const { k, locked } = await this.kpiFor(tx, id);
@@ -685,7 +673,6 @@ export class PerformanceService {
     };
   }
 
-  /** The score as things stand: KPIs (as verified by the manager where they did) and the manager's ratings. */
   private async computeScore(tx: Tx, x: Record<string, any>) {
     const kpis = (
       await tx.query(`SELECT * FROM appraisal_kpis WHERE employee_id=$1 AND cycle_id=$2`, [
@@ -724,10 +711,6 @@ export class PerformanceService {
     );
   }
 
-  /**
-   * One appraisal, shown to the person asking as their seat allows: the employee sees their manager's assessment only once
-   * the result is out; the manager sees the self-appraisal once it is submitted; HR and the final approver see it all.
-   */
   async getAppraisal(a: TalentActor, id: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const x = await this.rowIn(tx, id);
@@ -911,10 +894,6 @@ export class PerformanceService {
     return this.getAppraisal(a, id);
   }
 
-  /**
-   * Moves the appraisal on (or back), recording who, when and why. The score is worked out when the manager submits and again
-   * at each approval (in case KPIs were verified). Once completed it is locked.
-   */
   async act(a: TalentActor, id: string, i: z.infer<typeof appraisalActionSchema>) {
     await this.db.forTenant(a.tenantId, async (tx) => {
       const x = await this.rowIn(tx, id, true);
@@ -1114,7 +1093,6 @@ export class PerformanceService {
     return this.getAppraisal(a, id);
   }
 
-  /** The list behind the HR screens and reports. Filters by cycle, department, branch, stage, rating and employee. */
   private async rows(
     tx: Tx,
     q: {
@@ -1184,7 +1162,7 @@ export class PerformanceService {
   async listAppraisals(tenantId: string, q: Parameters<PerformanceService['rows']>[1]) {
     return this.db.forTenant(tenantId, async (tx) => ({ appraisals: await this.rows(tx, q) }));
   }
-  /** The employee's own appraisals, newest first (their history). */
+
   async mine(a: TalentActor) {
     return this.db.forTenant(a.tenantId, async (tx) => ({
       appraisals: (await this.rows(tx, { employeeUserId: a.userId })).map((r) => ({
@@ -1195,7 +1173,7 @@ export class PerformanceService {
       })),
     }));
   }
-  /** The appraisals this person reviews as line manager, and those waiting for them as final approver. */
+
   async team(a: TalentActor) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const reviews = await this.rows(tx, { reviewerUserId: a.userId });
@@ -1369,7 +1347,6 @@ export class PerformanceService {
     };
   }
 
-  /** A recommendation is a proposal: approving it records the decision and changes nothing in payroll or the employee record. */
   async recommend(a: TalentActor, i: z.infer<typeof recommendationSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const x = await this.rowIn(tx, i.appraisalId);
@@ -1557,7 +1534,6 @@ export class PerformanceService {
     });
   }
 
-  /** The appraisal report: one row per appraisal, filterable, for the screen or as Excel / PDF. */
   async report(
     tenantId: string,
     q: {

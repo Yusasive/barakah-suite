@@ -26,7 +26,6 @@ const when = (iso: string) =>
     timeZone: 'Africa/Lagos',
   });
 
-/** Who did what and when on a document that goes through approval: submitted, approved, rejected, paid. Read only. */
 export function ApprovalTrail({ workflowId }: { workflowId: string | null }) {
   const q = useApi<WorkflowDetail>(`/workflow/instances/${workflowId}`, undefined, {
     enabled: Boolean(workflowId),

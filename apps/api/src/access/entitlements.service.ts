@@ -11,14 +11,10 @@ export interface Entitlements {
   features: { multi_currency: boolean; api_access: boolean; multi_branch: boolean };
   userLimit: number | null;
   state: Effective | null;
-  /** View and export only: the trial or subscription has lapsed (PRD BILL-009). */
+
   readOnly: boolean;
 }
 
-/**
- * What a company's plan allows (PRD BILL-002, RBAC-005): the modules it includes, its user limit, and whether it may still
- * write. Read from the database on every request, with the state worked out from dates so a late background job cannot grant access.
- */
 @Injectable()
 export class EntitlementsService {
   constructor(
@@ -34,7 +30,6 @@ export class EntitlementsService {
     return this.fromRow(row);
   }
 
-  /** Same as snapshot(), but reuses an existing tenant-scoped transaction so guards pay one transaction instead of two. */
   async snapshotInTx(tx: Tx): Promise<Entitlements> {
     const row = (await tx.query(SNAPSHOT_SQL)).rows[0];
     return this.fromRow(row);
@@ -81,7 +76,6 @@ export class EntitlementsService {
     return (await this.snapshot(tenantId)).modules;
   }
 
-  /** Counts people and open invitations against the plan's user limit (PRD BILL-002). Runs in the caller's transaction. */
   async assertCanAddUser(tx: Tx, opts: { excludeInvitationId?: string } = {}): Promise<void> {
     // Serialises concurrent invitations for one company, so two at once cannot both take the last seat.
     await tx.query(`SELECT id FROM subscriptions FOR UPDATE`);
@@ -97,7 +91,6 @@ export class EntitlementsService {
     }
   }
 
-  /** Active and invited members, plus invitations still waiting. */
   async userCount(tx: Tx, excludeInvitationId?: string): Promise<number> {
     const r = await tx.query(
       `SELECT (SELECT count(*) FROM tenant_users WHERE status IN ('active','invited'))::int +

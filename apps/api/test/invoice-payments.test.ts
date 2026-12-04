@@ -16,8 +16,6 @@ import { testEnv } from './helpers.js';
 
 const mail = new MemoryEmailSender();
 const gateway = new FakeGateway();
-// The fake numbers its transactions from 1001 in every test file, and the files share one database, whose replay guard remembers provider ids.
-// A real provider's ids are unique, so give this file its own range.
 (gateway as unknown as { n: number }).n = 7_000_000 + Math.floor(Math.random() * 1_000_000);
 let app: INestApplication;
 let http: ReturnType<typeof request>;

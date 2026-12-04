@@ -5,7 +5,6 @@ import { useId } from 'react';
 
 const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
 
-/** A person or business in a table: a small initial badge beside the name, so rows are easier to scan. */
 export function PartyCell({ name, id }: { name: string; id?: string }) {
   return (
     <span className="party">
@@ -19,7 +18,6 @@ export function PartyCell({ name, id }: { name: string; id?: string }) {
   );
 }
 
-/** "Showing 1 to 20" with Previous and Next, the same on every list. */
 export function Pager({
   offset,
   shown,
@@ -62,7 +60,6 @@ export function Pager({
   );
 }
 
-/** The stages a document passes through, with the ones behind it ticked and the current one marked. */
 export function StepTrail({ steps, at, label }: { steps: string[]; at: number; label: string }) {
   return (
     <ol className="flow-steps trail" aria-label={label}>
@@ -78,7 +75,6 @@ export function StepTrail({ steps, at, label }: { steps: string[]; at: number; l
   );
 }
 
-/** On a phone, a row of many links is replaced by one picker showing where you are, so every choice is reachable and none is cut off. */
 export function SectionSelect({
   label,
   groups,
@@ -123,7 +119,6 @@ export function SectionSelect({
   );
 }
 
-/** The search box at the head of a list's filter bar. */
 export function SearchBox({
   value,
   onChange,

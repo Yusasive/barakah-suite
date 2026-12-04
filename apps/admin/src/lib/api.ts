@@ -1,8 +1,3 @@
-/**
- * How the admin console talks to the API. The staff access token lives in memory only, so a script on the page cannot keep it.
- * The renewal token is an HttpOnly cookie the browser sends to /admin/auth only. Renewing is single-flight: the API spends each
- * renewal token once and treats a second use as theft, so two parts of the page must never renew at the same moment.
- */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(
   /\/$/,
   '',
@@ -37,9 +32,7 @@ async function fail(res: Response): Promise<ApiError> {
   let body: Record<string, unknown> = {};
   try {
     body = (await res.json()) as Record<string, unknown>;
-  } catch {
-    /* not JSON */
-  }
+  } catch {}
   return new ApiError(
     res.status,
     typeof body.code === 'string' ? body.code : `HTTP_${res.status}`,
@@ -55,7 +48,6 @@ export const setAccessToken = (t: string | null) => {
   accessToken = t;
 };
 
-/** Exchanges the renewal cookie for a new access token. Concurrent callers share one request. */
 export function renew(): Promise<Session | null> {
   if (inflight) return inflight;
   inflight = (async () => {
@@ -111,7 +103,6 @@ export async function get<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** A change that needs the signed-in staff member's token (the answer is empty on success). */
 export async function patch(path: string, body: unknown): Promise<void> {
   const call = () =>
     fetch(`${API_URL}${path}`, {
@@ -127,10 +118,6 @@ export async function patch(path: string, body: unknown): Promise<void> {
   if (!res.ok) throw await fail(res);
 }
 
-/**
- * A change that needs the signed-in staff member's token: POST, PUT, PATCH or DELETE with a JSON body. Returns the answer, or nothing
- * for an empty one. Renews the token once if it has just expired.
- */
 export async function act<T = void>(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
@@ -152,7 +139,6 @@ export async function act<T = void>(
   return (await res.json()) as T;
 }
 
-/** Fetches a file with the staff token and hands it to the browser to save (the address alone could not carry the token). */
 export async function download(path: string, fallbackName: string): Promise<void> {
   const call = () =>
     fetch(`${API_URL}${path}`, {
@@ -174,7 +160,6 @@ export async function download(path: string, fallbackName: string): Promise<void
   setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
-/** A file's contents as an address an <img> or a link can use, fetched with the staff token. */
 export async function fetchBlob(path: string): Promise<Blob> {
   const call = () =>
     fetch(`${API_URL}${path}`, {

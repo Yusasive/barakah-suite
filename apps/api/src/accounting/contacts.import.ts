@@ -3,7 +3,6 @@ import { looksScientific } from '../crm/crm.logic.js';
 import { parseCsv } from './banking.logic.js';
 import { phoneDigits } from './contacts.service.js';
 
-/** Most rows one file may carry, so a mistaken upload cannot flood the book. */
 export const IMPORT_MAX_ROWS = 500;
 
 type Field =
@@ -17,7 +16,7 @@ type Field =
   | 'contactType'
   | 'tags'
   | 'notes';
-/** Column titles people actually use, lower-cased with spaces and punctuation removed. */
+
 const ALIASES: Record<Field, string[]> = {
   name: [
     'name',
@@ -43,9 +42,8 @@ const ALIASES: Record<Field, string[]> = {
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export interface ImportRow {
-  /** Line in the file, counting the header as line 1, so the message matches what the person sees in their spreadsheet. */
   line: number;
-  /** The name as written in the file, kept even when the row cannot be used, so the person can find it. */
+
   name: string;
   status: 'ok' | 'invalid' | 'duplicate';
   reason?: string;
@@ -63,7 +61,6 @@ export interface ImportRow {
   };
 }
 
-/** Reads a customer or supplier list. Throws a RangeError with a plain message when the file cannot be read at all. */
 export function readContactsCsv(text: string): { rows: ImportRow[]; ignoredColumns: string[] } {
   const table = parseCsv(text);
   if (table.length < 2) throw new RangeError('The file needs a header row and at least one person');

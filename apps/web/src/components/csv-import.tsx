@@ -35,7 +35,6 @@ interface Result {
   results: Array<{ ref: string; id?: string; number?: string | null; error?: string }>;
 }
 
-/** The importers on the accounting screens: what they bring in, and what "finalise" means for each. */
 const KINDS = {
   items: {
     endpoint: '/accounting/imports/items',
@@ -81,10 +80,20 @@ const KINDS = {
     finalise: null,
     note: 'Each journal must balance. They come in as drafts and go through approval before they are posted, like any manual journal.',
   },
+  assets: {
+    endpoint: '/assets/import',
+    permission: 'assets:asset:create',
+    title: 'Import fixed assets',
+    noun: ['asset', 'assets'],
+    template: TEMPLATES.assets,
+    finalise: null,
+    note: 'One row per physical item. Each Tag Code must be new to your company (in every branch) and appear once in the file; rows whose asset code is already in the register are skipped. No capitalisation journal is posted.',
+  },
 } as const;
 export type ImportKind = keyof typeof KINDS;
 
-/** "Import CSV" on a list, with its dialog: choose the file, see what would happen, then confirm. */
+const ROW_KINDS: ReadonlyArray<ImportKind> = ['items', 'assets'];
+
 export function ImportCsv({ kind, label = 'Import CSV' }: { kind: ImportKind; label?: string }) {
   const k = KINDS[kind];
   const { can } = useSession();
@@ -147,7 +156,7 @@ function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void
         failed ? 'danger' : undefined,
       );
     });
-  const docs = kind !== 'items';
+  const docs = !ROW_KINDS.includes(kind);
   const readyCount = docs
     ? (preview?.documents.filter((d) => d.status === 'ok').length ?? 0)
     : (preview?.summary.ok ?? 0);

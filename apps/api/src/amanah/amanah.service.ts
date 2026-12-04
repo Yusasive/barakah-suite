@@ -2,9 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   KYC_CRITERIA,
   MANDATORY_AMANAH_NOTICE,
+  type FacilityStatus,
   type KycCriterionKey,
   type KycStatus,
   type RecordInactiveWeekInput,
+  type RepaymentStatus,
   type ReviewKycInput,
   type SubmitKycInput,
 } from '@barakah/contracts';
@@ -12,6 +14,13 @@ import type { PoolClient } from 'pg';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { DbService } from '../db/db.service.js';
+import {
+  deriveComplianceInput,
+  diffCalendarDays,
+  type AfcrStateRow,
+  type FacilityComplianceRow,
+  type RepaymentComplianceRow,
+} from './afcr-engine.js';
 import {
   calculateAmanahIndex,
   type AmanahScoreResult,
@@ -34,6 +43,17 @@ export interface KycCriterionView {
   expiresAt: string | null;
 }
 
+export interface AmanahComplianceStateView {
+  recoveryEndsAt: string | null;
+  recoveryDaysRemaining: number;
+  recoveryReason: string | null;
+  hasFraudOrComplianceFlag: boolean;
+  complianceFlagReason: string | null;
+  manualDeductionOverride: number | null;
+  manualOverrideExpiresAt: string | null;
+  manualOverrideReason: string | null;
+}
+
 export interface AmanahSummaryResponse {
   snapshotId: string;
   snapshotDate: string;
@@ -42,6 +62,7 @@ export interface AmanahSummaryResponse {
   activeHistoryDays: number;
   kyc: KycCriterionView[];
   inactiveWeeks: Array<{ id: string; weekStart: string; reason: string }>;
+  complianceState: AmanahComplianceStateView;
   notice: string;
 }
 
@@ -68,6 +89,7 @@ export class AmanahService {
         activeHistoryDays: computed.activeHistoryDays,
         kyc,
         inactiveWeeks,
+        complianceState: computed.complianceState,
         notice: MANDATORY_AMANAH_NOTICE,
       };
     });
@@ -88,7 +110,7 @@ export class AmanahService {
     input: SubmitKycInput,
   ): Promise<KycCriterionView[]> {
     return this.db.forTenant(tenantId, async (tx) => {
-      await tx.query(
+      const inserted = await tx.query<{ id: string }>(
         `INSERT INTO kyc_verifications
            (tenant_id, criterion, status, reference_no, evidence_note, attachment_id, submitted_by, submitted_at, review_reason, updated_at)
          VALUES ($1, $2, 'pending', $3, $4, $5, $6, now(), NULL, now())
@@ -100,7 +122,8 @@ export class AmanahService {
            submitted_by = EXCLUDED.submitted_by,
            submitted_at = now(),
            review_reason = NULL,
-           updated_at = now()`,
+           updated_at = now()
+         RETURNING id`,
         [
           tenantId,
           criterion,
@@ -115,15 +138,18 @@ export class AmanahService {
         action: 'kyc.submitted',
         category: 'data',
         entityType: 'kyc_verification',
-        entityId: criterion,
-        changes: { status: { to: 'pending' }, referenceNo: { to: input.referenceNo ?? null } },
+        entityId: inserted.rows[0]!.id,
+        changes: {
+          criterion: { to: criterion },
+          status: { to: 'pending' },
+          referenceNo: { to: input.referenceNo ?? null },
+        },
       });
       await this.computeAndPersistSnapshot(tx, tenantId, todayIso());
       return this.loadKycViews(tx);
     });
   }
 
-  /** Used by Platform Admin (/kyc review queue) to approve, reject, or revoke a tenant's KYC item. */
   async reviewKyc(
     tenantId: string,
     reviewerId: string,
@@ -138,7 +164,7 @@ export class AmanahService {
       );
     }
     await this.db.forTenant(tenantId, async (tx) => {
-      const updated = await tx.query(
+      const updated = await tx.query<{ id: string }>(
         `UPDATE kyc_verifications
             SET status = $2,
                 reviewed_by = $3,
@@ -164,9 +190,15 @@ export class AmanahService {
         module: 'funding',
         action: `kyc.${input.decision}`,
         category: 'data',
+        actorType: 'platform_user',
+        actorId: reviewerId,
         entityType: 'kyc_verification',
-        entityId: criterion,
-        changes: { status: { to: input.decision }, reason: { to: input.reason ?? null } },
+        entityId: updated.rows[0]!.id,
+        changes: {
+          criterion: { to: criterion },
+          status: { to: input.decision },
+          reason: { to: input.reason ?? null },
+        },
       });
       await this.computeAndPersistSnapshot(tx, tenantId, todayIso());
     });
@@ -201,7 +233,6 @@ export class AmanahService {
     });
   }
 
-  /** Daily scheduled tick (wired into JobsController) — recalculates BAI for active tenants. */
   async tick(): Promise<{ recalculated: number }> {
     const asOfDate = todayIso();
     const { rows: tenants } = await this.db.withoutTenant(async (tx) =>
@@ -267,7 +298,7 @@ export class AmanahService {
     return rows.map((r) => ({ id: r.id, weekStart: r.week_start, reason: r.reason }));
   }
 
-  private async computeAndPersistSnapshot(
+  async computeAndPersistSnapshot(
     tx: PoolClient,
     tenantId: string,
     asOfDate: string,
@@ -276,6 +307,7 @@ export class AmanahService {
     calculatedAt: string;
     result: AmanahScoreResult;
     activeHistoryDays: number;
+    complianceState: AmanahComplianceStateView;
   }> {
     // 1. Earliest genuine posted transaction date & active history days (invoices, receipts, bills, expenses)
     const historyQ = await tx.query<{ days: number }>(
@@ -398,6 +430,76 @@ export class AmanahService {
     );
     const previousQualifyingStreakDays = prevQ.rows[0]?.qualifying_streak_days ?? 0;
 
+    // 7. Live AFCR state, facilities, and repayment schedules (tenant-scoped via RLS)
+    const facQ = await tx.query<{
+      id: string;
+      status: FacilityStatus;
+      completed_on_time: boolean;
+      had_arrears: boolean;
+    }>(`SELECT id, status, completed_on_time, had_arrears FROM financing_facilities`);
+    const facilities: FacilityComplianceRow[] = facQ.rows.map((r) => ({
+      id: r.id,
+      status: r.status,
+      completedOnTime: r.completed_on_time,
+      hadArrears: r.had_arrears,
+    }));
+
+    const repQ = await tx.query<{
+      facility_id: string;
+      due_date: string;
+      amount_due_kobo: string;
+      amount_paid_kobo: string;
+      status: RepaymentStatus;
+    }>(
+      `SELECT facility_id, due_date::text, amount_due_kobo::text, amount_paid_kobo::text, status
+         FROM financing_repayments`,
+    );
+    const repayments: RepaymentComplianceRow[] = repQ.rows.map((r) => ({
+      facilityId: r.facility_id,
+      dueDate: r.due_date,
+      amountDueKobo: BigInt(r.amount_due_kobo),
+      amountPaidKobo: BigInt(r.amount_paid_kobo),
+      status: r.status,
+    }));
+
+    const stateQ = await tx.query<{
+      recovery_ends_at: string | null;
+      recovery_reason: string | null;
+      has_fraud_or_compliance_flag: boolean;
+      compliance_flag_reason: string | null;
+      manual_deduction_override: string | null;
+      manual_override_expires_at: string | null;
+      manual_override_reason: string | null;
+    }>(
+      `SELECT recovery_ends_at::text, recovery_reason, has_fraud_or_compliance_flag,
+              compliance_flag_reason, manual_deduction_override::text,
+              manual_override_expires_at::text, manual_override_reason
+         FROM afcr_compliance_state
+        LIMIT 1`,
+    );
+    const rawState = stateQ.rows[0];
+    const afcrState: AfcrStateRow | null = rawState
+      ? {
+          recoveryEndsAt: rawState.recovery_ends_at,
+          recoveryReason: rawState.recovery_reason,
+          hasFraudOrComplianceFlag: rawState.has_fraud_or_compliance_flag,
+          complianceFlagReason: rawState.compliance_flag_reason,
+          manualDeductionOverride:
+            rawState.manual_deduction_override !== null
+              ? Number(rawState.manual_deduction_override)
+              : null,
+          manualOverrideExpiresAt: rawState.manual_override_expires_at,
+          manualOverrideReason: rawState.manual_override_reason,
+        }
+      : null;
+
+    const compliance = deriveComplianceInput({
+      asOfDate,
+      facilities,
+      repayments,
+      state: afcrState,
+    });
+
     const result = calculateAmanahIndex({
       asOfDate,
       activeHistoryDays,
@@ -413,6 +515,7 @@ export class AmanahService {
       reconciledCount: bankQ.rows[0]?.recon_cnt ?? 0,
       eligibleTransactionCount: bankQ.rows[0]?.elig_cnt ?? 0,
       kyc: kycInputs,
+      compliance,
     });
 
     const snapRow = (
@@ -477,11 +580,27 @@ export class AmanahService {
       )
     ).rows[0]!;
 
+    const recoveryEndsAt = afcrState?.recoveryEndsAt ?? null;
+    const recoveryDaysRemaining =
+      recoveryEndsAt && recoveryEndsAt > asOfDate
+        ? Math.max(0, diffCalendarDays(recoveryEndsAt, asOfDate))
+        : 0;
+
     return {
       snapshotId: snapRow.id,
       calculatedAt: snapRow.calculated_at,
       result,
       activeHistoryDays,
+      complianceState: {
+        recoveryEndsAt,
+        recoveryDaysRemaining,
+        recoveryReason: afcrState?.recoveryReason ?? null,
+        hasFraudOrComplianceFlag: Boolean(afcrState?.hasFraudOrComplianceFlag),
+        complianceFlagReason: afcrState?.complianceFlagReason ?? null,
+        manualDeductionOverride: compliance.manualDeductionOverride ?? null,
+        manualOverrideExpiresAt: afcrState?.manualOverrideExpiresAt ?? null,
+        manualOverrideReason: afcrState?.manualOverrideReason ?? null,
+      },
     };
   }
 }

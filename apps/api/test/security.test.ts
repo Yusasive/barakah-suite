@@ -47,9 +47,7 @@ describe('rate limiter', () => {
     limiters.push(l);
     return l;
   };
-  beforeEach(async () => {
-    /* each test awaits readiness below */
-  });
+  beforeEach(async () => {});
   afterAll(async () => {
     await Promise.all(limiters.map((l) => l.onModuleDestroy()));
   });

@@ -10,7 +10,6 @@ import {
   logOut,
 } from './helpers';
 
-/** Design journey 1: sign up to first invoice, then paid, printed and shared, all against the real API. */
 test.describe('journey 1: from sign-up to a paid, shared invoice', () => {
   test('the whole journey', async ({ page, browser }) => {
     await signUpAndLogIn(page);
@@ -47,7 +46,7 @@ test.describe('journey 1: from sign-up to a paid, shared invoice', () => {
     await page.getByRole('button', { name: 'Save and issue' }).click();
 
     await expect(page.getByRole('heading', { name: 'Invoice INV-00001' })).toBeVisible();
-    await expect(page.getByText('Submitted')).toBeVisible();
+    await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
     await expect(page.getByTestId('balance-due')).toHaveText('₦21,500.00');
 
     // payment

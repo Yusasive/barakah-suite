@@ -4,8 +4,6 @@ import { googleErrorMessage } from './messages';
 const GENERAL = googleErrorMessage('GOOGLE_FAILED');
 
 describe('why a Google sign-in did not finish', () => {
-  // Each of these is a code the API sends in the address it returns people to. If one has no words of its own the person is told
-  // only "please try again", which is exactly what hid the real cause of a phone failing when a computer worked.
   it.each([
     'GOOGLE_NO_COOKIE',
     'GOOGLE_EXPIRED',

@@ -28,8 +28,34 @@ export const updateAssetCategorySchema = assetCategorySchema.partial().extend({
   isActive: z.boolean().optional(),
 });
 
+export const ASSET_TAG_MAX = 60;
+const TAG_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9._/-]| (?! ))*$/;
+const TAG_MESSAGE = 'Use letters, digits and - _ . / (no leading or trailing symbols)';
+
+export function assetTagProblem(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return 'Enter a tag code';
+  if (v.length > ASSET_TAG_MAX) return `Tag code must be at most ${ASSET_TAG_MAX} characters`;
+  if (!TAG_PATTERN.test(v) || /[ ._/-]$/.test(v)) return TAG_MESSAGE;
+  return null;
+}
+
+export const assetTagCode = z
+  .string()
+  .trim()
+  .superRefine((v, ctx) => {
+    const p = assetTagProblem(v);
+    if (p) ctx.addIssue({ code: z.ZodIssueCode.custom, message: p });
+  });
+
+export const assetImportSchema = z
+  .object({ csv: z.string().min(1).max(1_000_000), commit: z.boolean() })
+  .strict();
+
 export const fixedAssetSchema = z.object({
   code: z.string().trim().min(2).max(60),
+
+  tagCode: assetTagCode.optional().nullable(),
   name: z.string().trim().min(2).max(200),
   categoryId: uuid,
   purchaseDate: date,
@@ -45,13 +71,15 @@ export const fixedAssetSchema = z.object({
   custodianId: uuid.optional().nullable(),
   serialNumber: z.string().trim().max(120).optional().nullable(),
   notes: z.string().trim().max(1000).optional().nullable(),
-  /** When capitalising manually (not via an already-posted supplier bill), post DR Fixed Asset / CR contraAccountId (defaults to Bank 1110). */
+
   postCapitalisation: z.boolean().optional(),
   contraAccountId: uuid.optional().nullable(),
 });
 
 export const updateFixedAssetSchema = z.object({
   name: z.string().trim().min(2).max(200).optional(),
+
+  tagCode: assetTagCode.optional().nullable(),
   location: z.string().trim().max(200).optional().nullable(),
   custodianId: uuid.optional().nullable(),
   serialNumber: z.string().trim().max(120).optional().nullable(),

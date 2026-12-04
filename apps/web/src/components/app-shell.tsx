@@ -16,8 +16,6 @@ import { CommandPalette } from './command-palette';
 import { NotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
 
-/** The signed-in frame: sidebar built from the person's access, top bar, trial and lapse notices. */
-/** Screens that work while the company is view-only: billing (to pay), the person's own profile, their notifications. */
 const VIEW_ONLY_EXEMPT = ['/billing', '/profile', '/notifications'];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -77,8 +75,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
-  // On a phone, list tables become cards (see .stack in the stylesheet). Each cell needs its column's name and table roles
-  // restated, because a table drawn as blocks loses its table meaning for some screen readers.
   useEffect(() => {
     const root = document.getElementById('main');
     if (!root) return;
@@ -132,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="shell shell-loading" aria-busy="true">
         <aside className="sidebar" aria-hidden="true">
           <div className="brand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {}
             <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
           </div>
           <div className="shell-skel-nav">
@@ -172,8 +168,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { me, access } = state;
   const items = visibleNav(can, hasModule);
   const sub = access?.subscription;
-  // View-only after a lapse: every change is locked on screen, as the server refuses it anyway. Paying to come back, the
-  // person's own profile and their notifications stay open.
   const locked = Boolean(sub?.readOnly) && !VIEW_ONLY_EXEMPT.some((p) => path.startsWith(p));
 
   return (
@@ -187,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       />
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {}
           <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
         </div>
         {items.map((e) =>

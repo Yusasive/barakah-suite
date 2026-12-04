@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 const email = z.string().trim().toLowerCase().email().max(254);
-// Phone numbers are text, never numbers (PRD CRM-007): digits, optional leading +, spaces and dashes allowed.
 const phone = z
   .string()
   .trim()
@@ -20,7 +19,6 @@ export const registerSchema = z.object({
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-/** The business details a person gives after their first Google sign-in. Their name and e-mail come from Google. */
 export const googleCompleteSchema = z.object({
   ticket: z.string().min(20).max(4000),
   businessName: name,
@@ -61,7 +59,7 @@ export const mfaDisableSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{6}$/),
-  /** Not sent by a person who signs in with Google: they have no password. Anyone who has one must give it. */
+
   password: z.string().max(200).optional(),
 });
 export const switchTenantSchema = z.object({ tenantId: z.string().uuid() });

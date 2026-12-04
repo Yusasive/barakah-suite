@@ -1,8 +1,3 @@
-/* Admin console
-   The admin console: sidebar, top bar, overview and staff sign-in.
-   Order matters: files load in number order (see index.css) and later rules win. */
-
-/* Admin console: sidebar and top bar */
 [data-app='admin'] .sidebar {
   padding-block-end: var(--s-4);
 }
@@ -100,7 +95,7 @@
     display: none;
   }
 }
-/* Admin overview */
+
 .ageing-bar .bx,
 .ageing-legend .bx {
   background: var(--border-strong);
@@ -205,7 +200,7 @@
   font-weight: 600;
   margin-block-start: var(--s-2);
 }
-/* Staff sign-in */
+
 .auth-side.admin-side {
   background-color: #131716;
   background-image:
@@ -286,7 +281,6 @@
   padding-inline-start: calc(var(--s-4) + 0.45em);
 }
 
-/* Requests from the public site */
 .leads {
   list-style: none;
   margin: 0;
@@ -342,7 +336,6 @@
   flex-wrap: wrap;
 }
 
-/* Companies: filters, summary, detail */
 .filter-bar {
   display: flex;
   flex-wrap: wrap;

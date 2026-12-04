@@ -10,7 +10,6 @@ import type { BillingInvoice, Subscription } from '@/lib/types';
 const POLL_MS = 3000;
 const GIVE_UP_MS = 90_000;
 
-/** Where Paystack sends the customer back. The plan changes only when the signed confirmation arrives, so this waits and asks. */
 export default function CallbackPage() {
   const { reload } = useSession();
   const [phase, setPhase] = useState<'waiting' | 'paid' | 'late' | 'void'>('waiting');
@@ -48,9 +47,7 @@ export default function CallbackPage() {
           }
           if (inv.status === 'void') return setPhase('void');
         }
-      } catch {
-        /* keep trying: a brief network or server blip must not look like a failed payment */
-      }
+      } catch {}
       if (Date.now() - started > GIVE_UP_MS) return setPhase('late');
       setTimeout(() => void tick(), POLL_MS);
     };

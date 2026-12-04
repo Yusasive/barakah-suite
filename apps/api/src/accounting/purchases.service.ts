@@ -50,8 +50,6 @@ async function buildLines(tx: Tx, lines: BillLineIn[]) {
   for (const [i, l] of lines.entries()) {
     const acct = await costAccount(tx, l.accountId);
     if (l.itemId) {
-      // Goods that are counted in stock are an asset until sold. Posting their purchase to an expense would charge the cost to the
-      // profit and loss now and again as cost of goods sold when they are sold.
       const it = (await tx.query(`SELECT track_stock FROM items WHERE id=$1`, [l.itemId])).rows[0];
       if (!it)
         throw new DomainError(
@@ -205,10 +203,6 @@ export class PurchasesService implements OnModuleInit {
       );
   }
 
-  /**
-   * `skipApproval` is for importing historical bills that are posted straight away by someone who may approve bills; it keeps
-   * them out of the approval queue. Ordinary bills always follow the company's approval setting.
-   */
   async createBill(a: Actor, i: z.infer<typeof billSchema>, opts: { skipApproval?: boolean } = {}) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const c = await lockContact(tx, i.contactId, 'supplier');
@@ -360,7 +354,6 @@ export class PurchasesService implements OnModuleInit {
     });
   }
 
-  /** Takes our number and posts: costs and input VAT up, the payable up. One transaction. */
   async postBill(a: Actor, id: string) {
     return this.db.forTenant(a.tenantId, (tx) => this.postBillIn(tx, a, id));
   }
@@ -661,7 +654,6 @@ export class PurchasesService implements OnModuleInit {
 
   // ---------------------------------------------------------------- payments
 
-  /** Drafts a payment and puts it into the approval workflow (WF-001). Nothing is posted until it is approved. */
   async createPayment(a: Actor, i: z.infer<typeof supplierPaymentSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const c = await lockContact(tx, i.contactId, 'supplier');
@@ -728,7 +720,6 @@ export class PurchasesService implements OnModuleInit {
     });
   }
 
-  /** Posts an approved payment: payable down, bank or cash down, and applied to bills. Refused unless the workflow says approved. */
   async postPayment(a: Actor, id: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const pre = (await tx.query(`SELECT contact_id FROM supplier_payments WHERE id=$1`, [id]))
@@ -842,9 +833,9 @@ export class PurchasesService implements OnModuleInit {
       contact: { id: p.contact_id, name: p.contact_name },
       date: p.d,
       method: p.method,
-      /** The bank account the money leaves (the main one when none was chosen); null for cash. */
+
       bank: p.bank_id ? { id: p.bank_id as string, name: p.bank_name as string } : null,
-      /** What a direct payment was for (rent, transport ...); null when it pays a supplier's bills. */
+
       expenseAccount: p.expense_account_id
         ? {
             id: p.expense_account_id as string,
@@ -903,7 +894,6 @@ export class PurchasesService implements OnModuleInit {
     });
   }
 
-  /** Uses a payment's (or credit note's) leftover against bills entered later: a supplier prepayment used up. */
   async applyCredit(
     a: Actor,
     sourceType: 'payment' | 'credit_note',
@@ -1171,7 +1161,6 @@ export class PurchasesService implements OnModuleInit {
 
   // ----------------------------------------------------------------- ageing
 
-  /** Payables ageing (ACC-023): open bills by days past due, with supplier prepayments shown separately so the net agrees to the payable control account. */
   async ageing(tenantId: string, asOf?: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const date = asOf ?? this.today();
@@ -1268,7 +1257,6 @@ export class PurchasesService implements OnModuleInit {
     });
   }
 
-  /** What we owe one supplier, from the ledger. */
   balance(tenantId: string, contactId: string) {
     return this.db.forTenant(tenantId, (tx) => payableBalance(tx, contactId));
   }

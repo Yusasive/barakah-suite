@@ -10,7 +10,6 @@ interface View {
   filters: Record<string, string>;
 }
 
-/** A person's own saved filters: pick one to apply it, save the current ones under a name, delete one. Private to them. */
 export function SavedViews({ filters, apply }: { filters: Filters; apply: (f: Filters) => void }) {
   const toast = useToast();
   const [views, setViews] = useState<View[]>([]);

@@ -321,7 +321,6 @@ export class InventoryController {
     return this.reports.lowStock(actor().tenantId);
   }
 
-  /** Consumables expiring within `days` (default 30) or already expired, while still in stock. */
   @Get('reports/expiring')
   @RequirePermission('inventory:item:read')
   expiring(@Query(new ZodValidationPipe(expiringQuery)) q: z.infer<typeof expiringQuery>) {

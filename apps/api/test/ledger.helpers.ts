@@ -8,7 +8,6 @@ export interface Seed {
   periods: { oct: string; nov: string; dec: string };
 }
 
-/** A tenant with a small chart of accounts, mappings, and three monthly periods (October closed). */
 export async function seedTenant(tx: Tx, name = 'Test Tenant'): Promise<Seed> {
   const tenantId = randomUUID();
   await tx.query('SELECT set_config($1,$2,true)', ['app.tenant_id', tenantId]);

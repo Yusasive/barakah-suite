@@ -132,7 +132,7 @@ const invoice = async (c: Co, contactId: string, price: number) => {
   return (await http.post(`/accounting/invoices/${d.id}/issue`).set(bearer(c.token)).expect(200))
     .body;
 };
-/** Money received into a bank account. */
+
 const receive = (
   c: Co,
   contactId: string,
@@ -731,7 +731,6 @@ describe('matching', () => {
 });
 
 describe('reconciling', () => {
-  /** Receipts of 10,750.00 and 5,000.00 into the bank; a 2,000.00 payment not yet cleared; the bank has also taken a 300.00 charge. */
   async function scenario() {
     const c = await company();
     const approver = await person(c, 'accountant');

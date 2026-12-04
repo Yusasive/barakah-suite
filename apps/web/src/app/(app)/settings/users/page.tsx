@@ -194,8 +194,6 @@ export default function UsersPage() {
                           aria-label={`Role for ${m.name}`}
                           value={m.role.id}
                           onChange={(e) => {
-                            // Read the choice now: once the save starts, the (controlled) dropdown can snap back to the old role
-                            // until the list refreshes, so reading it afterwards names the wrong role.
                             const chosen = e.target.value;
                             const chosenName = roles.data!.roles.find((r) => r.id === chosen)?.name;
                             void act.run(async () => {

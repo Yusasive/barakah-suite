@@ -18,8 +18,9 @@ beforeAll(async () => {
   const plans = (await P.get(su.token, '/admin/companies/facets')).body.plans as Array<{
     key: string;
   }>;
-  planA = plans[0]!.key;
-  planB = plans.find((p) => p.key !== planA)!.key;
+  const paidPlans = plans.filter((p) => !p.key.startsWith('free'));
+  planA = paidPlans[0]!.key;
+  planB = paidPlans.find((p) => p.key !== planA)!.key;
 });
 afterAll(async () => {
   await P.close();
@@ -30,7 +31,7 @@ const detail = async (id: string, token = su.token) =>
   (await P.get(token, `/admin/companies/${id}`).expect(200)).body;
 const code = (r: { body: { code?: string } }) => r.body.code;
 const lastMail = (to: string, kind = 'notification') => P.mail.last(kind as never, to);
-/** A business owner signed in with their own session. */
+
 async function ownerLogin(b: { email: string }) {
   const r = await P.http
     .post('/auth/login')
@@ -60,6 +61,8 @@ describe('who may do what', () => {
       'support:reset2fa',
       'notes:write',
       'bulk:email',
+      'support:tickets',
+      'broadcasts:send',
     ]);
     expect(grants('finance')).toEqual([
       'companies:read',
@@ -67,8 +70,18 @@ describe('who may do what', () => {
       'subscriptions:manage',
       'notes:write',
       'partners:read',
+      'funding:review',
+      'funding:approve',
+      'plans:manage',
+      'finance:read',
+      'agents:manage',
     ]);
-    expect(grants('kyc_reviewer')).toEqual(['companies:read', 'notes:write', 'kyc:review']);
+    expect(grants('kyc_reviewer')).toEqual([
+      'companies:read',
+      'notes:write',
+      'kyc:review',
+      'funding:review',
+    ]);
     expect(staffCan('nobody', 'companies:read')).toBe(false);
     expect(Object.keys(ROLE_PERMISSIONS).sort()).toEqual([
       'finance',

@@ -13,7 +13,6 @@ export interface StaffAuditEntry {
   ip: string | null;
 }
 
-/** The staff action record. Entries are only ever added: the staff database role cannot change or delete one. */
 @Injectable()
 export class PlatformAuditService {
   constructor(@Inject(PlatformDbService) private readonly db: PlatformDbService) {}

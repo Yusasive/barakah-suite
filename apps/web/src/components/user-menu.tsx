@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-/** The account control in the top bar: looks like a button, opens a small panel with profile and log out. */
 export function UserMenu({
   name,
   email,

@@ -7,7 +7,6 @@ const RULES: Array<[string, (v: string) => boolean]> = [
   ['A number', (v) => /\d/.test(v)],
 ];
 
-/** Shows, as the person types, which of the rules the new password already meets. */
 export function PasswordRules({ value }: { value: string }) {
   return (
     <ul className="pw-rules" aria-label="What a good one needs">

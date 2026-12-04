@@ -53,7 +53,6 @@ const partnerPrices = (v: VersionRow) => ({
   yearly: BigInt(v.partner_yearly_price),
 });
 
-/** The invoice reference carries the company id (not a secret), so a webhook, which arrives with no company, can still run under row-level security. */
 export const newReference = (tenantId: string) =>
   `bsb-${tenantId}-${randomBytes(6).toString('hex')}`;
 export function tenantOfReference(ref: string): string | null {
@@ -82,7 +81,6 @@ export class BillingService {
 
   // ================================================================== plans
 
-  /** The public plan list and pricing (PRD BILL-003). Partner prices are internal and never shown. */
   async listPlans() {
     const r = await this.db.withoutTenant((tx) =>
       tx.query<VersionRow & { sort_order: number }>(
@@ -168,10 +166,6 @@ export class BillingService {
 
   // ============================================================== checkout
 
-  /**
-   * Starts a payment, or applies a free change. Money is never taken here: the invoice is raised, the payment provider's page
-   * is returned, and the plan only changes when the provider's signed webhook confirms it (PRD BILL-005, BILL-006).
-   */
   async checkout(
     a: BillingActor,
     input: { planKey: string; period: Period },
@@ -416,7 +410,6 @@ export class BillingService {
     }
   }
 
-  /** Gap-free: the counter row is locked until the invoice is saved, and a rolled-back invoice releases its number. */
   private async nextInvoiceNumber(tx: Tx): Promise<string> {
     const r = await tx.query(
       `UPDATE platform_counters SET value = value + 1 WHERE name='billing_invoice' RETURNING value`,
@@ -426,11 +419,6 @@ export class BillingService {
 
   // ============================================================== settlement
 
-  /**
-   * Turns a confirmed payment into an active subscription. Asks the provider what really happened (never trusting the message
-   * that prompted this), checks amount and currency against our own invoice, and applies it once, however many times it is called.
-   */
-  /** Other kinds of payment (a customer paying a business's invoice) arrive on the same provider message; each registers the references it owns. */
   private readonly settlers: Array<{
     prefix: string;
     run: (ref: string) => Promise<SettleOutcome>;
@@ -599,7 +587,6 @@ export class BillingService {
 
   // =============================================================== webhooks
 
-  /** Receives a provider's webhook. Signed, stored once, verified with the provider, and applied once. */
   async handleWebhook(
     raw: Buffer,
     signature: string | undefined,
@@ -723,11 +710,6 @@ export class BillingService {
 
   // ====================================================== staff-run changes
 
-  /**
-   * What platform staff may do to a business's subscription (from the staff console). Each one goes through the same locking and the
-   * same rules as the business's own changes, is recorded in the business's own audit log (without the staff member's private
-   * reason, which stays in the staff record), and never charges anyone.
-   */
   private staffAudit(
     tx: Tx,
     staffId: string,
@@ -755,7 +737,6 @@ export class BillingService {
     return sub;
   }
 
-  /** Gives a business more trial days, counted from today or from the end of the trial if that is later. */
   async staffExtendTrial(staffId: string, tenantId: string, days: number) {
     return this.db.forTenant(tenantId, async (tx) => {
       const sub = await this.lockSubscription(tx);
@@ -786,7 +767,6 @@ export class BillingService {
     });
   }
 
-  /** A period with no charge: added to the end of the paid period if it is running, otherwise starting now. */
   async staffGrantFreePeriod(staffId: string, tenantId: string, days: number) {
     return this.db.forTenant(tenantId, async (tx) => {
       const sub = await this.lockSubscription(tx);
@@ -817,7 +797,6 @@ export class BillingService {
     });
   }
 
-  /** Moves a business to another plan with no charge, now or at the next renewal. Refused if the plan has fewer seats than people. */
   async staffChangePlan(
     staffId: string,
     tenantId: string,
@@ -859,7 +838,6 @@ export class BillingService {
     });
   }
 
-  /** Ends the subscription at the end of the paid period, or straight away. */
   async staffCancel(staffId: string, tenantId: string, when: 'now' | 'period_end') {
     return this.db.forTenant(tenantId, async (tx) => {
       const sub = await this.lockSubscription(tx);
@@ -893,7 +871,6 @@ export class BillingService {
     });
   }
 
-  /** Undoes a cancellation: withdraws one that is waiting, or reopens a cancelled subscription that still has paid time left. */
   async staffReactivate(staffId: string, tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const sub = await this.lockSubscription(tx);
@@ -921,11 +898,6 @@ export class BillingService {
     });
   }
 
-  /**
-   * A bank transfer or cash payment that arrived outside the payment provider. It raises a real invoice and settles it with the
-   * same routine as an online payment, so the receipt, the partner's share and the new paid period are exactly what they would be.
-   * The bank reference can be used once: recording the same transfer twice is refused.
-   */
   async staffRecordOfflinePayment(
     staffId: string,
     tenantId: string,

@@ -19,8 +19,6 @@ test('the dark theme can be chosen, is remembered, passes the accessibility scan
   // remembered across a reload, with no flash back to light
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  // dark is applied before the page has even finished loading, so also wait until the app has signed in again: leaving earlier
-  // would cancel the session renewal half way, and the next page would find a signed-out app
   await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible();
   for (const path of [
     '/dashboard',

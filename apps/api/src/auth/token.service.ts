@@ -14,7 +14,6 @@ export interface AccessClaims {
   sessionId: string;
 }
 
-/** Short-lived signed tokens. Access tokens last 15 minutes; refresh happens silently through the session cookie. */
 @Injectable()
 export class TokenService {
   private readonly key: Uint8Array;
@@ -87,7 +86,6 @@ export class TokenService {
     };
   }
 
-  /** Carries the Google round trip's secrets in a short-lived cookie, so a callback can be matched to the sign-in that began it. */
   signOauthState(claims: { nonce: string; verifier: string; next: string }, state: string) {
     return this.sign(claims, state, 'barakah-google-oauth', 10 * 60);
   }
@@ -104,7 +102,6 @@ export class TokenService {
     };
   }
 
-  /** Proof that Google vouched for this e-mail, held for the few minutes it takes to name the business. */
   signGoogleSignup(profile: { sub: string; email: string; name: string }) {
     return this.sign(
       { email: profile.email, name: profile.name },
@@ -121,7 +118,6 @@ export class TokenService {
     return { sub: p.sub, email: p.email, name: typeof p.name === 'string' ? p.name : '' };
   }
 
-  /** Proves the password step passed; only good for completing two-factor. */
   signMfa(userId: string): Promise<string> {
     return this.sign({}, userId, 'barakah-mfa', MFA_TTL_SECONDS);
   }

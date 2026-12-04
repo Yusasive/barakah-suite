@@ -1,7 +1,3 @@
-/**
- * The default plan catalogue, aligned with the revised commercial pricing table and editable from the Admin Console
- * (BILL-001). Editing prices in Admin creates new plan versions while existing subscribers retain their version.
- */
 export interface PlanDef {
   key: string;
   name: string;
@@ -19,7 +15,6 @@ export interface PlanDef {
   yearly: bigint;
 }
 
-/** Always present, whatever the plan: you cannot buy a plan without a dashboard, reports, settings or billing. */
 export const CORE_MODULES = ['dashboard', 'reports', 'org', 'billing'];
 const FREE_BOOKS = [...CORE_MODULES, 'accounting'];
 const BASE = [...CORE_MODULES, 'accounting', 'hr', 'payroll', 'inventory', 'islamic'];

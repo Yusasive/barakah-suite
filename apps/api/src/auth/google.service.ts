@@ -9,9 +9,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 const ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 
-/** What Google tells us about the person, after every check has passed. */
 export interface GoogleProfile {
-  /** Google's stable id for the account. The e-mail can change hands; this cannot. */
   sub: string;
   email: string;
   name: string;
@@ -19,10 +17,6 @@ export interface GoogleProfile {
 
 const b64url = (b: Buffer) => b.toString('base64url');
 
-/**
- * Talks to Google: builds the sign-in address (authorization code with PKCE, a state and a nonce) and turns the returned
- * code into a verified profile. The only class that touches Google, so tests replace it.
- */
 @Injectable()
 export class GoogleService {
   private readonly jwks = createRemoteJWKSet(new URL(JWKS_URL));
@@ -37,7 +31,6 @@ export class GoogleService {
     return `${this.env.API_BASE_URL.replace(/\/$/, '')}/auth/google/callback`;
   }
 
-  /** Fresh one-time values for a sign-in. The verifier and nonce stay with us; Google only sees the challenge. */
   begin(): { state: string; nonce: string; verifier: string; url: string } {
     const state = b64url(randomBytes(24));
     const nonce = b64url(randomBytes(24));
@@ -58,7 +51,6 @@ export class GoogleService {
     return { state, nonce, verifier, url: u.toString() };
   }
 
-  /** Exchanges the code for Google's signed ID token and checks it: signature, issuer, audience, expiry, nonce, verified e-mail. */
   async profileFromCode(code: string, verifier: string, nonce: string): Promise<GoogleProfile> {
     const res = await fetch(TOKEN_URL, {
       method: 'POST',

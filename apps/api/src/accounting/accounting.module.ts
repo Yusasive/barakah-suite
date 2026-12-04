@@ -3,6 +3,8 @@ import { LedgerModule } from '../core/ledger/ledger.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
 import { AccountingController } from './accounting.controller.js';
+import { AccountingExtrasController } from './accounting-extras.controller.js';
+import { AccountingExtrasService } from './accounting-extras.service.js';
 import { PurchasesController } from './purchases.controller.js';
 import { PurchasesService } from './purchases.service.js';
 import { RequisitionsService } from './requisitions.service.js';
@@ -47,6 +49,7 @@ import { SalesService } from './sales.service.js';
     PublicDocumentsController,
     InvoicePaymentsController,
     PublicInvoicePaymentsController,
+    AccountingExtrasController,
   ],
   providers: [
     ContactsService,
@@ -64,6 +67,7 @@ import { SalesService } from './sales.service.js';
     DocumentsService,
     JournalsService,
     ImportsService,
+    AccountingExtrasService,
   ],
   exports: [ContactsService, SalesService, PurchasesService, RequisitionsService, BankingService],
 })

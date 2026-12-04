@@ -6,22 +6,30 @@ import {
   Inject,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { kycCriterionSchema, reviewKycSchema } from '@barakah/contracts';
+import {
+  kycCriterionSchema,
+  moderateVendorReviewSchema,
+  resolveVendorComplaintSchema,
+  reviewKycSchema,
+  updateVendorRankingConfigSchema,
+} from '@barakah/contracts';
 import { z } from 'zod';
 import { AmanahService } from '../../amanah/amanah.service.js';
 import { DomainError } from '../../common/domain-error.js';
 import { Public } from '../../common/public.decorator.js';
+import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
 import { PlatformGuard, type StaffRequest } from './platform.guard.js';
 
 const uuid = new ParseUUIDPipe();
 const vendorReviewSchema = z.object({
-  action: z.enum(['approve', 'reject', 'suspend', 'reactivate']),
+  action: z.enum(['approve', 'reject', 'suspend', 'reactivate', 'feature', 'unfeature']),
   reason: z.string().trim().max(500).optional(),
 });
 
@@ -32,6 +40,7 @@ export class PlatformKycVendorController {
   constructor(
     @Inject(PlatformDbService) private readonly pdb: PlatformDbService,
     @Inject(AmanahService) private readonly amanah: AmanahService,
+    @Inject(PlatformAuditService) private readonly audit: PlatformAuditService,
   ) {}
 
   @Get('kyc')
@@ -107,13 +116,18 @@ export class PlatformKycVendorController {
         compliance_restricted: boolean;
         restriction_reason: string | null;
         published: boolean;
+        featured: boolean;
+        badges: string[];
+        rating_avg: string;
+        review_count: number;
         product_count: number;
         created_at: string;
       }>(
         `SELECT vp.id, vp.tenant_id, t.name AS company_name, vp.vendor_code, vp.trading_name,
                 vp.business_type, vp.category, vp.state, vp.tier, vp.subscription_status,
                 vp.verification_status, vp.compliance_restricted, vp.restriction_reason,
-                vp.published, vp.created_at::text,
+                vp.published, vp.featured, vp.badges, vp.rating_avg::text, vp.review_count,
+                vp.created_at::text,
                 (SELECT COUNT(*)::int FROM vendor_products p WHERE p.vendor_id = vp.id) AS product_count
            FROM vendor_profiles vp
            JOIN tenants t ON t.id = vp.tenant_id
@@ -128,7 +142,11 @@ export class PlatformKycVendorController {
 
   @Post('vendors/:vendorId/review')
   @HttpCode(200)
-  async reviewVendor(@Param('vendorId', uuid) vendorId: string, @Body() body: unknown) {
+  async reviewVendor(
+    @Req() req: StaffRequest,
+    @Param('vendorId', uuid) vendorId: string,
+    @Body() body: unknown,
+  ) {
     const parsed = vendorReviewSchema.safeParse(body ?? {});
     if (!parsed.success) {
       throw new DomainError('VALIDATION_ERROR', 400, 'Invalid vendor review action.');
@@ -147,7 +165,9 @@ export class PlatformKycVendorController {
       if (action === 'approve') {
         sql = `UPDATE vendor_profiles
                   SET verification_status = 'approved', compliance_restricted = false,
-                      restriction_reason = NULL, updated_at = now()
+                      restriction_reason = NULL,
+                      badges = CASE WHEN NOT ('verified_kyc' = ANY(badges)) THEN array_append(badges, 'verified_kyc') ELSE badges END,
+                      updated_at = now()
                 WHERE id = $1 RETURNING id`;
         params = [vendorId];
       } else if (action === 'reject') {
@@ -160,6 +180,12 @@ export class PlatformKycVendorController {
                   SET compliance_restricted = true, restriction_reason = $2, updated_at = now()
                 WHERE id = $1 RETURNING id`;
         params = [vendorId, reason];
+      } else if (action === 'feature') {
+        sql = `UPDATE vendor_profiles SET featured = true, updated_at = now() WHERE id = $1 RETURNING id`;
+        params = [vendorId];
+      } else if (action === 'unfeature') {
+        sql = `UPDATE vendor_profiles SET featured = false, updated_at = now() WHERE id = $1 RETURNING id`;
+        params = [vendorId];
       } else {
         sql = `UPDATE vendor_profiles
                   SET compliance_restricted = false, restriction_reason = NULL, updated_at = now()
@@ -168,7 +194,234 @@ export class PlatformKycVendorController {
       }
       const res = await tx.query(sql, params);
       if (res.rowCount === 0) throw new DomainError('NOT_FOUND', 404, 'Vendor not found.');
+      await this.audit.record(tx, req.staff!, {
+        action: `vendor_${action}`,
+        entityType: 'vendor_profile',
+        entityId: vendorId,
+        summary: `Vendor ${action}${reason ? `: ${reason}` : ''}`,
+        ip: req.ip,
+      });
       return { ok: true };
+    });
+  }
+
+  @Get('vendors/complaints')
+  async listComplaints(@Query('status') status = 'all') {
+    return this.pdb.tx(async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT c.id, c.vendor_id, vp.trading_name AS vendor_name, t.name AS complainant_name,
+                c.category, c.description, c.evidence_reference, c.status,
+                c.resolution_note, c.action_taken, c.created_at::text
+           FROM vendor_complaints c
+           JOIN vendor_profiles vp ON vp.id = c.vendor_id
+           JOIN tenants t ON t.id = c.tenant_id
+          WHERE ($1 = 'all' OR c.status = $1)
+          ORDER BY (c.status IN ('open', 'investigating')) DESC, c.created_at ASC
+          LIMIT 200`,
+        [status],
+      );
+      return { complaints: rows };
+    });
+  }
+
+  @Post('vendors/complaints/:id/resolve')
+  @HttpCode(200)
+  async resolveComplaint(
+    @Req() req: StaffRequest,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = resolveVendorComplaintSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsed.error.issues[0]?.message ?? 'Invalid complaint resolution.',
+      );
+    }
+    return this.pdb.tx(async (tx) => {
+      const q = await tx.query<{ vendor_id: string }>(
+        `UPDATE vendor_complaints
+            SET status = $2, resolution_note = $3, action_taken = $4,
+                reviewed_by = $5, reviewed_at = now(), updated_at = now()
+          WHERE id = $1
+          RETURNING vendor_id`,
+        [
+          id,
+          parsed.data.status,
+          parsed.data.resolutionNote,
+          parsed.data.actionTaken,
+          req.staff!.id,
+        ],
+      );
+      if (q.rowCount === 0) throw new DomainError('NOT_FOUND', 404, 'Complaint not found.');
+
+      if (parsed.data.actionTaken === 'suspend_vendor') {
+        await tx.query(
+          `UPDATE vendor_profiles
+              SET compliance_restricted = true, restriction_reason = $2, updated_at = now()
+            WHERE id = $1`,
+          [q.rows[0]!.vendor_id, parsed.data.resolutionNote],
+        );
+      }
+
+      await this.audit.record(tx, req.staff!, {
+        action: `vendor_complaint_${parsed.data.status}`,
+        entityType: 'vendor_complaint',
+        entityId: id,
+        summary: `Resolved vendor complaint (${parsed.data.actionTaken}): ${parsed.data.resolutionNote}`,
+        ip: req.ip,
+      });
+      return { ok: true };
+    });
+  }
+
+  @Get('vendors/reviews')
+  async listReviews(@Query('status') status = 'all') {
+    return this.pdb.tx(async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT r.id, r.vendor_id, vp.trading_name AS vendor_name, t.name AS reviewer_name,
+                r.source_type, r.overall_rating::text, r.comment, r.status,
+                r.moderation_reason, r.created_at::text
+           FROM vendor_reviews r
+           JOIN vendor_profiles vp ON vp.id = r.vendor_id
+           JOIN tenants t ON t.id = r.tenant_id
+          WHERE ($1 = 'all' OR r.status = $1)
+          ORDER BY r.created_at DESC
+          LIMIT 200`,
+        [status],
+      );
+      return { reviews: rows };
+    });
+  }
+
+  @Post('vendors/reviews/:id/moderate')
+  @HttpCode(200)
+  async moderateReview(
+    @Req() req: StaffRequest,
+    @Param('id', uuid) id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = moderateVendorReviewSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsed.error.issues[0]?.message ?? 'Invalid review moderation.',
+      );
+    }
+    return this.pdb.tx(async (tx) => {
+      const q = await tx.query<{ vendor_id: string }>(
+        `UPDATE vendor_reviews
+            SET status = $2, moderation_reason = $3, moderated_by = $4, moderated_at = now()
+          WHERE id = $1
+          RETURNING vendor_id`,
+        [id, parsed.data.status, parsed.data.reason, req.staff!.id],
+      );
+      if (q.rowCount === 0) throw new DomainError('NOT_FOUND', 404, 'Review not found.');
+
+      const vendorId = q.rows[0]!.vendor_id;
+      await tx.query(
+        `UPDATE vendor_profiles vp
+            SET rating_avg = COALESCE((SELECT ROUND(AVG(overall_rating), 2) FROM vendor_reviews r WHERE r.vendor_id = vp.id AND r.status = 'published'), 0),
+                review_count = (SELECT COUNT(*)::int FROM vendor_reviews r WHERE r.vendor_id = vp.id AND r.status = 'published'),
+                updated_at = now()
+          WHERE vp.id = $1`,
+        [vendorId],
+      );
+
+      await this.audit.record(tx, req.staff!, {
+        action: `vendor_review_${parsed.data.status}`,
+        entityType: 'vendor_review',
+        entityId: id,
+        summary: `Moderated review -> ${parsed.data.status}: ${parsed.data.reason}`,
+        ip: req.ip,
+      });
+      return { ok: true };
+    });
+  }
+
+  @Get('vendors/ranking-config')
+  async getRankingConfig() {
+    return this.pdb.tx(async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT relevance_weight, rating_weight, response_weight, reliability_weight,
+                tier_weight, erp_loyalty_discount_bps, grace_period_days, updated_at::text
+           FROM vendor_ranking_config WHERE id = 1`,
+      );
+      return { config: rows[0] ?? null };
+    });
+  }
+
+  @Patch('vendors/ranking-config')
+  async updateRankingConfig(@Req() req: StaffRequest, @Body() body: unknown) {
+    const parsed = updateVendorRankingConfigSchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsed.error.issues[0]?.message ?? 'Invalid ranking configuration.',
+      );
+    }
+    const c = parsed.data;
+    return this.pdb.tx(async (tx) => {
+      await tx.query(
+        `UPDATE vendor_ranking_config
+            SET relevance_weight = $1,
+                rating_weight = $2,
+                response_weight = $3,
+                reliability_weight = $4,
+                tier_weight = $5,
+                erp_loyalty_discount_bps = COALESCE($6, erp_loyalty_discount_bps),
+                grace_period_days = COALESCE($7, grace_period_days),
+                updated_by = $8,
+                updated_at = now()
+          WHERE id = 1`,
+        [
+          c.relevanceWeight,
+          c.ratingWeight,
+          c.responseWeight,
+          c.reliabilityWeight,
+          c.tierWeight,
+          c.erpLoyaltyDiscountBps ?? null,
+          c.gracePeriodDays ?? null,
+          req.staff!.id,
+        ],
+      );
+      await this.audit.record(tx, req.staff!, {
+        action: 'vendor_ranking_config_updated',
+        entityType: 'vendor_ranking_config',
+        summary: `Updated ranking weights (${c.relevanceWeight}/${c.ratingWeight}/${c.responseWeight}/${c.reliabilityWeight}/${c.tierWeight})`,
+        ip: req.ip,
+      });
+      return { ok: true };
+    });
+  }
+
+  @Get('vendors/analytics')
+  async getVendorAnalytics() {
+    return this.pdb.tx(async (tx) => {
+      const statsQ = await tx.query<{
+        total_vendors: number;
+        approved_vendors: number;
+        featured_vendors: number;
+        total_products: number;
+        synced_products: number;
+        open_complaints: number;
+        published_reviews: number;
+        total_enquiries: number;
+      }>(
+        `SELECT
+           (SELECT COUNT(*)::int FROM vendor_profiles) AS total_vendors,
+           (SELECT COUNT(*)::int FROM vendor_profiles WHERE verification_status = 'approved') AS approved_vendors,
+           (SELECT COUNT(*)::int FROM vendor_profiles WHERE featured = true) AS featured_vendors,
+           (SELECT COUNT(*)::int FROM vendor_products WHERE status = 'published') AS total_products,
+           (SELECT COUNT(*)::int FROM vendor_products WHERE sync_from_inventory = true) AS synced_products,
+           (SELECT COUNT(*)::int FROM vendor_complaints WHERE status IN ('open', 'investigating')) AS open_complaints,
+           (SELECT COUNT(*)::int FROM vendor_reviews WHERE status = 'published') AS published_reviews,
+           (SELECT COUNT(*)::int FROM vendor_enquiries) AS total_enquiries`,
+      );
+      return { analytics: statsQ.rows[0] };
     });
   }
 }
