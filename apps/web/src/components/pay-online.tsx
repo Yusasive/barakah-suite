@@ -8,10 +8,6 @@ import { useSubmit } from '@/lib/use-submit';
 
 type Note = { tone: 'success' | 'info' | 'warning'; text: string } | null;
 
-/**
- * The customer's "Pay by card" on the invoice page. It sends them to the payment provider's page and brings them back here, where the
- * payment is confirmed with the provider before the page says anything about it. The invoice itself updates only when that is settled.
- */
 export function PayOnline({
   token,
   balance,

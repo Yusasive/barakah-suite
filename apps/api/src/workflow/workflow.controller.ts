@@ -40,7 +40,6 @@ export class WorkflowController {
     @Inject(WorkflowService) private readonly wf: WorkflowService,
   ) {}
 
-  /** Everything waiting for me to approve (PRD WF-003). */
   @Get('inbox')
   @TenantMember()
   inbox() {
@@ -71,7 +70,7 @@ export class WorkflowController {
         label: d.label,
         states: d.states,
         configurable: d.configurable,
-        /** Whether this company has approval switched on for new documents of this kind. */
+
         enabled: enabled.get(d.docType) ?? true,
         actions: d.transitions
           .filter((t) => !t.system)

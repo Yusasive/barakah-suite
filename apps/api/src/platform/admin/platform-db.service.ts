@@ -5,10 +5,6 @@ import { survivePoolErrors } from '../../db/pool-errors.js';
 
 export type PTx = pg.PoolClient;
 
-/**
- * The platform realm's only door to the database: its own role (barakah_platform), which can read across tenants and
- * write only the staff tables. It is a different pool from the one tenant requests use, so the two never mix.
- */
 @Injectable()
 export class PlatformDbService implements OnModuleDestroy {
   private readonly pool?: pg.Pool;
@@ -23,7 +19,6 @@ export class PlatformDbService implements OnModuleDestroy {
     return Boolean(this.pool);
   }
 
-  /** One transaction on the platform connection. */
   async tx<T>(fn: (tx: PTx) => Promise<T>): Promise<T> {
     if (!this.pool) throw new Error('The platform database is not configured');
     const c = await this.pool.connect();

@@ -1,14 +1,3 @@
-# Render Blueprint, FREE plan: the API, the business app, the public site and the admin console, with free Postgres and Redis.
-# Read docs/runbooks/render-free.md first: the free plan sleeps when idle, has no Shell, no workers and no pre-deploy step, and the free
-# database is deleted after 30 days. Good for trying it out and demos, not for real customers' data.
-# Render always reads THIS file (render.yaml at the repository root), so it holds the free layout. The paid layout, with a separate
-# worker and pre-deploy migrations, is render.paid.yaml: to use it, copy its contents over this file (docs/runbooks/render.md).
-#
-# IMPORTANT: the four services must share one registrable domain you own (app.example.com, admin.example.com, api.example.com).
-# The sign-in cookie is SameSite=Strict, and every address ending in .onrender.com counts as a different site, so on those addresses
-# each page reload would sign people out. Custom domains are free on Render. Attach them before anyone uses it.
-# Values marked `sync: false` are asked for once, in the dashboard, when the Blueprint is created; secrets never live in this file.
-
 databases:
   - name: barakah-db
     databaseName: barakah
@@ -26,8 +15,6 @@ services:
     maxmemoryPolicy: noeviction # rate-limit counters must never be evicted
     ipAllowList: []
 
-  # ---- the API. With no pre-deploy step on the free plan, it applies any new database migrations itself each time it starts.
-  # With no worker on the free plan, it also runs the background jobs (e-mail, notifications, subscription renewals) while it is awake.
   - type: web
     name: barakah-api
     runtime: docker
@@ -86,8 +73,6 @@ services:
         sync: false # leave empty for api.zeptomail.com; set it if your ZeptoMail account is in the EU, India, etc. (see the runbook)
       - key: PAYSTACK_SECRET_KEY
         sync: false
-      # Sign in with Google (optional). Leave GOOGLE_* empty to keep the button hidden. API_BASE_URL is this API's public address,
-      # for example https://api.example.com; Google's redirect URI is API_BASE_URL + /auth/google/callback (docs/runbooks/full-deployment-guide.md).
       - key: API_BASE_URL
         sync: false
       - key: GOOGLE_CLIENT_ID
@@ -109,8 +94,6 @@ services:
         value: production
       - key: PORT
         value: '3001'
-      # Render exposes these values as Docker build args as well as runtime env vars; Next.js embeds the public URLs at build time.
-      # these three are part of the build: changing one needs a rebuild (Manual Deploy > Clear build cache & deploy)
       - key: NEXT_PUBLIC_API_URL
         sync: false # https://api.example.com
       - key: NEXT_PUBLIC_APP_URL

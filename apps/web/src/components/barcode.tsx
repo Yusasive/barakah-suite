@@ -4,7 +4,6 @@ import { type KeyboardEvent, useEffect, useState } from 'react';
 import { canEncode128, code128Bars } from '@/lib/code128';
 import type { Item } from '@/lib/types';
 
-/** A Code 128 barcode as SVG: crisp at any size and on any printer. */
 export function Barcode({ value, height = 48 }: { value: string; height?: number }) {
   if (!canEncode128(value)) return null;
   const { bars, width } = code128Bars(value);
@@ -24,7 +23,6 @@ export function Barcode({ value, height = 48 }: { value: string; height?: number
   );
 }
 
-/** Finds the item a scanned code belongs to: its SKU (what the barcode carries), or its exact name. */
 export function findScanned(items: Item[], code: string): Item | undefined {
   const c = code.trim().toLowerCase();
   if (!c) return undefined;
@@ -34,10 +32,6 @@ export function findScanned(items: Item[], code: string): Item | undefined {
   );
 }
 
-/**
- * The box a barcode scanner types into. A scanner acts as a keyboard: it types the code and presses Enter, and the item is
- * added to the sale (or one more of it, if it is already there). Typing a SKU by hand and pressing Enter works the same.
- */
 export function ScanBox({ items, onItem }: { items: Item[]; onItem: (item: Item) => void }) {
   const [code, setCode] = useState('');
   const [miss, setMiss] = useState<string | null>(null);
@@ -67,10 +61,6 @@ export function ScanBox({ items, onItem }: { items: Item[]; onItem: (item: Item)
   );
 }
 
-/**
- * Printable shelf or product labels for an item: name, price and its SKU as a barcode, as many as wanted. Printing shows
- * the labels alone.
- */
 export function BarcodeLabels({ item, onClose }: { item: Item; onClose: () => void }) {
   const [copies, setCopies] = useState('12');
   const n = Math.max(1, Math.min(200, Number.parseInt(copies, 10) || 1));

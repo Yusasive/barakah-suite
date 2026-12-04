@@ -158,10 +158,6 @@ const LEAVE_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> =
   cancelled: 'neutral',
 };
 
-/**
- * My HR: the one HR page every member has. Clock in and out, see leave left and ask for more, record progress on KPIs, do
- * their appraisal, review the people who report to them, and give feedback on interviews they sat on.
- */
 export default function MyHrPage() {
   const { can } = useSession();
   const toast = useToast();

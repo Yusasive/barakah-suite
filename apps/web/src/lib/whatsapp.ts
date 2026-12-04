@@ -1,7 +1,3 @@
-/**
- * Normalises a stored phone number to international digits (defaulting Nigerian local `0...`
- * numbers to `234...`) and builds a `wa.me` share URL with pre-filled text.
- */
 export function normalizeWhatsAppPhone(phone: string | null | undefined): string {
   if (!phone) return '';
   const digits = phone.replace(/[^\d]/g, '');

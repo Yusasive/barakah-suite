@@ -54,7 +54,6 @@ export class OrgService {
 
   // =================================================================== logo
 
-  /** Stores the business's logo. The content decides what it is (PNG or JPEG), never the name or the type the browser claims. */
   async setLogo(file: { name: string; dataBase64: string }) {
     const a = actor();
     const content = Buffer.from(file.dataBase64, 'base64');
@@ -104,7 +103,6 @@ export class OrgService {
 
   // =================================================================== roles
 
-  /** Grants stored for a role. The Owner's single wildcard stands for the whole catalogue. */
   private async grantsOf(tx: Tx, roleId: string): Promise<string[]> {
     return (
       await tx.query(
@@ -338,7 +336,6 @@ export class OrgService {
     });
   }
 
-  /** A colleague's picture. Row-level security lets a company see only the pictures of its own people, so anyone else is simply not found. */
   async getMemberAvatar(
     userId: string,
   ): Promise<{ mime: string; content: Buffer; version: number } | null> {
@@ -367,7 +364,6 @@ export class OrgService {
     return r.rows[0];
   }
 
-  /** A company must always keep an active Owner. Locking the Owner rows makes two concurrent changes line up. */
   private async lockOwners(tx: Tx): Promise<Array<{ id: string }>> {
     return (
       await tx.query(
@@ -400,7 +396,6 @@ export class OrgService {
       );
   }
 
-  /** You cannot change someone who holds more than you do (an Admin cannot touch an Owner). */
   private async assertOutranks(tx: Tx, a: Actor, roleId: string) {
     assertCanGrant(
       a.permissions,
@@ -590,10 +585,6 @@ export class OrgService {
     return { id: out.id };
   }
 
-  /**
-   * Sends a waiting invitation again, for platform staff (who have no company session). The old link is cancelled and a fresh one
-   * issued with the same role and branches, so exactly one link works and it has a full new week.
-   */
   async staffResendInvitation(tenantId: string, invitationId: string): Promise<{ email: string }> {
     const token = `${tenantId}.${randomToken()}`;
     const now = this.clock.now();
@@ -675,10 +666,9 @@ export class OrgService {
     });
   }
 
-  /** Public. The token carries the company id so the lookup still runs under row-level security. */
   async acceptInvitation(
     input: { token: string; name?: string; password?: string },
-    /** Set when the person is already signed in: they join as themselves, with no password asked (a Google sign-in has none). */
+
     signedInUserId?: string,
   ): Promise<{ tenantId: string; email: string }> {
     const bad = () =>
@@ -837,7 +827,6 @@ export class OrgService {
     });
   }
 
-  /** The bank account named for a branch must be the company's own, and a branch's invoice prefix must be its own. */
   private async checkBranchDetails(tx: Tx, id: string | null, input: BranchDetails): Promise<void> {
     if (input.bankAccountId) {
       const ok = await tx.query(`SELECT 1 FROM bank_accounts WHERE id=$1`, [input.bankAccountId]);
@@ -1029,7 +1018,6 @@ export class OrgService {
     }));
   }
 
-  /** How printed documents look, what the company saved, and whether it may change it (paid plans only). */
   async getDocumentSettings() {
     const a = actor();
     return this.db.forTenant(a.tenantId, async (tx) => {
@@ -1084,7 +1072,6 @@ export class OrgService {
     });
   }
 
-  /** Changing the stock policy affects the books, so it is recorded as a financial event (PRD INV-007). */
   async updateSettings(input: {
     negativeStockPolicy?: 'block' | 'warn' | 'allow';
     accountingMethod?: 'accrual' | 'cash';

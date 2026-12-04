@@ -1,4 +1,3 @@
--- Permissions, role grants, branches and invitations (PRD RBAC-001 to RBAC-006, AUTH-011, AUTH-014).
 
 -- The catalogue of permissions that exist. Global reference data, synchronised from code at start-up.
 CREATE TABLE permissions (
@@ -38,8 +37,6 @@ CREATE TABLE branches (
 );
 CREATE UNIQUE INDEX branches_one_default_idx ON branches (tenant_id) WHERE is_default;
 
--- The invitation token is "<tenant id>.<random>". The tenant id is not secret; it lets the public accept
--- endpoint set the tenant context so row-level security still applies. Only the hash of the whole token is stored.
 CREATE TABLE invitations (
   id          UUID PRIMARY KEY,
   tenant_id   UUID NOT NULL REFERENCES tenants(id),

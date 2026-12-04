@@ -15,7 +15,7 @@ export interface WorkflowActor {
   permissions: ReadonlySet<string>;
   branchScope: 'all' | string[];
   roleId?: string;
-  /** The role's key ('owner', 'admin', ...). The company Owner is exempt from self-approval and role-lock restrictions. */
+
   roleKey?: string;
 }
 
@@ -24,7 +24,7 @@ export interface Settings {
   threshold: bigint | null;
   approverRoleId: string | null;
   separationOfDuties: boolean;
-  /** Whether documents of this type go through approval at all. Only workflows marked `optional` can be off. */
+
   enabled: boolean;
 }
 export const DEFAULT_SETTINGS: Settings = {
@@ -37,7 +37,6 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export type GuardHook = (tx: Tx, doc: { tenantId: string; docId: string }) => Promise<void>;
 
-/** Runs inside the transaction that gave a document its final approval, so what follows commits with it or not at all. */
 export type ApprovedHook = (
   tx: Tx,
   doc: { tenantId: string; docId: string; actorId: string | null },
@@ -61,7 +60,6 @@ interface Instance {
   updated_at: Date;
 }
 
-/** How many approvals a document needs: two if the company asked for two steps, or the amount is above its threshold. */
 export function requiredApprovals(s: Settings, amount: bigint | null): number {
   if (s.steps === 2) return 2;
   return s.threshold !== null && amount !== null && amount > s.threshold ? 2 : 1;
@@ -79,12 +77,10 @@ export class WorkflowService {
   private readonly onApproved = new Map<string, ApprovedHook>();
   private readonly guards = new Map<string, GuardHook>();
 
-  /** A check an action must pass first, in the same transaction: for example a bill cannot be submitted without its supplier's invoice attached. */
   registerGuard(docType: string, action: string, guard: GuardHook) {
     this.guards.set(`${docType}.${action}`, guard);
   }
 
-  /** The module that owns a document type says what happens when its approval completes (for an invoice: it is issued). */
   registerApprovedHook(docType: string, hook: ApprovedHook) {
     this.onApproved.set(docType, hook);
   }
@@ -122,15 +118,10 @@ export class WorkflowService {
     };
   }
 
-  /** Whether new documents of this type are to be approved. Always true unless the workflow is optional and the company turned it off. */
   async isEnabled(tx: Tx, docType: string): Promise<boolean> {
     return (await this.settingsFor(tx, docType)).enabled;
   }
 
-  /**
-   * A document in approval can be changed only while it is with its author. Says why not, in the reader's words, otherwise.
-   * `what` is how the document is called ("invoice", "bill").
-   */
   async assertWithAuthor(
     tx: Tx,
     workflowId: string,
@@ -158,7 +149,6 @@ export class WorkflowService {
 
   // -------------------------------------------------------------- create
 
-  /** Starts tracking a document. Called by the module that owns the document, inside its transaction. */
   async create(
     tx: Tx,
     a: Pick<WorkflowActor, 'userId' | 'tenantId'>,
@@ -206,7 +196,6 @@ export class WorkflowService {
     return r.rows[0];
   }
 
-  /** What this person could do to this document right now, with the reason when they cannot. Drives the buttons. */
   async availableActions(tx: Tx, inst: Instance, a: WorkflowActor, settings: Settings) {
     const def = this.def(inst.doc_type);
     const out: Array<{
@@ -232,7 +221,6 @@ export class WorkflowService {
     return out;
   }
 
-  /** The reason a person may not take a transition, or undefined when they may. Pure, so the UI can explain it. */
   private refusal(
     t: Transition,
     inst: Instance,
@@ -279,10 +267,6 @@ export class WorkflowService {
     return undefined;
   }
 
-  /**
-   * Takes a person's action on a document. One transaction: the row is locked, the rules are checked, the state moves, and the
-   * history, audit entry and event are written together. Two people acting at once are queued by the lock.
-   */
   async transition(
     tx: Tx,
     a: WorkflowActor,
@@ -336,7 +320,6 @@ export class WorkflowService {
     return { ...done, state: now.state, version: now.version };
   }
 
-  /** For code, not people: a posting or a payment moving a document on. Checks the transition exists, nothing else. */
   async transitionSystem(tx: Tx, tenantId: string, id: string, action: string, comment?: string) {
     const inst = await this.load(tx, id, true);
     const def = this.def(inst.doc_type);
@@ -452,7 +435,6 @@ export class WorkflowService {
 
   // --------------------------------------------------------------- queries
 
-  /** Documents waiting for this person: in an approval state, of a type they can approve, not their own (when separation applies), not already approved by them. */
   async inbox(tx: Tx, a: WorkflowActor) {
     const approvable = Object.values(WORKFLOWS)
       .filter((d) =>
@@ -514,12 +496,9 @@ export class WorkflowService {
     };
   }
 
-  /** A document, its history, and what the caller may do. People unrelated to the document get a plain "not found". */
   async get(tx: Tx, a: WorkflowActor, id: string) {
     const inst = await this.load(tx, id, false);
     const def = this.def(inst.doc_type);
-    // The author, or someone who holds a permission that acts on other people's documents (approve, pay). The permission to
-    // create is not enough: where every employee may create, that would let anyone read anyone's request.
     const involved =
       inst.created_by === a.userId ||
       def.transitions.some(
@@ -568,7 +547,7 @@ export class WorkflowService {
         threshold: s.threshold?.toString() ?? null,
         approverRoleId: s.approverRoleId,
         separationOfDuties: s.separationOfDuties,
-        /** Null when approval is always required, so the screen shows no switch. */
+
         enabled: d.optional ? s.enabled : null,
       });
     }
@@ -674,7 +653,6 @@ export class WorkflowService {
   }
 }
 
-/** The company Owner is never blocked by separation-of-duties or approver-role restrictions; those apply to other staff. */
 function isOwner(a: WorkflowActor): boolean {
   return a.roleKey === 'owner';
 }

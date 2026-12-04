@@ -82,7 +82,7 @@ export interface LeaveRequest {
   status: string;
   decisionNote: string | null;
   decidedByName: string | null;
-  /** The line manager's step: pending, approved, rejected, skipped (HR decided first), or null when there was none. */
+
   managerStatus: 'pending' | 'approved' | 'rejected' | 'skipped' | null;
   managerName: string | null;
   managerNote: string | null;

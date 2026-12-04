@@ -111,7 +111,7 @@ export function EnquiryForm() {
         maxLength={1000}
         hint="Optional."
       />
-      {/* A hidden field that people never see or fill in: a robot that does is ignored. */}
+      {}
       <div className="hp" aria-hidden="true">
         <label>
           Leave this empty

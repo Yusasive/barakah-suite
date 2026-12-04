@@ -21,11 +21,6 @@ export interface BillingTickResult {
   voided: number;
 }
 
-/**
- * Housekeeping for subscriptions, in the worker process. Nothing here is what makes a subscription lapse: that is derived
- * from dates on every request (see effectiveState), so a late or crashed job can delay a notice but never a block or an unblock.
- * The job records the change, tells the right people, sends reminders, and repairs payments whose webhook never arrived.
- */
 @Injectable()
 export class BillingJobs implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
@@ -168,7 +163,6 @@ export class BillingJobs implements OnApplicationBootstrap, OnModuleDestroy {
     });
   }
 
-  /** The primary key makes this safe to repeat and safe to race: only the run that inserts the row sends the message. */
   private remind(tenantId: string, kind: string, anchor: Date, trial: boolean): Promise<boolean> {
     return this.db.forTenantJob(tenantId, async (tx) => {
       const day = anchor.toISOString().slice(0, 10);

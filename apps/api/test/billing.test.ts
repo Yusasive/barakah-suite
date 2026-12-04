@@ -101,7 +101,7 @@ const deliver = (reference: string, signature?: string) => {
     .set('x-paystack-signature', signature ?? w.signature)
     .send(w.body.toString());
 };
-/** Raises an invoice, has the customer pay it, and delivers the webhook. */
+
 async function pay(c: Co, planKey: string, period: 'monthly' | 'yearly') {
   const out = (await checkout(c, planKey, period).expect(200)).body;
   const ref = out.invoice.reference as string;

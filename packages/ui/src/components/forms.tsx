@@ -12,7 +12,7 @@ import { formatNaira, parseNairaToKobo } from '../money';
 interface Common {
   label: string;
   hint?: string;
-  /** Replaces the hint (design notes: "error replaces the hint"). */
+
   error?: string;
   grow?: boolean;
 }
@@ -122,10 +122,6 @@ export function TextAreaField({
   );
 }
 
-/**
- * Currency input for Nigerian Naira: shows a ₦ prefix, opens the decimal keypad on phones,
- * and displays a live formatted preview (e.g. ₦5,000,000.00) so people never miscount zeros.
- */
 export function MoneyField({
   label,
   hint,

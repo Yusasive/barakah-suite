@@ -17,7 +17,6 @@ export class HrReportsService {
     return ((await tx.query(`SELECT name FROM tenants`)).rows[0]?.name as string) ?? 'Company';
   }
 
-  /** Headcount by department (PRD 19.3). */
   async headcount(tenantId: string, branchScope: 'all' | string[] = 'all') {
     const allowedBranches = branchScope === 'all' ? null : branchScope;
     return this.db.forTenant(tenantId, async (tx) => {
@@ -98,7 +97,6 @@ export class HrReportsService {
         };
   }
 
-  /** Leave balances across active employees for a calendar year (PRD 19.3). */
   async leaveBalances(tenantId: string, year?: number, branchScope: 'all' | string[] = 'all') {
     const yr = year ?? Number(lagosDate(this.clock.now()).slice(0, 4));
     const allowedBranches = branchScope === 'all' ? null : branchScope;
@@ -138,7 +136,6 @@ export class HrReportsService {
     });
   }
 
-  /** Attendance summary per employee over a date range (PRD 19.3). */
   async attendanceSummary(
     tenantId: string,
     q: { from?: string; to?: string },

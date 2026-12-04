@@ -43,21 +43,18 @@ function formatUtcIso(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Calendar day difference (`laterIso - earlierIso`). Negative if `laterIso < earlierIso`. */
 export function diffCalendarDays(laterIso: string, earlierIso: string): number {
   const a = parseIsoUtc(laterIso).getTime();
   const b = parseIsoUtc(earlierIso).getTime();
   return Math.round((a - b) / MS_PER_DAY);
 }
 
-/** Adds whole calendar days to a YYYY-MM-DD date in UTC. */
 export function addCalendarDays(iso: string, days: number): string {
   const d = parseIsoUtc(iso);
   d.setUTCDate(d.getUTCDate() + days);
   return formatUtcIso(d);
 }
 
-/** Adds calendar months while clamping day-of-month to the target month's last day (e.g. Jan 31 + 1m -> Feb 28/29). */
 export function addMonthsClamped(iso: string, months: number): string {
   const [y, m, day] = iso.split('-').map(Number);
   const totalMonths = y! * 12 + (m! - 1) + months;
@@ -68,10 +65,6 @@ export function addMonthsClamped(iso: string, months: number): string {
   return formatUtcIso(new Date(Date.UTC(targetYear, targetMonth, clampedDay)));
 }
 
-/**
- * Splits `totalRepayableKobo` evenly across `tenureMonths` monthly instalments in integer kobo,
- * placing any remainder on the final instalment so the sum matches `totalRepayableKobo` exactly.
- */
 export function generateRepaymentSchedule(params: {
   totalRepayableKobo: bigint;
   tenureMonths: number;
@@ -96,11 +89,6 @@ export function generateRepaymentSchedule(params: {
   return schedule;
 }
 
-/**
- * Derives `ComplianceInput` for the BAI/AFCR engine from live facility, repayment, and AFCR state records.
- * Enforces the multi-facility max-severity rule: `maxActiveOverdueDays` is the highest single active
- * overdue instalment across all open facilities (never summed across instalments or facilities).
- */
 export function deriveComplianceInput(params: {
   asOfDate: string;
   facilities: FacilityComplianceRow[];
@@ -151,10 +139,6 @@ export function deriveComplianceInput(params: {
   };
 }
 
-/**
- * Computes the post-resolution recovery end date using the AFCR overdue band rules,
- * preserving any existing later recovery end date.
- */
 export function computeRecoveryEndDate(
   resolvedDate: string,
   maxDaysOverdue: number,

@@ -25,7 +25,7 @@ interface LineDraft {
   uomId: string;
   quantity: string;
   unitCost: string;
-  /** Only for consumables coming in: the dates printed on the pack. */
+
   manufactureDate: string;
   expiryDate: string;
 }

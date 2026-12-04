@@ -21,7 +21,7 @@ const view = (r: Record<string, unknown>, stock?: bigint) => ({
   taxRateBp: r.tax_rate_bp as number,
   isActive: r.is_active as boolean,
   trackStock: r.track_stock as boolean,
-  /** Quantity in stock in thousandths (1500 is 1.5), or null when stock is not counted for this item. */
+
   stockMilli: r.track_stock ? (stock ?? 0n).toString() : null,
 });
 const COLS =
@@ -33,7 +33,6 @@ const isSkuClash = (e: unknown) =>
   (e as { code?: string; constraint?: string })?.code === '23505' &&
   (e as { constraint?: string }).constraint === 'items_sku_live';
 
-/** The price list. Items are retired rather than deleted, so the history of who sold what stays readable. */
 @Injectable()
 export class ItemsService {
   constructor(

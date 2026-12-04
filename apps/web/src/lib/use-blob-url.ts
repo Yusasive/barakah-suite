@@ -1,10 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-/**
- * An image the browser cannot fetch by itself (it needs a sign-in header, or lives on the API's address, which the page's image
- * policy does not list) is fetched here and shown from a temporary local address. Null while loading, or if there is none.
- */
 export function useBlobUrl(
   load: (() => Promise<Blob | null>) | null,
   key: string | number | boolean,

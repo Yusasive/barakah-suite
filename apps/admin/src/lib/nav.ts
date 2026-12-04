@@ -1,15 +1,14 @@
-/** The console's sections as designed (design/screens/admin-*.html). Only the overview is built in Milestone 3; the rest arrive in M5. */
 export interface Section {
   key: string;
-  /** The heading it sits under in the sidebar (none for the first set). */
+
   group?: string;
   label: string;
-  /** A shorter name for the sidebar, where space is tight. */
+
   short?: string;
   icon: string;
   built: boolean;
   summary: string;
-  /** What staff will do there, from the PRD's admin console requirements (section 12). */
+
   will: string[];
 }
 
@@ -190,10 +189,6 @@ export const SECTIONS: Section[] = [
   },
 ];
 
-/**
- * Sections not built yet are shown in development and in the browser tests so the shape of the console is visible, and hidden in
- * production, so staff are never shown a menu of things that do nothing. NEXT_PUBLIC_ADMIN_SHOW_UPCOMING overrides either way.
- */
 export const showUpcoming = (
   flag = process.env.NEXT_PUBLIC_ADMIN_SHOW_UPCOMING,
   env = process.env.NODE_ENV,

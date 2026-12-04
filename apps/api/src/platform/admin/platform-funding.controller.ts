@@ -293,8 +293,6 @@ export class PlatformFundingController {
     );
   }
 
-  // ---- M5 AFCR Partners, Facilities, Repayments, Disputes & Overrides ------
-
   @Get('partners')
   listPartners(@Req() req: StaffRequest) {
     need(req.staff!, 'funding:review');

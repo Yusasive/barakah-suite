@@ -89,10 +89,6 @@ const GROUPS = [
   },
 ];
 
-/**
- * Where "Back" goes from a page below a section's list: a new/detail page returns to the list, and an edit page returns to its
- * document. A fixed parent (not the browser history) so it never leaves the app or loops through an edit flow.
- */
 function backTarget(path: string): { href: string; label: string } | null {
   if (path.startsWith('/accounting/credit-notes/'))
     return { href: '/accounting/invoices', label: 'Back to Invoices' };
@@ -156,7 +152,7 @@ export default function AccountingLayout({ children }: { children: ReactNode }) 
           );
         })}
       </nav>
-      {/* "from" on the link (a project, a report) wins over the section's own list */}
+      {}
       {path.split('/').length > 3 && <BackLink fallback={back} />}
       {children}
     </>

@@ -16,7 +16,6 @@ const TONE_ICON: Record<ToastTone, string> = {
   info: 'sparkles',
 };
 
-/** Short messages announced to screen readers (a live region), with tone styling and manual dismiss. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const dismiss = useCallback((id: number) => {

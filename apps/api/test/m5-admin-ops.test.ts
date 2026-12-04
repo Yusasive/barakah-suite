@@ -22,7 +22,6 @@ describe('PRD Module 15: Admin Console Operations (Plans, Finance, Agents, Suppo
     const fin = await P.staff('finance', 'Ops Finance');
     const biz = await P.business(`Admin Ops Co ${P.stamp}`, { confirm: true });
 
-    // 1. Plans & Versioning (TRD 7.6)
     const planKey = `plus-${P.stamp.slice(-5)}`;
     const createPlan = await P.post(su.token, '/admin/plans', {
       key: planKey,

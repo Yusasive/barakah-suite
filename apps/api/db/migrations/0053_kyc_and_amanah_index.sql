@@ -1,6 +1,3 @@
--- Milestone 5 Slices 1 & 2 (M5-S1, M5-S2):
--- Shared KYC & Business Verification + Barakah Amanah Index (BAI) daily snapshots & inactive weeks.
--- Forced row-level security (ENABLE + FORCE) on all tenant tables, matching M4 conventions.
 
 -- 1. Shared KYC & Business Verification (30 pts pillar for BAI + gate for Vendor Network) -----
 CREATE TABLE kyc_verifications (

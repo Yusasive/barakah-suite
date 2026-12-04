@@ -1,7 +1,3 @@
-#!/usr/bin/env bash
-# Rehearses a deployment on this machine with the real images and a clean, ordinary Postgres standing in for RDS:
-# one administrator, no superuser tricks. Proves the order that staging will use: roles, migrations, plans, then the services.
-# Needs the images built as barakah-api:local, barakah-web:local and barakah-site:local (see docs/runbooks/deploy.md).
 set -euo pipefail
 N=barakah-rehearsal
 cleanup() { docker rm -f $N-pg $N-redis $N-api $N-worker $N-web $N-site >/dev/null 2>&1 || true; docker network rm $N >/dev/null 2>&1 || true; }

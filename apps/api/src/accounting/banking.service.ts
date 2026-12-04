@@ -31,7 +31,6 @@ import { type Actor, retryOnKeyRace } from './sales.service.js';
 const mask = (n: string | null) =>
   n ? `${'*'.repeat(Math.max(0, n.length - 4))}${n.slice(-4)}` : null;
 
-/** Ledger lines on a bank account that are not yet cleared against a statement line. */
 const UNMATCHED_LEDGER = `SELECT jl.id, je.entry_date::text AS date, jl.debit - jl.credit AS amount, COALESCE(jl.memo, je.memo) AS memo, je.source_type, je.entry_no, je.reversal_of_id IS NOT NULL AS reversal
   FROM journal_lines jl JOIN journal_entries je ON je.id = jl.entry_id
  WHERE jl.account_id = $1 AND NOT EXISTS (SELECT 1 FROM bank_statement_lines s WHERE s.matched_journal_line_id = jl.id)`;
@@ -76,7 +75,6 @@ export class BankingService {
 
   // ============================================================ bank accounts
 
-  /** The main bank account (the BANK_DEFAULT mapping) is a bank account too, created the first time anyone looks. */
   private async ensureDefault(tx: Tx, tenantId: string) {
     const has = (await tx.query(`SELECT 1 FROM bank_accounts WHERE is_default`)).rowCount;
     if (has) return;
@@ -131,7 +129,7 @@ export class BankingService {
       name: b.name,
       bankName: b.bank_name,
       accountNumber: mask(b.account_number),
-      /** The name the bank holds the account in, when it was checked with the bank. */
+
       accountHolder: (b.account_holder as string | null) ?? null,
       verified: b.verified_at !== null && b.verified_at !== undefined,
       currency: b.currency,
@@ -155,10 +153,6 @@ export class BankingService {
     });
   }
 
-  /**
-   * The bank accounts money can be paid into or out of, for the dropdown on a payment. Everyone who records payments needs this,
-   * including people who may not open Banking, so it carries only what they must tell the accounts apart by.
-   */
   async options(a: Actor) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       await this.ensureDefault(tx, a.tenantId);
@@ -184,20 +178,14 @@ export class BankingService {
     });
   }
 
-  /** The banks a business can pick from. */
   async directory() {
     return { banks: await this.lookups.banks() };
   }
 
-  /** Asks the bank whose account this is, so the person can see the name before saving. */
   verify(bankCode: string, accountNumber: string) {
     return this.lookups.lookup(bankCode, accountNumber);
   }
 
-  /**
-   * Checks a bank and account number with the bank. A number the bank does not recognise is refused, so a typo never becomes a
-   * bank account in the books. If the bank's service is down the account can still be added, and is simply marked unverified.
-   */
   private async check(i: { bankCode?: string; accountNumber?: string | null }) {
     if (!i.bankCode) return null;
     let bankName: string | undefined;
@@ -367,10 +355,6 @@ export class BankingService {
 
   // ======================================================= statement import
 
-  /**
-   * Adds a bank statement's lines. Re-importing a file, or an overlapping one, adds only what is new. A file with any bad row is
-   * refused whole, with every problem listed by line number, so a half-read statement can never be reconciled against.
-   */
   async importStatement(a: Actor, accountId: string, i: z.infer<typeof importStatementSchema>) {
     let rows: StatementRow[];
     if (i.csv !== undefined) {
@@ -396,7 +380,7 @@ export class BankingService {
         date: x.date,
         description: x.description,
         reference: x.reference ?? null,
-        amount: BigInt(x.amount) /* kobo, as the contract says */,
+        amount: BigInt(x.amount),
         balance: x.balance === undefined ? null : BigInt(x.balance),
       }));
     }
@@ -498,7 +482,6 @@ export class BankingService {
     });
   }
 
-  /** What the books hold on this account that the bank has not yet been matched against. */
   async unclearedLedger(
     a: Actor,
     accountId: string,
@@ -522,7 +505,6 @@ export class BankingService {
 
   // ============================================================== matching
 
-  /** The date up to which reconciliation is finished. Matches on or before it are fixed. */
   private async lockedUntil(tx: Tx, accountId: string): Promise<string | null> {
     return (
       (
@@ -575,7 +557,6 @@ export class BankingService {
     });
   }
 
-  /** Matches what is unambiguous and leaves the rest for a person. */
   async autoMatch(a: Actor, accountId: string, q: { from?: string; to?: string }) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const b = await this.load(tx, accountId, true);
@@ -709,10 +690,6 @@ export class BankingService {
     });
   }
 
-  /**
-   * A line on the statement that the books do not have (a bank charge, interest, a direct credit) is booked from the statement
-   * itself against an account the person chooses, and matched at once.
-   */
   async book(a: Actor, lineId: string, i: z.infer<typeof bookLineSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const pre = await this.loadLine(tx, lineId);
@@ -802,7 +779,6 @@ export class BankingService {
 
   // ========================================================= reconciliation
 
-  /** Works out where a reconciliation stands, from the books and the statement as they are now. */
   private async position(tx: Tx, b: any, asOf: string, statementBalance: bigint) {
     const ledgerBalance = BigInt(
       (
@@ -974,7 +950,6 @@ export class BankingService {
     });
   }
 
-  /** Finishing needs the difference to be exactly zero, recomputed now. Nothing is saved as "finished" while the books and the bank disagree. */
   async finish(a: Actor, id: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const r = (
@@ -1017,7 +992,6 @@ export class BankingService {
     });
   }
 
-  /** Only the latest finished reconciliation can be reopened, so the record stays a straight line. */
   async reopen(a: Actor, id: string, reason?: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const r = (
@@ -1082,7 +1056,6 @@ export class BankingService {
     return x;
   }
 
-  /** Moves money between our own cash and bank accounts as one balanced entry (ACC-085). */
   async transfer(a: Actor, i: z.infer<typeof transferSchema>, idempotencyKey?: string) {
     return retryOnKeyRace(idempotencyKey, () =>
       this.db.forTenant(a.tenantId, async (tx) => {
@@ -1176,7 +1149,6 @@ export class BankingService {
 
   // =========================================================== cash and bank
 
-  /** Every cash and bank account with its ledger balance. */
   async cashAndBank(a: Actor) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       await this.ensureDefault(tx, a.tenantId);
@@ -1197,7 +1169,6 @@ export class BankingService {
     });
   }
 
-  /** The cash book or bank book (ACC-084): every movement on the account with a running balance. It is the ledger, so it matches it. */
   async cashBook(a: Actor, accountId: string, from?: string, to?: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const x = await this.cashOrBank(tx, accountId).catch(() => {

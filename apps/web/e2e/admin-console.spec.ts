@@ -4,7 +4,6 @@ import { expectAccessible, expectNoHorizontalScroll, signUpAndLogIn, totp } from
 
 const ADMIN = 'http://localhost:3103';
 
-/** Creates a staff account with the real command, run against the end-to-end database. It prints the password and secret once. */
 function createStaff(email: string, name = 'Sade Platform') {
   const out = execFileSync(
     'pnpm',
@@ -63,7 +62,6 @@ test.describe('the admin console shell', () => {
       page.getByRole('heading', { name: /^Good (morning|afternoon|evening),/ }),
     ).toBeVisible();
 
-    // sections that arrive in Milestone 5 are present, honest about it, and change nothing
     await page
       .getByRole('complementary', { name: 'Console navigation' })
       .getByRole('link', { name: /^Plans and pricing/ })

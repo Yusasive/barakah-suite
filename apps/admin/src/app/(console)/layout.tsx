@@ -7,7 +7,6 @@ import { StaffMenu } from '@/components/staff-menu';
 import { visibleSections } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 
-/** The console frame: a dark sidebar grouped as designed, a top bar showing where you are and who is signed in, and the idle warning. */
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
   const { state, logout, idleWarning, stay } = useSession();
   const path = usePathname();
@@ -59,7 +58,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
     <div className={`shell${open ? ' open' : ''}`}>
       <aside className="sidebar admin" aria-label="Console navigation">
         <div className="brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {}
           <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
           <span
             style={{

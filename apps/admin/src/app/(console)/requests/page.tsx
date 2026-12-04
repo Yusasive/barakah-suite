@@ -25,7 +25,6 @@ const when = (iso: string) =>
     timeZone: 'Africa/Lagos',
   });
 
-/** The leads: contact and demo requests from the public site (PRD WEB-005). Read the request, reply, then mark it dealt with. */
 export default function RequestsPage() {
   const [status, setStatus] = useState<Status>('waiting');
   const [search, setSearch] = useState('');

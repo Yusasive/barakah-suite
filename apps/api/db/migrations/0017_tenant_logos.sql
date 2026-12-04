@@ -1,6 +1,3 @@
--- A business's logo, kept in the database. It is small (at most 512 KB, PNG or JPEG, checked by content), needs to travel
--- with the company's other data, and has to be readable under the same row rules as everything else. Larger files
--- (attachments, identity documents) will use object storage when those features are built.
 CREATE TABLE tenant_logos (
   tenant_id  UUID PRIMARY KEY REFERENCES tenants(id),
   mime       TEXT NOT NULL CHECK (mime IN ('image/png', 'image/jpeg')),

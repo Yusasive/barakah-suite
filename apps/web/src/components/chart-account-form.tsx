@@ -15,7 +15,6 @@ const TYPES: Array<[ChartAccount['type'], string]> = [
   ['expense', 'Expense'],
 ];
 
-/** Adds an account, or edits one. What may change depends on whether the account has been posted to or the system relies on it. */
 export function ChartAccountForm({
   open,
   onClose,

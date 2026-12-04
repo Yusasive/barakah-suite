@@ -14,10 +14,6 @@ interface Status {
   accountName: string | null;
 }
 
-/**
- * Where customers' card payments are settled. The owner picks a bank and types the account number; the bank says whose account it is,
- * and the owner confirms that name before anything is saved. Customers' money goes straight to this account, never through the platform.
- */
 export function OnlinePaymentsCard({ canEdit }: { canEdit: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();

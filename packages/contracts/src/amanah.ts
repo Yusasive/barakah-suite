@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-/** Official Barakah Amanah Index (BAI) — Revised Board Proposal (Dec 2026). */
-
 export const KYC_CRITERIA = [
   { key: 'business_profile', label: 'Business profile verification', points: 3, mandatory: true },
   {

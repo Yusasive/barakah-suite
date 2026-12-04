@@ -1,4 +1,3 @@
--- Ledger core (TRD 6.3 and 7.1). Differences from the TRD draft are deliberate and listed in docs/adr/0002-ledger-hardening.md.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
@@ -57,8 +56,6 @@ CREATE TABLE journal_entries (
   posted_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, id),
   UNIQUE (tenant_id, entry_no),
-  -- One posting per source event, and one reversal per entry. NULLS NOT DISTINCT is essential: with plain UNIQUE,
-  -- every original entry (reversal_of_id IS NULL) would be treated as different and duplicates would slip through.
   CONSTRAINT journal_entries_one_posting_per_source UNIQUE NULLS NOT DISTINCT (tenant_id, source_type, source_id, reversal_of_id),
   FOREIGN KEY (tenant_id, period_id) REFERENCES fiscal_periods (tenant_id, id),
   FOREIGN KEY (tenant_id, reversal_of_id) REFERENCES journal_entries (tenant_id, id)

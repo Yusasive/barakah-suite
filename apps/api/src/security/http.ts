@@ -14,10 +14,6 @@ import helmet from 'helmet';
 import { DomainError } from '../common/domain-error.js';
 import type { Env } from '../config/env.js';
 
-/**
- * Settings that must apply to every deployment of the API, in one place so main.ts and the tests cannot differ.
- * The API serves JSON only, so the content policy forbids everything and the page can never be framed.
- */
 export function configureApp(app: INestApplication, env: Env): void {
   const express = app as NestExpressApplication;
   express.set('trust proxy', env.TRUST_PROXY_HOPS); // only then is X-Forwarded-For believed: otherwise anyone could spoof an address
@@ -103,9 +99,6 @@ export function configureApp(app: INestApplication, env: Env): void {
     ],
     maxAge: 600,
   });
-  // The body is read here, before Nest's own parser, so a too-large or malformed body is answered with a proper problem
-  // response (Nest would otherwise turn the parser's error into a generic one and lose which it was).
-  // The exact bytes are kept: a webhook's signature is computed over them, and re-encoding the parsed body would not match.
   const keepRaw = (req: unknown, _res: unknown, buf: Buffer) => {
     (req as Request & { rawBody?: Buffer }).rawBody = buf;
   };
@@ -146,7 +139,6 @@ export function configureApp(app: INestApplication, env: Env): void {
   );
 }
 
-/** A request with a body must say it is JSON. Refusing anything else shuts a door on form-based cross-site attacks. */
 @Injectable()
 export class RequireJsonMiddleware implements NestMiddleware {
   use(req: Request, _res: Response, next: NextFunction): void {

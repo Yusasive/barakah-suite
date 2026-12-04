@@ -1,6 +1,3 @@
-/* Barakah Suite Design Tokens — Sovereign Editorial Fintech (v2.0)
-   Grounded in Barakah Suite Visual Guidelines v1.2 (#1F6B45, #D5B523, #FFFFFF, Poppins).
-   Layout uses logical properties (inline/block) so right-to-left Arabic can be added cleanly. */
 @font-face {
   font-family: 'Poppins';
   font-weight: 300;
@@ -33,11 +30,10 @@
 }
 
 :root {
-  /* Official Brand Palette — Visual Guidelines v1.2 */
   --green-950: #091f14;
   --green-900: #0f2f1f;
   --green-800: #164f32;
-  --green-700: #1f6b45; /* Barakah Green (Primary — RGB 31, 107, 69) */
+  --green-700: #1f6b45;
   --green-600: #257d51;
   --green-500: #3d8b63;
   --green-300: #9bc0ac;
@@ -45,27 +41,24 @@
   --green-50: #f3f7f4;
 
   --yellow-600: #b29214;
-  --yellow-500: #d5b523; /* Barakah Yellow (Secondary — RGB 213, 181, 35; fill & accent only) */
+  --yellow-500: #d5b523;
   --yellow-400: #e3c645;
   --yellow-100: #fbf4d6;
   --yellow-50: #fdfaf0;
 
-  /* Gradient Fusion — Visual Guidelines v1.2 */
   --gradient-brand: linear-gradient(135deg, #12bd3b 0%, #1f6b45 58%, #13472c 100%);
   --gradient-gold: linear-gradient(135deg, #e5ca4e 0%, #d5b523 68%, #bc9c17 100%);
   --gradient-forest: linear-gradient(180deg, #103220 0%, #091d12 100%);
 
-  /* Editorial Neutrals — Gallery-grade warm paper & deep forest ink */
   --ink: #0f1d15;
   --ink-soft: #26382e;
   --muted: #55655c;
   --border: #dfe5e0;
-  --border-strong: #85948b; /* 3:1+ on white for input outlines */
+  --border-strong: #85948b;
   --surface: #f7f8f6;
   --surface-subtle: #f2f4f1;
-  --white: #ffffff; /* Barakah White (Primary Base) */
+  --white: #ffffff;
 
-  /* Semantic */
   --success-text: #155c37;
   --success-bg: #e7f4ec;
   --success-border: rgba(21, 92, 55, 0.16);
@@ -80,7 +73,6 @@
   --info-bg: #eaf2fa;
   --info-border: rgba(27, 84, 130, 0.18);
 
-  /* Semantic Roles */
   --bg: var(--surface);
   --card: var(--white);
   --text: var(--ink);
@@ -94,18 +86,16 @@
   --sidebar-bg: var(--green-950);
   --sidebar-text: #dce8e1;
 
-  /* Typography (Poppins) — Tight editorial scale */
   --font: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --text-xs: 0.75rem; /* 12px */
-  --text-sm: 0.8125rem; /* 13px */
-  --text-md: 0.9375rem; /* 15px */
-  --text-lg: 1.0625rem; /* 17px */
-  --text-xl: 1.3125rem; /* 21px */
-  --text-2xl: 1.6875rem; /* 27px */
-  --text-3xl: 2.25rem; /* 36px */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.3125rem;
+  --text-2xl: 1.6875rem;
+  --text-3xl: 2.25rem;
 
-  /* Spacing (4px architectural grid), crisp radii, optical elevation, motion */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -189,7 +179,6 @@ p {
   border-radius: var(--r-sm);
 }
 
-/* Financial figures: tabular lining numerals, right-aligned in tables. */
 .money,
 .num {
   font-variant-numeric: tabular-nums lining-nums;

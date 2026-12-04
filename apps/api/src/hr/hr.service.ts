@@ -71,8 +71,6 @@ export class HrService implements OnModuleInit {
   }
 
   onModuleInit() {
-    // When a leave_request workflow instance receives its final approval (via /approvals or /hr/leave-requests/:id/approve),
-    // mark the leave_requests row approved inside the exact same transaction.
     this.workflow.registerApprovedHook('leave_request', async (tx, doc) => {
       const lr = (
         await tx.query(`SELECT * FROM leave_requests WHERE id=$1 FOR UPDATE`, [doc.docId])
@@ -902,7 +900,6 @@ export class HrService implements OnModuleInit {
     });
   }
 
-  /** Remaining leave balance for one employee and leave type in a calendar year. */
   private async leaveBalanceIn(tx: Tx, employeeId: string, leaveTypeId: string, year: number) {
     const lt = (
       await tx.query(`SELECT days_per_year, name FROM leave_types WHERE id=$1`, [leaveTypeId])
@@ -1009,7 +1006,7 @@ export class HrService implements OnModuleInit {
         status: x.status as string,
         decisionNote: (x.decision_note as string | null) ?? null,
         decidedByName: (x.decided_by_name as string | null) ?? null,
-        /** The line manager's step, when the request had one: pending, approved, rejected, or skipped by HR. */
+
         managerStatus: (x.manager_status as string | null) ?? null,
         managerName: (x.manager_name as string | null) ?? null,
         managerNote: (x.manager_note as string | null) ?? null,
@@ -1277,7 +1274,6 @@ export class HrService implements OnModuleInit {
 
   // ---------------------------------------------------------------- line manager approval
 
-  /** The employee's line manager, when they have a login and are not the person asking (HR filing for their own report). */
   private async lineManagerOf(tx: Tx, employeeId: string, requesterUserId: string) {
     const r = (
       await tx.query(
@@ -1292,7 +1288,6 @@ export class HrService implements OnModuleInit {
     return u ? { userId: u.userId, email: u.email, name: u.name } : null;
   }
 
-  /** The workflow's submit and cancel belong to whoever filed the request; the manager step acts for them. */
   private asRequester(lr: Record<string, any>, tenantId: string) {
     return {
       userId: lr.created_by as string,
@@ -1320,7 +1315,6 @@ export class HrService implements OnModuleInit {
       );
   }
 
-  /** Leave requests from the people who report to this person: waiting for them first, then what they decided recently. */
   async teamLeave(a: HrActor) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const r = await tx.query(
@@ -1363,7 +1357,6 @@ export class HrService implements OnModuleInit {
     });
   }
 
-  /** The line manager's decision. Approving passes the request to HR; declining ends it and tells the employee. */
   async managerDecide(a: HrActor, id: string, decision: 'approve' | 'reject', note?: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const lr = (
@@ -1564,7 +1557,6 @@ export class HrService implements OnModuleInit {
     });
   }
 
-  /** Web clock-in for an employee (or the logged-in user's linked employee record). */
   async clockIn(a: HrActor, i: z.infer<typeof clockActionSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const empId = await this.resolveSelfOrTargetEmployee(tx, a.userId, i.employeeId);
@@ -1612,7 +1604,6 @@ export class HrService implements OnModuleInit {
     });
   }
 
-  /** Web clock-out for an employee (or the logged-in user's linked employee record). */
   async clockOut(a: HrActor, i: z.infer<typeof clockActionSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const empId = await this.resolveSelfOrTargetEmployee(tx, a.userId, i.employeeId);
@@ -1769,7 +1760,6 @@ export class HrService implements OnModuleInit {
     return r.rows[0].id as string;
   }
 
-  /** Export employees to CSV (HR-013), respecting branchScope and neutralizing spreadsheet formulas. */
   async exportEmployeesCsv(a: HrActor): Promise<string> {
     const allowedBranches = !a.branchScope || a.branchScope === 'all' ? null : a.branchScope;
     const rows = await this.db.forTenant(a.tenantId, async (tx) => {
@@ -1883,7 +1873,6 @@ export class HrService implements OnModuleInit {
     });
   }
 
-  /** Announcements visible to the signed-in employee under My HR: company-wide, their department, or addressed directly to them. */
   async myAnnouncements(a: HrActor, limit = 20) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const emp = (

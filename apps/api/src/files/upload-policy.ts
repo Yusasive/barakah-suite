@@ -1,10 +1,5 @@
 import { DomainError } from '../common/domain-error.js';
 
-/**
- * What an upload must satisfy before it is stored (TRD 11.5): the real content must match an allowed type (not just the
- * name or the type the browser claims), the size must fit, and the name is made safe. Scanning for malware (ClamAV) is a
- * separate step once the file is in storage. SVG is refused on purpose: it can carry scripts.
- */
 export type UploadKind = 'image' | 'document' | 'statement' | 'attachment';
 
 interface TypeDef {
@@ -59,7 +54,7 @@ const POLICY: Record<UploadKind, { types: string[]; maxBytes: number }> = {
     maxBytes: 10 * 1024 * 1024,
   },
 };
-/** Control characters, and the right-to-left overrides that can make "gpj.exe" display as "exe.jpg". Written as escapes on purpose. */
+
 const isHidden = (c: string): boolean => {
   const n = c.codePointAt(0)!;
   return n < 0x20 || n === 0x7f || (n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069);
@@ -94,14 +89,13 @@ const DANGEROUS_EXT = new Set([
 export interface AcceptedUpload {
   mime: string;
   ext: string;
-  /** Safe to store and show: no path, no control characters, one extension. */
+
   safeName: string;
   bytes: number;
 }
 
 const refuse = (code: string, message: string) => new DomainError(code, 422, message);
 
-/** Makes a name safe: drops any path, control characters and odd symbols, and caps the length. */
 export function safeFileName(original: string, ext: string): string {
   const base = original.normalize('NFKC').split(/[\\/]/).pop() ?? 'file';
   const stem = base

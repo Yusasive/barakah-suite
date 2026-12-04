@@ -11,11 +11,6 @@ interface Setting {
   enabled: boolean | null;
 }
 
-/**
- * Whether a kind of document (sales invoices, purchase invoices) is approved before it takes effect. Off by default, so a
- * business that handles these itself carries on as before. Turning it on affects documents drafted from then on; ones already
- * drafted keep the rule they began with.
- */
 export function ApprovalSwitchCard({
   docType,
   title,

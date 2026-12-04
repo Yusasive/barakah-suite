@@ -1,20 +1,15 @@
-/**
- * Built-in approval workflows (PRD WF-001), as data. Each says which states exist, which action moves a document between
- * them, and which permission that action needs. Tuning per company (approvers, thresholds, steps) lives in the database.
- * A transition marked `system` is not a person's action: only code (a posting, a payment) may take it.
- */
 export interface Transition {
   action: string;
   from: string | string[];
   to: string;
-  /** Permission the actor must hold. Omitted for system transitions. */
+
   permission?: string;
-  /** Rejecting, cancelling and similar actions must explain themselves (WF-005). */
+
   requireComment?: boolean;
   system?: boolean;
-  /** An approval: counts towards the required number, and the creator and repeat approvers are barred. */
+
   approval?: boolean;
-  /** Only the person who created the document may do this (for example withdrawing their own request). */
+
   creatorOnly?: boolean;
 }
 
@@ -24,17 +19,11 @@ export interface WorkflowDef {
   initial: string;
   states: string[];
   transitions: Transition[];
-  /** Whether company settings (steps, threshold, approver role) apply. */
+
   configurable: boolean;
-  /**
-   * Approval can be switched on or off per company. Absent means it is always required. `defaultOn` says what a company that
-   * has never chosen gets.
-   */
+
   optional?: { defaultOn: boolean };
-  /**
-   * A company that has never chosen who approves gets this role as the only approver. The company can change it later (or clear
-   * it, so anyone holding the approve permission may). Absent means anyone holding the approve permission.
-   */
+
   defaultApproverRole?: string;
 }
 
@@ -58,7 +47,7 @@ const reject = (permission: string): Transition => ({
   permission,
   requireComment: true,
 });
-/** A rejected item returns to its author, who can edit and submit it again (WF-005). */
+
 const reopen = (permission: string): Transition => ({
   action: 'reopen',
   from: 'rejected',
@@ -74,20 +63,15 @@ const cancel = (): Transition => ({
   requireComment: true,
 });
 
-/**
- * A document that is written by one person and approved by another before it reaches the books or the customer: a sales invoice,
- * a purchase invoice, an expense. The reviewer can start a review, approve, reject with a reason, or send it back with corrections.
- * The final step (`done`: issued or posted) is code's, never a person's, and happens as the approval completes.
- */
 function gated(o: {
   docType: string;
   label: string;
   create: string;
   approve: string;
   done: string;
-  /** Whether a finished document can later be cancelled (reversed), which the workflow records as `void`. */
+
   undo: boolean;
-  /** Whether a company may switch approval off (off unless it asks for it). */
+
   optional: boolean;
 }): WorkflowDef {
   const inReview = ['pending_approval', 'under_review'];

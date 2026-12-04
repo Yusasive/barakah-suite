@@ -94,7 +94,7 @@ async function person(
     token: (await tokens.signAccess({ userId, tenantId, sessionId: randomUUID() })).token,
   };
 }
-/** Creates a document owned by `creator`, in the draft state. */
+
 const doc = (
   c: Co,
   creator: string,

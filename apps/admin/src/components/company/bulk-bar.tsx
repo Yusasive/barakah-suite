@@ -7,7 +7,6 @@ import { ActionForm } from './action-form';
 
 type Mode = 'tag' | 'untag' | 'assign' | 'email';
 
-/** What can be done to the ticked businesses. Shown only while some are ticked, and only the actions the role allows. */
 export function BulkBar({
   ids,
   permissions,

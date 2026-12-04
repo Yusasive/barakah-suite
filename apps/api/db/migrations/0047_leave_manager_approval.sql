@@ -1,5 +1,3 @@
--- Leave goes to the employee's line manager first, then to HR. A request from someone with no line manager (or whose manager
--- has no login) goes straight to HR, as before. Requests already in the system are untouched: they have no manager step.
 ALTER TABLE leave_requests
   ADD COLUMN manager_user_id     UUID REFERENCES users(id),
   ADD COLUMN manager_status      TEXT CHECK (manager_status IN ('pending','approved','rejected','skipped')),

@@ -1,11 +1,5 @@
-/**
- * Invoice arithmetic, shared by the API (which posts it) and the web app (which previews it), so what a person sees while typing
- * is what the ledger receives. Money is integer kobo; quantities are thousandths (1.5 = 1500); rates are basis points (7.5% = 750).
- * Every division rounds half up. Nothing here uses floating point.
- */
 export const DEFAULT_VAT_BP = 750;
 
-/** a / b rounded half up, for non-negative a and positive b. */
 export const divRound = (a: bigint, b: bigint): bigint => (a * 2n + b) / (2n * b);
 
 export interface LineInput {
@@ -43,7 +37,7 @@ export interface Totals {
   vat: bigint;
   total: bigint;
 }
-/** The document's totals are the sum of its lines, so nothing is ever rounded twice. */
+
 export function documentTotals(lines: LineAmounts[]): Totals {
   const t: Totals = { gross: 0n, discount: 0n, net: 0n, vat: 0n, total: 0n };
   for (const l of lines) {
@@ -56,7 +50,6 @@ export function documentTotals(lines: LineAmounts[]): Totals {
   return t;
 }
 
-/** "1.5" becomes 1500 thousandths. Decimal text in, integer out. */
 export function toMilli(q: string): bigint {
   const [w, f = ''] = q.split('.');
   return BigInt(w!) * 1000n + BigInt(f.padEnd(3, '0'));

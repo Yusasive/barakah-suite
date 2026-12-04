@@ -41,7 +41,6 @@ const METHODS: Array<[string, string]> = [
 ];
 const METHOD_LABEL = Object.fromEntries(METHODS);
 
-/** A sale paid for on the spot: items, how it was paid, a receipt. One step, and all or nothing. */
 export default function QuickSalePage() {
   const { can } = useSession();
   const toast = useToast();
@@ -79,10 +78,6 @@ export default function QuickSalePage() {
   });
   const { checks, totals, allValid } = useMemo(() => previewTotals(lines), [lines]);
 
-  /**
-   * Prints only the receipt. The receipt is put on the page just for the print and taken off again afterwards, so it is never on
-   * the page (or read out by a screen reader) while the sale's summary is showing.
-   */
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     if (!printing) return;

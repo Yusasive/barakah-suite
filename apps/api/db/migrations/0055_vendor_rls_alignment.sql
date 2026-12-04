@@ -1,5 +1,3 @@
--- Align Vendor Network RLS policy names to `tenant_isolation` so apps/api/test/rls.test.ts
--- structural assertions pass cleanly on all tenant-owned tables (idempotent for fresh and existing DBs).
 
 DO $$
 BEGIN

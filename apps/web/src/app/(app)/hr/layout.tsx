@@ -33,7 +33,6 @@ const TABS = [
   { href: '/hr/reports', label: 'Reports', permission: 'hr:employee:read', exact: false },
 ];
 
-/** Where "Back" goes from a page below one of the HR sections. */
 function backTo(path: string) {
   if (path.startsWith('/hr/employees/')) return { href: '/hr', label: 'Back to employees' };
   if (path.startsWith('/hr/recruitment/'))

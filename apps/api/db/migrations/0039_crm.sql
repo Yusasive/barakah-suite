@@ -1,5 +1,3 @@
--- Milestone 4 Slice 4: CRM (PRD CRM-001 .. CRM-008).
--- One unified contacts table serves CRM and Accounting: CRM adds type, tags, notes, owner and an E.164 phone.
 
 -- 1. Extend contacts ---------------------------------------------------------
 ALTER TABLE contacts

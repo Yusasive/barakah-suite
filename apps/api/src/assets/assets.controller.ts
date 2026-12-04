@@ -32,7 +32,7 @@ import { AssetsService } from './assets.service.js';
 
 const uuid = new ParseUUIDPipe();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** An optional id in the query string must be a UUID when given. */
+
 function assertUuid(v: string | undefined) {
   if (v && !UUID_RE.test(v)) throw new DomainError('VALIDATION_FAILED', 422, 'Invalid id');
 }
@@ -107,7 +107,6 @@ export class AssetsController {
 
   // ---------------------------------------------------------------- tag codes (labelling)
 
-  /** Is this tag code free? If not, which asset holds it (only if this person may see that asset). */
   @Get('tags/check')
   @RequirePermission('assets:asset:read')
   checkTag(@Query('code') code?: string, @Query('exceptId') exceptId?: string) {
@@ -115,7 +114,6 @@ export class AssetsController {
     return this.svc.checkTag(actor(), code ?? '', exceptId || undefined);
   }
 
-  /** The next free tag code for an unlabelled item, e.g. LAP-0043. */
   @Get('tags/suggest')
   @RequirePermission('assets:asset:read')
   suggestTag(@Query('prefix') prefix?: string, @Query('categoryId') categoryId?: string) {
@@ -126,7 +124,6 @@ export class AssetsController {
     });
   }
 
-  /** The asset a label belongs to: what a scanned QR label opens. */
   @Get('by-tag')
   @RequirePermission('assets:asset:read')
   getByTag(@Query('code') code?: string) {

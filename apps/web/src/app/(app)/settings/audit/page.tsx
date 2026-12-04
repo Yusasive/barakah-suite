@@ -44,7 +44,6 @@ const show = (v: unknown) =>
       : String(v);
 const words = (key: string) => key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-/** Everything done in the business, newest first: who, what and when, with what changed. Append-only: nothing here can be edited. */
 export default function AuditPage() {
   const { can, state } = useSession();
   const [from, setFrom] = useState('');

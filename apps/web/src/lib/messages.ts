@@ -1,6 +1,5 @@
 import { ApiError } from './api';
 
-/** What to tell a person for each failure the API can name. Screens use the API's own message unless one is better said here. */
 const SAY: Record<string, string> = {
   INVALID_CREDENTIALS:
     'E-mail or password is not correct. After 5 failed attempts your account is locked for 15 minutes.',
@@ -15,7 +14,6 @@ const SAY: Record<string, string> = {
   HTTP_429: 'Too many requests. Wait a moment and try again.',
 };
 
-/** Why a Google sign-in did not finish, by the code the API puts in the address it sends people back with. */
 const GOOGLE_SAY: Record<string, string> = {
   GOOGLE_CANCELLED:
     'Google sign-in was cancelled. You can try again or use your e-mail and password.',
@@ -47,11 +45,9 @@ export function messageFor(e: unknown): string {
   return 'Something went wrong. Nothing was lost; please try again.';
 }
 
-/** A request reference to quote to support, only for failures that are ours. */
 export const referenceFor = (e: unknown): string | undefined =>
   e instanceof ApiError && e.status >= 500 ? e.requestId : undefined;
 
-/** The password rules the API reports by code, in words. */
 const PASSWORD_ISSUE: Record<string, string> = {
   TOO_SHORT: 'Use at least 10 characters.',
   TOO_COMMON: 'That password is too common. Choose something less guessable.',

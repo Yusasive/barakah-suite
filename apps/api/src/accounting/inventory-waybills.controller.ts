@@ -35,11 +35,6 @@ const waybillQuery = z
   })
   .strict();
 
-/**
- * Warehouse / Inventory view of waybills raised by accounting.
- * Inventory staff can inspect goods, pack/dispatch, confirm delivery, and print waybills,
- * but cannot create, edit, cancel, or delete waybills.
- */
 @Controller('inventory/waybills')
 @RequireModule('inventory')
 export class InventoryWaybillsController {

@@ -3,10 +3,6 @@ import { Alert, Button, Modal, TextAreaField, useToast } from '@barakah/ui';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { ApiError } from '@/lib/api';
 
-/**
- * One shape for every change staff make: a dialog with the fields, a reason that is always required, a plain statement of what will
- * happen, and the server's own words if it refuses. It closes and reloads only when the change was saved.
- */
 export function ActionForm({
   title,
   sub,
@@ -24,7 +20,7 @@ export function ActionForm({
 }: {
   title: string;
   sub?: string;
-  /** What will happen, in plain words, shown before the button. */
+
   consequence?: ReactNode;
   submit: string;
   danger?: boolean;
@@ -33,9 +29,9 @@ export function ActionForm({
   noReason?: boolean;
   onClose: () => void;
   onDone: () => void;
-  /** Sends the change. Receives the reason, already trimmed. */
+
   run: (reason: string) => Promise<unknown>;
-  /** What the toast says once it is saved. */
+
   done: string;
   children?: ReactNode;
 }) {

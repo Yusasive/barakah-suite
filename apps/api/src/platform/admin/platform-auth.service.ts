@@ -15,10 +15,9 @@ import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
 import { PlatformTokenService } from './platform-token.service.js';
 
-/** Five wrong passwords or codes lock the account for 15 minutes (the same rule as business users). */
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
-/** A staff session that is not used for 30 minutes ends (TRD 11.2); nothing lasts longer than 12 hours in total. */
+
 const IDLE_MINUTES = 30;
 const ABSOLUTE_HOURS = 12;
 
@@ -54,7 +53,6 @@ export class PlatformAuthService {
     if (!this.db.enabled) throw fail('NOT_FOUND', 404, 'Not found');
   }
 
-  /** Step one: e-mail and password. Always answers with a short-lived pass to the second step, never a session. */
   async login(email: string, password: string, meta: Meta = {}): Promise<{ mfaToken: string }> {
     this.enabled();
     const now = this.clock.now();
@@ -81,7 +79,6 @@ export class PlatformAuthService {
     return { mfaToken: await this.tokens.signMfa(user.id) };
   }
 
-  /** Step two: the six-digit code from the authenticator app. A code works once. */
   async verifyCode(mfaToken: string, code: string, meta: Meta) {
     this.enabled();
     const userId = await this.tokens.verifyMfa(mfaToken);
@@ -122,7 +119,6 @@ export class PlatformAuthService {
     };
   }
 
-  /** Silent renewal. The presented token is spent and replaced; presenting a spent one again ends the whole sign-in. */
   async refresh(refreshToken: string, meta: Meta) {
     this.enabled();
     const now = this.clock.now();
@@ -188,7 +184,6 @@ export class PlatformAuthService {
     });
   }
 
-  /** The signed-in staff member, from a valid access token. A disabled account loses access at once, not when the token expires. */
   async staff(userId: string): Promise<StaffProfile> {
     this.enabled();
     const u = (
@@ -207,7 +202,6 @@ export class PlatformAuthService {
     return this.profile(u);
   }
 
-  /** Update the signed-in staff member's own name or email (PRD 8.17). */
   async updateOwnProfile(
     staff: StaffProfile,
     input: { name: string; email: string },
@@ -244,7 +238,6 @@ export class PlatformAuthService {
     });
   }
 
-  /** Change own password after verifying current password, revoking other active sessions (PRD 8.17). */
   async changeOwnPassword(
     staff: StaffProfile,
     input: { currentPassword: string; newPassword: string },

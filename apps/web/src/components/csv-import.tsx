@@ -35,7 +35,6 @@ interface Result {
   results: Array<{ ref: string; id?: string; number?: string | null; error?: string }>;
 }
 
-/** The importers on the accounting screens: what they bring in, and what "finalise" means for each. */
 const KINDS = {
   items: {
     endpoint: '/accounting/imports/items',
@@ -93,10 +92,8 @@ const KINDS = {
 } as const;
 export type ImportKind = keyof typeof KINDS;
 
-/** Importers whose rows are records in their own right, not lines of a document. */
 const ROW_KINDS: ReadonlyArray<ImportKind> = ['items', 'assets'];
 
-/** "Import CSV" on a list, with its dialog: choose the file, see what would happen, then confirm. */
 export function ImportCsv({ kind, label = 'Import CSV' }: { kind: ImportKind; label?: string }) {
   const k = KINDS[kind];
   const { can } = useSession();

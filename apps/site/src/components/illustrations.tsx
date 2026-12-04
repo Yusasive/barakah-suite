@@ -1,7 +1,3 @@
-/**
- * Original flat illustrations in the brand's green and gold, matching the artwork on the home page. They are inline SVG
- * (no network request, crisp at any size) and purely decorative, so each is hidden from assistive technology.
- */
 import type { ReactNode } from 'react';
 
 const G9 = '#17402b';
@@ -59,7 +55,6 @@ function Sparkle({ x, y, s = 1, fill = Y5 }: { x: number; y: number; s?: number;
   );
 }
 
-/** Accounting: a ledger book with a rising chart, invoice and coins. */
 export function AccountingArt() {
   return (
     <Frame>
@@ -109,7 +104,6 @@ export function AccountingArt() {
   );
 }
 
-/** Cash and bank: a bank building, a statement and matched ticks. */
 export function BankingArt() {
   return (
     <Frame>
@@ -161,7 +155,6 @@ export function BankingArt() {
   );
 }
 
-/** Stock and delivery: a delivery truck with parcels. */
 export function StockArt() {
   return (
     <Frame>
@@ -199,7 +192,6 @@ export function StockArt() {
   );
 }
 
-/** Staff and payroll: three people around a payslip. */
 export function PeopleArt() {
   const Person = ({ x, y, shirt, skin }: { x: number; y: number; shirt: string; skin: string }) => (
     <g transform={`translate(${x} ${y})`}>
@@ -233,7 +225,6 @@ export function PeopleArt() {
   );
 }
 
-/** Customers and projects: two parties and a handshake over a project timeline. */
 export function CustomersArt() {
   return (
     <Frame>
@@ -269,7 +260,6 @@ export function CustomersArt() {
   );
 }
 
-/** Zakah and ethical finance: a crescent over a coin stack and a hand. */
 export function IslamicArt() {
   return (
     <Frame>
@@ -294,7 +284,6 @@ export function IslamicArt() {
   );
 }
 
-/** Control and trust: a shield with a lock and an audit trail. */
 export function ControlArt() {
   return (
     <Frame>
@@ -318,7 +307,6 @@ export function ControlArt() {
   );
 }
 
-/** Contact: an envelope and a speech bubble. */
 export function ContactArt() {
   return (
     <Frame>
@@ -354,7 +342,6 @@ export function ContactArt() {
   );
 }
 
-/** Pricing: a stack of plan cards rising in steps, with coins. */
 export function PricingArt() {
   return (
     <Frame>
@@ -404,7 +391,6 @@ export function PricingArt() {
   );
 }
 
-/** Not found: a ledger page with a magnifier and a question mark. */
 export function NotFoundArt() {
   return (
     <Frame>

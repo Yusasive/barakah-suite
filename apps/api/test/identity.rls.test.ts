@@ -4,7 +4,6 @@ import { loadEnv } from '../src/config/env.js';
 import { DbService } from '../src/db/db.service.js';
 import { url, testEnv } from './helpers.js';
 
-/** Proves the new identity tables expose no more than they should, directly against the database. */
 let db: DbService;
 const U1 = randomUUID(),
   U2 = randomUUID(),
@@ -129,8 +128,6 @@ describe('memberships and companies', () => {
     // With no company chosen, U1 sees both of their own memberships...
     const all = await db.forUser(U1, (tx) => tx.query('SELECT tenant_id FROM tenant_users'));
     expect(all.rows.map((x) => x.tenant_id).sort()).toEqual([T1, T3].sort());
-    // ...but inside T1, even with their user id set, only T1 is visible. This is what stops an owner of one company
-    // being mistaken for an owner of another.
     const inT1 = await db.forTenant(T1, (tx) => tx.query('SELECT tenant_id FROM tenant_users'), {
       userId: U1,
     });

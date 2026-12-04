@@ -27,7 +27,6 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-/** A GET whose cache key carries the company, so switching company can never show another company's data. */
 export function useApi<T>(
   path: string,
   query?: RequestOptions['query'],

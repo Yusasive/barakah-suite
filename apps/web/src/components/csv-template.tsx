@@ -1,7 +1,6 @@
 'use client';
 import { Icon } from '@barakah/ui';
 
-/** One column of an import file: its exact title, and a short note on what goes in it. */
 export interface TemplateColumn {
   title: string;
   note?: string;
@@ -10,19 +9,11 @@ export interface TemplateColumn {
 
 const cell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
-/**
- * The CSV a template download holds: the column titles exactly as the importer reads them, then example rows. Starts with a
- * byte-order mark so Excel opens it as UTF-8 (names with accents, the naira sign) and keeps every value in its own column.
- */
 export function templateCsv(columns: TemplateColumn[], rows: string[][]): string {
   const lines = [columns.map((c) => cell(c.title)), ...rows.map((r) => r.map(cell))];
   return `\uFEFF${lines.map((l) => l.join(',')).join('\r\n')}\r\n`;
 }
 
-/**
- * "Download the template": a ready file with the right column titles and an example row, to fill in and upload again, so every
- * value lands in the right column. Shown above every file upload that imports data.
- */
 export function CsvTemplate({
   fileName,
   columns,
@@ -30,7 +21,7 @@ export function CsvTemplate({
 }: {
   fileName: string;
   columns: TemplateColumn[];
-  /** Example rows, one value per column, in the same order. */
+
   example: string[][];
 }) {
   const csv = templateCsv(columns, example);
@@ -59,7 +50,6 @@ export function CsvTemplate({
   );
 }
 
-/** The template for each importer: titles the API reads, values it accepts. */
 export const TEMPLATES = {
   contacts: (noun: 'customers' | 'suppliers') => ({
     fileName: `${noun}-template.csv`,

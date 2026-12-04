@@ -18,7 +18,6 @@ type Key =
 
 const can = (d: CompanyDetail, p: string) => d.permissions.includes(p);
 
-/** The things staff can do to this business, only those their role allows. The server checks every one again. */
 export function ActionBar({ detail: d, reload }: { detail: CompanyDetail; reload: () => void }) {
   const [open, setOpen] = useState<Key | null>(null);
   const c = d.company;

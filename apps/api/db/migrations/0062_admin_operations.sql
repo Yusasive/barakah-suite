@@ -1,6 +1,3 @@
--- Milestone 5 PRD Module 15: Platform Admin Console Operations
--- Plans, Settlement Batches, Agents/Commissions/Payouts, Support Tickets & Access Grants,
--- Broadcasts, and Platform Settings.
 
 -- 1. Ensure platform grants on plan tables -----------------------------------------------------
 GRANT SELECT, INSERT, UPDATE ON plans, plan_versions TO barakah_platform;

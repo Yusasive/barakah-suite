@@ -14,7 +14,7 @@ const TIER: Record<string, { title: string; blurb: string }> = {
 
 export function PricingView({ plans }: { plans: PublicPlan[] }) {
   const [period, setPeriod] = useState<'monthly' | 'yearly'>('monthly');
-  /** Plans grouped by tier, in the order the API lists them, so ten plans read as a few clear choices. */
+
   const groups: Array<{ tier: string; plans: PublicPlan[] }> = [];
   for (const p of plans) {
     const g = groups.find((x) => x.tier === p.tier);

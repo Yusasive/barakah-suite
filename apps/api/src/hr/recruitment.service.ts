@@ -51,11 +51,6 @@ const isUnique = (e: unknown, constraint: string) =>
   (e as { constraint?: string }).constraint === constraint;
 const money = (v: unknown) => (v === null || v === undefined ? null : String(v));
 
-/**
- * Recruitment (HR): vacancies with a public application link, applicants and their documents, the hiring pipeline, interviews
- * and feedback, and turning a hired applicant into an employee. Applicant data is personal: only people with the recruitment
- * permission see it, and interviewers see only the interviews they sit on.
- */
 @Injectable()
 export class RecruitmentService {
   constructor(
@@ -430,7 +425,6 @@ export class RecruitmentService {
     return (await tx.query(`SELECT name FROM tenants LIMIT 1`)).rows[0]?.name as string;
   }
 
-  /** E-mails the applicant. A failure is logged by the mail service and never undoes what HR did. */
   private async tellApplicant(tenantId: string, to: string, subject: string, text: string) {
     await this.mail
       .send({ to, subject, text, kind: 'notification', token: '' }, { tenantId })
@@ -493,7 +487,6 @@ export class RecruitmentService {
     });
   }
 
-  /** Active members by name, to pick interviewers (and reviewers, approvers and supervisors in performance). Names only. */
   async team(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => ({
       people: (
@@ -688,7 +681,6 @@ export class RecruitmentService {
     return this.getApplication(a.tenantId, out.cur.application_id);
   }
 
-  /** The interviews this person sits on, for My HR. Only what they need: the applicant, the role, the time, their feedback. */
   async myInterviews(tenantId: string, userId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
@@ -755,10 +747,6 @@ export class RecruitmentService {
 
   // ---------------------------------------------------------------------------------------------------- hiring
 
-  /**
-   * Makes the hired applicant an employee, carrying over everything they gave (name, contacts, address). The profile starts
-   * as "onboarding": HR completes the rest (shift, bank, next of kin) and then activates it.
-   */
   async hire(a: TalentActor, id: string, i: z.infer<typeof hireApplicantSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const app = (
@@ -820,7 +808,6 @@ export class RecruitmentService {
 
   // ---------------------------------------------------------------------------------------- the public page
 
-  /** Who the link belongs to. A malformed, unknown or unpublished link is the same "not found". */
   private tenantOf(token: string): string {
     const m = TOKEN.exec(token);
     if (!m) throw fail('JOB_NOT_FOUND', 404, 'This job is not available');
@@ -841,7 +828,6 @@ export class RecruitmentService {
     return { j, closed: Boolean(closed) };
   }
 
-  /** What an applicant sees: the vacancy and the company, never anything internal. */
   async publicJob(token: string) {
     const tenantId = this.tenantOf(token);
     return this.db.forTenant(tenantId, async (tx) => {
@@ -864,7 +850,6 @@ export class RecruitmentService {
     });
   }
 
-  /** Step one of applying: the form. Returns a key for uploading the CV and documents, then submitting. */
   async startApplication(token: string, i: z.infer<typeof publicApplicationSchema>) {
     if (i.website) throw fail('REJECTED', 422, 'The application could not be accepted');
     const tenantId = this.tenantOf(token);
@@ -928,7 +913,6 @@ export class RecruitmentService {
     return r;
   }
 
-  /** Step two: each file. The CV is one file; up to four supporting documents. 5 MB each. */
   async uploadFile(
     token: string,
     applicationId: string,
@@ -954,7 +938,6 @@ export class RecruitmentService {
     return { id: saved.id, fileName: saved.fileName };
   }
 
-  /** Step three: submit. Needs the CV. The applicant gets a confirmation and HR a notice. */
   async submitApplication(token: string, applicationId: string, key: string) {
     const tenantId = this.tenantOf(token);
     const out = await this.db.forTenant(tenantId, async (tx) => {

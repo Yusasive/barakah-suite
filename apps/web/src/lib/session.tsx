@@ -25,7 +25,7 @@ export interface Me {
   phone: string | null;
   twoFactorEnabled: boolean;
   localLogin: boolean;
-  /** The profile picture: whether there is one, and a number that changes with it (the cache key). */
+
   hasAvatar: boolean;
   avatarVersion: number | null;
   tenant: { id: string; name: string; role: string } | null;
@@ -63,10 +63,10 @@ type State =
 
 interface SessionValue {
   state: State;
-  /** Returns whether a second step (two-factor) is needed. */
+
   login(email: string, password: string): Promise<{ mfaToken?: string }>;
   completeMfa(mfaToken: string, code: string): Promise<void>;
-  /** Finishes a first Google sign-in by naming the business. */
+
   completeGoogleSignup(body: GoogleSignupBody): Promise<{ mfaToken?: string }>;
   logout(): Promise<void>;
   reload(): Promise<void>;

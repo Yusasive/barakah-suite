@@ -1,4 +1,3 @@
--- Audit log (PRD AUD-001 to AUD-006, TRD 6.4 and 11.6). Append-only, monthly partitions, tenant-isolated.
 
 CREATE TABLE audit_log (
   id           UUID NOT NULL,
@@ -24,10 +23,6 @@ CREATE TABLE audit_log (
 -- A default partition guarantees an insert can never fail for want of a partition.
 CREATE TABLE audit_log_default PARTITION OF audit_log DEFAULT;
 
--- Creates the monthly partition containing the given date, if it is missing. Run by migrations and a monthly maintenance job,
--- never by the application role. If the job fell behind and the default partition already holds rows for that month, they are
--- moved into the new partition (Postgres refuses to create it otherwise). The immutability trigger is paused only for that move,
--- inside one transaction, and only for rows that are being relocated unchanged.
 CREATE FUNCTION ensure_audit_partition(d DATE) RETURNS void AS $$
 DECLARE start_d DATE := date_trunc('month', d)::date; end_d DATE := (date_trunc('month', d) + interval '1 month')::date; name TEXT; moved BIGINT;
 BEGIN
@@ -53,7 +48,6 @@ CREATE INDEX audit_log_tenant_time_idx   ON audit_log (tenant_id, created_at DES
 CREATE INDEX audit_log_entity_idx        ON audit_log (tenant_id, entity_type, entity_id) WHERE entity_id IS NOT NULL;
 CREATE INDEX audit_log_actor_idx         ON audit_log (tenant_id, actor_id, created_at DESC) WHERE actor_id IS NOT NULL;
 
--- Nobody can edit or delete an entry through any route (PRD AUD-003): no privilege, plus triggers as a second wall.
 CREATE FUNCTION audit_forbid_change() RETURNS trigger AS $$
 BEGIN
   RAISE EXCEPTION '% on audit_log is not allowed: the audit log is append-only', TG_OP USING ERRCODE = 'integrity_constraint_violation';

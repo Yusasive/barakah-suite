@@ -1,13 +1,8 @@
-/**
- * The rules of a subscription as pure functions: no database, no clock. The state is always worked out from dates, so a
- * background job that is late can never leave someone with write access they have not paid for (TRD 7.6, PRD BILL-007 to BILL-010).
- */
 export type Period = 'monthly' | 'yearly';
 export type Status = 'trialing' | 'active' | 'past_due' | 'expired' | 'cancelled';
 
 const DAY = 86_400_000;
 
-/** Adds calendar months in UTC, keeping the day when the target month has it and clamping to month end when not (31 Jan + 1 month = 28 or 29 Feb). */
 export function addMonths(d: Date, n: number): Date {
   const y = d.getUTCFullYear();
   const m = d.getUTCMonth() + n;
@@ -42,11 +37,11 @@ export interface SubState {
 
 export interface Effective {
   status: Status;
-  /** Past due, expired and cancelled can view and export but not create (PRD BILL-009). */
+
   readOnly: boolean;
-  /** When the grace period after a missed renewal ends. */
+
   graceEndsAt: Date | null;
-  /** Whole days left in the trial or paid period, or null once it has ended. */
+
   daysLeft: number | null;
 }
 
@@ -103,18 +98,12 @@ export const priceFor = (p: Prices, period: Period): bigint =>
 export type ChangeKind = 'initial' | 'upgrade' | 'period_change' | 'downgrade' | 'same';
 export interface Change {
   kind: ChangeKind;
-  /** Kobo to charge now. */
+
   amount: bigint;
-  /** True when it takes effect at the next renewal instead of now. */
+
   atRenewal: boolean;
 }
 
-/**
- * What it costs to move to another plan or billing period (PRD BILL-010, full-period rules; day-by-day proration is P1).
- * Higher price, same period: charge the difference for the current period, effective now.
- * Monthly to yearly: charge the full yearly price and start a new year now.
- * Anything cheaper, or yearly to monthly: no charge, and it applies at renewal.
- */
 export function planChange(
   current: { prices: Prices; period: Period; sameVersion: boolean } | null,
   next: { prices: Prices; period: Period },
@@ -135,11 +124,6 @@ export function planChange(
 
 // ----------------------------------------------------------------------------- reminders
 
-/**
- * The one reminder that applies right now (PRD BILL-008): 14, 7, 3 or 1 day before the end, and 1 or 7 days after.
- * Returns only the tightest threshold crossed, so a job that starts late sends one message, not a burst.
- * The caller records what was sent, so no reminder is ever sent twice.
- */
 export function reminderKind(now: Date, anchor: Date): string | null {
   const diffDays = (anchor.getTime() - now.getTime()) / DAY;
   if (diffDays > 0) {

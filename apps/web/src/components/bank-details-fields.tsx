@@ -6,11 +6,6 @@ import { useApi } from '@/lib/queries';
 
 export type BankCheck = 'idle' | 'checking' | 'ok' | 'not_found' | 'unavailable';
 
-/**
- * The bank and the account number, checked with the bank as soon as both are filled in: the name the bank holds the account in
- * is shown, so a mistyped number is caught before it becomes a bank account. If the bank's service is not available the
- * account can still be added, and is marked as not checked.
- */
 export function BankDetailsFields({
   bankCode,
   bankName,
@@ -61,8 +56,6 @@ export function BankDetailsFields({
       live = false;
       clearTimeout(t);
     };
-    // onCheck is the parent's setter and does not change what is asked
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bankCode, accountNumber, ready]);
 
   return (

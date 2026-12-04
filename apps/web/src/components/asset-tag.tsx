@@ -10,13 +10,8 @@ import type { FixedAsset, TagCheck } from '@/lib/assets-types';
 import { useApi } from '@/lib/queries';
 import { useDebounced } from '@/lib/use-debounced';
 
-/** The page a Barakah Suite QR label opens: it finds the asset by its tag code and shows its record. */
 export const assetScanPath = (tag: string) => `/assets/scan?tag=${encodeURIComponent(tag)}`;
 
-/**
- * The tag code in whatever a scanner typed: a Barakah Suite QR label carries the full address of the scan page, a plain
- * label or a person typing gives the code itself.
- */
 export function tagFromScan(text: string): string {
   const t = text.trim();
   try {
@@ -29,10 +24,6 @@ export function tagFromScan(text: string): string {
   return t;
 }
 
-/**
- * The Asset Tag Code field: the code from an existing label, typed as printed, or a new one made by "Generate". Checks as you
- * type that no other asset in the company (in any branch) already holds it, and says which one does, if you may see it.
- */
 export function TagCodeField({
   value,
   onChange,
@@ -42,11 +33,11 @@ export function TagCodeField({
 }: {
   value: string;
   onChange: (v: string) => void;
-  /** The asset being edited: its own tag is not a clash. */
+
   exceptId?: string;
-  /** Generate uses the category's code as the prefix (IT-0001) unless the box already starts with one. */
+
   categoryId?: string;
-  /** The API's message for this field after a save, if any. */
+
   error?: string;
 }) {
   const typed = value.trim();
@@ -119,11 +110,10 @@ export function TagCodeField({
   );
 }
 
-/** One label: the QR code (which opens the asset when scanned) and the tag code in plain text beneath it. */
 function Label({ asset, qr }: { asset: Pick<FixedAsset, 'name' | 'tagCode'>; qr: string }) {
   return (
     <div className="barcode-label asset-label">
-      {/* A data: image from the qrcode library; next/image adds nothing here. */}
+      {}
       <img src={qr} alt={`QR code for ${asset.tagCode}`} className="asset-label-qr" />
       <span className="asset-label-code mono">{asset.tagCode}</span>
       <span className="barcode-name">{asset.name}</span>
@@ -131,10 +121,6 @@ function Label({ asset, qr }: { asset: Pick<FixedAsset, 'name' | 'tagCode'>; qr:
   );
 }
 
-/**
- * Print Label: the asset's tag code as plain text and as a QR code, as many copies as wanted. Also how a worn label is
- * replaced: the same code is printed again, so the record and every report still match the item.
- */
 export function AssetLabels({
   asset,
   onClose,
@@ -211,10 +197,6 @@ export function AssetLabels({
   );
 }
 
-/**
- * The box a scanner types into on the register. A handheld scanner reading a Barakah Suite QR label types its address; a
- * plain label or a person types the code. Either way, Enter opens the asset.
- */
 export function TagScanBox() {
   const router = useRouter();
   const [text, setText] = useState('');

@@ -1,4 +1,3 @@
--- Approval workflow engine (PRD WF-001 to WF-005, RBAC-007, TRD 7.4) and the outbox for domain events.
 
 -- Per-company tuning of each built-in workflow (WF-002).
 CREATE TABLE workflow_settings (
@@ -57,7 +56,6 @@ BEGIN
 END $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_workflow_history_immutable BEFORE UPDATE OR DELETE ON workflow_history FOR EACH ROW EXECUTE FUNCTION workflow_history_forbid_change();
 
--- Domain events, written in the same transaction as the change (TRD 7.14). A worker publishes them.
 CREATE TABLE outbox_events (
   id             BIGSERIAL PRIMARY KEY,
   tenant_id      UUID NOT NULL REFERENCES tenants(id),

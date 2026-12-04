@@ -23,11 +23,6 @@ export interface VendorSubscriptionPricing {
   erpDiscountApplied: boolean;
 }
 
-/**
- * Calculates independent Vendor Network subscription pricing in integer kobo,
- * applying the configurable ERP loyalty discount (default 20% = 2000 bps) when the
- * organisation holds an active or trialing ERP subscription.
- */
 export function calculateVendorSubscriptionPrice(params: {
   basePriceKobo: bigint;
   hasActiveErpSubscription: boolean;
@@ -45,9 +40,6 @@ export function calculateVendorSubscriptionPrice(params: {
   };
 }
 
-/**
- * Evaluates subscription lifecycle across active period and 7-day grace window.
- */
 export function evaluateVendorSubscriptionStatus(params: {
   periodEndIso: string;
   graceEndsAtIso: string | null;
@@ -60,7 +52,6 @@ export function evaluateVendorSubscriptionStatus(params: {
   return 'expired';
 }
 
-/** Computes exact 2-decimal arithmetic average across the 5 mandatory review criteria. */
 export function computeReviewAverage(scores: {
   productQuality: number;
   deliveryTimeliness: number;
@@ -77,9 +68,6 @@ export function computeReviewAverage(scores: {
   return Math.round((total / 5) * 100) / 100;
 }
 
-/**
- * Computes earned credibility badges (distinct from paid/labelled Featured Vendor status).
- */
 export function computeEarnedBadges(metrics: {
   kycApproved: boolean;
   ratingAvg: number;
@@ -95,9 +83,6 @@ export function computeEarnedBadges(metrics: {
   return badges;
 }
 
-/**
- * Scores a vendor using the configurable 40/25/15/10/10 weighting model.
- */
 export function scoreVendorForRanking(
   metrics: {
     relevanceScore: number; // 0..1

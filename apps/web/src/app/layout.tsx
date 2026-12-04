@@ -21,10 +21,6 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#1f6b45' };
 
-/**
- * Reading the request headers makes every page render per request, which is what lets Next stamp this request's
- * content-security-policy nonce onto its own scripts (a prerendered page could not carry one). Do not remove it.
- */
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // the page's script policy allows only scripts carrying this request's nonce, so the theme script needs it too
   const nonce = (await headers()).get('x-nonce') ?? undefined;

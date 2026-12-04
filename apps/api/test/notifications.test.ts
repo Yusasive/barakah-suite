@@ -27,7 +27,7 @@ class FakeClock extends Clock {
     this.t = new Date(this.t.getTime() + ms);
   }
 }
-/** A mailbox whose delivery can be made to fail on demand. */
+
 class FlakyMail extends MemoryEmailSender {
   failing = 0;
   private counter = 0;
@@ -160,7 +160,7 @@ const feed = async (token: string, q = '') =>
   };
 const titles = async (p: { token: string }) =>
   (await feed(p.token)).data.map((x) => x.title as string);
-/** Empties both queues, so a test starts from a known state and counts only its own events. */
+
 async function settle() {
   mail.failing = 0;
   for (let i = 0; i < 30; i++) {
@@ -458,7 +458,6 @@ describe('queue handling is exact: no duplicates, no losses', () => {
 describe('e-mail delivery', () => {
   beforeEach(settle);
 
-  /** The dispatcher works one global queue, so leftovers from other tests are delivered first. */
   async function drain() {
     mail.failing = 0;
     for (let i = 0; i < 20; i++) if ((await dispatcher.tick(100)).sent === 0) break;

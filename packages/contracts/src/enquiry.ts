@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 const text = (max: number) => z.string().trim().max(max);
 
-/** A contact or demo request from the public site. `website` is a hidden field only a robot fills in. */
 export const enquirySchema = z
   .object({
     kind: z.enum(['contact', 'demo']),

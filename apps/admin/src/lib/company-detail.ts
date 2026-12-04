@@ -66,7 +66,7 @@ export interface CompanyDetail {
     statusChangedBy: string | null;
     ownerVerified: boolean;
   };
-  /** What this staff member's role may do. The server checks every request; this only shows or hides buttons. */
+
   permissions: string[];
   subscription: {
     storedStatus: string;

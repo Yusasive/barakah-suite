@@ -220,9 +220,6 @@ describe('matching', () => {
 
 describe('reconciliation difference', () => {
   it('is zero when the bank balance plus our items in transit equals our balance plus the bank items we have not booked', () => {
-    // Books say N100,000.00. A N5,000.00 cheque we wrote has not been presented (ledger line of -500,000, not cleared).
-    // The bank has taken a N300.00 charge we have not booked yet (statement line of -30,000, not matched).
-    // So the bank shows 100,000.00 + 5,000.00 - 300.00 = N104,700.00.
     expect(
       reconciliationDifference({
         statementBalance: 10_470_000n,

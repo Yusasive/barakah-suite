@@ -1,5 +1,3 @@
--- Comprehensive PRD Section 7: Full Procurement Suite
--- RFQs, RFQ Quotes, Purchase Orders, Goods Receipts, Contracts, Evaluations & Sealed Bidding.
 
 -- 1. RFQs & Quotes ----------------------------------------------------------------------------
 CREATE TABLE procurement_rfqs (

@@ -44,7 +44,7 @@ export default function LoginPage() {
     <div className="auth">
       <aside className="auth-side admin-side">
         <div className="logo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {}
           <img
             className="brand-logo"
             src="/brand/logo-white.png"

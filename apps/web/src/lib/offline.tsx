@@ -25,11 +25,10 @@ import {
 import { useSession } from './session';
 
 interface Offline {
-  /** False while the device has no connection (as far as the browser can tell). */
   online: boolean;
-  /** Sales saved on this device, not yet accepted by the server, including any it refused. */
+
   waiting: QueuedSale[];
-  /** Is a send in progress. */
+
   sending: boolean;
   save: (s: Pick<QueuedSale, 'key' | 'body' | 'total' | 'method'>) => Promise<boolean>;
   send: () => Promise<void>;
@@ -42,7 +41,6 @@ export const useOffline = () => {
   return c;
 };
 
-/** Keeps track of the connection, holds sales made without one, and sends them when it returns. */
 export function OfflineProvider({ children }: { children: ReactNode }) {
   const { state } = useSession();
   const toast = useToast();
@@ -60,9 +58,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     if (!who) return setWaiting([]);
     try {
       setWaiting(await listSales(who.userId, who.tenantId));
-    } catch {
-      /* device storage is unavailable (a private window): nothing can be saved, and the sale screen says so */
-    }
+    } catch {}
   }, [who?.userId, who?.tenantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = useCallback(async () => {

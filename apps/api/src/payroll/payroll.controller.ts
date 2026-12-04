@@ -39,7 +39,6 @@ const uuid = new ParseUUIDPipe();
 const parse = <T extends z.ZodTypeAny>(schema: T, value: unknown): z.infer<T> =>
   new ZodValidationPipe(schema).transform(value) as z.infer<T>;
 
-/** Everyone in the run, only those not yet sent, or chosen payslips. */
 const emailPayslipsBody = z
   .object({
     itemIds: z.array(z.string().uuid()).min(1).max(500).optional(),

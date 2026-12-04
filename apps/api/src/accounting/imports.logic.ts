@@ -1,10 +1,5 @@
 import { parseDate, parseMoney } from './banking.logic.js';
 
-/**
- * Reading migration spreadsheets (items, invoices, bills, opening journals) saved as CSV. Pure: the columns are found by their
- * titles, whatever their order, and every row's problems are reported together so a person can fix the file in one go.
- */
-
 export const IMPORT_MAX_ROWS = 2000;
 export const IMPORT_MAX_DOCUMENTS = 500;
 
@@ -16,10 +11,6 @@ export interface RowProblem {
 
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/**
- * CSV rows with the file line each starts on (a quoted cell can span lines). Comma, semicolon or tab, chosen from the header.
- * Blank rows are left out; the lines of the rest stay true to the file.
- */
 export function parseCsvLines(text: string): Array<{ cells: string[]; line: number }> {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const first = src.split(/\r?\n/, 1)[0] ?? '';
@@ -66,7 +57,6 @@ export function parseCsvLines(text: string): Array<{ cells: string[]; line: numb
   return out;
 }
 
-/** The table, with each field found by any of its accepted titles. Throws (RangeError) when a required column is missing. */
 export function readTable<A extends Record<string, string[]>>(
   csv: string,
   aliases: A,
@@ -102,7 +92,6 @@ export function readTable<A extends Record<string, string[]>>(
   };
 }
 
-/** Naira as kobo, or an error message. Blank is null. */
 export function money(raw: string, what: string): { kobo: bigint | null; error?: string } {
   if (!raw) return { kobo: null };
   try {
@@ -112,7 +101,6 @@ export function money(raw: string, what: string): { kobo: bigint | null; error?:
   }
 }
 
-/** A day, written YYYY-MM-DD or day first (05/11/2026, 5 Nov 2026). */
 export function day(raw: string, what: string): { date: string | null; error?: string } {
   if (!raw) return { date: null };
   try {
@@ -122,7 +110,6 @@ export function day(raw: string, what: string): { date: string | null; error?: s
   }
 }
 
-/** "7.5", "7.5%" or blank (0) as basis points. */
 export function percent(raw: string, what: string): { bp: number; error?: string } {
   const s = raw.replace(/[%\s]/g, '');
   if (!s) return { bp: 0 };
@@ -131,7 +118,6 @@ export function percent(raw: string, what: string): { bp: number; error?: string
   return { bp: Math.round(Number(s) * 100) };
 }
 
-/** A quantity with up to three decimals; blank is 1. */
 export function quantity(raw: string): { qty: string; error?: string } {
   const s = raw.replace(/[,\s]/g, '');
   if (!s) return { qty: '1' };
@@ -142,10 +128,6 @@ export function quantity(raw: string): { qty: string; error?: string } {
 
 export const yes = (raw: string) => /^(y|yes|true|1)$/i.test(raw.trim());
 
-/**
- * Rows that belong together (one invoice, one bill, one journal) share a reference. Documents keep the order in which their
- * first row appears.
- */
 export function groupBy<R extends { ref: string }>(rows: R[]): Array<{ ref: string; rows: R[] }> {
   const map = new Map<string, R[]>();
   for (const r of rows) map.set(r.ref.toLowerCase(), [...(map.get(r.ref.toLowerCase()) ?? []), r]);

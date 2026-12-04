@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { likePattern } from '../../accounting/shared.js';
 
 export const SORTS = ['newest', 'oldest', 'name', 'trial_ending', 'people', 'last_active'] as const;
-/** What a business is, in one word: suspended or closed if staff did that, otherwise where its subscription stands today. */
+
 export const LIFECYCLES = [
   'trialing',
   'active',
@@ -13,7 +13,7 @@ export const LIFECYCLES = [
   'suspended',
   'closed',
 ] as const;
-/** Things worth a look, each a plain yes or no about one business. */
+
 export const ATTENTION = ['trial_ending', 'stalled', 'unverified', 'inactive'] as const;
 export type Lifecycle = (typeof LIFECYCLES)[number];
 
@@ -25,7 +25,7 @@ export const companyFilters = z
     state: z.string().trim().max(60).optional(),
     attention: z.enum(ATTENTION).optional(),
     tag: z.string().trim().max(30).optional(),
-    /** A staff member's id, or "none" for businesses nobody looks after. ("me" is turned into the caller's id before it gets here.) */
+
     assignee: z
       .string()
       .trim()
@@ -37,10 +37,6 @@ export const companyFilters = z
   .strict();
 export type CompanyFilters = z.infer<typeof companyFilters>;
 
-/**
- * The subscription's state TODAY, worked out from its dates in the database. This is the same rule as effectiveState() in
- * billing/subscription.logic.ts (a test holds the two together), so a business that the app shows as "past due" is "past due" here.
- */
 export const EFFECTIVE_SQL = `CASE
     WHEN s.id IS NULL THEN 'none'
     WHEN s.status = 'trialing' THEN CASE WHEN s.trial_ends_at IS NULL OR now() > s.trial_ends_at THEN 'expired' ELSE 'trialing' END
@@ -54,7 +50,6 @@ export const EFFECTIVE_SQL = `CASE
     ELSE 'expired'
   END`;
 
-/** One row per business with everything the list filters, sorts and shows. Read-only. */
 export const BASE_CTE = `WITH base AS (
   SELECT t.id, t.name, t.status AS tenant_status, t.status_reason, t.state, t.created_at, t.referral_code,
          p.key AS plan_key, p.name AS plan_name, s.status AS sub_status, s.trial_ends_at, s.current_period_end,
@@ -96,7 +91,6 @@ const ORDER_SQL: Record<(typeof SORTS)[number], string> = {
   last_active: 'last_active DESC NULLS LAST, created_at DESC, id',
 };
 
-/** The WHERE and ORDER BY for a set of filters, with every value passed as a parameter (nothing typed by a person goes into the SQL text). */
 export function filterSql(
   f: CompanyFilters,
   firstParam = 1,

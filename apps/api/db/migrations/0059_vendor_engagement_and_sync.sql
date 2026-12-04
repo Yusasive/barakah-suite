@@ -1,7 +1,3 @@
--- Milestone 5 Slices 4 & 5 (M5-S4 remaining + M5-S5):
--- Independent Vendor Subscriptions (with ERP 20% loyalty discount & 7-day grace),
--- ERP Inventory -> Vendor auto-sync (`publish_to_vendor_network`),
--- Transaction-verified 5-criterion reviews, complaints investigation, badges & ranking weights.
 
 -- 1. ERP Inventory publishing flag + Vendor profile extensions --------------------------------
 ALTER TABLE items

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type DocLayout, renderDocument } from '../src/accounting/document-pdf.js';
 
-/** Pages in a PDF, counted from its page objects. */
 const pages = (b: Buffer) => (b.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 
 const base = (rows: number, extra: Partial<DocLayout> = {}): DocLayout => ({

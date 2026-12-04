@@ -33,10 +33,6 @@ function lagosToday(): string {
   }).format(new Date());
 }
 
-/**
- * Aggregated BFF endpoint for /dashboard: collapses up to 11 parallel browser requests (and their
- * repeated guard checks + full-list payloads) into a single permission- and module-scoped response.
- */
 @Controller('dashboard')
 export class DashboardController {
   constructor(

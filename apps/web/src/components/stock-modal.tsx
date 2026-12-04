@@ -9,7 +9,6 @@ import { useApi } from '@/lib/queries';
 import type { Item, StockHistory } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
-/** Thousandths as a plain number: 1500 is "1.5". */
 export const stockText = (milli: string | null | undefined): string => {
   if (milli === null || milli === undefined) return '—';
   const v = BigInt(milli);
@@ -27,7 +26,6 @@ const KIND: Record<string, string> = {
   cancellation: 'Document cancelled',
 };
 
-/** One item's stock: how much is on hand, every movement that got it there, and a form to correct a count. */
 export function StockModal({
   item,
   canAdjust,

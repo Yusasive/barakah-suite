@@ -10,10 +10,6 @@ async function loginTenant(email: string): Promise<string> {
   return res.body.accessToken as string;
 }
 
-/**
- * Seeds a tenant with 12+ weeks of posted income & expenditure, full VA reconciliation,
- * all 6 approved KYC checks, and a 30-day qualifying streak so BAI = 100 and eligibleToApply = true.
- */
 async function makeEligibleTenant(tenantId: string, userId: string): Promise<void> {
   const today = new Date();
   const iso = (daysAgo: number) => {
@@ -361,8 +357,6 @@ describe('M5-S3: AFCR, Financing Applications, Facilities, Repayments, Disputes 
       },
     ).expect(200);
 
-    // Note: QH instalments #2 and #3 are future-dated? Wait: firstDueDate was daysAgoIso(10), so #2 is +~20 days.
-    // Let's verify deduction is now 0, classification is under_recovery, and lock persists!
     const summaryRecovered = await P.get(tenantToken, '/amanah/summary').expect(200);
     expect(summaryRecovered.body.score.complianceDeduction).toBe(0);
     expect(summaryRecovered.body.score.complianceClassification).toBe('under_recovery');

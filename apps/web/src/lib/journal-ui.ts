@@ -1,4 +1,3 @@
-/** What the journal screens share: the shapes the API returns and the words for where an entry came from. */
 export interface JournalRow {
   id: string;
   number: number;

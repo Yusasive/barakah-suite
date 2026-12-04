@@ -5,10 +5,6 @@ import { DbService } from '../db/db.service.js';
 import { TenantMember } from './require.decorators.js';
 import { EntitlementsService } from './entitlements.service.js';
 
-/**
- * What the signed-in person can do in the current company: the facts the web app builds its navigation and buttons from.
- * Showing or hiding a button is only a courtesy; the API still checks every request itself.
- */
 @Controller('me')
 export class AccessController {
   constructor(

@@ -29,14 +29,8 @@ const toPosted = (r: EntryRow, replayed: boolean): PostedEntry => ({
   replayed,
 });
 
-/**
- * The single path into the ledger (TRD 7.1). Callers pass the transaction from DbService, so the posting commits or
- * rolls back together with the document that caused it. The database triggers are the last line of defence; these
- * checks exist to give clear errors first.
- */
 @Injectable()
 export class PostingEngine {
-  /** Posts an entry. Safe to retry: the same source event returns the existing entry. */
   async post(tx: Tx, tenantId: string, req: PostingRequest): Promise<PostedEntry> {
     const lines = validatePosting(req);
 
@@ -82,7 +76,6 @@ export class PostingEngine {
     return toPosted(inserted.rows[0]!, false);
   }
 
-  /** Reverses a posted entry with a mirror entry dated entryDate (which must be in an open period). One reversal per entry. */
   async reverse(
     tx: Tx,
     tenantId: string,
@@ -184,7 +177,6 @@ export class PostingEngine {
     return { id: p.id };
   }
 
-  /** Gap-free: the row lock is held until commit, and a rolled-back transaction never consumes a number. */
   private async nextEntryNo(tx: Tx, tenantId: string): Promise<number> {
     await tx.query(
       `INSERT INTO document_sequences (tenant_id, doc_type, scope) VALUES ($1,'journal','') ON CONFLICT DO NOTHING`,

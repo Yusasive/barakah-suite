@@ -895,7 +895,6 @@ export class PayrollService implements OnModuleInit {
     return { id: x.id as string, rule };
   }
 
-  /** Calculates (or recalculates) all payslips for a draft/calculated/rejected payroll run. */
   private async calculateRunIn(
     tx: Tx,
     tenantId: string,
@@ -1289,16 +1288,6 @@ export class PayrollService implements OnModuleInit {
     });
   }
 
-  /**
-   * Ledger posting on approval (PAY-011):
-   *   DR 6100 Salaries and Wages                = total_gross
-   *   DR 6110 Employer Pension Contribution     = total_pension_employer
-   *   CR 2440 Salaries Payable                  = total_net
-   *   CR 2410 PAYE Payable                      = total_paye
-   *   CR 2420 Pension Payable                   = total_pension_employee + total_pension_employer
-   *   CR 2430 NHF Payable                       = total_nhf
-   *   CR 2150 Employee Deductions/Clearing      = total_other_deductions (when > 0)
-   */
   private async postApprovedRunIn(tx: Tx, tenantId: string, runId: string, actorId: string | null) {
     const run = (await tx.query(`SELECT * FROM payroll_runs WHERE id=$1 FOR UPDATE`, [runId]))
       .rows[0];
@@ -1479,11 +1468,6 @@ export class PayrollService implements OnModuleInit {
     });
   }
 
-  /**
-   * Pays an approved/posted payroll run (PAY-011):
-   *   DR 2440 Salaries Payable = total_net
-   *   CR Bank/Cash account     = total_net
-   */
   async payRun(a: PayrollActor, id: string, i: z.infer<typeof payPayrollRunSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const run = (await tx.query(`SELECT * FROM payroll_runs WHERE id=$1 FOR UPDATE`, [id]))
@@ -1592,7 +1576,6 @@ export class PayrollService implements OnModuleInit {
     });
   }
 
-  /** A payslip row (with run and company columns) as its PDF and file name. */
   private async renderSlip(x: Record<string, any>): Promise<{ pdf: Buffer; filename: string }> {
     const companyLines: string[] = [];
     if (x.company_address) companyLines.push(x.company_address as string);
@@ -1717,10 +1700,6 @@ export class PayrollService implements OnModuleInit {
     });
   }
 
-  /**
-   * Emails each employee their payslip, with the PDF attached (PAY-009). The whole run, only those not yet sent, or chosen
-   * payslips. Each send stands alone: one address that bounces does not stop the others, and is reported back.
-   */
   async emailPayslips(
     a: PayrollActor,
     runId: string,

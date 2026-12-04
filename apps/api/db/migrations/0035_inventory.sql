@@ -1,6 +1,3 @@
--- Milestone 4 Slice 1: Inventory (PRD INV-001 to INV-014, TRD 7.2).
--- Extends the existing items and stock_movements tables with item groups, units of measure
--- (with conversions), warehouses, weighted-average stock_balances, and numbered stock_entries.
 
 -- Ensure items has a composite unique key so inventory child tables enforce tenant-safe FKs.
 ALTER TABLE items ADD CONSTRAINT items_tenant_id_id_key UNIQUE (tenant_id, id);

@@ -8,7 +8,6 @@ import { prepareAvatar, problemWith } from '@/lib/avatar-image';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
 
-/** Your profile picture: shown beside your name in the top bar and in your team's list. Cropped to a square and shrunk here, then sent. */
 export function AvatarCard() {
   const { state, reload } = useSession();
   const toast = useToast();

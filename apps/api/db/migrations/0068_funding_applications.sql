@@ -1,6 +1,3 @@
--- Barakah Suite Funding Application Flow (Sections 1-5)
--- Supports 8 Shari'ah financing products across 3 categories, configurable product/review settings,
--- verified vendor procurement checks, application tracking, review workflow, and supplier onboarding requests.
 
 INSERT INTO platform_counters (name) VALUES ('funding_application') ON CONFLICT (name) DO NOTHING;
 

@@ -209,7 +209,6 @@ export interface AttendanceImportRow {
 
 const VALID_ATT_STATUS = new Set(['present', 'late', 'absent', 'half_day', 'on_leave']);
 
-/** Parses a bulk attendance CSV (Staff No, Date, Status, Clock In HH:MM, Clock Out HH:MM, Note). */
 export function readAttendanceCsv(text: string): {
   rows: AttendanceImportRow[];
   ignoredColumns: string[];

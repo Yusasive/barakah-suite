@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-/** Recruitment (vacancies, applications, interviews) and performance (appraisals, KPIs, plans) under HR. */
-
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const text = (max: number) => z.string().trim().max(max);
 const optText = (max: number) => text(max).optional();
@@ -20,7 +18,6 @@ export const JOB_EMPLOYMENT_TYPES = [
 ] as const;
 export const JOB_STATUSES = ['draft', 'open', 'closed'] as const;
 
-/** The stages an applicant moves through, in order. Rejected and withdrawn end it at any point. */
 export const APPLICATION_STATUSES = [
   'received',
   'under_review',
@@ -34,7 +31,6 @@ export const APPLICATION_STATUSES = [
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
-/** A question the company adds to its application form. */
 export const jobQuestionSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]{1,40}$/),
@@ -56,7 +52,7 @@ export const jobOpeningSchema = z
     positions: z.number().int().min(1).max(500),
     salaryMin: kobo.nullable().optional(),
     salaryMax: kobo.nullable().optional(),
-    /** Whether applicants see the salary range on the public page. */
+
     showSalary: z.boolean().optional(),
     questions: z.array(jobQuestionSchema).max(20).optional(),
   })
@@ -83,7 +79,6 @@ export const updateJobOpeningSchema = z
   })
   .strict();
 
-/** What an applicant sends from the public page. Files follow, one by one, before the application is submitted. */
 export const publicApplicationSchema = z
   .object({
     fullName: text(160).min(2),
@@ -94,7 +89,7 @@ export const publicApplicationSchema = z
     experience: text(6000).min(2),
     coverLetter: optText(8000),
     answers: z.record(z.string().max(40), z.string().max(4000)).optional(),
-    /** A hidden field people do not fill: bots do. */
+
     website: z.string().max(200).optional(),
   })
   .strict();
@@ -111,7 +106,7 @@ export const applicationStatusSchema = z
   .object({
     status: z.enum(APPLICATION_STATUSES),
     note: optText(1000),
-    /** Tell the applicant by e-mail. */
+
     notify: z.boolean().optional(),
   })
   .strict();
@@ -151,7 +146,6 @@ export const interviewFeedbackSchema = z
   })
   .strict();
 
-/** What HR adds when a hired applicant becomes an employee. Everything the applicant gave is carried over. */
 export const hireApplicantSchema = z
   .object({
     staffNo: optText(40),
@@ -193,7 +187,7 @@ export const appraisalTemplateSchema = z
     description: nullText(1000),
     departmentId: id.nullable().optional(),
     designationId: id.nullable().optional(),
-    /** Share of the overall score that comes from KPIs; the rest comes from the criteria. */
+
     kpiWeight: z.number().int().min(0).max(100),
     criteria: z.array(criterionSchema).max(30),
     isActive: z.boolean().optional(),
@@ -216,15 +210,15 @@ export const appraisalCycleSchema = z
     endDate: date,
     submissionDeadline: date,
     templateId: id,
-    /** Blank: every department. */
+
     departmentIds: z.array(id).max(200).nullable().optional(),
-    /** Blank: everyone in the chosen departments. */
+
     employeeIds: z.array(id).max(2000).nullable().optional(),
-    /** HR checks each appraisal after the line manager. */
+
     hrReview: z.boolean(),
-    /** A final approver signs off after HR (or the manager, without HR). */
+
     finalApproverId: id.nullable().optional(),
-    /** The employee confirms they have seen the result. */
+
     requireAcknowledgement: z.boolean(),
   })
   .strict()
@@ -248,17 +242,16 @@ export const updateCycleSchema = z
 export const KPI_KINDS = ['numeric', 'milestone', 'rating'] as const;
 export const kpiSchema = z
   .object({
-    /** One employee, or every active employee in a department (a copy each). */
     employeeId: id.optional(),
     departmentId: id.optional(),
     cycleId: id.nullable().optional(),
     name: text(160).min(2),
     description: nullText(1000),
     kind: z.enum(KPI_KINDS),
-    /** Numeric KPIs: the target. Milestones: 1. Ratings: 5. */
+
     target: z.number().positive().max(1e15),
     unit: nullText(40),
-    /** False for things to keep low, such as complaints or late deliveries. */
+
     higherIsBetter: z.boolean().optional(),
     weight: z.number().min(0).max(100),
     startDate: date.nullable().optional(),
@@ -280,7 +273,7 @@ export const updateKpiSchema = z
     startDate: date.nullable().optional(),
     deadline: date.nullable().optional(),
     supervisorComment: nullText(2000),
-    /** The supervisor's verified figure, when it differs from the employee's. */
+
     verifiedActual: z.number().min(0).max(1e15).nullable().optional(),
   })
   .strict();

@@ -6,7 +6,6 @@ export const accountCode = z
   .trim()
   .regex(/^[0-9A-Za-z.-]{2,12}$/, 'Use 2 to 12 letters, digits, dots or dashes');
 
-/** A new account. A group (heading) holds other accounts and is never posted to; everything else is posted to. */
 export const accountSchema = z
   .object({
     code: accountCode,
@@ -17,7 +16,6 @@ export const accountSchema = z
   })
   .strict();
 
-/** Changing an account. The type never changes: reports depend on it. */
 export const updateAccountSchema = z
   .object({
     code: accountCode.optional(),

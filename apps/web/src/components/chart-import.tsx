@@ -18,7 +18,6 @@ interface Result {
   summary: { ok: number; invalid: number; duplicate: number };
 }
 
-/** Adds accounts from a spreadsheet saved as CSV. Nothing is saved until the person has seen what would happen. */
 export function ChartImport({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();

@@ -31,7 +31,6 @@ function actor(): BillingActor {
   return { userId: c.userId, tenantId: c.tenantId };
 }
 
-/** Billing routes carry AllowWhenReadOnly: a lapsed company must always be able to see its plan and pay to come back. */
 @Controller('billing')
 export class BillingController {
   constructor(@Inject(BillingService) private readonly billing: BillingService) {}
@@ -98,7 +97,6 @@ export class BillingController {
   }
 }
 
-/** The payment provider calls this. It has no sign-in: the signature over the exact bytes is the credential. */
 @Controller('webhooks')
 export class WebhooksController {
   constructor(@Inject(BillingService) private readonly billing: BillingService) {}

@@ -33,7 +33,6 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#1f6b45' };
 
-/** Reading the headers makes each page render per request, which lets Next stamp this request's CSP nonce on its scripts. */
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // the theme script must carry this request's nonce, or the content-security-policy would block it
   const nonce = (await headers()).get('x-nonce') ?? undefined;

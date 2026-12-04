@@ -20,7 +20,6 @@ export class InventoryReportsService {
     return ((await tx.query(`SELECT name FROM tenants`)).rows[0]?.name as string) ?? 'Company';
   }
 
-  /** Stock balance and valuation by item and warehouse, compared against the 1400 Inventory ledger control account (INV-008). */
   async stockBalance(
     tenantId: string,
     q: { warehouseId?: string; itemGroupId?: string },
@@ -139,7 +138,6 @@ export class InventoryReportsService {
         };
   }
 
-  /** Stock ledger: every movement with opening, in, out, and closing columns that balance (INV-009). */
   async stockLedger(
     tenantId: string,
     q: { itemId?: string; warehouseId?: string; from?: string; to?: string },
@@ -301,7 +299,6 @@ export class InventoryReportsService {
         };
   }
 
-  /** Low stock report: tracked items at or below their reorder level (INV-011). */
   async lowStock(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const company = await this.companyName(tx);
@@ -338,10 +335,6 @@ export class InventoryReportsService {
     });
   }
 
-  /**
-   * Expiry alert: every receipt of an item that carries an expiry date within `days` (or already past it), for items still on hand.
-   * Batches are not tracked one by one, so a received lot is shown until the item's stock runs out or the lot is a year past expiry.
-   */
   async expiring(tenantId: string, days = 30) {
     return this.db.forTenant(tenantId, async (tx) => {
       const today = lagosDate(this.clock.now());
@@ -389,7 +382,6 @@ export class InventoryReportsService {
     });
   }
 
-  /** Item profitability report: sold quantity, net revenue, COGS, gross profit and margin % (PRD 19.3). */
   async itemProfitability(tenantId: string, q: { from?: string; to?: string }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const company = await this.companyName(tx);

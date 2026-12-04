@@ -25,10 +25,6 @@ const TYPE: Record<string, string> = {
   contract: 'Contract',
 };
 
-/**
- * An employee's profile: their details, leave, and (for people allowed to see it) every appraisal they have had, so
- * performance can be compared across periods, with their KPIs, plans and documents.
- */
 export default function EmployeeProfilePage() {
   const { id } = useParams<{ id: string }>();
   const { can } = useSession();

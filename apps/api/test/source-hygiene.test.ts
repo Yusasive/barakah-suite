@@ -2,8 +2,6 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// "Trojan Source": invisible bidirectional or zero-width characters can make code read differently from how it runs.
-// None belongs in our source. The code points are listed as numbers, so this file contains none of them itself.
 const FORBIDDEN: Array<[number, number]> = [
   [0x202a, 0x202e], // directional embeddings and overrides
   [0x2066, 0x2069], // directional isolates

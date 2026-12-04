@@ -1,4 +1,3 @@
--- Plans, subscriptions, billing invoices, payments, webhooks and settlement (PRD BILL-001 to BILL-012, TRD 7.6).
 
 -- ---------- The plan catalogue: global reference data, written only by platform staff and seeding ----------
 CREATE TABLE plans (
@@ -15,7 +14,6 @@ CREATE TABLE plans (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Prices are versioned. A subscriber keeps the version they bought until they change plan (TRD 7.6).
 CREATE TABLE plan_versions (
   id                    UUID PRIMARY KEY,
   plan_id               UUID NOT NULL REFERENCES plans(id),
@@ -123,7 +121,6 @@ CREATE TABLE billing_reminders (
   PRIMARY KEY (tenant_id, kind, anchor)
 );
 
--- Raw provider webhooks, stored once each (TRD 7.6). No company yet: it is found by the invoice reference.
 CREATE TABLE payment_provider_events (
   id           UUID PRIMARY KEY,
   provider     TEXT NOT NULL,

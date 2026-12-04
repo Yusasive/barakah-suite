@@ -105,7 +105,7 @@ const act = (c: Co, workflowId: string, action: string, body: Record<string, unk
   http.post(`/workflow/instances/${workflowId}/${action}`).set(bearer(c.token)).send(body);
 const get = async (c: Co, id: string) =>
   (await http.get(`/accounting/invoices/${id}`).set(bearer(c.token)).expect(200)).body;
-/** Approval needs a second person, so a colleague joins first. */
+
 const turnOn = async (c: Co) => {
   await person(c, 'accountant');
   await http

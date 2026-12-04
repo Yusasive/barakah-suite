@@ -1,5 +1,3 @@
--- Paying an invoice online (ACC-050). A business is paid straight into its own bank account: the payment provider holds a
--- "subaccount" for it, and card payments are settled there, never through the platform.
 CREATE TABLE payment_accounts (
   tenant_id       UUID PRIMARY KEY REFERENCES tenants(id),
   provider        TEXT NOT NULL,

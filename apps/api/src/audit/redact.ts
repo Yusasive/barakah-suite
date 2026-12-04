@@ -1,7 +1,3 @@
-/**
- * Keeps secrets out of the audit log (PRD AUD-004). Applied to everything before it is written, by key name and by
- * the shape of the value, because a secret can arrive under an innocent-looking key.
- */
 const SECRET_KEY =
   /pass(word|phrase)?|secret|token|authorization|cookie|api[_-]?key|private[_-]?key|otp|recovery|cvv|cvc|card[_-]?(number|no)|^pin$|bvn|^nin$|hash|signature/i;
 const ACCOUNT_KEY = /account[_-]?(number|no)|iban|nuban/i;
@@ -15,7 +11,6 @@ export const REDACTED = '[redacted]';
 const MAX_DEPTH = 6;
 const MAX_STRING = 500;
 
-/** Shows the last four digits only: enough to recognise an account, not enough to use it. */
 export const maskAccount = (v: string): string => {
   const d = v.replace(/\D/g, '');
   return d.length > 4 ? '••••' + d.slice(-4) : REDACTED;
@@ -47,7 +42,6 @@ export function redact(value: unknown, key = '', depth = 0): unknown {
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** Only the fields that changed, as {field: {from, to}}, with secrets already removed. Empty when nothing changed. */
 export function diffChanges(
   before: Record<string, unknown> | null | undefined,
   after: Record<string, unknown> | null | undefined,

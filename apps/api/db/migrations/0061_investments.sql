@@ -1,6 +1,3 @@
--- Milestone 5 PRD Module 14: Shari'ah-Compliant Investments (INVST-001..007)
--- Platform-managed listings with mandatory regulatory compliance sign-off before opening,
--- eligibility gates (minimum BAI score, KYC verification), risk disclosures, and tenant applications.
 
 CREATE TABLE investment_listings (
   id                       UUID          PRIMARY KEY DEFAULT gen_random_uuid(),

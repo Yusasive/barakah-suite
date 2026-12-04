@@ -1,9 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
-/**
- * A fresh content-security-policy nonce for every page: only our own scripts may run. The browser may talk only to this
- * site and the API (the contact form is the one thing that does).
- */
 export function middleware(req: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
   const api = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';

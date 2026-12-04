@@ -58,7 +58,6 @@ export class InventoryService {
 
   // ---------------------------------------------------------------- warehouses
 
-  /** Returns the active default warehouse for this tenant, creating "Main warehouse" lazily if none exists. */
   async ensureDefaultWarehouse(tx: Tx, tenantId: string): Promise<string> {
     const existing = await tx.query(
       `SELECT id FROM warehouses WHERE is_default AND is_active ORDER BY created_at LIMIT 1`,
@@ -469,14 +468,12 @@ export class InventoryService {
     });
   }
 
-  /** Public helper for Sales/Purchases stock movements: converts an alternate UoM to the item's base UoM (INV-003). */
   async conversionFactorToBase(tx: Tx, itemId: string, fromUomId: string): Promise<bigint> {
     const base = (await tx.query(`SELECT uom_id FROM items WHERE id=$1`, [itemId])).rows[0]
       ?.uom_id as string | null | undefined;
     return this.resolveConversionFactor(tx, itemId, fromUomId, base ?? null);
   }
 
-  /** Resolves how many base-UoM thousandths equal 1 unit of `fromUomId` for an item. */
   private async resolveConversionFactor(
     tx: Tx,
     itemId: string,
@@ -793,10 +790,6 @@ export class InventoryService {
       ?.negative_stock_policy ?? 'block') as 'block' | 'warn' | 'allow';
   }
 
-  /**
-   * Ensures a stock_balances row exists for (itemId, warehouseId) and locks it with FOR UPDATE.
-   * Callers moving multiple pairs MUST sort pairs by `(itemId, warehouseId)` first to prevent deadlocks (TRD 7.2).
-   */
   async lockBalance(
     tx: Tx,
     tenantId: string,
@@ -848,7 +841,6 @@ export class InventoryService {
     }
   }
 
-  /** Emits an outbox low-stock alert when a tracked item's total stock crosses at or below its reorder level. */
   async checkLowStockAlert(
     tx: Tx,
     tenantId: string,
@@ -985,7 +977,6 @@ export class InventoryService {
         });
       }
 
-      // Lock all (itemId, warehouseId) balance rows in deterministic order to avoid deadlocks (TRD 7.2).
       const lockKeys = new Map<string, { itemId: string; warehouseId: string }>();
       for (const l of resolvedLines) {
         lockKeys.set(`${l.itemId}:${warehouseId}`, { itemId: l.itemId, warehouseId });

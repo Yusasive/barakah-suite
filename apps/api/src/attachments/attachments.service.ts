@@ -10,22 +10,14 @@ import { checkUpload } from '../files/upload-policy.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
-/**
- * What can carry documents, the table that proves the record exists (and belongs to this company), and who may look or add.
- * New modules (HR, payroll) join by adding a line here.
- */
 export interface Attachable {
   table: string;
   read: string;
   write: string;
-  /**
-   * Who else may use it without the permission, decided per record: an employee's own KPI evidence, or their line manager's
-   * view of it. Runs inside the company's transaction.
-   */
+
   guard?: (tx: Tx, a: { userId: string }, id: string, mode: 'read' | 'write') => Promise<boolean>;
 }
 
-/** The employee is the signed-in person, or the person they report to. */
 const ownOrManaged = (table: string) => async (tx: Tx, a: { userId: string }, id: string) =>
   Boolean(
     (
@@ -128,7 +120,6 @@ export class AttachmentsService {
     return r;
   }
 
-  /** For records with a per-record rule: refuses unless the permission is held or the rule lets this person in. */
   private async allowed(tx: Tx, r: Attachable, id: string, mode: 'read' | 'write') {
     const a = actor();
     if (a.permissions.has(r[mode])) return;
@@ -173,10 +164,6 @@ export class AttachmentsService {
     });
   }
 
-  /**
-   * Stores a file against a record without the caller's permission check: for code that has already decided the upload is
-   * allowed (an applicant on the public application page, who has no account). Same type, size and malware rules.
-   */
   async addFor(
     scope: { tenantId: string; userId: string | null },
     type: string,
@@ -292,7 +279,6 @@ export class AttachmentsService {
     );
   }
 
-  /** Used by authorised platform staff reviewers (e.g. funding review) to stream a tenant attachment safely. */
   async downloadForTenant(tenantId: string, type: string, id: string, attId: string) {
     const r = ATTACHABLE[type];
     if (!r) throw fail('UNKNOWN_ENTITY', 404, 'Documents cannot be attached to that');
@@ -381,10 +367,6 @@ export class AttachmentsService {
     }
   }
 
-  /**
-   * Scans a pending attachment inside a tenant transaction (called by the outbox worker on `attachment.uploaded`).
-   * Clean files are marked `clean`; infected files are quarantined (bytes deleted) and audited (DOC-002).
-   */
   async scanIn(
     tx: Tx,
     attachmentId: string,

@@ -5,11 +5,10 @@ import type { Tx } from '../db/db.service.js';
 
 export const fail = (code: string, status: number, msg: string) =>
   new DomainError(code, status, msg);
-/** Today's date in Lagos, which is the date a Nigerian business means by "today". */
+
 export const lagosDate = (d: Date): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(d);
 
-/** Gap-free numbering: the sequence row is locked until the document is saved, and a rolled-back document never uses a number. */
 export async function nextNumber(
   tx: Tx,
   tenantId: string,
@@ -27,7 +26,6 @@ export async function nextNumber(
   return `${r.rows[0].prefix}${String(r.rows[0].n).padStart(5, '0')}`;
 }
 
-/** The branch a document belongs to: the one named (which must exist and be allowed to this person), else the default. */
 export async function resolveBranch(tx: Tx, branchId?: string): Promise<string | null> {
   const ctx = currentContext();
   if (
@@ -45,7 +43,6 @@ export async function resolveBranch(tx: Tx, branchId?: string): Promise<string |
   return id;
 }
 
-/** One lock per contact serialises everything that moves their balance. Locking order everywhere: contact, then documents by id. */
 export async function lockContact(
   tx: Tx,
   contactId: string,
@@ -60,10 +57,6 @@ export async function lockContact(
   return c;
 }
 
-/**
- * The ledger code of the bank account money moves through, when a named one was chosen. Cash has no bank account, and a bank
- * account must be this company's and active. Without a choice the main bank account (the BANK_DEFAULT mapping) is used.
- */
 export async function bankCodeFor(
   tx: Tx,
   method: string,
@@ -84,10 +77,6 @@ export async function bankCodeFor(
   return b.code as string;
 }
 
-/**
- * Makes sure this company has the "Employee reimbursements payable" account and its mapping. Companies created before it existed
- * get it the first time an expense needs it, inside that expense's own transaction, so no cross-company back-fill is needed.
- */
 export async function ensureEmployeePayable(tx: Tx, tenantId: string): Promise<void> {
   if ((await tx.query(`SELECT 1 FROM account_mappings WHERE key='EMP_PAYABLE'`)).rowCount) return;
   await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`emp-payable:${tenantId}`]);
@@ -110,7 +99,6 @@ export async function ensureEmployeePayable(tx: Tx, tenantId: string): Promise<v
   );
 }
 
-/** The expense or asset account a cost may be charged to. */
 export async function costAccount(
   tx: Tx,
   accountId: string,
@@ -125,10 +113,6 @@ export async function costAccount(
   return { id: a.id, code: a.code };
 }
 
-/**
- * A pattern for ILIKE from words a person typed: what they typed is looked for as it is, anywhere in the text. The characters
- * that mean something to LIKE (percent, underscore, backslash) are escaped, so typing them cannot widen the search.
- */
 export const likePattern = (text: string | undefined): string | null => {
   const t = text?.trim();
   return t ? `%${t.replace(/[\\%_]/g, '\\$&')}%` : null;

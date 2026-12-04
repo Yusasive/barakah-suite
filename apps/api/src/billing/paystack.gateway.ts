@@ -11,12 +11,6 @@ import {
   type VerifiedTransaction,
 } from './payment-gateway.js';
 
-/**
- * Paystack adapter, written from Paystack's published API: POST /transaction/initialize, GET /transaction/verify/:reference,
- * and webhooks signed with HMAC-SHA512 of the raw body in the x-paystack-signature header. It has NOT yet been run against
- * the live service (no keys exist yet): the first test-mode payment, with the Client's test keys, must be run before launch.
- * Amounts are in kobo, as Paystack expects.
- */
 @Injectable()
 export class PaystackGateway extends PaymentGateway {
   readonly name = 'paystack';

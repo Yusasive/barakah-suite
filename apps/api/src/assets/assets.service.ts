@@ -35,11 +35,10 @@ export interface AssetsActor {
   tenantId: string;
   userId: string;
   branchScope?: 'all' | string[];
-  /** Decides whether a tag-code clash may name the asset that holds the tag. */
+
   permissions?: ReadonlySet<string>;
 }
 
-/** The asset already holding a tag code, as much of it as this person may see. */
 export interface TagHolder {
   id: string;
   code: string;
@@ -47,14 +46,12 @@ export interface TagHolder {
   tagCode: string;
 }
 
-/** Whether `a` may see the asset in this branch: read permission, and the branch is in their scope. */
 function canSeeAsset(a: AssetsActor, branchId: string | null): boolean {
   if (a.permissions && !a.permissions.has('assets:asset:read')) return false;
   const scope = a.branchScope;
   return !scope || scope === 'all' || !branchId || scope.includes(branchId);
 }
 
-/** What to say when a tag code is taken: which asset holds it, if this person may see that asset. */
 export function tagTakenMessage(tag: string, holder: TagHolder | null): string {
   return holder
     ? `Tag code "${tag}" is already used by ${holder.code} — ${holder.name}`
@@ -447,10 +444,6 @@ export class AssetsService {
 
   // ---------------------------------------------------------------- asset tag codes (labelling)
 
-  /**
-   * The asset holding this tag code anywhere in the company (any branch, any status), other than `exceptId`. Returns
-   * `visible: false` with no details when the person may not see that asset.
-   */
   private async findTagHolder(
     tx: Tx,
     a: AssetsActor,
@@ -481,7 +474,6 @@ export class AssetsService {
     if (taken) throw tagTaken(tag, holder);
   }
 
-  /** Live check for the form: is this tag code free, and if not, which asset (that this person may see) holds it. */
   async checkTag(a: AssetsActor, tag: string, exceptId?: string) {
     const problem = assetTagProblem(tag);
     if (problem) return { tagCode: tag.trim(), available: false, problem, holder: null };
@@ -496,11 +488,6 @@ export class AssetsService {
     });
   }
 
-  /**
-   * The next free tag code for an unlabelled item: PREFIX-0001, PREFIX-0002, ... continuing after the highest number already
-   * used with that prefix anywhere in the company. Four digits at least, wider if the company already uses wider numbers.
-   * The prefix defaults to the category's code, then "AST". The unique index still guards a race between two people.
-   */
   async suggestTag(a: AssetsActor, q: { prefix?: string; categoryId?: string }) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       let prefix = (q.prefix ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -529,7 +516,6 @@ export class AssetsService {
     });
   }
 
-  /** Opens an asset by the code on its label (what a scanned QR label carries). */
   async getAssetByTag(a: AssetsActor, tag: string) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const r = await tx.query(`SELECT id FROM fixed_assets WHERE lower(tag_code) = lower($1)`, [
@@ -707,12 +693,6 @@ export class AssetsService {
 
   // ---------------------------------------------------------------- bulk import
 
-  /**
-   * Bringing a register in from a spreadsheet. Checked in full first (nothing saved): asset codes and tag codes must be new
-   * to the company and appear once in the file, exactly as when registering one asset by hand. Committing registers each
-   * row through createAsset, so the same rules apply again at the moment of saving. No capitalisation journal is posted:
-   * an imported register is usually already in the books.
-   */
   async importCsv(a: AssetsActor, i: z.infer<typeof assetImportSchema>): Promise<ImportResult> {
     let t;
     try {
@@ -1576,7 +1556,6 @@ export class AssetsService {
     };
   }
 
-  /** Assets with scheduled maintenance due within the next 14 days or overdue (FA-007). */
   async maintenanceDue(tenantId: string, branchScope: 'all' | string[] = 'all') {
     const allowedBranches = branchScope === 'all' ? null : branchScope;
     const today = this.today();

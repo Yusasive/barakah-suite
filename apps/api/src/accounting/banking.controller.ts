@@ -80,13 +80,13 @@ export class BankingController {
       throw new DomainError('FORBIDDEN', 403, 'You do not have permission to do this');
     return this.banking.options(a);
   }
-  /** The banks to choose from when adding a bank account. */
+
   @Get('bank-directory')
   @RequirePermission('accounting:account:create')
   directory() {
     return this.banking.directory();
   }
-  /** Asks the bank whose account a number is, as soon as it is typed. */
+
   @Post('bank-accounts/verify')
   @HttpCode(200)
   @RequirePermission('accounting:account:create')

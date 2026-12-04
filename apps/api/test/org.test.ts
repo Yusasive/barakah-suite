@@ -45,7 +45,7 @@ interface Co {
   tenantId: string;
   token: string;
 }
-/** A new company with its owner signed in. */
+
 async function company(planKey?: string): Promise<Co> {
   const email = `org${Date.now()}${++n}@example.ng`;
   const r = await http
@@ -66,7 +66,7 @@ async function company(planKey?: string): Promise<Co> {
   const l = await http.post('/auth/login').send({ email, password: PASSWORD }).expect(200);
   return { email, userId: r.body.userId, tenantId: r.body.tenantId, token: l.body.accessToken };
 }
-/** A member with a default role, added straight to the database. Returns their token and membership id. */
+
 async function member(tenantId: string, roleKey: string) {
   const userId = randomUUID();
   const membershipId = randomUUID();

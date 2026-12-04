@@ -1,6 +1,3 @@
--- Manual journals as documents that need approval before they reach the books: a draft is written, someone else approves it
--- (the "journal" workflow), and only then is it posted. A journal can also be a reversal of an earlier manual journal: it
--- holds no lines of its own, and on posting the ledger writes the mirror entry.
 CREATE TABLE manual_journals (
   id                UUID PRIMARY KEY,
   tenant_id         UUID NOT NULL REFERENCES tenants(id),

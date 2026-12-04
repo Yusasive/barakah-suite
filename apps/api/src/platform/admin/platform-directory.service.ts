@@ -18,10 +18,6 @@ export interface EnquiryRow {
   handledBy: string | null;
 }
 
-/**
- * Read-only views across every business, and the one thing staff may change in M3: whether a request from the site has been dealt
- * with. Search is done by the database, so it stays fast with tens of thousands of businesses (PRD ADM-010).
- */
 @Injectable()
 export class PlatformDirectoryService {
   constructor(
@@ -68,7 +64,6 @@ export class PlatformDirectoryService {
     });
   }
 
-  /** Marks a request dealt with (or puts it back), recording who did it. */
   async setHandled(staff: StaffProfile, id: string, handled: boolean, ip?: string): Promise<void> {
     await this.db.tx(async (tx) => {
       const e = (

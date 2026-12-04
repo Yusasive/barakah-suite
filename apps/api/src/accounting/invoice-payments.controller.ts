@@ -17,7 +17,6 @@ const toggle = z.object({ enabled: z.boolean() }).strict();
 const pay = z.object({ email: z.string().trim().toLowerCase().email().max(254) }).strict();
 const confirm = z.object({ reference: z.string().min(10).max(120) }).strict();
 
-/** Where the business is paid when a customer pays an invoice online. Changing it moves money, so it needs the settings permission and is always recorded. */
 @Controller('accounting/online-payments')
 @RequireModule('accounting')
 export class InvoicePaymentsController {
@@ -55,7 +54,6 @@ export class InvoicePaymentsController {
   }
 }
 
-/** The customer's side. No sign-in: a valid invoice link is the credential, and it can only ever pay that invoice. */
 @Controller('public')
 export class PublicInvoicePaymentsController {
   constructor(@Inject(InvoicePaymentsService) private readonly pay: InvoicePaymentsService) {}

@@ -6,7 +6,6 @@ import { withFrom } from '@/components/back-link';
 import { showDate } from '@/lib/invoice-form';
 import { milliText } from '@/lib/quantity';
 
-/** Where each kind of ledger entry's source document lives, so a line in a report opens the document behind it. */
 const SOURCE_PATH: Record<string, string> = {
   sales_invoice: '/accounting/invoices',
   receipt: '/accounting/receipts',
@@ -24,7 +23,6 @@ const SOURCE_PATH: Record<string, string> = {
 export const sourceHref = (type: string, id: string | null | undefined) =>
   id && SOURCE_PATH[type] ? `${SOURCE_PATH[type]}/${id}` : null;
 
-/** How each report is drawn. The numbers arrive ready from the API (which builds the PDF and spreadsheet from the same result). */
 type Json = Record<string, any>;
 interface Line {
   code: string;
@@ -139,7 +137,6 @@ export function TrialBalance({ d }: { d: Json }) {
   );
 }
 
-/** A line of the statement: the label on the left, the amount on the right. Costs are shown in brackets, as accountants write them. */
 const StatementRow = ({ label, kobo, cost }: { label: string; kobo: string; cost?: boolean }) => (
   <div className="pl-row">
     <span>{label}</span>
@@ -155,10 +152,6 @@ const StatementRow = ({ label, kobo, cost }: { label: string; kobo: string; cost
   </div>
 );
 
-/**
- * Profit and loss as a statement: revenue, less what the goods sold cost, gives gross profit; less running costs gives net profit.
- * The account-by-account detail sits underneath for anyone who wants it.
- */
 export function ProfitAndLoss({ d }: { d: Json }) {
   const gross = BigInt(d.grossProfit ?? '0');
   const net = BigInt(d.netProfit);
@@ -331,10 +324,6 @@ const BUCKET_LABEL: Record<string, string> = {
   over_90: 'Over 90 days late',
 };
 
-/**
- * Who owes (or is owed), by how late. A customer's name opens their profile; each row opens to the invoices (or bills) behind
- * its figures, each of which opens the document. "Back" on those pages returns here.
- */
 export function Ageing({ d, who, from }: { d: Json; who: string; from: string }) {
   const cols = ['current', 'd1_30', 'd31_60', 'd61_90', 'over_90', 'total'] as const;
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -448,7 +437,6 @@ export function Ageing({ d, who, from }: { d: Json; who: string; from: string })
   );
 }
 
-/** Sales, collections and what is still owed, for each sales person in the period. A row opens to its invoices. */
 export function SalesByPerson({ d, from }: { d: Json; from: string }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const people: Json[] = d.people ?? [];
@@ -683,7 +671,6 @@ export function SalesAnalytics({ d }: { d: Json }) {
   );
 }
 
-/** One group of lines in the cash flow statement: what came in is plain, what went out is in brackets. */
 const FlowGroup = ({
   title,
   lines,
@@ -733,10 +720,6 @@ const FlowRow = ({ label, kobo }: { label: string; kobo: string }) => (
   </div>
 );
 
-/**
- * The cash flow statement: where cash came from and went to. Operating starts from net profit and corrects it for what was
- * earned or spent but not yet paid; investing is fixed assets; financing is capital and borrowing. Brackets are cash out.
- */
 export function CashFlow({ d }: { d: Json }) {
   const up = BigInt(d.netChange) >= 0n;
   return (
@@ -824,7 +807,6 @@ export function CashFlow({ d }: { d: Json }) {
   );
 }
 
-/** The general ledger: one account's entries with a running balance, or every account's, each under its own heading. */
 export function GeneralLedger({ d, from }: { d: Json; from: string }) {
   const accounts: Json[] = d.accounts ?? [{ ...d.account, ...d, rows: d.rows }];
   return (

@@ -1,4 +1,3 @@
--- Comprehensive PRD Wave 3: Documents Repository (6.9), Departmental Budgeting (6.10) & QHSE (6.11).
 
 -- 1. Documents Repository ---------------------------------------------------------------------
 CREATE TABLE document_folders (

@@ -15,7 +15,6 @@ export interface QueuedEvent {
   payload: Record<string, any>;
 }
 
-/** Turns domain events into notifications. Runs inside the company's own scope and transaction. */
 @Injectable()
 export class NotificationHandlers {
   constructor(
@@ -38,7 +37,6 @@ export class NotificationHandlers {
 
   // ------------------------------------------------------------ approvals
 
-  /** People who could approve now: hold the permission, are not the author (when separation applies), and fit the approver role. */
   private async eligibleApprovers(
     tx: Tx,
     docType: string,
@@ -128,7 +126,6 @@ export class NotificationHandlers {
     });
   }
 
-  /** Subscription news goes to the people who manage billing. It is always e-mailed: a lapse should never be missed. */
   private async onBilling(tx: Tx, e: QueuedEvent): Promise<void> {
     const p = e.payload;
     let title: string;

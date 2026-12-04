@@ -265,7 +265,7 @@ export default function ProfilePage() {
               <form onSubmit={confirm} noValidate>
                 {mfa.message && <Alert tone="danger">{mfa.message}</Alert>}
                 <div className="mfa-qr">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {}
                   <img
                     src={setup.qr}
                     alt="QR code for your authenticator app"
@@ -304,7 +304,7 @@ export default function ProfilePage() {
             )}
           </Modal>
 
-          {/* Not dismissible by Esc: the codes are shown once, so the person must say they have saved them. */}
+          {}
           <Modal
             open={codes !== null}
             onClose={() => undefined}

@@ -144,7 +144,6 @@ const cookieOf = (r: request.Response) =>
     ?.find((c) => c.startsWith('refresh_token='))
     ?.split(';')[0];
 
-/** Registers and verifies a company, logs in, and keeps every secret that passed through, so we can hunt for leaks. */
 const secretsSeen: string[] = [];
 async function company() {
   const email = `audit${Date.now()}${++n}@example.ng`;

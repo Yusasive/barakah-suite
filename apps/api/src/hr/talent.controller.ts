@@ -67,7 +67,6 @@ const v = <T extends z.ZodTypeAny>(s: T) => new ZodValidationPipe(s);
 const selfLeave = leaveRequestSchema.innerType().omit({ employeeId: true }).strict();
 const rangeQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
 
-/** Self-service: every member's own HR. Needs only the self-service permission; everything is limited to the person. */
 @Controller('hr/me')
 @RequireModule('hr')
 export class SelfController {
@@ -98,7 +97,6 @@ export class SelfController {
     return this.self.requestLeave(actor(), b);
   }
 
-  /** Leave requests from the people who report to me, for my decision as their line manager. */
   @Get('team/leave-requests')
   @RequirePermission('hr:self:read')
   teamLeave() {
@@ -316,7 +314,6 @@ export class RecruitmentController {
     return this.rec.updateInterview(actor(), id, b);
   }
 
-  /** Hiring is the decision, so it takes the approve permission. */
   @Post('applications/:id/hire')
   @RequirePermission('hr:recruitment:approve', 'hr:employee:create')
   hire(
@@ -327,7 +324,6 @@ export class RecruitmentController {
   }
 }
 
-/** The page applicants open from a shared link. No account: the link is the vacancy, and each application gets its own key. */
 @Controller('public/careers')
 export class PublicCareersController {
   constructor(@Inject(RecruitmentService) private readonly rec: RecruitmentService) {}
@@ -428,7 +424,6 @@ export class PerformanceController {
     @Inject(RecruitmentService) private readonly rec: RecruitmentService,
   ) {}
 
-  /** People to choose as reviewers, final approvers and plan supervisors. HR, or a manager setting up a plan. */
   @Get('team')
   @RequirePermission('hr:self:read')
   team() {
@@ -533,7 +528,6 @@ export class PerformanceController {
     return this.perf.listKpis(actor().tenantId, q);
   }
 
-  /** HR, or a line manager for the people who report to them (checked in the service). */
   @Post('kpis')
   @RequirePermission('hr:self:read')
   createKpi(@Body(v(kpiSchema)) b: z.infer<typeof kpiSchema>) {
@@ -562,7 +556,6 @@ export class PerformanceController {
     return this.perf.listAppraisals(actor().tenantId, { ...q, overdue: q.overdue === 'true' });
   }
 
-  /** The employee, their reviewer, the final approver or HR: the service decides what each sees. */
   @Get('appraisals/:id')
   @RequirePermission('hr:self:read')
   appraisal(@Param('id', uuid) id: string) {

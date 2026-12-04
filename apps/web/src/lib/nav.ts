@@ -1,14 +1,10 @@
-/**
- * The sidebar, built from what the person may use. An item shows only when the plan includes its module AND the person holds
- * its permission, so nobody is offered a screen that would refuse them. (The API still checks every request; this is courtesy.)
- */
 export interface NavItem {
   label: string;
   href: string;
   icon: string;
   module: string;
   permission: string;
-  /** The first path segment(s) that mark this item as current. */
+
   match: string;
 }
 export type NavEntry = NavItem | { label: string; group: true };

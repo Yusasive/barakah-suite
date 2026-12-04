@@ -82,7 +82,6 @@ export class VendorService {
     @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
-  /** Seller view: my vendor profile, catalogue, KPIs, ERP items for sync, and incoming enquiries. */
   async getMyVendor(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const { rows: profiles } = await tx.query<VendorProfileRow>(
@@ -170,7 +169,6 @@ export class VendorService {
     });
   }
 
-  /** "Become a Vendor": activates Vendor Network membership on the existing organisation (zero duplicate org). */
   async onboard(
     tenantId: string,
     userId: string,
@@ -285,7 +283,6 @@ export class VendorService {
     });
   }
 
-  /** Independent Vendor Subscription details & ERP loyalty discount pricing. */
   async getSubscription(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const hasErp = await this.hasActiveErpSubscription(tx);
@@ -345,7 +342,6 @@ export class VendorService {
     });
   }
 
-  /** Activates or switches the independent Vendor Network subscription tier (with 20% ERP loyalty discount & 7d grace). */
   async activateSubscription(tenantId: string, input: ActivateVendorSubscriptionInput) {
     return this.db.forTenant(tenantId, async (tx) => {
       const vp = await tx.query<{ id: string }>(
@@ -445,7 +441,6 @@ export class VendorService {
     });
   }
 
-  /** Toggles ERP Inventory publishing (`publish_to_vendor_network`) and immediately syncs stock. */
   async toggleInventorySync(tenantId: string, itemId: string, publishToVendorNetwork: boolean) {
     return this.db.forTenant(tenantId, async (tx) => {
       const updated = await tx.query<{ id: string }>(
@@ -464,7 +459,6 @@ export class VendorService {
     });
   }
 
-  /** Add or update a vendor catalogue product (auto-hides zero-stock physical items per QA-05). */
   async upsertProduct(
     tenantId: string,
     input: {
@@ -563,7 +557,6 @@ export class VendorService {
     });
   }
 
-  /** Buyer view: strictly visible, verified, in-stock vendors, ranked by configurable weights unless buyer specifies explicit sort. */
   async searchDirectory(
     buyerTenantId: string,
     filters: {
@@ -709,7 +702,6 @@ export class VendorService {
     });
   }
 
-  /** One-click Add to Suppliers: deduplicated by vendor_id, creates zero accounting entries (QA-09). */
   async addToSuppliers(buyerTenantId: string, vendorId: string) {
     return this.db.forTenant(buyerTenantId, async (tx) => {
       const existing = await tx.query<{ contact_id: string }>(
@@ -748,7 +740,6 @@ export class VendorService {
     });
   }
 
-  /** Buyer submits a quotation request to a visible vendor. */
   async createEnquiry(
     buyerTenantId: string,
     userId: string,
@@ -798,7 +789,6 @@ export class VendorService {
     });
   }
 
-  /** Returns both incoming (seller) and outgoing (buyer) quotation requests. */
   async listEnquiries(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const { rows: incoming } = await tx.query<{
@@ -854,7 +844,6 @@ export class VendorService {
     });
   }
 
-  /** Formal quotation workflow transitions: New -> Viewed -> Responded -> Accepted/Declined -> Closed. */
   async updateEnquiry(tenantId: string, enquiryId: string, input: UpdateVendorEnquiryInput) {
     return this.db
       .forTenant(tenantId, async (tx) => {
@@ -934,7 +923,6 @@ export class VendorService {
       });
   }
 
-  /** Submits a transaction-verified 5-criterion review (no self-reviews, one per verified bill/receipt/quotation). */
   async createReview(
     buyerTenantId: string,
     userId: string,
@@ -1136,7 +1124,6 @@ export class VendorService {
     });
   }
 
-  /** Seller analytics dashboard (views, enquiry conversion, response rate, 5-criterion review averages, stock sync). */
   async getAnalytics(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const vpQ = await tx.query<VendorProfileRow>(
@@ -1209,7 +1196,6 @@ export class VendorService {
     });
   }
 
-  /** Independent Vendor -> Full ERP Upgrade preserving vendor profile, ratings, catalogue & history. */
   async upgradeToErp(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const vpQ = await tx.query<{ id: string; vendor_only: boolean }>(

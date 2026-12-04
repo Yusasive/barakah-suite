@@ -3,7 +3,6 @@ import { PERMISSION_CATALOGUE } from '@barakah/contracts';
 import { DbService } from '../db/db.service.js';
 import { Logger } from '../logger/logger.js';
 
-/** Keeps the permissions table equal to the catalogue in code, so what the database lists is what the API enforces. */
 @Injectable()
 export class CatalogueSyncService implements OnApplicationBootstrap {
   private synced = false;
@@ -13,12 +12,10 @@ export class CatalogueSyncService implements OnApplicationBootstrap {
     @Inject(Logger) private readonly log: Logger,
   ) {}
 
-  /** Start-up never fails because the database is briefly unreachable. Readiness stays "not ready" and retries. */
   async onApplicationBootstrap(): Promise<void> {
     await this.ensureSynced();
   }
 
-  /** True once the table matches the catalogue. Safe to call often: it does nothing after the first success. */
   async ensureSynced(): Promise<boolean> {
     if (this.synced) return true;
     try {

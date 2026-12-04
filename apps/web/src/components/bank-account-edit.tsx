@@ -7,7 +7,6 @@ import { api } from '@/lib/api';
 import type { BankAccount } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
-/** Rename a bank account, or give it its bank and number (which are checked with the bank). Opens from the list and from the account's own page. */
 export function EditBankAccount({
   b,
   open,

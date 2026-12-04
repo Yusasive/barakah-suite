@@ -49,7 +49,6 @@ const qty = (milli: string) => {
   return `${v / 1000n}${f ? `.${f}` : ''}`;
 };
 
-/** What a customer sees from the link in their e-mail. No account, no menu, nothing but the invoice. */
 export default async function PublicInvoicePage({
   params,
 }: {
@@ -72,9 +71,7 @@ export default async function PublicInvoicePage({
       if (l.ok && /^image\/(png|jpeg)$/.test(type))
         logo = `data:${type};base64,${Buffer.from(await l.arrayBuffer()).toString('base64')}`;
     }
-  } catch {
-    /* the API is unreachable: same page as an invalid link, with a gentler line below */
-  }
+  } catch {}
   if (!inv)
     return (
       <main id="main" className="main public-invoice">
@@ -245,7 +242,7 @@ export default async function PublicInvoicePage({
         {inv.branding !== false && (
           <span className="public-brand">
             <span>Created with</span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {}
             <img
               className="brand-footer-logo brand-footer-logo-light"
               src="/brand/logo.png"
@@ -253,7 +250,7 @@ export default async function PublicInvoicePage({
               width={73}
               height={18}
             />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {}
             <img
               className="brand-footer-logo brand-footer-logo-dark"
               src="/brand/logo-white.png"

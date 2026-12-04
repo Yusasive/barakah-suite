@@ -1,7 +1,3 @@
--- Comprehensive PRD Wave 1 & 2:
--- Dynamic Mtech Admin Roles (8.16), Linked Accounts Revoke (8.10),
--- Zakah Foundations & Remittances (8.13/8.14), Takaful Providers & Policies (6.12/8.13),
--- Halal Contracts (6.12), Suppliers Bank Accounts (6.2.11), and Tax Rates (6.2.9).
 
 -- 1. Dynamic Mtech Admin Roles (8.16) ---------------------------------------------------------
 CREATE TABLE platform_roles (

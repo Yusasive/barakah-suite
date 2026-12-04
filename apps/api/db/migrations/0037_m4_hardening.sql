@@ -1,6 +1,3 @@
--- Hardening for M4-S1 (Inventory) & M4-S2 (HR):
--- 1. Dedicated idempotency_key column on stock_entries so user references are never overwritten.
--- 2. Field-level encrypted bank account numbers on employees (TRD 11.3) + masked last-4 cache.
 
 ALTER TABLE stock_entries ADD COLUMN idempotency_key TEXT;
 CREATE UNIQUE INDEX stock_entries_idem_uniq

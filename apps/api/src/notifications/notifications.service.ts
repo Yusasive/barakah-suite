@@ -8,7 +8,7 @@ import { redact } from '../audit/redact.js';
 import { EmailQueueService } from './email.service.js';
 
 export type Category = 'approvals' | 'security' | 'billing' | 'invoices' | 'reminders' | 'system';
-/** Categories a person may switch off for e-mail. Security and billing messages always go out (PRD NOTIF-003). */
+
 export const OPTIONAL_EMAIL = ['approvals', 'invoices', 'reminders'] as const;
 const MUST_EMAIL: Category[] = ['security', 'billing'];
 
@@ -18,7 +18,7 @@ export interface NewNotification {
   category: Category;
   title: string;
   body?: string;
-  /** An in-app path such as /approvals. Never an external address. */
+
   link?: string;
   data?: Record<string, unknown>;
   sourceEventId?: number;
@@ -32,10 +32,6 @@ export class NotificationsService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /**
-   * Creates the in-app notification, and queues an e-mail when the person wants one. Safe to repeat for the same event:
-   * (event, person) is unique, so handling an event twice never notifies twice. Returns false when it already existed.
-   */
   async create(tx: Tx, tenantId: string, n: NewNotification): Promise<boolean> {
     if (n.link && !n.link.startsWith('/'))
       throw new Error('Notification links must be in-app paths');

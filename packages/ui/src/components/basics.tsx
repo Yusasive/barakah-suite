@@ -27,7 +27,6 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
-/** One list of statuses, so the badge, the filter and the data never disagree (design notes, section 3). Colour and a word, always. */
 const STATUS: Record<string, [Tone, string]> = {
   draft: ['neutral', 'Draft'],
   submitted: ['info', 'Submitted'],
@@ -129,7 +128,6 @@ export function Skeleton({ lines = 3 }: { lines?: number }) {
   );
 }
 
-/** A figure card as designed: label with an icon chip, the value large, and one line of context. */
 export function Stat({
   label,
   value,
@@ -164,7 +162,6 @@ export function Stat({
   );
 }
 
-/** An amount: tabular figures, minus sign and danger colour when negative. */
 export function Money({ kobo, symbol }: { kobo: Kobo | null | undefined; symbol?: boolean }) {
   if (kobo === null || kobo === undefined || kobo === '') return <span className="muted">—</span>;
   const negative = BigInt(kobo) < 0n;

@@ -39,7 +39,6 @@ function who(): ExpenseActor {
   };
 }
 
-/** Expense claims. Approval itself is the workflow engine's: /workflow/instances/:workflowId/(submit|approve|reject|request_changes...). */
 @Controller('accounting')
 @RequireModule('accounting')
 export class ExpensesController {

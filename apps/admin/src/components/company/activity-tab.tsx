@@ -58,7 +58,6 @@ const STATUS: Record<string, string> = {
 const statusTone = (s: string) =>
   s === 'sent' ? 'success' : s === 'queued' ? 'info' : s === 'failed' ? 'warning' : 'danger';
 
-/** What has happened in a business and the e-mails sent to it: one list at a time, filtered, a page at a time. */
 export function ActivityTab({ companyId }: { companyId: string }) {
   const [section, setSection] = useState<Section>('events');
   const [search, setSearch] = useState('');

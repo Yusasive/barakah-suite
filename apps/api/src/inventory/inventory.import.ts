@@ -68,10 +68,6 @@ export interface InventoryImportRow {
   };
 }
 
-/**
- * Parses an items + opening stock CSV file (PRD INV-014).
- * Throws a RangeError with a plain message if the file has no usable header or exceeds the row limit.
- */
 export function readInventoryCsv(text: string): {
   rows: InventoryImportRow[];
   ignoredColumns: string[];

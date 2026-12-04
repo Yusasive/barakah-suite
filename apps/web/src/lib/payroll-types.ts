@@ -123,7 +123,7 @@ export interface PayrollRunItem {
   totalDeductions: string;
   netPay: string;
   lines: PayslipLine[];
-  /** When this payslip was last emailed to the employee. */
+
   payslipEmailedAt: string | null;
 }
 

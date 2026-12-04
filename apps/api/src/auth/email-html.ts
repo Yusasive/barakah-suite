@@ -5,7 +5,6 @@ const esc = (s: string) =>
 
 type Kind = EmailMessage['kind'];
 
-/** Per kind: the glyph in the badge, the button, and whether the "not you? ignore this" line applies. */
 const LOOK: Record<Kind, { button: string; headline: string; security: boolean }> = {
   verify_email: {
     button: 'Confirm my e-mail',
@@ -58,12 +57,6 @@ function header(logoUrl: string | undefined): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td style="vertical-align:middle">${mark}</td><td style="vertical-align:middle;padding-left:12px;font:700 19px/1.2 ${FONT};color:${INK}">Barakah <span style="font-weight:400;color:${MUTED}">Suite</span></td></tr></table>`;
 }
 
-/**
- * The branded HTML version of a message. Every message is written as plain text (paragraphs split by blank lines, a link on its own
- * line or after a label), so this turns that text into a card: the company's logo and name on top, a clear headline, the message,
- * one big button, and what comes after the link as a quiet note. Inline styles and tables only, because mail apps drop the rest.
- * The plain text is still sent alongside it, for apps that cannot show HTML.
- */
 export function renderEmailHtml(
   msg: Pick<EmailMessage, 'kind' | 'subject' | 'text' | 'brand'>,
   appUrl?: string,

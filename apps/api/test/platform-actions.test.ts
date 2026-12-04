@@ -31,7 +31,7 @@ const detail = async (id: string, token = su.token) =>
   (await P.get(token, `/admin/companies/${id}`).expect(200)).body;
 const code = (r: { body: { code?: string } }) => r.body.code;
 const lastMail = (to: string, kind = 'notification') => P.mail.last(kind as never, to);
-/** A business owner signed in with their own session. */
+
 async function ownerLogin(b: { email: string }) {
   const r = await P.http
     .post('/auth/login')

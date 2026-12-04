@@ -916,7 +916,7 @@ export default function AdminFundingPage() {
 
       {tab === 'review_queue' && <FundingApplicationsWorkbench />}
 
-      {/* 1. APPLICATIONS */}
+      {}
       {tab === 'applications' && (
         <Card>
           <div className="card-head">
@@ -1051,7 +1051,7 @@ export default function AdminFundingPage() {
         </Card>
       )}
 
-      {/* 2. FACILITIES & REPAYMENTS */}
+      {}
       {tab === 'facilities' && (
         <Card>
           <div className="card-head">
@@ -1200,7 +1200,7 @@ export default function AdminFundingPage() {
         </Card>
       )}
 
-      {/* 3. DISPUTES */}
+      {}
       {tab === 'disputes' && (
         <Card>
           <div className="card-head">
@@ -1281,7 +1281,7 @@ export default function AdminFundingPage() {
         </Card>
       )}
 
-      {/* 4. AFCR OVERRIDES (FOUR-EYES) */}
+      {}
       {tab === 'adjustments' && (
         <Card>
           <div className="card-head">
@@ -1377,7 +1377,7 @@ export default function AdminFundingPage() {
         </Card>
       )}
 
-      {/* 5. PARTNERS */}
+      {}
       {tab === 'partners' && (
         <Card>
           <div className="card-head">
@@ -1439,7 +1439,7 @@ export default function AdminFundingPage() {
         </Card>
       )}
 
-      {/* 6. INVESTMENTS */}
+      {}
       {tab === 'investments' && (
         <div style={{ display: 'grid', gap: 16 }}>
           <Card>
@@ -1596,7 +1596,7 @@ export default function AdminFundingPage() {
         </div>
       )}
 
-      {/* 7. FOUNDATIONS & TAKAFUL */}
+      {}
       {tab === 'foundations' && (
         <div style={{ display: 'grid', gap: 16 }}>
           <Card title="Accredited Zakah Foundations">
@@ -1828,7 +1828,7 @@ export default function AdminFundingPage() {
         </div>
       )}
 
-      {/* Non-punitive Rejection Modal */}
+      {}
       <Modal
         open={Boolean(rejectTarget)}
         onClose={() => setRejectTarget(null)}
@@ -1868,7 +1868,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Request Info Modal */}
+      {}
       <Modal
         open={Boolean(infoTarget)}
         onClose={() => setInfoTarget(null)}
@@ -1893,7 +1893,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Disburse or Direct Facility Modal */}
+      {}
       <Modal
         open={Boolean(disburseTarget) || directFacilityOpen}
         onClose={() => {
@@ -2010,7 +2010,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Verify Repayment Modal */}
+      {}
       <Modal
         open={Boolean(verifyTarget)}
         onClose={() => setVerifyTarget(null)}
@@ -2048,7 +2048,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Confirm Default Modal */}
+      {}
       <Modal
         open={Boolean(defaultTarget)}
         onClose={() => setDefaultTarget(null)}
@@ -2077,7 +2077,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Resolve Dispute Modal */}
+      {}
       <Modal
         open={Boolean(resolveTarget)}
         onClose={() => setResolveTarget(null)}
@@ -2113,7 +2113,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Request AFCR Manual Adjustment Modal */}
+      {}
       <Modal
         open={adjOpen}
         onClose={() => setAdjOpen(false)}
@@ -2196,7 +2196,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Decide AFCR Adjustment Modal */}
+      {}
       <Modal
         open={Boolean(decideAdjTarget)}
         onClose={() => setDecideAdjTarget(null)}
@@ -2233,7 +2233,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Add Partner Modal */}
+      {}
       <Modal
         open={partnerOpen}
         onClose={() => setPartnerOpen(false)}
@@ -2295,7 +2295,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Create Investment Listing Modal */}
+      {}
       <Modal
         open={invModalOpen}
         onClose={() => setInvModalOpen(false)}
@@ -2385,7 +2385,7 @@ export default function AdminFundingPage() {
         </form>
       </Modal>
 
-      {/* Regulatory Sign-Off Modal */}
+      {}
       <Modal
         open={Boolean(signOffTarget)}
         onClose={() => setSignOffTarget(null)}

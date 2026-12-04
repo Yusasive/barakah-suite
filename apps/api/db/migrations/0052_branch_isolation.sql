@@ -1,8 +1,3 @@
--- Strict multi-branch isolation (multi-tenant-like separation per branch on Enterprise plans).
--- When app.branch_ids is empty/unset ("All branches"), every branch in the tenant is visible.
--- When app.branch_ids is set (Owner switched to a branch, or staff restricted to branch(es)),
--- RESTRICTIVE RLS isolates reads and writes to the active branch(es), and BEFORE INSERT triggers
--- automatically stamp branch_id on newly created records.
 
 -- 1. Helper functions for branch isolation
 CREATE OR REPLACE FUNCTION active_branch_ids() RETURNS uuid[]

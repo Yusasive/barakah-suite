@@ -10,7 +10,6 @@ const ISSUER = 'barakah-suite-platform';
 const ACCESS_AUD = 'barakah-platform';
 const MFA_AUD = 'barakah-platform-mfa';
 
-/** Staff tokens. A different key, issuer and audience from tenant tokens, so neither kind is ever accepted as the other. */
 @Injectable()
 export class PlatformTokenService {
   private readonly key?: Uint8Array;

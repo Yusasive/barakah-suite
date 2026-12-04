@@ -24,10 +24,6 @@ export const normaliseTag = (t: string) => t.trim().toLowerCase().replace(/\s+/g
 export const TAG_PATTERN = /^[a-z0-9][a-z0-9 _-]{0,29}$/;
 const MAX_TAGS = 10;
 
-/**
- * What staff do to a business from its page. Every method records what was done and why in the staff record, and anything that
- * changes what a business or a person experiences tells them by e-mail once it has been saved. Permission is checked by the caller.
- */
 @Injectable()
 export class PlatformActionsService {
   constructor(
@@ -59,7 +55,6 @@ export class PlatformActionsService {
     return r.name as string;
   }
 
-  /** Records the action and tells the owner what changed, after the change itself has been saved. */
   private async recordAndTell(
     staff: StaffProfile,
     companyId: string,
@@ -330,7 +325,6 @@ export class PlatformActionsService {
     });
   }
 
-  /** Replaces the whole set of tags, so adding and removing are the same action. */
   async setTags(staff: StaffProfile, id: string, wanted: string[], ip?: string) {
     const tags = [...new Set(wanted.map(normaliseTag).filter(Boolean))];
     if (tags.length > MAX_TAGS)

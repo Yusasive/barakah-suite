@@ -30,7 +30,6 @@ function buildS3Url(cfg: S3Config, key: string): URL {
   return new URL(`https://${cfg.bucket}.s3.${cfg.region}.amazonaws.com/${path}`);
 }
 
-/** Signs an S3 / Cloudflare R2 / MinIO request using AWS Signature Version 4. */
 export function signS3Request(
   cfg: S3Config,
   method: 'GET' | 'PUT' | 'DELETE',
@@ -86,7 +85,6 @@ export function signS3Request(
   return { url: url.toString(), headers };
 }
 
-/** Generates an AWS SigV4 pre-signed GET URL for direct S3 / R2 downloads. */
 export function presignS3GetUrl(
   cfg: S3Config,
   key: string,
@@ -132,11 +130,6 @@ export function presignS3GetUrl(
   return `${url.origin}${url.pathname}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
 
-/**
- * Pluggable attachment blob storage:
- * - 'db' (default in dev/test): bytes live in Postgres `attachments.content`
- * - 's3' (production scale): bytes live in AWS S3 / Cloudflare R2 / MinIO under tenant-prefixed keys
- */
 @Injectable()
 export class BlobStorage {
   readonly provider: 'db' | 's3';

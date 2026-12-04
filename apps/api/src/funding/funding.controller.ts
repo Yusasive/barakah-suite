@@ -77,8 +77,6 @@ export class FundingController {
     @Inject(AfcrFundingService) private readonly afcr: AfcrFundingService,
   ) {}
 
-  // ---- M5 AFCR Partners, Overview & Disputes --------------------------------
-
   @Get('partners')
   @RequirePermission('funding:readiness:read')
   async listPartners() {

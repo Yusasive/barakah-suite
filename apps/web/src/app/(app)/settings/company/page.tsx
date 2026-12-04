@@ -38,7 +38,6 @@ const MONTHS = [
   'December',
 ];
 
-/** The business's own details, as customers see them on invoices, receipts and statements. */
 export default function CompanyPage() {
   const { can, reload } = useSession();
   const toast = useToast();

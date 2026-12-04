@@ -1,10 +1,4 @@
-/* Phones and refinements
-   Phone layouts and the later refinements that apply across screens (card spacing, stat sizing, section pickers).
-   Order matters: files load in number order (see index.css) and later rules win. */
-
-/* ===== Phones ===== */
 @media (max-width: 720px) {
-  /* Accounting sections: one row of pills that scrolls sideways, group names kept as a quiet divider */
   .subnav {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -31,7 +25,7 @@
   .subnav-item {
     min-block-size: 40px;
   }
-  /* Filters: two to a row, search and selects full width */
+
   .main .toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -50,14 +44,14 @@
   .main .toolbar .toolbar-end .btn {
     flex: 1;
   }
-  /* Page head: title, then actions across the full width */
+
   .page-head .actions {
     inline-size: 100%;
   }
   .page-head .actions .btn {
     flex: 1 1 auto;
   }
-  /* Stat cards: two across, compact */
+
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-3);
@@ -83,7 +77,7 @@
   .stat.card.lift:hover {
     transform: none;
   }
-  /* Trial banner: icon beside the words, button full width */
+
   .trial {
     padding: var(--s-4);
     gap: var(--s-3);
@@ -98,7 +92,7 @@
   .trial > .btn {
     inline-size: 100%;
   }
-  /* Who owes you: legend in two columns */
+
   .ageing-legend {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-3);
@@ -106,14 +100,14 @@
   .ageing-legend .muted {
     font-size: var(--text-xs);
   }
-  /* Cards a little tighter */
+
   .card {
     padding: var(--s-4);
   }
   .main {
     gap: var(--s-4);
   }
-  /* List tables become cards: one per row, label on the left, value on the right */
+
   .table-wrap.stack {
     border: 0;
     background: none;
@@ -186,7 +180,7 @@
   .stack .table td.row-actions::before {
     display: none;
   }
-  /* Invoice, bill and quick-sale lines: each line is a small card, the fields two to a row */
+
   .doc-lines {
     display: block;
   }
@@ -249,7 +243,7 @@
   .doc-lines td:last-child .btn {
     min-block-size: 40px;
   }
-  /* Form action bar: one tidy row */
+
   .form-actions {
     flex-wrap: nowrap;
     gap: var(--s-2);
@@ -265,7 +259,7 @@
     flex: 1;
   }
 }
-/* Inputs never push a page wider than the screen (date fields have a stubborn natural width) */
+
 .input,
 .select,
 .textarea {
@@ -278,7 +272,7 @@
 input[type='date'].input {
   inline-size: 100%;
 }
-/* Cards space their contents, and sibling cards in a column are spaced too */
+
 .card {
   display: grid;
   gap: var(--s-4);
@@ -291,11 +285,10 @@ input[type='date'].input {
   align-content: start;
 }
 @media (max-width: 720px) {
-  /* an odd last stat spans the row instead of sitting alone */
   .stats > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
-  /* item tables: the line number is dropped and the description leads the card */
+
   .stack.lines .table td:first-child {
     display: none;
   }
@@ -311,7 +304,7 @@ input[type='date'].input {
   .stack.lines .table td:nth-child(2)::before {
     display: none;
   }
-  /* table footers (totals) as a plain row */
+
   .stack .table tfoot,
   .stack .table tfoot tr {
     display: block;
@@ -363,7 +356,6 @@ input[type='date'].input {
   }
 }
 @media (max-width: 720px) {
-  /* Plans: swipe through them instead of ten tall cards in a column */
   .plans {
     display: flex;
     gap: var(--s-3);
@@ -380,14 +372,13 @@ input[type='date'].input {
     flex: 0 0 82%;
     scroll-snap-align: center;
   }
-  /* Profile header: the badge drops under the name when there is no room */
+
   .profile-hero > div {
     flex: 1 1 150px;
     min-inline-size: 150px;
   }
 }
-/* Stat cards: the figure is sized from the card's own width, so a long naira amount never spills out of it.
-   The card measures itself (a container); the number is about a ninth of that width, between a floor and a ceiling. */
+
 .stats .stat {
   container-type: inline-size;
   min-inline-size: 0;
@@ -397,7 +388,7 @@ input[type='date'].input {
   line-height: 1.15;
   min-inline-size: 0;
 }
-/* if it ever still cannot fit, it wraps inside the card instead of escaping it */
+
 .stats .stat .value .money,
 .stats .stat .value.money {
   white-space: normal;
@@ -420,7 +411,7 @@ input[type='date'].input {
 .stat-link {
   min-inline-size: 0;
 }
-/* Small phones: one stat per row, so a long amount can be set large and still fit */
+
 @media (max-width: 480px) {
   .stats {
     grid-template-columns: minmax(0, 1fr);
@@ -436,7 +427,7 @@ input[type='date'].input {
     margin-block: var(--s-1);
   }
 }
-/* Section pickers: a dropdown on phones, the row of links elsewhere */
+
 .section-select {
   display: none;
 }
@@ -465,7 +456,7 @@ input[type='date'].input {
   .report-nav .subnav-items {
     display: none;
   }
-  /* the export buttons share the row evenly and never run off it */
+
   .toolbar-end {
     inline-size: 100%;
     margin-inline-start: 0;
@@ -475,7 +466,6 @@ input[type='date'].input {
   }
 }
 @media (max-width: 720px) {
-  /* section picker: one clean control, no box inside a box */
   .subnav {
     padding: 0;
     border: 0;
@@ -487,7 +477,7 @@ input[type='date'].input {
     border: 1px solid var(--border);
     box-shadow: var(--shadow-1);
   }
-  /* summary strips: two facts per row, the amount across the top */
+
   .approval-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-4) var(--s-4);
@@ -499,7 +489,7 @@ input[type='date'].input {
   .approval-summary > div {
     overflow-wrap: anywhere;
   }
-  /* step trails: a plain list, top to bottom */
+
   .trail {
     flex-direction: column;
     align-items: flex-start;
@@ -508,7 +498,7 @@ input[type='date'].input {
   .trail li::after {
     display: none !important;
   }
-  /* short forms: the main action fills the row, Cancel stays small */
+
   .form-actions.submit-first > :first-child {
     flex: 1;
   }
@@ -516,7 +506,7 @@ input[type='date'].input {
     flex: 0 0 auto;
   }
 }
-/* A card's one column may shrink below its widest content, so nothing inside can push past the card edge */
+
 .card {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -537,7 +527,6 @@ input[type='date'].input {
   justify-items: start;
 }
 
-/* A long name in a stacked row wraps instead of pushing the page wider than the phone (table cells do not wrap by default). */
 @media (max-width: 720px) {
   .stack .table td {
     white-space: normal;
@@ -549,7 +538,7 @@ input[type='date'].input {
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  /* the first cell of a stacked row wraps whatever it holds: a document number is short enough to stay on one line anyway */
+
   .table-wrap.stack .table td:first-child {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -560,14 +549,12 @@ input[type='date'].input {
   }
 }
 
-/* ===== Comprehensive Mobile Responsiveness Hardening (v2.0) ===== */
 html,
 body {
   overflow-x: clip;
 }
 
 @media (max-width: 720px) {
-  /* Stacked table first-cell with multi-line title + subtitle stacks vertically cleanly */
   .stack .table td:first-child {
     flex-direction: column;
     align-items: flex-start;
@@ -575,7 +562,6 @@ body {
     gap: 2px;
   }
 
-  /* Segmented filter pills scroll horizontally instead of overflowing narrow screens */
   .segmented {
     max-inline-size: 100%;
     overflow-x: auto;
@@ -589,7 +575,6 @@ body {
     white-space: nowrap;
   }
 
-  /* Key-value pairs wrap cleanly without pushing cards wider than viewport */
   .kv {
     grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
     gap: 6px 12px;
@@ -599,7 +584,6 @@ body {
     text-align: end;
   }
 
-  /* Modals fit comfortably on phones and scroll internally when tall or keyboard is open */
   dialog.modal {
     inline-size: calc(100vw - 20px);
     max-block-size: 90dvh;
@@ -607,7 +591,6 @@ body {
     border-radius: var(--r-lg);
   }
 
-  /* Topbar never overflows horizontally on 360px-430px screens */
   .topbar {
     gap: var(--s-2);
     padding: 8px 12px;
@@ -622,12 +605,10 @@ body {
     text-overflow: ellipsis;
   }
 
-  /* Plans grid stacks cleanly on phones */
   .plans {
     grid-template-columns: 1fr;
   }
 
-  /* Prevent iOS Safari auto-zoom on input focus */
   .input,
   .select,
   .textarea {
@@ -636,25 +617,23 @@ body {
 }
 
 @media (max-width: 480px) {
-  /* Single-column filters on compact phones (360px-480px) */
   .main .toolbar {
     grid-template-columns: 1fr;
   }
   .main {
     padding: var(--s-3);
   }
-  /* Compact KPI values so large currency figures never clip on 2-col or narrow screens */
+
   .stat .value {
     font-size: clamp(1.125rem, 4.8vw, 1.45rem);
   }
-  /* Actions inside cards stack full width when tight */
+
   .card .actions .btn {
     flex: 1 1 auto;
   }
 }
 
 @media (max-width: 390px) {
-  /* Very narrow phones: single-column stat cards for full currency legibility */
   .stats {
     grid-template-columns: 1fr;
   }

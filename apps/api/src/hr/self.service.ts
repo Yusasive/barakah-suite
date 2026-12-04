@@ -7,10 +7,6 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { type HrActor, HrService } from './hr.service.js';
 import { ensureEmployeeForUser } from './employee-link.js';
 
-/**
- * My HR: what any member does for themselves. Everything is keyed to the signed-in person's own employee record, so nobody
- * reaches anyone else's data through here, whatever id they send.
- */
 @Injectable()
 export class SelfService {
   constructor(
@@ -19,7 +15,6 @@ export class SelfService {
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
-  /** The person's employee record, made on the spot if they somehow have none (a member from before this was automatic). */
   private async employeeIn(tx: Tx, a: HrActor) {
     const r = await tx.query(`SELECT id FROM employees WHERE user_id=$1 LIMIT 1`, [a.userId]);
     if (r.rows[0]) return r.rows[0].id as string;
@@ -138,7 +133,6 @@ export class SelfService {
     return this.hr.listLeaveRequests(a.tenantId, { employeeId: await this.employeeId(a) });
   }
 
-  /** Asks for leave for oneself. Goes to HR's approval queue like any other request. */
   async requestLeave(a: HrActor, i: Omit<z.infer<typeof leaveRequestSchema>, 'employeeId'>) {
     const employeeId = await this.employeeId(a);
     return this.hr.createLeaveRequest(

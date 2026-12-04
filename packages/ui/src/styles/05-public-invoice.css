@@ -1,8 +1,3 @@
-/* Public invoice
-   The page a customer sees from the link in their e-mail.
-   Order matters: files load in number order (see index.css) and later rules win. */
-
-/* Public invoice (what a customer sees) */
 .public-invoice {
   max-inline-size: 880px;
   margin-inline: auto;
@@ -135,7 +130,6 @@
   object-fit: contain;
 }
 
-/* Paying by card from the invoice page */
 .pay-online {
   display: grid;
   gap: var(--s-3);

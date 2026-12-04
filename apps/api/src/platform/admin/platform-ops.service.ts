@@ -38,10 +38,6 @@ export class PlatformOpsService {
     this.totpKey = Buffer.from(env.TOTP_ENC_KEY, 'base64');
   }
 
-  // =========================================================================
-  // 1. Plans & Versioning (TRD 7.6 / ADM-012)
-  // =========================================================================
-
   async listPlans() {
     return this.db.tx(async (tx) => {
       const plansRes = await tx.query<{
@@ -315,10 +311,6 @@ export class PlatformOpsService {
       return { id: versionId, planId, version: nextVersion };
     });
   }
-
-  // =========================================================================
-  // 2. Finance & Partner Settlement
-  // =========================================================================
 
   private async querySettlementPeriod(
     tx: Parameters<Parameters<PlatformDbService['tx']>[0]>[0],
@@ -658,10 +650,6 @@ export class PlatformOpsService {
       };
     });
   }
-
-  // =========================================================================
-  // 3. Agents, Commissions & Payouts
-  // =========================================================================
 
   async listAgents() {
     return this.db.tx(async (tx) => {
@@ -1162,10 +1150,6 @@ export class PlatformOpsService {
     });
   }
 
-  // =========================================================================
-  // 4. Support Tickets & Time-Limited Support Access Grants
-  // =========================================================================
-
   async listSupportTickets(filters: { status?: string; priority?: string; search?: string }) {
     return this.db.tx(async (tx) => {
       const status = filters.status && filters.status !== 'all' ? filters.status : null;
@@ -1436,10 +1420,6 @@ export class PlatformOpsService {
     });
   }
 
-  // =========================================================================
-  // 5. Broadcasts
-  // =========================================================================
-
   async listBroadcasts() {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query<{
@@ -1608,10 +1588,6 @@ export class PlatformOpsService {
       };
     });
   }
-
-  // =========================================================================
-  // 6. Platform Settings, Staff Management & Global Zakah Nisab Rates
-  // =========================================================================
 
   async getSettings() {
     return this.db.tx(async (tx) => {

@@ -465,7 +465,6 @@ const COMMANDS: CommandItem[] = [
   },
 ];
 
-/** Topbar quick-jump trigger + Cmd/Ctrl+K command palette across all permitted pages and quick actions. */
 export function CommandPalette() {
   const { can, hasModule } = useSession();
   const router = useRouter();

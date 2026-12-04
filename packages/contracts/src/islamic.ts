@@ -1,10 +1,5 @@
 import { z } from 'zod';
 
-/**
- * PRD Module 13: Islamic / Halal Finance (Zakah, Funds, Donors, Campaigns, Donations,
- * Beneficiaries, Disbursements, Waqf, Qard Hasan, and Purification).
- */
-
 const kobo = z.string().regex(/^\d{1,15}$/, 'Amount in kobo, digits only');
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 
@@ -180,7 +175,6 @@ export const recordWaqfTransactionSchema = z
   })
   .strict();
 
-/** Qard Hasan: strict schema explicitly disallowing interest, profit, or fee fields. */
 export const createQardHasanLoanSchema = z
   .object({
     beneficiaryId: z.string().uuid(),

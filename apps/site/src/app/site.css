@@ -1,4 +1,3 @@
-/* The public site — Sovereign Editorial Fintech (Visual Guidelines v1.2) */
 body {
   background: var(--white);
 }
@@ -77,7 +76,7 @@ body {
 .site-header .menu-toggle {
   display: none;
 }
-/* The light/dark toggle: after the links on a wide screen; on a phone, just left of the menu button. */
+
 .site-header .site-theme {
   order: 3;
 }
@@ -367,7 +366,7 @@ body {
   display: grid;
   gap: var(--s-3);
 }
-/* No underlines: links are told apart by colour, and show hover and keyboard focus with a colour change and a small shift. */
+
 .site-footer a {
   color: #d3e6da;
   text-decoration: none;
@@ -460,7 +459,6 @@ body {
   margin-bottom: var(--s-2);
 }
 
-/* Modern How It Works Timeline & Step Cards */
 .steps-container {
   position: relative;
   margin-top: var(--s-6);
@@ -590,7 +588,6 @@ body {
   margin-bottom: var(--s-3);
 }
 
-/* Centered Hero Layout */
 .hero-centered {
   max-width: 900px;
   margin: 0 auto;
@@ -644,7 +641,6 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-/* Trust Bar / Metrics — Architectural 4-column strip */
 .trust-bar {
   background: var(--white);
   border-block-end: 1px solid var(--line);
@@ -686,7 +682,6 @@ body {
   margin-top: 6px;
 }
 
-/* Enhanced Pillar Cards — Editorial Gallery Framing */
 .pillar-card {
   background: var(--white);
   border: 1px solid var(--line);
@@ -750,7 +745,6 @@ body {
   line-height: 1.6;
 }
 
-/* Showcase Section */
 .showcase-frame {
   margin-top: var(--s-6);
   border-radius: var(--r-lg);
@@ -765,7 +759,6 @@ body {
   height: auto;
 }
 
-/* Audience / Stakeholders */
 .audience-grid {
   display: grid;
   gap: var(--s-5);
@@ -840,7 +833,6 @@ body {
   margin-top: 2px;
 }
 
-/* Bottom CTA Banner — Sovereign Forest Showcase */
 .cta-banner {
   position: relative;
   overflow: hidden;
@@ -891,7 +883,6 @@ body {
   flex-wrap: wrap;
 }
 
-/* Real Barakah Suite Dashboard Mockup Window */
 .dash-window {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1135,7 +1126,6 @@ body {
   margin: 2px 0 0;
 }
 .hero .dash-window .dash-sub {
-  /* undo the hero's own paragraph size and spacing (.hero p) inside the dashboard picture */
   color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.4;
@@ -1157,7 +1147,7 @@ body {
 }
 .dash-stats-grid {
   display: grid;
-  /* minmax(0, ...) so a long figure shrinks its card instead of pushing the grid past the window */
+
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s-2);
 }
@@ -1346,13 +1336,11 @@ body {
   color: var(--danger-text);
 }
 
-/* Hidden in the wide layout; the narrow table shows them instead of the Number, Due and Status columns. */
 .dash-row-meta,
 .dash-row-status {
   display: none;
 }
 
-/* Narrow window (phones): swap the sidebar for a slim app bar that keeps the logo, and drop the trial badge. */
 @container dash (max-width: 640px) {
   .dash-sidebar {
     display: none;
@@ -1375,7 +1363,6 @@ body {
   }
 }
 
-/* Narrow content area: tighter spacing, chips and side links give way so figures keep their room. */
 @container dash-main (max-width: 420px) {
   .dash-main {
     padding: var(--s-3);
@@ -1403,7 +1390,6 @@ body {
   }
 }
 
-/* Narrow table: two columns. Customer with its number and due date beneath; amount with its status beneath. */
 @container dash-main (max-width: 520px) {
   .dash-table thead {
     display: none;
@@ -1438,7 +1424,6 @@ body {
   }
 }
 
-/* Contact Page Modern Prompt Banner & Cards */
 .contact-header {
   max-width: 760px;
   margin-bottom: var(--s-6);
@@ -1625,7 +1610,6 @@ body {
   font-weight: 600;
 }
 
-/* Feature & Pricing CTA Banners */
 .feature-cta-banner {
   margin-top: var(--s-8);
   background:
@@ -1731,7 +1715,6 @@ body {
   flex-shrink: 0;
 }
 
-/* ---------- Shared: illustrations, section heads, lists ---------- */
 .illo {
   display: block;
   inline-size: 100%;
@@ -1767,7 +1750,6 @@ body {
   font-size: var(--text-xl);
 }
 
-/* ---------- Inner page hero ---------- */
 .page-hero {
   position: relative;
   overflow: hidden;
@@ -1777,7 +1759,7 @@ body {
     radial-gradient(circle at 85% 20%, rgb(213 181 35 / 18%), transparent 45%),
     linear-gradient(160deg, var(--green-900) 0%, var(--green-800) 60%, var(--green-700) 100%);
 }
-/* An eight-point star lattice, drawn once as an inline image so it needs no request. */
+
 .page-hero::before {
   content: '';
   position: absolute;
@@ -1877,7 +1859,6 @@ body {
   border-radius: var(--r-pill);
 }
 
-/* ---------- Features ---------- */
 .jump-nav {
   background: var(--white);
   border-block-end: 1px solid var(--border);
@@ -1981,7 +1962,6 @@ body {
   margin: 0;
 }
 
-/* ---------- Pricing ---------- */
 .segmented-row {
   display: flex;
   align-items: center;
@@ -2184,7 +2164,6 @@ body {
   margin-block-end: var(--s-4);
 }
 
-/* ---------- Contact ---------- */
 .contact-grid {
   align-items: start;
 }
@@ -2195,7 +2174,6 @@ body {
   }
 }
 
-/* ---------- 404 ---------- */
 .not-found {
   padding-block: 72px;
 }
@@ -2233,7 +2211,6 @@ body {
   gap: var(--s-3);
 }
 
-/* Pricing, grouped by tier */
 .plan-group + .plan-group {
   margin-block-start: var(--s-7);
 }
@@ -2264,13 +2241,6 @@ body {
   white-space: nowrap;
 }
 
-/* ---------- Dark theme ----------
-   Dark mode (data-theme="dark", packages/ui/src/styles/09-dark.css) re-points the shared colour tokens, which covers most of this
-   site. What it cannot know is where THIS site uses a brand green as text on a tinted background: those drop below 4.5:1 on a dark
-   page, so in dark mode they use the readable accent token instead. The site e2e test "passes the accessibility scan in dark mode"
-   fails if a new one is added without joining this list.
-   Rule for new styles here: use tokens (var(--ink), var(--white), var(--accent-text) ...), never a raw colour, unless the thing sits
-   on an always-green or always-light surface (the hero, the call-to-action banners, the illustration cards). */
 :root[data-theme='dark']
   :is(
     .metric-val,
@@ -2290,20 +2260,19 @@ body {
   ) {
   color: var(--accent-text);
 }
-/* a gold-tinted pill: the green token is wrong here, use the warning text colour */
+
 :root[data-theme='dark'] .segmented-hint {
   color: var(--warning-text);
 }
-/* the dashboard picture on the home page: its sidebar labels sit on always-dark green */
+
 :root[data-theme='dark'] :is(.dash-nav-label, .dash-user-role) {
   color: #9fc2ad;
 }
-/* the green banners keep their light text in both modes (var(--white) is dark in dark mode) */
+
 .cta-banner h2 {
   color: #fff;
 }
 
-/* Mobile responsiveness refinements for public site */
 @media (max-width: 720px) {
   .site-header .bar,
   .wrap {

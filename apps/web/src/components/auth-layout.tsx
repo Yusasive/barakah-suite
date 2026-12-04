@@ -1,7 +1,6 @@
 import { Icon, ThemeToggle } from '@barakah/ui';
 import type { ReactNode } from 'react';
 
-/** Sovereign Editorial split sign-in layout grounded in Barakah Suite Visual Guidelines v1.2. */
 export function AuthLayout({
   title,
   sub,
@@ -19,7 +18,7 @@ export function AuthLayout({
     <div className="auth">
       <aside className="auth-side">
         <div className="logo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {}
           <img
             className="brand-logo"
             src="/brand/logo-white.png"

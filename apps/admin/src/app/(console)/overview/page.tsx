@@ -43,7 +43,6 @@ const n = (v: number | undefined) => (v ?? 0).toLocaleString('en-NG');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthName = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym;
 
-/** "3 hours ago", "yesterday", or the date once it is more than a week old. */
 function ago(iso: string): string {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
   if (mins < 1) return 'just now';
@@ -92,7 +91,6 @@ const SUB_BADGE: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'neu
   cancelled: 'neutral',
 };
 
-/** Revenue against last month, in words: a percentage once there is something to compare with. */
 function revenueTrend(thisMonth: bigint, lastMonth: bigint): string {
   if (lastMonth === 0n) return thisMonth === 0n ? 'No payments yet' : 'First payments this month';
   const pct = Number(((thisMonth - lastMonth) * 1000n) / lastMonth) / 10;

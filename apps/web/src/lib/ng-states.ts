@@ -1,4 +1,3 @@
-/** The 36 states and the Federal Capital Territory, for the company profile. */
 export const NG_STATES = [
   'Abia',
   'Adamawa',
@@ -39,7 +38,6 @@ export const NG_STATES = [
   'Zamfara',
 ] as const;
 
-/** Kinds of business offered as suggestions; the field still takes any words. */
 export const BUSINESS_CATEGORIES = [
   'Retail and trading',
   'Wholesale and distribution',

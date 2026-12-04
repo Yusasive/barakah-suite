@@ -122,7 +122,6 @@ export default function PayrollRunDetailPage() {
       toast('Bank payment CSV downloaded');
     });
 
-  /** Emails payslips with the PDF attached: chosen ones, or everyone not yet sent (everyone, the first time). */
   const sendEmails = (body: { itemIds?: string[]; onlyUnsent?: boolean }) =>
     void s.run(async () => {
       const res = await api<{ sent: number; noEmail: string[]; failed: string[] }>(

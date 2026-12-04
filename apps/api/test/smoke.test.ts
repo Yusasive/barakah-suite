@@ -11,10 +11,6 @@ const freePort = () =>
     });
   });
 
-/**
- * Boots the real entrypoint (not the test harness) the way production does. This catches problems the in-process
- * tests cannot, such as dependency injection that only works under one transpiler.
- */
 describe('real entrypoint', () => {
   it('starts, reports ready, and returns a proper problem for a bad route', async () => {
     const port = await freePort();

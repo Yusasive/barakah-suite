@@ -5,7 +5,6 @@ import { EmailDispatcher } from './email.service.js';
 import { OutboxPublisher } from './outbox.publisher.js';
 import { WorkerDbService } from './worker-db.service.js';
 
-/** Polls the queues in the worker process only (JOBS_ENABLED=true). Overlapping runs are skipped, not stacked. */
 @Injectable()
 export class JobsRunner implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;

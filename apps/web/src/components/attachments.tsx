@@ -30,10 +30,6 @@ const sizeText = (n: number) =>
     ? `${Math.max(1, Math.round(n / 1024))} KB`
     : `${(n / 1024 / 1024).toFixed(1)} MB`;
 
-/**
- * Supporting documents on a record (a receipt photo on an expense, a signed quote on a requisition). Works for any record the
- * API lists as attachable; pass the record type and id, and whether this person may add and remove.
- */
 export function Attachments({
   type,
   id,

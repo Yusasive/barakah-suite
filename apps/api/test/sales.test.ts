@@ -127,7 +127,7 @@ const receipt = (c: Co, body: Record<string, unknown>, key?: string) => {
 };
 const get = async (c: Co, id: string) =>
   (await http.get(`/accounting/invoices/${id}`).set(bearer(c.token)).expect(200)).body;
-/** Ledger balances (debit minus credit) by account mapping. */
+
 const ledger = (c: Co) =>
   db.forTenant(c.tenantId, async (tx) => {
     const r = await tx.query(

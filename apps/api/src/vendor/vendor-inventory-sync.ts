@@ -1,11 +1,5 @@
 import type { Tx } from '../db/db.service.js';
 
-/**
- * Synchronises an ERP Inventory item (`items.publish_to_vendor_network`) to `vendor_products`.
- * - Auto-hides physical items (`status = 'hidden'`) when aggregate stock reaches 0.
- * - Restores `status = 'published'` automatically on restock (`available_qty > 0`).
- * - Never reads or exposes private purchase costs (`cost_price`, `avg_cost`) or profit margins.
- */
 export async function syncInventoryItemToVendor(
   tx: Tx,
   tenantId: string,

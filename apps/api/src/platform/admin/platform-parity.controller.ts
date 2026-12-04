@@ -118,8 +118,6 @@ const updateProviderBody = z
 export class PlatformParityController {
   constructor(@Inject(PlatformParityService) private readonly parity: PlatformParityService) {}
 
-  // ---- Dynamic Roles & Permissions (PRD 8.16) -----------------------------
-
   @Get('roles')
   listRoles(@Req() req: StaffRequest) {
     need(req.staff!, 'settings:manage');
@@ -151,8 +149,6 @@ export class PlatformParityController {
     return this.parity.deleteRole(req.staff!, key, req.ip);
   }
 
-  // ---- Admin Company Onboarding (PRD 8.3) ---------------------------------
-
   @Post('companies')
   createCompany(
     @Req() req: StaffRequest,
@@ -166,8 +162,6 @@ export class PlatformParityController {
     }
     return this.parity.createCompany(req.staff!, body, req.ip);
   }
-
-  // ---- Linked Bank Accounts (PRD 8.10) ------------------------------------
 
   @Get('linked-accounts')
   listLinkedAccounts(
@@ -190,8 +184,6 @@ export class PlatformParityController {
     need(req.staff!, 'finance:read');
     return this.parity.revokeLinkedAccount(req.staff!, id, body.reason, req.ip);
   }
-
-  // ---- Cross-Tenant Customers Directory (PRD 8.12) ------------------------
 
   @Get('customers')
   listCustomers(
@@ -224,8 +216,6 @@ export class PlatformParityController {
     return csv;
   }
 
-  // ---- Cross-Tenant Operational Invoices (PRD 8.8) ------------------------
-
   @Get('finance/tenant-invoices')
   tenantInvoices(
     @Req() req: StaffRequest,
@@ -236,8 +226,6 @@ export class PlatformParityController {
     need(req.staff!, 'finance:read');
     return this.parity.getTenantInvoices(req.staff!, { tenantId, interval, status }, req.ip);
   }
-
-  // ---- Zakah Foundations & Remittances (PRD 8.13, 8.14) -------------------
 
   @Get('zakah-foundations')
   listFoundations(@Req() req: StaffRequest) {
@@ -285,8 +273,6 @@ export class PlatformParityController {
     need(req.staff!, 'funding:review');
     return this.parity.decideZakahRemittance(req.staff!, id, body, req.ip);
   }
-
-  // ---- Takaful Providers & Policies Admin (PRD 8.13) ----------------------
 
   @Get('takaful-providers')
   listTakaful(@Req() req: StaffRequest) {

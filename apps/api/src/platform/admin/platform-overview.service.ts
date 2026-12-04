@@ -4,17 +4,17 @@ import { PlatformDbService } from './platform-db.service.js';
 export interface Overview {
   tenants: number;
   users: number;
-  /** Businesses that signed up in the last 7 days. */
+
   newThisWeek: number;
-  /** Signups per month for the last six months, oldest first. */
+
   signupsByMonth: Array<{ month: string; count: number }>;
-  /** Subscriptions by status (trialing, active, past_due, expired, cancelled). */
+
   subscriptions: Record<string, number>;
-  /** Trials that end in the next seven days. */
+
   trialsEndingSoon: number;
-  /** Subscription revenue received this month and last month, in kobo (strings, because kobo can pass what a number holds exactly). */
+
   revenue: { thisMonth: string; lastMonth: string };
-  /** The plans companies are on (trialing or paying), most used first. */
+
   plans: Array<{ name: string; count: number }>;
   recentTenants: Array<{
     id: string;
@@ -24,7 +24,7 @@ export interface Overview {
     plan: string | null;
     subscription: string | null;
   }>;
-  /** Requests from the public site. Names and businesses only: no e-mail or phone on the overview. */
+
   enquiriesWaiting: number;
   totals: {
     employees: number;
@@ -44,10 +44,6 @@ export interface Overview {
 
 const TZ = `'Africa/Lagos'`;
 
-/**
- * The numbers on the console's overview (PRD ADM-001 to ADM-003), always counted from the database through the platform role, never
- * from a cache or a copy, so the overview and the lists built in M5 cannot disagree. Month boundaries are Lagos time, as the business app uses.
- */
 @Injectable()
 export class PlatformOverviewService {
   constructor(@Inject(PlatformDbService) private readonly db: PlatformDbService) {}

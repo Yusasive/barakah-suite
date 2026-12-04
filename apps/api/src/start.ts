@@ -1,14 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { migrate } from './db/migrate.js';
 
-/**
- * Start command for hosts with no pre-deploy step (Render's free plan): apply any new database migrations, then start the API.
- * It is one plain `node dist/start.js`, so there is no `sh -c "a && b"` for a platform to quote wrongly. If a migration fails
- * this throws before the API listens, so a bad release never serves traffic against a half-migrated database.
- * Where there IS a pre-deploy step (the paid layout), use that and start with `node dist/main.js` instead.
- */
-// Say WHICH setting is wrong, and why it usually is, before the database library fails with a bare "Invalid URL".
-// The value itself is never printed: it contains a password.
 for (const name of [
   'DATABASE_MIGRATOR_URL',
   'DATABASE_APP_URL',

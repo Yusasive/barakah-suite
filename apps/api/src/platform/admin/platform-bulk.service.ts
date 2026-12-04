@@ -13,7 +13,6 @@ export const MAX_BULK = 100;
 export const MAX_VIEWS = 20;
 const TAG = /^[a-z0-9][a-z0-9 _-]{0,29}$/;
 
-/** Saved views (a person's own filters), actions on several businesses at once, and the partner and referral summary. */
 @Injectable()
 export class PlatformBulkService {
   constructor(
@@ -174,7 +173,6 @@ export class PlatformBulkService {
     });
   }
 
-  /** A plain message to the owners of the selected businesses. Logged in full in the staff record, once per business. */
   async bulkEmail(staff: StaffProfile, ids: string[], subject: string, text: string, ip?: string) {
     const targets = await this.db.tx(async (tx) => {
       const cos = await this.existing(tx, ids);

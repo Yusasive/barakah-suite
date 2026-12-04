@@ -1,5 +1,3 @@
--- HR announcements, memos, policy notices and events.
--- Targeted to all staff, a specific department, or an individual employee.
 CREATE TABLE hr_announcements (
   id            UUID PRIMARY KEY,
   tenant_id     UUID NOT NULL REFERENCES tenants(id),

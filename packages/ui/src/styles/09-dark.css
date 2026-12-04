@@ -1,6 +1,3 @@
-/* Dark theme — Obsidian Forest (Sovereign Editorial Fintech v2.0)
-   Switched on by data-theme="dark" on <html>.
-   Contrast maintains >= 4.5:1 for text and >= 3:1 for input outlines. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --ink: #ecf3ee;
@@ -44,7 +41,6 @@
   background: var(--bg);
 }
 
-/* Places that use Barakah Green as foreground text */
 :root[data-theme='dark']
   :is(
     .auth-foot a,
@@ -123,7 +119,6 @@
   background: rgba(255, 255, 255, 0.025);
 }
 
-/* Light/dark toggle button (ThemeToggle) */
 .theme-toggle {
   display: inline-grid;
   place-items: center;
@@ -162,7 +157,6 @@
   display: block;
 }
 
-/* On dark green brand panels */
 .auth-side .theme-toggle,
 .page-hero .theme-toggle {
   background: rgb(255 255 255 / 10%);

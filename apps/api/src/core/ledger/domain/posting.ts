@@ -1,6 +1,5 @@
 import { DomainError } from '../../../common/domain-error.js';
 
-/** One side of an entry. Give exactly one of accountKey (a tenant mapping such as AR_CONTROL) or accountCode. */
 export interface PostingLine {
   accountKey?: string;
   accountCode?: string;
@@ -32,7 +31,6 @@ export interface NormalLine extends PostingLine {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const err = (code: string, msg: string, status = 422) => new DomainError(code, status, msg);
 
-/** Pure checks that need no database. Returns lines with both amounts set, so callers never handle undefined. */
 export function validatePosting(req: PostingRequest): NormalLine[] {
   if (!DATE.test(req.entryDate) || Number.isNaN(Date.parse(req.entryDate)))
     throw err('INVALID_DATE', 'Entry date must be a real date (YYYY-MM-DD)');
@@ -61,7 +59,6 @@ export function validatePosting(req: PostingRequest): NormalLine[] {
   return lines;
 }
 
-/** Mirror lines for a reversal: debits and credits swap, everything else is kept. */
 export function mirrorLines<T extends { debit: bigint; credit: bigint }>(lines: T[]): T[] {
   return lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit }));
 }

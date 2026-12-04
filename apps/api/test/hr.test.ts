@@ -118,7 +118,6 @@ describe('HR module (M4-S2)', () => {
       bankAccountMasked: '******5678',
     });
 
-    // Bank account number is encrypted at rest and never stored in plaintext (TRD 11.3)
     const rawEmp = await db.forTenant(c.tenantId, async (tx) =>
       tx.query(
         `SELECT bank_account_no, bank_account_no_enc, bank_account_last4 FROM employees WHERE id=$1`,

@@ -150,7 +150,6 @@ export class AmanahService {
     });
   }
 
-  /** Used by Platform Admin (/kyc review queue) to approve, reject, or revoke a tenant's KYC item. */
   async reviewKyc(
     tenantId: string,
     reviewerId: string,
@@ -234,7 +233,6 @@ export class AmanahService {
     });
   }
 
-  /** Daily scheduled tick (wired into JobsController) — recalculates BAI for active tenants. */
   async tick(): Promise<{ recalculated: number }> {
     const asOfDate = todayIso();
     const { rows: tenants } = await this.db.withoutTenant(async (tx) =>

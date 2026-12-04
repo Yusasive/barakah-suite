@@ -1,10 +1,5 @@
 import { z } from 'zod';
 
-/**
- * M5-S4 & M5-S5: Barakah Vendor Network subscriptions, ERP inventory sync,
- * formal quotation workflows, transaction-verified reviews, complaints & ranking config.
- */
-
 export const VENDOR_TIERS = ['basic', 'standard', 'premium'] as const;
 export type VendorTier = (typeof VENDOR_TIERS)[number];
 

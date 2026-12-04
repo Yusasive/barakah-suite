@@ -93,7 +93,6 @@ afterAll(async () => {
   await app.close();
 });
 
-/** A new company whose owner is signed in. */
 async function owner() {
   const email = `access${Date.now()}${++n}@example.ng`;
   const r = await http
@@ -123,7 +122,6 @@ async function owner() {
 }
 const bearer = (t: string) => ({ authorization: `Bearer ${t}` });
 
-/** Puts a second person into the company with the given default role, and returns their access token. */
 async function member(o: { tenantId: string }, roleKey: string, branchIds: string[] | null = null) {
   const userId = randomUUID();
   await db.run({ tenantId: o.tenantId, userId }, async (tx) => {

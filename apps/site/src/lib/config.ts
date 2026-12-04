@@ -6,7 +6,7 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:300
   /\/$/,
   '',
 );
-/** The site's own address, for the sitemap and canonical links. */
+
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3002').replace(
   /\/$/,
   '',

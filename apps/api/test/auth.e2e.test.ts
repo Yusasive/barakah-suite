@@ -78,7 +78,6 @@ const refresh = (cookie: string, origin?: string) =>
 const claims = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString());
 const authed = (token: string) => ({ authorization: `Bearer ${token}` });
 
-/** A registered, verified person who has logged in. */
 async function session() {
   const email = fresh();
   const r = await register(email).expect(201);

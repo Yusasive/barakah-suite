@@ -19,7 +19,6 @@ const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join('');
 
-/** Who is signed in. A button that opens a small panel with their details, the session rule, and the way out. */
 export function StaffMenu({ staff, onSignOut }: { staff: Staff; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);

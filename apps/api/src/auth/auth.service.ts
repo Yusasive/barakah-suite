@@ -42,7 +42,6 @@ export interface MfaChallenge {
   mfaToken: string;
 }
 
-/** How a Google sign-in ends: signed in, asked for a two-factor code, or asked to name their business first. */
 export type GoogleOutcome =
   | { kind: 'session'; session: LoggedIn }
   | { kind: 'mfa'; mfaToken: string }
@@ -51,7 +50,7 @@ export type GoogleOutcome =
 interface UserRow {
   id: string;
   email: string;
-  /** Null for a person who signs in with Google and has not set a password. */
+
   password_hash: string | null;
   name: string;
   status: string;
@@ -83,7 +82,6 @@ export class AuthService {
 
   // ---------------------------------------------------------------- sign up
 
-  /** Creates the person, the company and everything it needs, once per requestId (safe to retry). */
   async register(
     input: RegisterInput,
     requestId: string,
@@ -257,7 +255,6 @@ export class AuthService {
     });
   }
 
-  /** Always succeeds from the caller's view, so it cannot be used to discover which e-mails are registered. */
   async resendVerification(email: string): Promise<void> {
     const u = await this.findUser(email);
     if (!u || u.email_verified_at) return;
@@ -328,7 +325,6 @@ export class AuthService {
     return session;
   }
 
-  /** Records a successful sign-in in the company the session opens in. */
   private auditSignIn(
     userId: string,
     s: LoggedIn,
@@ -358,7 +354,6 @@ export class AuthService {
     }
   }
 
-  /** Counts a wrong password or code. The fifth failure locks the account for 15 minutes. Persists even though the caller then throws. */
   private async recordFailure(userId: string, via: 'password' | 'two-factor' = 'password') {
     const lockUntil = addMs(this.clock.now(), LOCK_MINUTES * 60_000).toISOString();
     await this.db.forUser(userId, async (tx) => {
@@ -418,7 +413,6 @@ export class AuthService {
     return session;
   }
 
-  /** Accepts a code once: the accepted 30-second step is stored, so a captured code cannot be replayed. */
   private async checkTotp(u: UserRow, code: string): Promise<boolean> {
     const secret = base32Decode(decrypt(u.totp_secret_enc!, this.totpKey));
     const last = u.totp_last_step === null ? null : Number(u.totp_last_step);
@@ -445,7 +439,6 @@ export class AuthService {
     return r.rowCount === 1; // each recovery code works once, even under concurrent use
   }
 
-  /** Step 1 of enabling: creates a secret and shows it once. Nothing is enforced until confirmed with a valid code. */
   async beginTotpSetup(userId: string): Promise<{ secret: string; otpauthUrl: string }> {
     const secret = newTotpSecret();
     const u = await this.db.forUser(userId, async (tx) => {
@@ -460,7 +453,6 @@ export class AuthService {
     return { secret: base32Encode(secret), otpauthUrl: otpauthUrl(secret, u!.email) };
   }
 
-  /** Step 2: a correct code proves the authenticator app works. Returns ten single-use recovery codes, shown once. */
   async confirmTotp(userId: string, code: string): Promise<{ recoveryCodes: string[] }> {
     const u = await this.db.forUser(
       userId,
@@ -531,10 +523,6 @@ export class AuthService {
 
   // ----------------------------------------------------------------- Google
 
-  /**
-   * Google has already proved who this is (a verified e-mail), so no password is asked. Two-factor still is, if it is on.
-   * A person we do not know yet is sent to name their business, with a short-lived ticket that carries what Google vouched for.
-   */
   async googleSignIn(profile: GoogleProfile, meta: RequestMeta): Promise<GoogleOutcome> {
     const u = await this.findUser(profile.email);
     if (!u) return { kind: 'signup', ticket: await this.tokens.signGoogleSignup(profile) };
@@ -547,12 +535,6 @@ export class AuthService {
     return { kind: 'session', session };
   }
 
-  /**
-   * Attaches the Google account to the person the first time, and checks it is the same one every time after. A Google
-   * account is matched by its stable id, so a recycled e-mail address cannot take over someone else's account.
-   * If the account was never confirmed by e-mail, its password is removed: whoever registered it may not be the
-   * owner of the address, and Google has now shown who is.
-   */
   private async linkGoogle(u: UserRow, p: GoogleProfile): Promise<void> {
     const now = this.clock.now().toISOString();
     await this.db.forUser(u.id, async (tx) => {
@@ -608,7 +590,6 @@ export class AuthService {
     });
   }
 
-  /** Creates the person and their company from a Google ticket plus the business details. Safe to repeat. */
   async completeGoogleSignup(
     input: GoogleCompleteInput,
     meta: RequestMeta,
@@ -737,10 +718,6 @@ export class AuthService {
     return token;
   }
 
-  /**
-   * Rotates the refresh token. Presenting an already-rotated token means it may have been stolen, so the whole
-   * session family is revoked. A near-simultaneous second use (two browser tabs) is told to retry instead.
-   */
   async refresh(
     token: string,
     meta: RequestMeta,
@@ -868,7 +845,6 @@ export class AuthService {
     });
   }
 
-  /** Moves the session to another company the person belongs to, and returns a fresh access token for it. */
   async switchTenant(
     userId: string,
     sessionId: string,
@@ -903,7 +879,6 @@ export class AuthService {
 
   // ---------------------------------------------------------- password reset
 
-  /** Always looks the same to the caller, whether or not the e-mail is registered. */
   async forgotPassword(email: string): Promise<void> {
     const u = await this.findUser(email);
     if (!u || u.status !== 'active') return;
@@ -1027,9 +1002,9 @@ export class AuthService {
       name: u.name,
       phone: u.phone,
       twoFactorEnabled: !!u.totp_enabled_at,
-      /** False for someone who signs in with Google only. */
+
       localLogin: u.has_password,
-      /** The profile picture: whether there is one, and a number that changes whenever it does (for caching). */
+
       hasAvatar: u.avatar_version !== null,
       avatarVersion: u.avatar_version === null ? null : Number(u.avatar_version),
       tenant: tenants.find((t) => t.id === tenantId) ?? null,

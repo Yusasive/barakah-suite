@@ -1,5 +1,3 @@
--- Ensure dynamic platform_roles seeded in 0063 include the funding approval
--- and plan management permissions introduced alongside 0067 and 0068.
 DO $$
 BEGIN
   IF EXISTS (

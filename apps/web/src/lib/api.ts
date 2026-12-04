@@ -1,10 +1,3 @@
-/**
- * The one way the web app talks to the API.
- * - The access token lives in memory only (never localStorage), so a script on the page cannot steal it for later.
- * - The refresh token is an HttpOnly cookie the browser sends to /auth only. Refreshing is single-flight: the API rotates the
- *   token on every use and treats reuse as theft, so two parts of the page must never refresh at the same moment.
- * - Failures arrive as problem+json and become an ApiError with a stable code, which screens turn into words.
- */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000').replace(
   /\/$/,
   '',
@@ -25,7 +18,7 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
-  /** The message for one field, if the API named it. */
+
   field(path: string): string | undefined {
     return this.errors.find((e) => e.path === path)?.message;
   }
@@ -38,7 +31,7 @@ let onSessionLost: (() => void) | null = null;
 let inflight: Promise<string | null> | null = null;
 let lastRefresh: { at: number; token: string | null } | null = null;
 let lastBootstrap: { me?: unknown; access?: unknown } | null = null;
-/** True when the last attempt to renew the session failed because the network was down, not because the session ended. */
+
 let refreshWasOffline = false;
 
 export const getActiveBranchId = (): string | null => {
@@ -58,9 +51,7 @@ export const setActiveBranchId = (id: string | null) => {
     try {
       if (activeBranchId) window.localStorage.setItem(BRANCH_KEY, activeBranchId);
       else window.localStorage.removeItem(BRANCH_KEY);
-    } catch {
-      /* storage blocked */
-    }
+    } catch {}
   }
 };
 
@@ -81,9 +72,7 @@ async function toError(res: Response): Promise<ApiError> {
   let body: Record<string, unknown> = {};
   try {
     body = (await res.json()) as Record<string, unknown>;
-  } catch {
-    /* not JSON: a gateway or network page */
-  }
+  } catch {}
   const detail =
     typeof body.detail === 'string'
       ? body.detail
@@ -103,7 +92,6 @@ async function toError(res: Response): Promise<ApiError> {
   );
 }
 
-/** Exchanges the refresh cookie for a new access token. Concurrent callers share one request; a result under 3 seconds old is reused. */
 export function refreshSession(opts?: { bootstrap?: boolean }): Promise<string | null> {
   if (inflight) return inflight;
   if (lastRefresh && Date.now() - lastRefresh.at < 3000) return Promise.resolve(lastRefresh.token);
@@ -156,9 +144,9 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined | null>;
-  /** Sent as Idempotency-Key so a repeated tap or a retry cannot do the thing twice. */
+
   idempotencyKey?: string;
-  /** Do not try to refresh on 401 (sign-in and the like). */
+
   anonymous?: boolean;
 }
 
@@ -188,10 +176,6 @@ async function send(path: string, o: RequestOptions, token: string | null): Prom
   });
 }
 
-/**
- * A 401 can mean two different things. "UNAUTHENTICATED": the access token is missing or expired, so renew it. Anything else
- * (a wrong password, a wrong two-step code) is an ordinary refusal that must be shown to the person, never a reason to sign them out.
- */
 async function isSessionProblem(res: Response): Promise<boolean> {
   try {
     const body = (await res.clone().json()) as { code?: string };
@@ -223,7 +207,6 @@ export async function api<T = unknown>(path: string, o: RequestOptions = {}): Pr
   return (await res.json()) as T;
 }
 
-/** A file from the API (a PDF or spreadsheet), with the authorisation header a plain link cannot carry. */
 export async function apiFile(
   path: string,
   o: RequestOptions = {},
@@ -234,7 +217,6 @@ export async function apiFile(
   return { blob: await res.blob(), fileName: m?.[1] ?? 'download' };
 }
 
-/** Saves a downloaded file through the browser. */
 export function saveFile(blob: Blob, fileName: string) {
   const a = document.createElement('a');
   const href = URL.createObjectURL(blob);
@@ -247,7 +229,6 @@ export function saveFile(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
-/** Test seam: forget module state between tests. */
 export function __resetForTests() {
   accessToken = null;
   activeBranchId = null;
@@ -257,5 +238,4 @@ export function __resetForTests() {
   onSessionLost = null;
 }
 
-/** True when a request failed because the device could not reach the server at all (no signal, no route), as opposed to the server answering no. */
 export const isNetworkFailure = (e: unknown): boolean => e instanceof TypeError;

@@ -1,7 +1,4 @@
 name: Deploy to staging
-# Started by hand from the Actions tab until staging exists and has been rehearsed. To deploy on every merge to main, add
-#   push: { branches: [main] }
-# under `on:` once the repository variables below are set (docs/runbooks/first-deployment.md).
 on:
   workflow_dispatch:
 concurrency: { group: deploy-staging, cancel-in-progress: false }

@@ -2,10 +2,6 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { DEFAULT_PLANS } from './plans.js';
 
-/**
- * Inserts the default catalogue if it is missing. Needs a database role that may write plans (the owner or the platform
- * role). Safe to run repeatedly. Production plans are created in the admin console instead (BILL-001).
- */
 export async function seedPlans(connectionString: string): Promise<number> {
   const c = new pg.Client({ connectionString });
   await c.connect();

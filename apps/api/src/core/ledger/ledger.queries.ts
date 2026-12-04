@@ -9,7 +9,6 @@ export interface TrialBalanceRow {
   credit: bigint;
 }
 
-/** Trial balance computed from the lines themselves (the source of truth), for a date range. */
 export async function trialBalance(
   tx: Tx,
   tenantId: string,
@@ -40,7 +39,6 @@ export async function trialBalance(
   };
 }
 
-/** Nightly integrity check: running totals must equal the sum of the lines. Returns discrepancies (empty means healthy). */
 export async function verifyPeriodBalances(
   tx: Tx,
   tenantId: string,

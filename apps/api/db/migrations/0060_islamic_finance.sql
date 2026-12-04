@@ -1,6 +1,3 @@
--- Milestone 5 PRD Module 13: Halal / Islamic Finance Layer
--- Zakah (Nisab, Settings, Assessments, Payments), Funds/Donors/Campaigns/Donations,
--- Beneficiaries & Disbursements, Waqf Assets, Qard Hasan (zero profit), and Purification.
 
 -- 1. Platform Nisab Rates (Gold 85g / Silver 595g) --------------------------------------------
 CREATE TABLE zakah_nisab_rates (

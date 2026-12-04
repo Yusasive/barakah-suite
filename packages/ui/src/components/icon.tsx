@@ -1,6 +1,5 @@
 import { ICONS } from '../icons';
 
-/** A Lucide icon by name. The markup comes from a fixed table in the source, never from user input. */
 export function Icon({
   name,
   size,
@@ -29,7 +28,6 @@ export function Icon({
   );
 }
 
-/** The Barakah mark (Visual Guidelines v1.2 Gradient Fusion). */
 export function LogoMark({ id = 'm' }: { id?: string }) {
   return (
     <svg className="logo-mark" viewBox="0 0 1545 1545" aria-hidden="true" focusable="false">

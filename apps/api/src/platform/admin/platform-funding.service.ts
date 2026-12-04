@@ -235,11 +235,6 @@ export class PlatformFundingService {
     });
   }
 
-  /**
-   * Reviews a submitted financing application.
-   * Non-punitive invariant: rejecting an application NEVER creates an AFCR penalty, recovery lock,
-   * or BAI score deduction.
-   */
   async reviewApplication(
     staff: StaffProfile,
     id: string,

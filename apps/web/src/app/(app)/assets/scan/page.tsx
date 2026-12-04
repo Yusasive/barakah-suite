@@ -7,11 +7,6 @@ import { TagScanBox } from '@/components/asset-tag';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
-/**
- * Where a scanned Barakah Suite QR label lands: /assets/scan?tag=LAP-0042. Finds the asset holding that tag code and opens
- * its record. Signed-out visitors are sent to sign in first and brought back here; people without access to fixed assets,
- * or to the asset's branch, are told so and shown nothing about it.
- */
 function ScanResult() {
   const tag = (useSearchParams().get('tag') ?? '').trim();
   const router = useRouter();

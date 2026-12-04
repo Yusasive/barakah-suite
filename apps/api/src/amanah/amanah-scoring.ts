@@ -6,14 +6,6 @@ import {
   type ReadinessBand,
 } from '@barakah/contracts';
 
-/**
- * Pure, deterministic Barakah Amanah Index (BAI) & Amanah Financing Compliance Record (AFCR) engine.
- * Implements Sections 3–14 of the Revised Board Proposal (December 2026).
- *
- * All scores are computed unrounded (4 decimal places for persistence); eligibility checks strictly
- * evaluate unrounded effective scores (>= 75.0) per Section 7.
- */
-
 export interface KycRecordInput {
   criterion: KycCriterionKey;
   status: KycStatus;
@@ -21,52 +13,50 @@ export interface KycRecordInput {
 }
 
 export interface ComplianceInput {
-  /** Highest verified active overdue days across all facilities (0 if none overdue). */
   maxActiveOverdueDays: number;
-  /** Whether a lender has confirmed formal default on any facility. */
+
   confirmedDefault: boolean;
-  /** Whether a compliance/fraud investigation flag is currently open. */
+
   hasActiveFraudOrComplianceFlag: boolean;
-  /** Number of facilities fully repaid on time (used for Proven / Distinguished). */
+
   completedOnTimeFacilities: number;
-  /** Whether the business currently has an active disbursed facility. */
+
   hasActiveFacility: boolean;
-  /** ISO date (YYYY-MM-DD) when an ongoing post-resolution recovery period ends, if any. */
+
   recoveryEndsAt?: string | null;
-  /** Optional approved secondary-approval override for compliance deduction (0..100). */
+
   manualDeductionOverride?: number | null;
 }
 
 export interface AmanahScoreInput {
-  /** Evaluation date (YYYY-MM-DD). */
   asOfDate: string;
-  /** Number of calendar days since the business's earliest genuine posted transaction. */
+
   activeHistoryDays: number;
-  /** Prior consecutive days with effectiveScore >= 75 and all mandatory eligibility checks passing. */
+
   previousQualifyingStreakDays: number;
 
   // Pillar 1: Financial record management (max 40)
-  /** Qualifying weeks with genuine posted income (invoices/receipts) in the 12-week window. */
+
   incomeQualifyingWeeks: number;
-  /** Qualifying weeks with genuine posted expenditure (expenses/bills) in the 12-week window. */
+
   expenditureQualifyingWeeks: number;
-  /** Documented legitimate inactive weeks within the 12-week window (0..12). */
+
   documentedInactiveWeeks: number;
-  /** Record accuracy, completeness & consistency ratio (0..1), yielding up to 10 points. */
+
   recordQualityRatio: number;
 
   // Pillar 2: Virtual account utilisation (max 30)
-  /** Total verified virtual-account inflows (kobo) in the 90-day window. */
+
   vaInflowKobo: bigint;
-  /** Total actual business payments received (kobo) in the 90-day window. */
+
   totalInflowKobo: bigint;
-  /** Total verified virtual-account outflows (kobo) in the 90-day window. */
+
   vaOutflowKobo: bigint;
-  /** Total actual business payments made (kobo) in the 90-day window. */
+
   totalOutflowKobo: bigint;
-  /** Number of matched/reconciled eligible transactions in the 90-day window. */
+
   reconciledCount: number;
-  /** Total eligible bank/virtual-account transactions in the 90-day window. */
+
   eligibleTransactionCount: number;
 
   // Pillar 3: KYC & business verification (max 30)
@@ -102,7 +92,6 @@ export interface AmanahScoreResult {
 const clamp = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));
 const round4 = (n: number): number => Math.round(n * 10_000) / 10_000;
 
-/** Section 11: Non-stacking overdue deduction bands & post-resolution recovery periods. */
 export function evaluateOverdueBand(
   maxActiveOverdueDays: number,
   confirmedDefault: boolean,
@@ -116,7 +105,6 @@ export function evaluateOverdueBand(
   return { deduction: 40, recoveryDays: 180 };
 }
 
-/** Section 6: Readiness classification bands (evaluated on unrounded score). */
 export function classifyReadinessBand(effectiveScore: number): ReadinessBand {
   if (effectiveScore >= 90) return 'advanced';
   if (effectiveScore >= 75) return 'finance_ready';
@@ -125,7 +113,6 @@ export function classifyReadinessBand(effectiveScore: number): ReadinessBand {
   return 'foundation';
 }
 
-/** Section 13: Compliance classifications (restriction & recovery override positive history). */
 export function classifyCompliance(c: ComplianceInput, asOfDate: string): ComplianceClassification {
   if (c.confirmedDefault || c.hasActiveFraudOrComplianceFlag) return 'restricted';
   if (c.maxActiveOverdueDays > 0) return 'non_compliant';

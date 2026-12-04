@@ -6,11 +6,6 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { BankAccount, CompanyProfile, Contact, InvoiceRow } from '@/lib/types';
 
-/**
- * The first things a new business needs, in the order that makes its first invoice look right: its own details, somewhere for
- * customers to pay, a customer, an invoice. Each tick is read from the business's real data, never remembered, so it cannot go stale.
- * It only lists what this person is allowed to do, and it goes away once every item is done (or when it is hidden).
- */
 export function SetupChecklist() {
   const { can, state } = useSession();
   const tenant = state.status === 'ready' ? (state.access?.company.name ?? 'company') : '';
@@ -19,9 +14,7 @@ export function SetupChecklist() {
   useEffect(() => {
     try {
       setHidden(window.localStorage.getItem(key) === '1');
-    } catch {
-      /* storage can be blocked; the checklist then simply stays */
-    }
+    } catch {}
   }, [key]);
 
   // offered only what the person can actually do: a step they could not complete would be a dead end
@@ -127,9 +120,7 @@ export function SetupChecklist() {
             setHidden(true);
             try {
               window.localStorage.setItem(key, '1');
-            } catch {
-              /* ignore */
-            }
+            } catch {}
           }}
         >
           Hide

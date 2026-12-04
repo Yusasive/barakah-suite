@@ -25,11 +25,6 @@ const PAST: Record<string, string> = {
   cancel: 'Cancelled',
 };
 
-/**
- * Primary inline Approve button for a document header (e.g. Sales Invoice).
- * Shown only when the current user is allowed to approve right now — so a solo user / Owner
- * or an approver arriving from /approvals can approve directly on the document without leaving.
- */
 export function InlineApproveButton({ workflowId }: { workflowId: string | null }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -58,10 +53,6 @@ export function InlineApproveButton({ workflowId }: { workflowId: string | null 
   );
 }
 
-/**
- * Inline decision controls rendered directly on a document page so owners and admins
- * can review full document details and approve, request changes, or reject in place.
- */
 export function ApprovalDecisionCard({ workflowId }: { workflowId: string | null }) {
   const toast = useToast();
   const qc = useQueryClient();

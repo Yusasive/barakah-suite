@@ -37,7 +37,6 @@ function who() {
   return { userId: c.userId, tenantId: c.tenantId };
 }
 
-/** Every route runs scoped to the signed-in person as well as the company, so nobody can read a colleague's notifications. */
 @Controller('notifications')
 export class NotificationsController {
   constructor(
@@ -123,7 +122,6 @@ export class NotificationsController {
   }
 }
 
-/** Delivery status of the company's e-mails (PRD NOTIF-002). Subjects and outcomes only, never bodies. */
 @Controller('org/email-log')
 export class EmailLogController {
   constructor(@Inject(DbService) private readonly db: DbService) {}

@@ -1,5 +1,3 @@
--- Add 'packed' stage to waybills lifecycle: draft -> packed -> dispatched -> delivered.
--- Also record packed_at / packed_by when the inventory officer packs the goods.
 
 ALTER TABLE waybills
   ADD COLUMN IF NOT EXISTS packed_at TIMESTAMPTZ,

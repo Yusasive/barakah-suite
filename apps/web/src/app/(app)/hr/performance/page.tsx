@@ -56,7 +56,6 @@ type Dept = { id: string; name: string; isActive: boolean };
 type Emp = { id: string; fullName: string; staffNo: string; departmentId: string | null };
 type Person = { userId: string; name: string };
 
-/** Performance and appraisals, for HR: everything from setting targets to the results, plans and decisions that follow. */
 function Performance() {
   const { can } = useSession();
   const router = useRouter();

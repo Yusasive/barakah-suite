@@ -48,10 +48,6 @@ const ACTION_LABEL: Record<string, string> = {
   reviewer_changed: 'Reviewer changed',
 };
 
-/**
- * One appraisal, for whoever opens it: the employee completes their self-appraisal and later acknowledges the result, the line
- * manager rates and comments, HR and the final approver approve or send it back. The two assessments sit side by side.
- */
 export function AppraisalView({ id }: { id: string }) {
   const { can } = useSession();
   const toast = useToast();

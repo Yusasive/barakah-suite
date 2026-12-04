@@ -59,10 +59,6 @@ const PAY_ORDER: Record<string, number> = {
   paid: 5,
 };
 
-/**
- * The project's sales invoices, split for payment follow-up: what is still to be collected (overdue first), and what is paid.
- * Drafts and cancelled invoices sit with the pending ones, as they bring in nothing yet.
- */
 function ProjectInvoices({
   project: p,
   canEdit,

@@ -28,10 +28,6 @@ export class PlatformParityService {
     @Inject(AuthService) private readonly auth: AuthService,
   ) {}
 
-  // =========================================================================
-  // 1. Dynamic Admin Roles & Permissions (PRD 8.16)
-  // =========================================================================
-
   async listRoles() {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query<{
@@ -178,10 +174,6 @@ export class PlatformParityService {
     });
   }
 
-  // =========================================================================
-  // 2. Add Company via Admin Console (PRD 8.3)
-  // =========================================================================
-
   async createCompany(
     staff: StaffProfile,
     input: {
@@ -220,10 +212,6 @@ export class PlatformParityService {
 
     return out;
   }
-
-  // =========================================================================
-  // 3. Linked Bank Accounts (PRD 8.10)
-  // =========================================================================
 
   async listLinkedAccounts(tenantId?: string, reveal = false) {
     return this.db.tx(async (tx) => {
@@ -291,10 +279,6 @@ export class PlatformParityService {
       return { id: accountId, isActive: false };
     });
   }
-
-  // =========================================================================
-  // 4. Cross-Tenant Customers Directory (PRD 8.12)
-  // =========================================================================
 
   private async queryCustomers(
     tx: Parameters<Parameters<PlatformDbService['tx']>[0]>[0],
@@ -412,10 +396,6 @@ export class PlatformParityService {
     });
   }
 
-  // =========================================================================
-  // 5. Cross-Tenant Tenant Financials / Invoices (PRD 8.8)
-  // =========================================================================
-
   async getTenantInvoices(
     staff: StaffProfile,
     filters: { tenantId?: string; interval?: string; status?: string },
@@ -521,10 +501,6 @@ export class PlatformParityService {
       };
     });
   }
-
-  // =========================================================================
-  // 6. Zakah Foundations & Remittances (PRD 8.13, 8.14)
-  // =========================================================================
 
   async listZakahFoundations() {
     return this.db.tx(async (tx) => {
@@ -718,10 +694,6 @@ export class PlatformParityService {
       return { id, status: input.decision };
     });
   }
-
-  // =========================================================================
-  // 7. Takaful Providers & Policies Admin (PRD 8.13)
-  // =========================================================================
 
   async listTakafulAdmin() {
     return this.db.tx(async (tx) => {

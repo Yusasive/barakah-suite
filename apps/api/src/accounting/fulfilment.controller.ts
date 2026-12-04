@@ -113,7 +113,6 @@ export class FulfilmentController {
     return this.quick.summary(actor().tenantId, q.date);
   }
 
-  /** The team, to choose who made a sale. Needed by whoever takes payments, so it is open to them and no one else. */
   @Get('sales-people')
   @TenantMember()
   salesPeople() {

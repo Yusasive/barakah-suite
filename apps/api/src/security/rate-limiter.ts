@@ -7,7 +7,7 @@ export interface Hit {
   allowed: boolean;
   limit: number;
   remaining: number;
-  /** Seconds until the window resets. */
+
   resetSeconds: number;
 }
 
@@ -19,11 +19,6 @@ local ttl = redis.call('TTL', KEYS[1])
 if ttl < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]); ttl = tonumber(ARGV[1]) end
 return {c, ttl}`;
 
-/**
- * Counts requests per key in fixed windows (TRD 5.7). If the store is unreachable it lets requests through and says so in
- * the log: an outage of the limiter must not become an outage of the product. Account lockout in the database still
- * protects passwords while it is down.
- */
 @Injectable()
 export class RateLimiter implements OnModuleInit, OnModuleDestroy {
   private readonly redis?: Redis;
@@ -46,7 +41,6 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Resolves once the store is connected (or after two seconds), so the first requests after a start are counted too. */
   async ready(): Promise<void> {
     const r = this.redis;
     if (!r || r.status === 'ready') return;
@@ -69,7 +63,6 @@ export class RateLimiter implements OnModuleInit, OnModuleDestroy {
     return this.env.RATE_LIMIT_ENABLED === 'true' && !!this.redis;
   }
 
-  /** limit is scaled by RATE_LIMIT_SCALE, so tests can use tiny limits and a busy environment can relax them. */
   scaled(limit: number): number {
     return Math.max(1, Math.floor(limit * this.env.RATE_LIMIT_SCALE));
   }

@@ -1,4 +1,3 @@
-/** The parts of the API's answers the screens use. Amounts are kobo as text. */
 export interface InvoiceRow {
   approval?: string | null;
   id: string;
@@ -14,7 +13,7 @@ export interface InvoiceLine {
   lineNo: number;
   description: string;
   revenueAccountId?: string | null;
-  /** The catalogue item the line sold, when it was picked from the list. */
+
   itemId?: string | null;
   quantityMilli: string;
   unitPrice: string;
@@ -26,11 +25,11 @@ export interface InvoiceLine {
 }
 export interface Invoice {
   id: string;
-  /** The accounts receivable account the amount owed is recorded in, against the customer. */
+
   receivableAccount?: { code: string; name: string } | null;
   number: string | null;
   status: string;
-  /** Where the invoice is in approval, or null when approval does not apply to it. */
+
   workflowId?: string | null;
   approval?: string | null;
   approvalsGiven?: number;
@@ -73,7 +72,7 @@ export interface Contact {
   paymentTermsDays: number;
   isActive: boolean;
   balance?: string;
-  /** On the list: what they owe us, credit of theirs we hold, what we owe them, and our prepayment with them. */
+
   receivable?: string;
   unusedCredit?: string;
   payable?: string;
@@ -229,7 +228,7 @@ export interface Member {
   role: { id: string; key: string; name: string };
   branchIds: string[] | null;
   twoFactorEnabled: boolean;
-  /** Changes whenever their picture does; null when they have none. */
+
   avatarVersion: number | null;
   lastUsedAt: string | null;
 }
@@ -340,7 +339,7 @@ export interface BillLine {
   lineNo: number;
   description: string;
   account: { id: string; code: string; name: string };
-  /** The counted item the line bought, when there is one. */
+
   itemId?: string | null;
   quantityMilli: string;
   unitPrice: string;
@@ -352,7 +351,7 @@ export interface BillLine {
 }
 export interface Bill {
   id: string;
-  /** The accounts payable account every bill is posted to, against the supplier. */
+
   payableAccount?: { code: string; name: string } | null;
   workflowId?: string | null;
   approval?: string | null;
@@ -377,13 +376,12 @@ export interface SupplierPaymentRow {
   approval: string | null;
   date: string;
   method: string;
-  /** Name of the bank account the money leaves; null for cash. */
+
   bank?: string | null;
   amount: string;
   contact: { id: string; name: string };
 }
 export interface SupplierPayment extends Omit<SupplierPaymentRow, 'bank'> {
-  /** What a direct payment was for (rent, transport ...); null when it pays a supplier's bills. */
   expenseAccount?: { id: string; code: string; name: string } | null;
   bank?: { id: string; name: string } | null;
   workflowId: string | null;
@@ -452,7 +450,7 @@ export interface ReceiptRow {
   number: string;
   date: string;
   method: string;
-  /** Name of the bank account the money went into; null for cash. */
+
   bank?: string | null;
   amount: string;
   unallocated: string;
@@ -498,7 +496,7 @@ export interface Statement {
     entryNo: number;
     type: string;
     document: string | null;
-    /** The document behind the line, to open it. */
+
     sourceId?: string | null;
     memo: string | null;
     reversal: boolean;
@@ -513,7 +511,7 @@ export interface BankAccount {
   name: string;
   bankName: string | null;
   accountNumber: string | null;
-  /** The name the bank holds the account in, when it was checked with the bank. */
+
   accountHolder?: string | null;
   verified?: boolean;
   currency: string;
@@ -664,7 +662,6 @@ export interface AuditEntry {
   source: string;
 }
 
-/** A product or service on the price list. */
 export interface Item {
   id: string;
   name: string;
@@ -672,12 +669,12 @@ export interface Item {
   sku: string | null;
   unit: string | null;
   unitPrice: string;
-  /** What it costs to buy, if known. */
+
   costPrice: string | null;
   taxRateBp: number;
   isActive: boolean;
   trackStock?: boolean;
-  /** Quantity in stock in thousandths, or null when stock is not counted for this item. */
+
   stockMilli?: string | null;
 }
 
@@ -726,13 +723,12 @@ export interface ChartAccount {
   isGroup: boolean;
   hasPostings: boolean;
   isMapped: boolean;
-  /** This account's own balance, the natural way round for its kind. */
+
   balance: string;
-  /** Its own balance plus everything under it. */
+
   total: string;
 }
 
-/** One site of a customer or supplier with many locations. */
 export interface ContactLocation {
   id: string;
   label: string;

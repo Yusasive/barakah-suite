@@ -12,24 +12,18 @@ const need = (v: string, what: string) => {
   return v;
 };
 
-/** What a transaction is allowed to see. Each value is set with set_config(..., true), so it ends with the transaction. */
 export interface Scope {
   tenantId?: string;
-  /** The signed-in person: lets a user list their own memberships and read their own row. */
+
   userId?: string;
-  /** Sign-in lookup only: exposes the single user row matching this e-mail. */
+
   authEmail?: string;
-  /** Active branch(es) for strict branch isolation (Enterprise branch switcher or branch-scoped staff). */
+
   branchIds?: string[];
-  /** Background jobs get a longer statement timeout (5 minutes instead of 15 seconds). */
+
   job?: boolean;
 }
 
-/**
- * The only way application code reaches the database (TRD sections 4.1 and 5.3).
- * Every call runs in one transaction. Scope values are transaction-local, so a pooled connection can never
- * carry one request's identity into another.
- */
 @Injectable()
 export class DbService implements OnModuleDestroy {
   private readonly pool: pg.Pool;
@@ -43,7 +37,6 @@ export class DbService implements OnModuleDestroy {
     survivePoolErrors(this.pool, 'app');
   }
 
-  /** Runs work for one tenant. Row-level security hides every other tenant's rows (and other branches when branch-scoped). */
   forTenant<T>(
     tenantId: string,
     fn: (tx: Tx) => Promise<T>,
@@ -60,22 +53,18 @@ export class DbService implements OnModuleDestroy {
     return this.run({ ...extra, tenantId, userId, branchIds }, fn);
   }
 
-  /** Runs work for a signed-in person with no company chosen (listing memberships, profile, sessions). */
   forUser<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return this.run({ userId }, fn);
   }
 
-  /** Sign-in lookup: the single user row with this e-mail is visible. Nothing else is. */
   forSignIn<T>(email: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return this.run({ authEmail: email }, fn);
   }
 
-  /** Runs work with no identity. Tenant and user tables return no rows. */
   withoutTenant<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     return this.run({}, fn);
   }
 
-  /** Background jobs for a tenant. */
   forTenantJob<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return this.run({ tenantId, job: true }, fn);
   }

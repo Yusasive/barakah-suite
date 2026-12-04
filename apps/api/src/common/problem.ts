@@ -22,7 +22,6 @@ const isParserError = (e: unknown): e is { status: number; type: string } =>
 
 const slug = (code: string) => code.toLowerCase().replace(/_/g, '-');
 
-/** Turns every failure into an RFC 7807 problem response. Internal details never reach the client. */
 @Catch()
 @Injectable()
 export class ProblemFilter implements ExceptionFilter {

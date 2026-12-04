@@ -1,6 +1,5 @@
 import pg from 'pg';
 
-/** The four database roles the application uses (TRD 5.3), none of which can bypass row-level security. */
 export const ROLES = [
   'barakah_migrator',
   'barakah_app',
@@ -9,11 +8,6 @@ export const ROLES = [
 ] as const;
 export type RoleName = (typeof ROLES)[number];
 
-/**
- * Creates the roles and hands the database to the migrator, so a managed database (where there is no superuser) can run
- * every migration. Safe to run again: existing roles keep their place and only get the password they are given.
- * Run by an administrator, once per environment, before the first migration. Never by the application.
- */
 export async function bootstrap(
   adminUrl: string,
   passwords: Record<RoleName, string>,
@@ -58,17 +52,12 @@ export async function bootstrap(
     for (const r of ROLES)
       await client.query(`GRANT CONNECT ON DATABASE ${await ident(db.db)} TO ${await ident(r)}`);
 
-    // Since PostgreSQL 15 only a schema's owner may create objects in it. On some managed databases `public` is owned by the
-    // administrator, not by the database owner, so the migrator could not even create its bookkeeping table ("permission denied
-    // for schema public"). Hand the schema over, or at least grant the right to create in it.
     const schemaOwner = async () =>
       (
         await client.query<{ o: string }>(
           `SELECT pg_get_userbyid(nspowner) AS o FROM pg_namespace WHERE nspname = 'public'`,
         )
       ).rows[0]!.o;
-    // A GRANT that the administrator is not allowed to make only warns and changes nothing, so every attempt is checked by asking
-    // the database whether the migrator can now create tables there.
     const migratorCanCreate = async () =>
       (
         await client.query<{ ok: boolean }>(

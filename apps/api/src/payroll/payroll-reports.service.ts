@@ -13,7 +13,6 @@ export class PayrollReportsService {
     });
   }
 
-  /** Payroll register for a specific run or period (PAY-012). */
   async register(tenantId: string, q: { runId?: string; year?: number; month?: number }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
@@ -85,7 +84,6 @@ export class PayrollReportsService {
     });
   }
 
-  /** Department payroll cost summary (PAY-012). */
   async departmentSummary(tenantId: string, q: { year?: number; month?: number }) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
@@ -118,7 +116,6 @@ export class PayrollReportsService {
     });
   }
 
-  /** Statutory remittance schedule: PAYE, Pension (8% + 10%), and NHF (PAY-012). */
   async statutorySchedule(
     tenantId: string,
     q: { kind: 'paye' | 'pension' | 'nhf'; year?: number; month?: number },
@@ -165,7 +162,6 @@ export class PayrollReportsService {
     });
   }
 
-  /** Year-to-date summary per employee (PAY-012). */
   async ytd(tenantId: string, year: number) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(

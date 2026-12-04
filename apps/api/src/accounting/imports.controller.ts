@@ -10,9 +10,9 @@ import { ImportsService } from './imports.service.js';
 const body = z
   .object({
     csv: z.string().min(1).max(900_000),
-    /** False: check everything and show what would happen. True: make the records. */
+
     commit: z.boolean(),
-    /** Invoices: issue them at once (into the books). Bills: post them at once. Needs the approve permission. */
+
     finalise: z.boolean().optional(),
   })
   .strict();
@@ -28,7 +28,6 @@ const need = (permission: string, what: string) => {
     );
 };
 
-/** Moving data in: the price list, open or past invoices and bills, and opening balances. Every import is previewed first. */
 @Controller('accounting/imports')
 @RequireModule('accounting')
 export class ImportsController {

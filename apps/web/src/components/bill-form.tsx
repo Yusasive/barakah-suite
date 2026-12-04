@@ -36,7 +36,6 @@ const milliToText = (m: string) => {
 };
 const blank = (): Line => ({ ...blankLine(), accountId: '' });
 
-/** Records or edits a draft supplier bill. The totals shown use the same arithmetic the ledger posts with. */
 export function BillForm({ bill, initialContactId }: { bill?: Bill; initialContactId?: string }) {
   const router = useRouter();
   const toast = useToast();

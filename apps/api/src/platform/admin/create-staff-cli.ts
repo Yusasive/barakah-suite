@@ -2,10 +2,6 @@ import pg from 'pg';
 import { loadEnv } from '../../config/env.js';
 import { createStaff, STAFF_ROLES, type StaffRole } from './create-staff.js';
 
-/**
- * pnpm --filter @barakah/api platform:create-staff -- --email you@company.com --name "Your Name" [--role super_admin] [--reset]
- * Prints a generated password and the authenticator secret once. They are not recoverable afterwards (use --reset to issue new ones).
- */
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
   return i > -1 ? process.argv[i + 1] : undefined;

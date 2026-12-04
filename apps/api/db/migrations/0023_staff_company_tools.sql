@@ -1,8 +1,3 @@
--- Tools for platform staff on the Companies screen: suspend and close with a reason, support actions on people, notes and
--- follow-ups, approvals for the sensitive actions, and saved views.
---
--- The staff database role (barakah_platform) has so far been able to READ across businesses and to write only the staff tables.
--- It now gets a few narrow writes, as COLUMN grants so it can change exactly these fields and nothing else about a business.
 
 -- ---------- Why and when a business was suspended or closed ----------
 ALTER TABLE tenants
@@ -19,13 +14,8 @@ CREATE POLICY platform_support_write ON users FOR UPDATE TO barakah_platform USI
 GRANT SELECT ON refresh_tokens TO barakah_platform;
 GRANT UPDATE (revoked_at) ON refresh_tokens TO barakah_platform;
 
--- ---------- Payment problems on the alerts panel ----------
--- Only what the panel shows (what kind, how it went, the note, when): never the raw message the payment provider sent.
 GRANT SELECT (event_type, status, note, received_at) ON payment_provider_events TO barakah_platform;
 
--- ---------- Staff-only tables ----------
--- They belong to the platform, not to a business, and no business can ever read them: barakah_app is deliberately not granted.
--- Their key is company_id (not tenant_id) because the tenant-isolation rule is for tables a business reads and writes.
 
 CREATE TABLE company_notes (
   id         UUID PRIMARY KEY,

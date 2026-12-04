@@ -17,7 +17,6 @@ import { JournalsService } from './journals.service.js';
 import { PurchasesService } from './purchases.service.js';
 import { type Actor, SalesService } from './sales.service.js';
 
-/** What every import answers: what it found, row by row, and (once committed) what it made. */
 export interface ImportResult {
   committed: boolean;
   summary: {
@@ -35,7 +34,7 @@ export interface ImportResult {
     status: 'ok' | 'invalid' | 'duplicate';
     reason: string | null;
   }>;
-  /** The documents (invoices, bills, journals) the rows make, for the preview. */
+
   documents: Array<{
     ref: string;
     label: string;
@@ -43,7 +42,7 @@ export interface ImportResult {
     total: string;
     status: 'ok' | 'invalid' | 'duplicate';
   }>;
-  /** After committing: what was made, or why one could not be. */
+
   results: Array<{ ref: string; id?: string; number?: string | null; error?: string }>;
 }
 
@@ -64,11 +63,6 @@ interface DocLine {
   [k: string]: unknown;
 }
 
-/**
- * Bringing data in from another system or a spreadsheet: the price list, open or past invoices and bills, and opening balances
- * as journals. Each import is checked in full first (nothing saved); committing makes the records through the same services
- * the screens use, so every rule (numbering, VAT, the ledger, audit) applies to imported data too.
- */
 @Injectable()
 export class ImportsService {
   constructor(
@@ -175,10 +169,6 @@ export class ImportsService {
 
   // ------------------------------------------------------------------------------------------------- invoices
 
-  /**
-   * Invoices, one per Invoice Ref (several rows make several lines). Drafts by default; with `issue`, each is issued at once,
-   * straight into the books and the customer's balance (for moving open invoices over from another system).
-   */
   async invoices(a: Actor, csv: string, commit: boolean, issue: boolean): Promise<ImportResult> {
     let t;
     try {
@@ -339,7 +329,6 @@ export class ImportsService {
 
   // ---------------------------------------------------------------------------------------------------- bills
 
-  /** Supplier bills, one per Bill Ref (the supplier's own invoice number). Drafts, or posted at once with `post`. */
   async bills(a: Actor, csv: string, commit: boolean, post: boolean): Promise<ImportResult> {
     let t;
     try {
@@ -509,10 +498,6 @@ export class ImportsService {
 
   // ---------------------------------------------------------------------------------------- opening journals
 
-  /**
-   * Journals, one per Reference: opening balances from the old books, or any other journal. Saved as drafts, which then go
-   * through the normal approval before they are posted, as every manual journal does.
-   */
   async journals(a: Actor, csv: string, commit: boolean): Promise<ImportResult> {
     let t;
     try {
@@ -632,7 +617,6 @@ export class ImportsService {
   }
 }
 
-/** Active contacts by lower-cased name; 'many' when two share a name, so nobody's invoice goes to the wrong one. */
 async function byName(tx: Tx, flag: 'is_customer' | 'is_supplier'): Promise<Map<string, string>> {
   const m = new Map<string, string>();
   const rows = (
@@ -642,7 +626,6 @@ async function byName(tx: Tx, flag: 'is_customer' | 'is_supplier'): Promise<Map<
   return m;
 }
 
-/** Postable accounts (not headings) by code. */
 async function accountsByCode(tx: Tx): Promise<Map<string, string>> {
   return new Map(
     (

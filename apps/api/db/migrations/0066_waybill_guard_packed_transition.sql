@@ -1,5 +1,3 @@
--- Allow packed waybills to transition to dispatched and receive their WB-xxxxx number,
--- while continuing to forbid changing number/invoice/contact after dispatch or cancellation.
 
 CREATE OR REPLACE FUNCTION waybill_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

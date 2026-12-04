@@ -1,5 +1,3 @@
--- Milestone 4 Slice 5 (M4-S5): Fixed Assets (PRD FA-001 .. FA-009).
--- Categories, asset register, idempotent monthly depreciation runs, disposals, transfers, and maintenance logs.
 
 -- 1. Asset categories (FA-002) -----------------------------------------------
 CREATE TABLE asset_categories (

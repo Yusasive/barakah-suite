@@ -6,7 +6,6 @@ import { relative, when } from '@/lib/companies';
 import type { CompanyDetail, Member } from '@/lib/company-detail';
 import { ActionForm } from './action-form';
 
-/** The people in a business, with the help staff can give each. Contact details only appear to roles allowed to see them. */
 export function PeopleTab({ detail: d, reload }: { detail: CompanyDetail; reload: () => void }) {
   const toast = useToast();
   const base = `/admin/companies/${d.company.id}`;

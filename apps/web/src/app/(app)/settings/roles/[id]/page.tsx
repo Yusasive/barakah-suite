@@ -91,7 +91,7 @@ export default function RolePage({ params }: { params: Promise<{ id: string }> }
       n.has(p) ? n.delete(p) : n.add(p);
       return n;
     });
-  /** Every permission of a module that this person may give. */
+
   const grantable = (module: string) =>
     (catalogue.data?.permissions ?? []).filter(
       (p) =>

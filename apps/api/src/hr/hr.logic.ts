@@ -1,8 +1,3 @@
-/**
- * Pure HR domain calculations: working-day counting for leave requests and shift-based
- * attendance status / late / overtime calculation (PRD HR-005, HR-006, HR-007).
- */
-
 export interface ShiftRule {
   startTime: string; // "HH:MM"
   endTime: string; // "HH:MM"
@@ -10,13 +5,11 @@ export interface ShiftRule {
   workingDays: number[]; // ISO 1=Mon .. 7=Sun
 }
 
-/** Converts "HH:MM" into minutes since midnight. */
 export function parseHm(hm: string): number {
   const [h, m] = hm.split(':').map(Number);
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
-/** Counts how many days in [startDate, endDate] (inclusive, YYYY-MM-DD) fall on `workingDays` (ISO 1=Mon..7=Sun). */
 export function countWorkingDays(
   startDate: string,
   endDate: string,
@@ -34,10 +27,6 @@ export function countWorkingDays(
   return count;
 }
 
-/**
- * Computes attendance status, late minutes, worked minutes, and overtime minutes
- * in Africa/Lagos (UTC+1) time against a shift definition.
- */
 export function evaluateAttendance(
   shift: ShiftRule,
   clockIn: Date | null,
@@ -82,7 +71,6 @@ export function evaluateAttendance(
   return { status, lateMinutes, workedMinutes, overtimeMinutes };
 }
 
-/** Masks a bank account number to its last 4 digits (e.g. ******6789). */
 export function maskBankAccount(no: string | null | undefined): string | null {
   if (!no) return null;
   const digits = no.replace(/\s+/g, '');

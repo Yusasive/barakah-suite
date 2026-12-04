@@ -28,7 +28,6 @@ const TABS = [
   },
 ];
 
-/** Where "Back" goes from a page below the register. */
 function backTo(path: string) {
   if (/^\/assets\/(?!categories|depreciation|reports)[^/]+/.test(path))
     return { href: '/assets', label: 'Back to the asset register' };

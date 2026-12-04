@@ -22,10 +22,6 @@ const HIJRI_MONTHS = [
   'Dhu al-Hijjah',
 ];
 
-/**
- * Converts a Gregorian YYYY-MM-DD date to tabular Hijri (Kuwaiti algorithm).
- * Handles 354/355-day lunar years deterministically in both directions.
- */
 export function gregorianToHijri(isoDate: string): HijriDate {
   const [gy, gm, gd] = isoDate.split('-').map(Number);
   const a = Math.floor((14 - gm!) / 12);
@@ -63,7 +59,6 @@ export function gregorianToHijri(isoDate: string): HijriDate {
   };
 }
 
-/** Converts a Hijri date back to Gregorian YYYY-MM-DD (tabular Islamic calendar). */
 export function hijriToGregorian(year: number, month: number, day: number): string {
   const jd =
     Math.floor((11 * year + 3) / 30) +
@@ -87,7 +82,6 @@ export function hijriToGregorian(year: number, month: number, day: number): stri
   return `${String(gy).padStart(4, '0')}-${String(gm).padStart(2, '0')}-${String(gd).padStart(2, '0')}`;
 }
 
-/** Exact integer-kobo Zakah calculation. Returns 0 when net zakatable base < nisab. */
 export function calculateZakah(params: {
   zakatableAssetsKobo: bigint;
   deductibleLiabilitiesKobo: bigint;
@@ -108,7 +102,6 @@ export function calculateZakah(params: {
   return { zakatableBaseKobo: base, meetsNisab, zakahDueKobo };
 }
 
-/** Fund movement invariant: opening + inflows - outflows === closing. */
 export function computeFundMovement(params: {
   openingBalanceKobo: bigint;
   totalInKobo: bigint;
@@ -128,10 +121,6 @@ export function computeFundMovement(params: {
   };
 }
 
-/**
- * Waqf capital preservation check: only net positive income (income - expenses - prior distributions)
- * may be distributed to beneficiaries. Waqf corpus / capital can never be eroded.
- */
 export function computeWaqfDistributableIncome(params: {
   totalIncomeKobo: bigint;
   totalExpenseKobo: bigint;
@@ -141,7 +130,6 @@ export function computeWaqfDistributableIncome(params: {
   return net > 0n ? net : 0n;
 }
 
-/** Generates a zero-profit, zero-fee Qard Hasan repayment schedule in exact integer kobo. */
 export function generateQardHasanSchedule(params: {
   principalKobo: bigint;
   tenureMonths: number;

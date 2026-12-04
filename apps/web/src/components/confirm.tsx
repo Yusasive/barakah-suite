@@ -3,10 +3,6 @@ import { Alert, Button, Modal } from '@barakah/ui';
 import { type ReactNode, useState } from 'react';
 import { useSubmit } from '@/lib/use-submit';
 
-/**
- * The one way the app asks "are you sure?". The rule: anything that deletes, cancels, reverses or locks someone out asks first, in
- * a dialog that says what will happen. Things that are easily undone (switching a customer off and on again) do not.
- */
 export function ConfirmDialog({
   open,
   title,
@@ -48,7 +44,6 @@ export function ConfirmDialog({
   );
 }
 
-/** "Delete draft": a draft changes nothing in the books, but deleting it cannot be undone, so it asks first. */
 export function DeleteDraft({ noun, onDelete }: { noun: string; onDelete: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const s = useSubmit();

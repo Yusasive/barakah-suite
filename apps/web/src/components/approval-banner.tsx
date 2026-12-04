@@ -7,7 +7,6 @@ interface Kind {
   copy: Record<string, Copy>;
 }
 
-/** What each stage means for a document that is approved before it takes effect. */
 const gated = (noun: string, done: string, draftText: string): Kind => ({
   steps: ['Draft', 'Waiting for approval', done],
   copy: {
@@ -83,7 +82,6 @@ const COPY: Record<string, { title: string; text: string; icon: string; tone: st
   },
 };
 
-/** Where a payment stands on its way to being paid: what is happening now, and what must happen next. */
 export function ApprovalBanner({
   approval,
   kind = 'payment',

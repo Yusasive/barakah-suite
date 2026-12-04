@@ -1,5 +1,3 @@
--- Contact and demo requests from the public site. Not tenant data: the people asking are not customers yet.
--- The API may only add rows; the platform (admin console, later) reads and marks them handled.
 CREATE TABLE enquiries (
   id          UUID PRIMARY KEY,
   kind        TEXT NOT NULL CHECK (kind IN ('contact', 'demo')),

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-/** Money in minor units (kobo for NGN). Never uses floating point. */
 export class Money {
   private constructor(
     readonly amount: bigint,
@@ -36,7 +35,6 @@ export class Money {
     return new Money(-this.amount, this.currency);
   }
 
-  /** Multiply by basis points (1 bp = 0.01%), rounding half away from zero. */
   percentBps(bps: bigint | number): Money {
     const n = this.amount * BigInt(bps);
     const half = 5000n;
@@ -44,7 +42,6 @@ export class Money {
     return new Money(r, this.currency);
   }
 
-  /** Split into parts proportional to weights; the remainder goes to the largest weight. */
   allocate(weights: number[]): Money[] {
     if (weights.length === 0 || weights.some((w) => !Number.isInteger(w) || w < 0)) {
       throw new Error('Weights must be non-negative integers');
@@ -66,7 +63,6 @@ export class Money {
     return this.amount === o.amount && this.currency === o.currency;
   }
 
-  /** Wire format: amount as an integer string (avoids JS number limits). */
   toJSON(): { amount: string; currency: string } {
     return { amount: this.amount.toString(), currency: this.currency };
   }

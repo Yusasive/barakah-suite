@@ -38,7 +38,6 @@ const TYPE: Record<string, string> = {
   supplier_credit_note: 'Credit note',
 };
 
-/** A supplier's profile: their details and sites, what we owe them, and every bill, payment and credit note in a statement. */
 export default function SupplierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { can } = useSession();

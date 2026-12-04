@@ -1,21 +1,15 @@
-/**
- * Sales made while the connection is down. They are kept on this device (IndexedDB), each with the same one-time key the server uses to
- * recognise a repeat, so sending one twice, or after a doubtful network, can never record it twice. Only quick sales are queued: they are
- * complete on their own. Anything that needs the server's answer first (a number, a balance, an approval) is not queued.
- */
 export interface QueuedSale {
-  /** The idempotency key, which is also the record's identity. */
   key: string;
-  /** Whose device session made it. A queue is only ever sent by the same person. */
+
   userId: string;
   tenantId: string;
   createdAt: string;
-  /** What was sold and how it was paid, exactly as it will be sent. */
+
   body: unknown;
-  /** For the list on screen: the total in kobo, as text. */
+
   total: string;
   method: string;
-  /** Set when the server refused it, with the reason in words. A refused sale is kept for the person to read, and is never resent by itself. */
+
   refused?: string;
 }
 
@@ -65,10 +59,7 @@ export const markRefused = async (key: string, why: string) => {
 };
 
 export type SendResult = 'sent' | 'refused' | 'retry';
-/**
- * Sends what is waiting, oldest first. Stops at the first failure to reach the server (the rest would fail too, and order is kept).
- * `send` returns 'sent', 'refused' (the server said no: keep it, with its reason, for a person to read) or 'retry' (could not reach it).
- */
+
 export async function flush(
   userId: string,
   tenantId: string,

@@ -1,11 +1,5 @@
 import { z } from 'zod';
 
-/**
- * M5-S3: Amanah Financing Compliance Record (AFCR), Partner Institutions,
- * Financing Applications, Disbursed Facilities, Repayments, Disputes & Overrides,
- * plus the 8-product Barakah Suite Funding Application Flow contracts.
- */
-
 const kobo = z.string().regex(/^\d{1,15}$/, 'Amount in kobo, digits only');
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 

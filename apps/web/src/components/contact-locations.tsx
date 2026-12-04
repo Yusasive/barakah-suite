@@ -16,10 +16,6 @@ interface Draft {
 }
 const empty: Draft = { label: '', address: '', phone: '', contactPerson: '' };
 
-/**
- * A customer's or supplier's other sites (branches, warehouses, offices). One contact with many locations, so each site is not
- * registered as a separate customer: invoices and waybills are addressed to the site chosen, and the balance stays in one place.
- */
 export function ContactLocations({
   contactId,
   name,
@@ -27,7 +23,7 @@ export function ContactLocations({
 }: {
   contactId: string;
   name: string;
-  /** Without the card around it, for use inside a modal. */
+
   bare?: boolean;
 }) {
   const { can } = useSession();

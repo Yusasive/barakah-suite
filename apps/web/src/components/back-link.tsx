@@ -9,7 +9,6 @@ export interface BackTarget {
   label: string;
 }
 
-/** Only paths inside this app, and never one that loops back through a login or another origin. */
 function safeFrom(from: string | null): string | null {
   if (!from || !from.startsWith('/') || from.startsWith('//') || from.startsWith('/\\'))
     return null;
@@ -17,10 +16,6 @@ function safeFrom(from: string | null): string | null {
   return from;
 }
 
-/**
- * A link to a document that remembers where the person came from, so "Back" on the document returns there (to the project,
- * the report, the customer) instead of to the document's own list.
- */
 export function withFrom(href: string, from: string, label: string): string {
   const sep = href.includes('?') ? '&' : '?';
   return `${href}${sep}from=${encodeURIComponent(from)}&fromLabel=${encodeURIComponent(label)}`;
@@ -40,7 +35,6 @@ function Back({ fallback }: { fallback: BackTarget | null }) {
   );
 }
 
-/** "Back" above a page: to where the person came from when the link said so, otherwise to the page's usual parent. */
 export function BackLink({ fallback }: { fallback: BackTarget | null }) {
   return (
     <Suspense

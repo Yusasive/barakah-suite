@@ -39,10 +39,6 @@ const activityQuery = z
   })
   .strict();
 
-/**
- * Staff routes for the Companies screen. @Public() only switches off the tenant guards; PlatformGuard proves a staff token, and each
- * route then asks for one named permission (see staff-permissions.ts).
- */
 @Public()
 @UseGuards(PlatformGuard)
 @Controller('admin')
@@ -51,7 +47,6 @@ export class PlatformCompaniesController {
     @Inject(PlatformCompaniesService) private readonly companies: PlatformCompaniesService,
   ) {}
 
-  /** Every business with filters, sorting and the tab counts. Search runs in the database (PRD ADM-010). */
   @Get('companies')
   list(
     @Query(new ZodValidationPipe(listQuery)) q: z.infer<typeof listQuery>,
@@ -77,7 +72,6 @@ export class PlatformCompaniesController {
     return this.companies.alerts();
   }
 
-  /** The filtered list as a spreadsheet. */
   @Get('companies/export')
   async export(
     @Query(new ZodValidationPipe(exportQuery)) f: z.infer<typeof exportQuery>,
@@ -96,7 +90,6 @@ export class PlatformCompaniesController {
     return csv;
   }
 
-  /** One page of a business's activity: what happened in it, or the e-mails sent to it, with filters. */
   @Get('companies/:id/activity')
   activity(
     @Param('id', uuid) id: string,
@@ -107,7 +100,6 @@ export class PlatformCompaniesController {
     return this.companies.activityPage(req.staff!, id, section, rest);
   }
 
-  /** One business in full. */
   @Get('companies/:id')
   detail(@Param('id', uuid) id: string, @Req() req: StaffRequest) {
     need(req.staff!, 'companies:read');

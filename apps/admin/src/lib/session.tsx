@@ -16,17 +16,16 @@ type State =
   | { status: 'anonymous'; reason?: 'idle' | 'ended' }
   | { status: 'ready'; staff: Staff };
 
-/** Staff are signed out after 15 minutes without any activity (PRD AUTH-008), warned a minute before. */
 export const IDLE_SECONDS = Number(process.env.NEXT_PUBLIC_ADMIN_IDLE_SECONDS ?? 900);
 export const WARN_SECONDS = Math.min(60, Math.floor(IDLE_SECONDS / 2));
 
 interface Ctx {
   state: State;
-  /** Seconds left before an idle sign-out, once under the warning limit; null otherwise. */
+
   idleWarning: number | null;
-  /** Step one: e-mail and password. Returns the pass for the code step. */
+
   login(email: string, password: string): Promise<string>;
-  /** Step two: the six-digit code. */
+
   verify(mfaToken: string, code: string): Promise<void>;
   logout(): Promise<void>;
   stay(): void;
@@ -60,9 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async (reason?: 'idle' | 'ended') => {
     try {
       await post('/admin/auth/logout', {}, true);
-    } catch {
-      /* the cookie is cleared by the next failed renewal anyway */
-    }
+    } catch {}
     setAccessToken(null);
     setIdleWarning(null);
     setState({ status: 'anonymous', reason });

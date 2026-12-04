@@ -1,5 +1,3 @@
--- Milestone 5 Slice 4 (M5-S4): Barakah Vendor Network ("One organisation, two subscriptions")
--- Verified B2B vendor directory, catalogue & ERP Inventory publishing, quotations, and deduplicated Add-to-Suppliers.
 
 -- 1. Vendor Profiles (1:1 with tenants — reuses organisation ID & approved KYC) --------------
 CREATE TABLE vendor_profiles (

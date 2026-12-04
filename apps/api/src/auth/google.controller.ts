@@ -16,17 +16,12 @@ import { TokenService } from './token.service.js';
 const STATE_COOKIE = 'google_oauth';
 const meta = (req: Request): RequestMeta => ({ ip: req.ip, userAgent: req.header('user-agent') });
 
-/** Only a path on our own site: never an address someone else chose, which would turn sign-in into an open redirect. */
 export function safeNext(raw: unknown): string {
   return typeof raw === 'string' && /^\/(?![/\\])[\w\-./?=&%]{0,200}$/.test(raw)
     ? raw
     : '/dashboard';
 }
 
-/**
- * The error codes the web app knows how to explain. Anything else is shown as a general failure. The first block are things a person
- * did or can fix; the second say WHICH step of the round trip broke, so a failure on one device can be told apart from another.
- */
 const SHOWN = new Set([
   'GOOGLE_NO_COOKIE',
   'GOOGLE_EXPIRED',
@@ -60,13 +55,11 @@ export class GoogleController {
     res.clearCookie(STATE_COOKIE, { path: '/auth/google' });
   }
 
-  /** Tells the web app whether to show the Google buttons. */
   @Get('providers')
   providers() {
     return { google: this.google.enabled };
   }
 
-  /** Sends the browser to Google. The state, nonce and PKCE verifier wait in a short-lived cookie for the way back. */
   @RateLimit({ name: 'google-start', limit: 30, windowSeconds: 60, by: 'ip' })
   @Get('google/start')
   async start(@Query('next') next: string | undefined, @Res() res: Response) {
@@ -86,7 +79,6 @@ export class GoogleController {
     res.redirect(302, b.url);
   }
 
-  /** Where Google sends people back. Every outcome is a redirect to the web app, which shows the next step or the error. */
   @RateLimit({ name: 'google-callback', limit: 30, windowSeconds: 60, by: 'ip' })
   @Get('google/callback')
   async callback(
@@ -111,8 +103,6 @@ export class GoogleController {
     const codeOf = (e: unknown) => (e as { code?: string }).code ?? '';
     if (error) return fail('GOOGLE_CANCELLED');
     if (!code || !state) return why('google sent no code or state', 'GOOGLE_FAILED');
-    // The browser that finishes the sign-in must be the one that started it. A phone often is not: a link opened inside another app's
-    // built-in browser, or the sign-in handed to a different browser or app part way, leaves this cookie behind.
     if (!raw)
       return why('the sign-in cookie did not come back with the browser', 'GOOGLE_NO_COOKIE');
     let saved: Awaited<ReturnType<TokenService['verifyOauthState']>>;
@@ -158,7 +148,6 @@ export class GoogleController {
     }
   }
 
-  /** Finishes a first-time Google sign-up once the business is named. */
   @RateLimit({ name: 'google-complete', limit: 20, windowSeconds: 3600, by: 'ip' })
   @Post('google/complete')
   @HttpCode(200)

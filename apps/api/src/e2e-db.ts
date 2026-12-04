@@ -3,10 +3,6 @@ import pg from 'pg';
 import { seedPlans } from './billing/seed-plans.js';
 import { migrate } from './db/migrate.js';
 
-/**
- * A fresh database for the browser tests, kept apart from development data: dropped, created, migrated, and given the plan
- * catalogue. Development credentials only; it refuses to run against anything that is not local.
- */
 const host = process.env.E2E_DB_HOST ?? 'localhost';
 const port = Number(process.env.E2E_DB_PORT ?? 5440);
 if (!['localhost', '127.0.0.1'].includes(host))

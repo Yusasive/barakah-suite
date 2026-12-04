@@ -61,10 +61,6 @@ function readCookie(req: Request): string | undefined {
   return undefined;
 }
 
-/**
- * The platform (admin console) realm. @Public() here only switches off the tenant guards; every route that returns
- * anything private carries PlatformGuard instead, and the sign-in routes need no token because they issue one.
- */
 @Public()
 @Controller('admin')
 export class PlatformController {
@@ -76,7 +72,6 @@ export class PlatformController {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /** Cookie endpoints take browser requests only from the admin console's own origin, beside SameSite=Strict. */
   private origin(req: Request) {
     const o = req.header('origin');
     if (o && o !== new URL(this.env.ADMIN_BASE_URL).origin)
@@ -190,14 +185,12 @@ export class PlatformController {
     return this.auth.changeOwnPassword(req.staff!, b, req.ip);
   }
 
-  /** The overview's figures (ADM-001 to ADM-003): see PlatformOverviewService. */
   @UseGuards(PlatformGuard)
   @Get('overview')
   overview() {
     return this.overview_.get();
   }
 
-  /** Contact and demo requests from the public site (PRD WEB-005): the leads. */
   @UseGuards(PlatformGuard)
   @Get('enquiries')
   enquiries(@Query(new ZodValidationPipe(enquiriesQuery)) q: z.infer<typeof enquiriesQuery>) {
@@ -215,7 +208,6 @@ export class PlatformController {
     await this.directory.setHandled(req.staff!, id, b.handled, req.ip);
   }
 
-  /** What staff have done. Only a super admin may read it. */
   @UseGuards(PlatformGuard)
   @Get('audit')
   async staffAudit(

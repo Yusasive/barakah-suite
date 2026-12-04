@@ -223,7 +223,6 @@ const FAC_TONE: Record<FacilityStatus, 'success' | 'info' | 'danger' | 'warning'
   restructured: 'warning',
 };
 
-/** Semicircular Amanah Index Gauge (0-100) matching the Board Proposal visual bands. */
 function AmanahGauge({ score, band }: { score: number; band: string }) {
   const clamped = Math.min(100, Math.max(0, score));
   const angleDeg = -90 + (clamped / 100) * 180;
@@ -688,7 +687,7 @@ export default function HalalFinanceFundingPage() {
             </div>
           </Card>
 
-          {/* Customer Financing Ledger (Applications, Facilities & Repayments, Disputes) */}
+          {}
           <Card>
             <div className="card-head">
               <div>
@@ -987,7 +986,7 @@ export default function HalalFinanceFundingPage() {
         </>
       )}
 
-      {/* New Financing Application Modal */}
+      {}
       <Modal
         open={applyOpen}
         onClose={() => setApplyOpen(false)}
@@ -1136,7 +1135,7 @@ export default function HalalFinanceFundingPage() {
         </div>
       </Modal>
 
-      {/* Submit Draft Modal */}
+      {}
       <Modal
         open={Boolean(submitDraftTarget)}
         onClose={() => setSubmitDraftTarget(null)}
@@ -1184,7 +1183,7 @@ export default function HalalFinanceFundingPage() {
         </form>
       </Modal>
 
-      {/* Raise Dispute Modal */}
+      {}
       <Modal
         open={disputeOpen}
         onClose={() => setDisputeOpen(false)}

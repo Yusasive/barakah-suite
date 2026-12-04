@@ -29,13 +29,6 @@ describe('payroll.logic (M4-S3)', () => {
   });
 
   it('matches reference Nigerian PAYE, CRA, Pension (8%/10%), and NHF (2.5%) to the exact kobo', () => {
-    // Monthly basic = ₦200,000 (20,000,000 kobo)
-    // Housing = 25% of basic = ₦50,000 (5,000,000)
-    // Transport = 15% of basic = ₦30,000 (3,000,000)
-    // Gross = Pensionable = ₦280,000 (28,000,000)
-    // Employee pension = 8% of 280,000 = ₦22,400 (2,240,000)
-    // Employer pension = 10% of 280,000 = ₦28,000 (2,800,000)
-    // NHF = 2.5% of 200,000 = ₦5,000 (500,000)
     const slip = calculatePayslip({
       baseSalary: 20_000_000n,
       runType: 'regular',
@@ -88,19 +81,12 @@ describe('payroll.logic (M4-S3)', () => {
     expect(slip.pensionEmployer).toBe(2_800_000n);
     expect(slip.nhf).toBe(500_000n);
 
-    // Annual gross = 3,360,000; reliefs = (22,400 + 5,000) * 12 = 328,800; grossAfter = 3,031,200
-    // CRA = max(200,000, 30,312) + 20% * 3,031,200 = 200,000 + 606,240 = 806,240
-    // Chargeable = 3,031,200 - 806,240 = 2,224,960
-    // Bands: 300k*7%=21,000 + 300k*11%=33,000 + 500k*15%=75,000 + 500k*19%=95,000 + 624,960*21%=131,241.60
-    // Annual PAYE = 355,241.60 NGN = 35,524,160 kobo -> / 12 = 2,960,346.66... -> 2,960,347 kobo
     expect(slip.paye).toBe(2_960_347n);
     expect(slip.totalDeductions).toBe(2_960_347n + 2_240_000n + 500_000n);
     expect(slip.netPay).toBe(slip.grossPay - slip.totalDeductions);
   });
 
   it('enforces the 1% minimum tax floor on very low taxable incomes', () => {
-    // ₦20,000/mo -> annual ₦240,000; CRA = 200,000 + 48,000 = 248,000 wipes out chargeable income,
-    // so 1% min tax applies = ₦2,400/yr = ₦200/mo (20,000 kobo)
     const paye = calculateMonthlyPaye(2_000_000n, 0n, DEFAULT_NIGERIA_STATUTORY);
     expect(paye).toBe(20_000n);
   });

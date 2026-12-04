@@ -43,7 +43,6 @@ type Page = {
   permissions: string[];
 };
 
-/** The tabs along the top of the list. Each sets one or two filters; the number is for the whole platform. */
 const TABS: Array<{ key: string; label: string; count: keyof Counts; set: Filters }> = [
   { key: 'all', label: 'All', count: 'all', set: {} },
   {

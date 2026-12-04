@@ -1,7 +1,3 @@
--- Milestone 5 Slice 3 (M5-S3):
--- Amanah Financing Compliance Record (AFCR), Partner Institutions, Financing Applications,
--- Disbursed Facilities, Repayment Schedules, Verified Instalments, Disputes & Manual Overrides.
--- Forced row-level security (ENABLE + FORCE) on every table with tenant_id.
 
 -- 1. Participating Financial Institutions (platform-wide directory) ------------------------------
 CREATE TABLE financing_partners (

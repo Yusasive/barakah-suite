@@ -184,8 +184,6 @@ describe('M5-S4 & M5-S5: Vendor Network Subscriptions, Inventory Sync, Quotation
       .send({ status: 'accepted' })
       .expect(200);
 
-    // 6. Transaction-verified 5-criterion review & cross-tenant RLS rating update verification
-    // Self-review must be blocked (403)
     await P.post(sellerToken, `/vendor/directory/${vendorId}/reviews`, {
       sourceType: 'quotation',
       sourceId: enquiryId,

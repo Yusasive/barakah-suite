@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { expectAccessible, expectNoHorizontalScroll, signUpAndLogIn } from './helpers';
 
-/** Design journey 2: the subscription, from the trial to a paid plan, an upgrade and a scheduled downgrade. */
 test.describe('journey 2: plan and billing', () => {
   test('choose a plan, pay, upgrade for the difference, schedule a downgrade', async ({ page }) => {
     await signUpAndLogIn(page, { business: 'Billing Co', owner: 'Bala Billing' });

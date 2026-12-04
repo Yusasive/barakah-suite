@@ -119,7 +119,7 @@ function Reports() {
       : { asOf };
   const q = useApi<Record<string, any>>(path, query, { enabled: can('reports:report:read') });
   const exp = useSubmit();
-  /** This report as it is now, for "Back" on any document opened from it. */
+
   const here = `/accounting/reports?r=${rep.key}`;
 
   if (!can('reports:report:read'))

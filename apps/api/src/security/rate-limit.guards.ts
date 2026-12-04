@@ -21,7 +21,6 @@ function advertise(res: Response, hit: Hit) {
   res.setHeader('RateLimit-Reset', String(hit.resetSeconds));
 }
 
-/** Stage one, before anyone is signed in: the caller's address, and any stricter rule declared on the route. */
 @Injectable()
 export class IpRateLimitGuard implements CanActivate {
   constructor(
@@ -64,7 +63,6 @@ export class IpRateLimitGuard implements CanActivate {
   }
 }
 
-/** Stage two, once the person and company are known: per person and per company (TRD 5.7). */
 @Injectable()
 export class PrincipalRateLimitGuard implements CanActivate {
   constructor(@Inject(RateLimiter) private readonly limiter: RateLimiter) {}

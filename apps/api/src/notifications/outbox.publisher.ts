@@ -6,11 +6,6 @@ import { NotificationHandlers } from './handlers.js';
 import { MAX_ATTEMPTS, RETRY_DELAYS_MS } from './email.service.js';
 import { WorkerDbService } from './worker-db.service.js';
 
-/**
- * Publishes domain events (TRD 7.14). An event is leased for 60 seconds, handled in its own company's scope, and marked
- * published in the SAME transaction as the notifications it creates, so a crash never duplicates or loses one.
- * A handler that keeps failing is retried with growing delays and finally parked as dead for a human to look at.
- */
 @Injectable()
 export class OutboxPublisher {
   constructor(

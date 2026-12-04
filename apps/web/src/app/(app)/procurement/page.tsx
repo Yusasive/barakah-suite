@@ -891,7 +891,7 @@ export default function ProcurementPage() {
         </Card>
       )}
 
-      {/* Modals */}
+      {}
       <Modal open={rfqOpen} onClose={() => setRfqOpen(false)} title="Create Request for Quotation">
         <form onSubmit={submitRfq} style={{ display: 'grid', gap: 12 }}>
           <TextField

@@ -1,9 +1,5 @@
 import type { ReactNode } from 'react';
 
-/**
- * The banner that opens every inner page: a deep-green band with a geometric pattern, the page's one h1, a short lead
- * and an optional illustration on the right.
- */
 export function PageHero({
   kicker,
   title,

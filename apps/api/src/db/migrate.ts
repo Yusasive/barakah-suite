@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
 
-/** Applies SQL files in order, each in its own transaction, recorded in schema_migrations. */
 export async function migrate(url: string, dir: string): Promise<string[]> {
   const client = new pg.Client({ connectionString: url });
   await client.connect();

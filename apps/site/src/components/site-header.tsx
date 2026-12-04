@@ -18,7 +18,7 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="bar">
         <Link className="brand" href="/" aria-label="Barakah Suite home">
-          {/* Official lockups from docs/brand/logo: dark text for light theme, white text for dark. */}
+          {}
           <img
             className="brand-logo brand-logo-light"
             src="/brand/logo.png"

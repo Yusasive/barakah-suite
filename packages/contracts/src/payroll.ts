@@ -79,9 +79,8 @@ export const salaryAssignmentSchema = z.object({
 });
 
 export const payeBandSchema = z.object({
-  /** Annual band width in kobo (e.g. 30000000 = ₦300,000), or null for the top open-ended band. */
   widthAnnualKobo: koboSchema.nullable(),
-  /** Tax rate in basis points (e.g. 700 = 7%). */
+
   rateBps: z.number().int().min(0).max(10000),
 });
 
