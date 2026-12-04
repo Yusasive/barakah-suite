@@ -18,6 +18,7 @@ const TABS = [
   },
   { href: '/settings/users', label: 'Users', permission: 'org:user:read' },
   { href: '/settings/roles', label: 'Roles', permission: 'org:role:read' },
+  { href: '/settings/workflows', label: 'Workflows', permission: 'org:settings:read' },
   { href: '/settings/audit', label: 'Audit log', permission: 'org:audit_log:read' },
 ];
 

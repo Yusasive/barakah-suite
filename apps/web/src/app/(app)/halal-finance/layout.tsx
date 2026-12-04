@@ -20,6 +20,8 @@ const TABS = [
     label: 'Qard Hasan',
     permission: 'islamic:qard_hasan:read',
   },
+  { href: '/halal-finance/takaful', label: 'Takaful', permission: 'islamic:zakah:read' },
+  { href: '/halal-finance/contracts', label: 'Halal Contracts', permission: 'islamic:zakah:read' },
   { href: '/halal-finance/funding', label: 'Funding', permission: 'funding:readiness:read' },
   {
     href: '/halal-finance/investments',

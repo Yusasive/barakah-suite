@@ -9,6 +9,7 @@ import {
   Post,
   Res,
 } from '@nestjs/common';
+import { z } from 'zod';
 import type { Response } from 'express';
 import {
   createBeneficiarySchema,
@@ -30,7 +31,59 @@ import {
 import { RequirePermission } from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { actor } from '../org/org.guards.js';
+import { IslamicExtensionsService } from './islamic-extensions.service.js';
 import { IslamicService } from './islamic.service.js';
+
+const koboStr = z.string().regex(/^\d{1,15}$/, 'Amount in kobo');
+const isoDateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
+
+const createRemittanceSchema = z
+  .object({
+    assessmentId: z.string().uuid().optional(),
+    assessmentNo: z.string().trim().max(40).optional(),
+    foundationId: z.string().uuid(),
+    amountKobo: koboStr,
+    zakahDueKobo: koboStr.optional(),
+    method: z.enum(['bank_transfer', 'cash', 'cheque']),
+    paymentDate: isoDateStr,
+    hijriYear: z.coerce.number().int().min(1400).max(1600),
+    evidenceReference: z.string().trim().max(120).optional(),
+  })
+  .strict();
+
+const createTakafulPolicySchema = z
+  .object({
+    providerId: z.string().uuid(),
+    programmeName: z.string().trim().min(2).max(150),
+    coverageType: z.enum(['general', 'family', 'motor', 'marine', 'fire', 'cargo', 'micro']),
+    contributionKobo: koboStr,
+    coverageAmountKobo: koboStr,
+    startDate: isoDateStr,
+    endDate: isoDateStr,
+    notes: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+const createHalalContractSchema = z
+  .object({
+    title: z.string().trim().min(2).max(160),
+    contractType: z.enum([
+      'murabahah',
+      'ijarah',
+      'mudarabah',
+      'musharakah',
+      'istisna',
+      'salam',
+      'wakalah',
+      'qard_hasan',
+    ]),
+    counterpartyName: z.string().trim().min(2).max(160),
+    amountKobo: koboStr,
+    startDate: isoDateStr,
+    endDate: isoDateStr.optional(),
+    termsSummary: z.string().trim().min(4).max(2000),
+  })
+  .strict();
 
 const uuid = new ParseUUIDPipe();
 
@@ -46,7 +99,10 @@ function check<T>(
 
 @Controller('islamic')
 export class IslamicController {
-  constructor(@Inject(IslamicService) private readonly islamic: IslamicService) {}
+  constructor(
+    @Inject(IslamicService) private readonly islamic: IslamicService,
+    @Inject(IslamicExtensionsService) private readonly ext: IslamicExtensionsService,
+  ) {}
 
   @Get('dashboard')
   @RequirePermission('islamic:zakah:read')
@@ -260,5 +316,84 @@ export class IslamicController {
     );
     const who = actor();
     return this.islamic.recordQardHasanRepayment(who.tenantId, who.userId, id, data);
+  }
+
+  // ---------------------------------------------------------------- Zakah Remittances, Takaful & Contracts
+
+  @Get('zakah/foundations')
+  @RequirePermission('islamic:zakah:read')
+  listFoundations() {
+    return this.ext.listZakahFoundations(actor().tenantId);
+  }
+
+  @Get('zakah/remittances')
+  @RequirePermission('islamic:zakah:read')
+  listRemittances() {
+    return this.ext.listZakahRemittances(actor().tenantId);
+  }
+
+  @Post('zakah/remittances')
+  @RequirePermission('islamic:zakah:create')
+  createRemittance(@Body() body: unknown) {
+    const data = check(createRemittanceSchema.safeParse(body ?? {}), 'Invalid Zakah remittance.');
+    const who = actor();
+    return this.ext.createZakahRemittance(who.tenantId, who.userId, data);
+  }
+
+  @Get('takaful')
+  @RequirePermission('islamic:zakah:read')
+  listTakaful() {
+    return this.ext.listTakaful(actor().tenantId);
+  }
+
+  @Post('takaful/policies')
+  @RequirePermission('islamic:fund:create')
+  createTakafulPolicy(@Body() body: unknown) {
+    const data = check(createTakafulPolicySchema.safeParse(body ?? {}), 'Invalid Takaful policy.');
+    const who = actor();
+    return this.ext.createTakafulPolicy(who.tenantId, who.userId, data);
+  }
+
+  @Patch('takaful/policies/:id')
+  @RequirePermission('islamic:fund:edit')
+  updateTakafulPolicy(
+    @Param('id', uuid) id: string,
+    @Body() body: { status?: 'draft' | 'active' | 'expired' | 'cancelled' },
+  ) {
+    const status =
+      body.status === 'draft' ||
+      body.status === 'active' ||
+      body.status === 'expired' ||
+      body.status === 'cancelled'
+        ? body.status
+        : 'active';
+    return this.ext.updateTakafulPolicyStatus(actor().tenantId, id, status);
+  }
+
+  @Get('contracts')
+  @RequirePermission('islamic:zakah:read')
+  listContracts() {
+    return this.ext.listHalalContracts(actor().tenantId);
+  }
+
+  @Post('contracts')
+  @RequirePermission('islamic:fund:create')
+  createContract(@Body() body: unknown) {
+    const data = check(createHalalContractSchema.safeParse(body ?? {}), 'Invalid Halal contract.');
+    const who = actor();
+    return this.ext.createHalalContract(who.tenantId, who.userId, data);
+  }
+
+  @Patch('contracts/:id')
+  @RequirePermission('islamic:fund:edit')
+  updateContract(
+    @Param('id', uuid) id: string,
+    @Body()
+    body: {
+      status?: 'draft' | 'under_review' | 'approved' | 'active' | 'completed' | 'terminated';
+      shariahReviewed?: boolean;
+    },
+  ) {
+    return this.ext.updateHalalContract(actor().tenantId, id, body ?? {});
   }
 }

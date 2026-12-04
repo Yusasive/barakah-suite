@@ -23,6 +23,12 @@ interface Overview {
     subscription: string | null;
   }>;
   enquiriesWaiting: number;
+  totals?: {
+    employees: number;
+    inventoryItems: number;
+    documents: number;
+    assets: number;
+  };
   recentEnquiries: Array<{
     id: string;
     kind: string;
@@ -199,6 +205,37 @@ export default function OverviewPage() {
           }
         />
       </div>
+
+      {data.totals && (
+        <div className="stats">
+          <Stat
+            label="Employees"
+            icon="users"
+            chip="blue"
+            value={n(data.totals.employees)}
+            hint="Staff records across tenants"
+          />
+          <Stat
+            label="Inventory Items"
+            icon="package"
+            value={n(data.totals.inventoryItems)}
+            hint="Active SKU catalogue"
+          />
+          <Stat
+            label="Documents"
+            icon="file-text"
+            chip="gold"
+            value={n(data.totals.documents)}
+            hint="Stored repository files"
+          />
+          <Stat
+            label="Fixed Assets"
+            icon="landmark"
+            value={n(data.totals.assets)}
+            hint="Tracked company assets"
+          />
+        </div>
+      )}
 
       <div className="cols-2">
         <Card>

@@ -301,7 +301,41 @@ type TabKey =
   | 'disputes'
   | 'adjustments'
   | 'partners'
-  | 'investments';
+  | 'investments'
+  | 'foundations';
+
+interface ZakahFoundationRow {
+  id: string;
+  name: string;
+  registration_no: string | null;
+  email: string | null;
+  bank_name: string;
+  bank_account_no: string;
+  bank_account_name: string;
+  status: 'active' | 'inactive';
+}
+
+interface TakafulProviderRow {
+  id: string;
+  name: string;
+  license_no: string | null;
+  contact_email: string | null;
+  website: string | null;
+  status: 'active' | 'inactive';
+}
+
+interface TakafulPolicyAdminRow {
+  id: string;
+  company_name: string;
+  provider_name: string;
+  policy_no: string;
+  programme_name: string;
+  coverage_type: string;
+  contribution_kobo: string;
+  coverage_amount_kobo: string;
+  end_date: string;
+  status: string;
+}
 
 const APP_TONE: Record<
   FundingApplicationStatus,
@@ -337,6 +371,17 @@ export default function AdminFundingPage() {
   const [invListings, setInvListings] = useState<AdminInvestmentListing[] | null>(null);
   const [invApps, setInvApps] = useState<AdminInvestmentApp[] | null>(null);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [foundations, setFoundations] = useState<ZakahFoundationRow[] | null>(null);
+  const [takafulProviders, setTakafulProviders] = useState<TakafulProviderRow[] | null>(null);
+  const [takafulPolicies, setTakafulPolicies] = useState<TakafulPolicyAdminRow[] | null>(null);
+  const [fName, setFName] = useState('');
+  const [fReg, setFReg] = useState('');
+  const [fBank, setFBank] = useState('');
+  const [fAccNo, setFAccNo] = useState('');
+  const [fAccName, setFAccName] = useState('');
+  const [tpName, setTpName] = useState('');
+  const [tpLicense, setTpLicense] = useState('');
+  const [tpEmail, setTpEmail] = useState('');
 
   // Investments modals
   const [invModalOpen, setInvModalOpen] = useState(false);
@@ -421,20 +466,26 @@ export default function AdminFundingPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [appsR, facsR, dispR, adjR, partR, compR, invLR, invAR] = await Promise.all([
-        get<{ applications: AdminApplication[] }>(
-          `/admin/funding/applications?status=${appFilter}`,
-        ),
-        get<{ facilities: AdminFacility[] }>(`/admin/funding/facilities?status=${facFilter}`),
-        get<{ disputes: AdminDispute[] }>(`/admin/funding/disputes?status=${disputeFilter}`),
-        get<{ adjustments: AdminAdjustment[] }>(`/admin/funding/adjustments?status=all`),
-        get<{ partners: AdminPartner[] }>(`/admin/funding/partners`),
-        get<{ companies: CompanyOption[] }>(`/admin/companies?limit=100`).catch(() => ({
-          companies: [],
-        })),
-        get<{ listings: AdminInvestmentListing[] }>(`/admin/investments/listings`),
-        get<{ applications: AdminInvestmentApp[] }>(`/admin/investments/applications`),
-      ]);
+      const [appsR, facsR, dispR, adjR, partR, compR, invLR, invAR, fndR, takR] = await Promise.all(
+        [
+          get<{ applications: AdminApplication[] }>(
+            `/admin/funding/applications?status=${appFilter}`,
+          ),
+          get<{ facilities: AdminFacility[] }>(`/admin/funding/facilities?status=${facFilter}`),
+          get<{ disputes: AdminDispute[] }>(`/admin/funding/disputes?status=${disputeFilter}`),
+          get<{ adjustments: AdminAdjustment[] }>(`/admin/funding/adjustments?status=all`),
+          get<{ partners: AdminPartner[] }>(`/admin/funding/partners`),
+          get<{ companies: CompanyOption[] }>(`/admin/companies?limit=100`).catch(() => ({
+            companies: [],
+          })),
+          get<{ listings: AdminInvestmentListing[] }>(`/admin/investments/listings`),
+          get<{ applications: AdminInvestmentApp[] }>(`/admin/investments/applications`),
+          get<{ foundations: ZakahFoundationRow[] }>(`/admin/zakah-foundations`),
+          get<{ providers: TakafulProviderRow[]; policies: TakafulPolicyAdminRow[] }>(
+            `/admin/takaful-providers`,
+          ),
+        ],
+      );
       setApplications(appsR.applications);
       setFacilities(facsR.facilities);
       setDisputes(dispR.disputes);
@@ -443,6 +494,9 @@ export default function AdminFundingPage() {
       setCompanies(compR.companies);
       setInvListings(invLR.listings);
       setInvApps(invAR.applications);
+      setFoundations(fndR.foundations);
+      setTakafulProviders(takR.providers);
+      setTakafulPolicies(takR.policies);
       setError(null);
     } catch (e) {
       const err = e as ApiError;
@@ -844,6 +898,7 @@ export default function AdminFundingPage() {
                 ['adjustments', 'AFCR Overrides'],
                 ['partners', 'Partners'],
                 ['investments', 'Investments'],
+                ['foundations', 'Foundations & Takaful'],
               ] as const
             ).map(([k, label]) => (
               <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
@@ -1525,6 +1580,238 @@ export default function AdminFundingPage() {
                               </Button>
                             </div>
                           )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* 7. FOUNDATIONS & TAKAFUL */}
+      {tab === 'foundations' && (
+        <div style={{ display: 'grid', gap: 16 }}>
+          <Card title="Accredited Zakah Foundations">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusyId('foundation');
+                try {
+                  await act('POST', '/admin/zakah-foundations', {
+                    name: fName,
+                    registrationNo: fReg || undefined,
+                    bankName: fBank,
+                    bankAccountNo: fAccNo,
+                    bankAccountName: fAccName,
+                  });
+                  toast('Zakah foundation added', 'success');
+                  setFName('');
+                  setFReg('');
+                  setFBank('');
+                  setFAccNo('');
+                  setFAccName('');
+                  await loadAll();
+                } catch (err) {
+                  toast((err as Error).message, 'danger');
+                } finally {
+                  setBusyId(null);
+                }
+              }}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: 10,
+                alignItems: 'end',
+                marginBottom: 14,
+              }}
+            >
+              <TextField
+                label="Foundation name"
+                required
+                value={fName}
+                onChange={(e) => setFName(e.target.value)}
+              />
+              <TextField
+                label="CAC Reg No"
+                value={fReg}
+                onChange={(e) => setFReg(e.target.value)}
+              />
+              <TextField
+                label="Bank name"
+                required
+                value={fBank}
+                onChange={(e) => setFBank(e.target.value)}
+              />
+              <TextField
+                label="Account number"
+                required
+                value={fAccNo}
+                onChange={(e) => setFAccNo(e.target.value)}
+              />
+              <TextField
+                label="Account name"
+                required
+                value={fAccName}
+                onChange={(e) => setFAccName(e.target.value)}
+              />
+              <Button type="submit" loading={busyId === 'foundation'}>
+                Add foundation
+              </Button>
+            </form>
+            {!foundations ? (
+              <Skeleton />
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Foundation</th>
+                      <th>Reg No</th>
+                      <th>Settlement Account</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {foundations.map((f) => (
+                      <tr key={f.id}>
+                        <td>
+                          <strong>{f.name}</strong>
+                          {f.email && <div className="small muted">{f.email}</div>}
+                        </td>
+                        <td>{f.registration_no ?? '—'}</td>
+                        <td>
+                          {f.bank_name} · <code>{f.bank_account_no}</code> ({f.bank_account_name})
+                        </td>
+                        <td>
+                          <StatusBadge status={f.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <Card title="Takaful Providers">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusyId('takaful-provider');
+                try {
+                  await act('POST', '/admin/takaful-providers', {
+                    name: tpName,
+                    licenseNo: tpLicense || undefined,
+                    contactEmail: tpEmail || undefined,
+                  });
+                  toast('Takaful provider added', 'success');
+                  setTpName('');
+                  setTpLicense('');
+                  setTpEmail('');
+                  await loadAll();
+                } catch (err) {
+                  toast((err as Error).message, 'danger');
+                } finally {
+                  setBusyId(null);
+                }
+              }}
+              style={{
+                display: 'flex',
+                gap: 10,
+                alignItems: 'flex-end',
+                flexWrap: 'wrap',
+                marginBottom: 14,
+              }}
+            >
+              <TextField
+                label="Provider name"
+                required
+                value={tpName}
+                onChange={(e) => setTpName(e.target.value)}
+              />
+              <TextField
+                label="NAICOM License"
+                value={tpLicense}
+                onChange={(e) => setTpLicense(e.target.value)}
+              />
+              <TextField
+                label="Contact e-mail"
+                type="email"
+                value={tpEmail}
+                onChange={(e) => setTpEmail(e.target.value)}
+              />
+              <Button type="submit" loading={busyId === 'takaful-provider'}>
+                Add Takaful provider
+              </Button>
+            </form>
+            {!takafulProviders ? (
+              <Skeleton />
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Provider</th>
+                      <th>NAICOM License</th>
+                      <th>Email</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {takafulProviders.map((tp) => (
+                      <tr key={tp.id}>
+                        <td>
+                          <strong>{tp.name}</strong>
+                        </td>
+                        <td>{tp.license_no ?? '—'}</td>
+                        <td>{tp.contact_email ?? '—'}</td>
+                        <td>
+                          <StatusBadge status={tp.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <Card title="Tenant Takaful Policies">
+            {!takafulPolicies ? (
+              <Skeleton />
+            ) : takafulPolicies.length === 0 ? (
+              <p className="small muted">No tenant Takaful policies enrolled yet.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Business</th>
+                      <th>Policy</th>
+                      <th>Provider</th>
+                      <th>Type</th>
+                      <th className="num-col">Contribution</th>
+                      <th className="num-col">Coverage</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {takafulPolicies.map((p) => (
+                      <tr key={p.id}>
+                        <td>{p.company_name}</td>
+                        <td>
+                          <strong>{p.programme_name}</strong>
+                          <div className="small muted">{p.policy_no}</div>
+                        </td>
+                        <td>{p.provider_name}</td>
+                        <td>{p.coverage_type}</td>
+                        <td className="num num-col">{formatNaira(p.contribution_kobo)}</td>
+                        <td className="num num-col">{formatNaira(p.coverage_amount_kobo)}</td>
+                        <td>
+                          <StatusBadge status={p.status} />
                         </td>
                       </tr>
                     ))}

@@ -82,15 +82,18 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
   kyc_reviewer: new Set<Permission>(['companies:read', 'kyc:review', 'notes:write']),
 };
 
-export const staffCan = (role: string, p: Permission): boolean =>
-  ROLE_PERMISSIONS[role]?.has(p) ?? false;
+export const staffCan = (role: string, p: Permission, permissions?: readonly string[]): boolean =>
+  permissions ? permissions.includes(p) : (ROLE_PERMISSIONS[role]?.has(p) ?? false);
 
 /** Throws the standard "not allowed" answer. Used at the top of every route that needs a permission. */
-export function need(staff: { role: string }, p: Permission): void {
-  if (!staffCan(staff.role, p))
+export function need(
+  staff: { role: string; permissions?: readonly string[] },
+  p: Permission,
+): void {
+  if (!staffCan(staff.role, p, staff.permissions))
     throw new DomainError('FORBIDDEN', 403, 'Your role is not allowed to do that');
 }
 
 /** What a role may do, for the console to show or hide a button. The server still checks every request. */
-export const permissionsOf = (role: string): Permission[] =>
-  PERMISSIONS.filter((p) => staffCan(role, p));
+export const permissionsOf = (role: string, permissions?: readonly string[]): Permission[] =>
+  PERMISSIONS.filter((p) => staffCan(role, p, permissions));

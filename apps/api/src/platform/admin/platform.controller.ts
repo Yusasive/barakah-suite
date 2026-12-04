@@ -151,6 +151,45 @@ export class PlatformController {
     return req.staff;
   }
 
+  @UseGuards(PlatformGuard)
+  @Patch('auth/profile')
+  updateProfile(
+    @Body(
+      new ZodValidationPipe(
+        z
+          .object({
+            name: z.string().trim().min(2).max(120),
+            email: z.string().trim().email().max(254),
+          })
+          .strict(),
+      ),
+    )
+    b: { name: string; email: string },
+    @Req() req: StaffRequest,
+  ) {
+    return this.auth.updateOwnProfile(req.staff!, b, req.ip);
+  }
+
+  @UseGuards(PlatformGuard)
+  @Post('auth/change-password')
+  @HttpCode(200)
+  changePassword(
+    @Body(
+      new ZodValidationPipe(
+        z
+          .object({
+            currentPassword: z.string().min(1).max(200),
+            newPassword: z.string().min(12).max(200),
+          })
+          .strict(),
+      ),
+    )
+    b: { currentPassword: string; newPassword: string },
+    @Req() req: StaffRequest,
+  ) {
+    return this.auth.changeOwnPassword(req.staff!, b, req.ip);
+  }
+
   /** The overview's figures (ADM-001 to ADM-003): see PlatformOverviewService. */
   @UseGuards(PlatformGuard)
   @Get('overview')

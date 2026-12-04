@@ -62,7 +62,7 @@ export class PlatformCompaniesController {
     if (f.assignee === 'me') f.assignee = req.staff!.id;
     return this.companies
       .list(f, { limit, offset })
-      .then((r) => ({ ...r, permissions: permissionsOf(req.staff!.role) }));
+      .then((r) => ({ ...r, permissions: permissionsOf(req.staff!.role, req.staff!.permissions) }));
   }
 
   @Get('companies/facets')

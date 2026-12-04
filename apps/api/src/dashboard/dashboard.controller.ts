@@ -9,6 +9,7 @@ import { AssetsService } from '../assets/assets.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
+import { DbService } from '../db/db.service.js';
 import { CrmService } from '../crm/crm.service.js';
 import { HrService } from '../hr/hr.service.js';
 import { InventoryReportsService } from '../inventory/inventory-reports.service.js';
@@ -49,6 +50,7 @@ export class DashboardController {
     @Inject(HrService) private readonly hr: HrService,
     @Inject(AssetsService) private readonly assets: AssetsService,
     @Inject(ProjectsService) private readonly projects: ProjectsService,
+    @Inject(DbService) private readonly db: DbService,
   ) {}
 
   @Get('summary')
@@ -162,5 +164,89 @@ export class DashboardController {
         ? activeProjects.projects.filter((p) => p.overBudget).length
         : null,
     };
+  }
+
+  @Get('search')
+  @TenantMember()
+  async globalSearch(@Query('q') rawQ?: string) {
+    const c = currentContext();
+    if (!c?.tenantId)
+      throw new DomainError('NO_COMPANY_SELECTED', 403, 'Choose a company to continue');
+    const q = (rawQ ?? '').trim();
+    if (q.length < 2) return { query: q, results: [] };
+    const like = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
+
+    return this.db.forTenant(c.tenantId, async (tx) => {
+      const [inv, bill, contact, item, emp, proj, doc] = await Promise.all([
+        tx.query(
+          `SELECT id, COALESCE(number, 'DRAFT') AS title, status AS subtitle, '/accounting/sales' AS href
+             FROM sales_invoices
+            WHERE (COALESCE(number, '') ILIKE $1 OR COALESCE(notes, '') ILIKE $1)
+            ORDER BY created_at DESC LIMIT 5`,
+          [like],
+        ),
+        tx.query(
+          `SELECT id, COALESCE(number, COALESCE(supplier_ref, 'DRAFT')) AS title, status AS subtitle, '/accounting/purchases' AS href
+             FROM bills
+            WHERE (COALESCE(number, '') ILIKE $1 OR COALESCE(supplier_ref, '') ILIKE $1 OR COALESCE(notes, '') ILIKE $1)
+            ORDER BY created_at DESC LIMIT 5`,
+          [like],
+        ),
+        tx.query(
+          `SELECT id, name AS title, COALESCE(email, phone, '') AS subtitle,
+                  CASE WHEN is_customer THEN '/accounting/sales' ELSE '/accounting/purchases' END AS href
+             FROM contacts
+            WHERE name ILIKE $1 OR COALESCE(email, '') ILIKE $1
+            ORDER BY name ASC LIMIT 5`,
+          [like],
+        ),
+        tx.query(
+          `SELECT id, name AS title, COALESCE(sku, '') AS subtitle, '/inventory' AS href
+             FROM items
+            WHERE name ILIKE $1 OR COALESCE(sku, '') ILIKE $1
+            ORDER BY name ASC LIMIT 5`,
+          [like],
+        ),
+        tx.query(
+          `SELECT id, full_name AS title, staff_no AS subtitle, '/hr' AS href
+             FROM employees
+            WHERE full_name ILIKE $1 OR staff_no ILIKE $1
+            ORDER BY full_name ASC LIMIT 5`,
+          [like],
+        ),
+        tx.query(
+          `SELECT id, name AS title, code AS subtitle, '/projects' AS href
+             FROM projects
+            WHERE name ILIKE $1 OR code ILIKE $1
+            ORDER BY created_at DESC LIMIT 5`,
+          [like],
+        ),
+        tx.query(
+          `SELECT id, title, category AS subtitle, '/documents' AS href
+             FROM tenant_documents
+            WHERE title ILIKE $1 OR file_name ILIKE $1
+            ORDER BY created_at DESC LIMIT 5`,
+          [like],
+        ),
+      ]);
+
+      const tag = (
+        type: string,
+        rows: Array<{ id: string; title: string; subtitle: string; href: string }>,
+      ) => rows.map((r) => ({ ...r, type }));
+
+      return {
+        query: q,
+        results: [
+          ...tag('invoice', inv.rows),
+          ...tag('bill', bill.rows),
+          ...tag('contact', contact.rows),
+          ...tag('item', item.rows),
+          ...tag('employee', emp.rows),
+          ...tag('project', proj.rows),
+          ...tag('document', doc.rows),
+        ],
+      };
+    });
   }
 }

@@ -15,7 +15,7 @@ const env = loadEnv();
 const email = arg('email');
 const name = arg('name');
 const role = (arg('role') ?? 'super_admin') as StaffRole;
-if (!email || !name || !STAFF_ROLES.includes(role)) {
+if (!email || !name || !(STAFF_ROLES as readonly string[]).includes(role)) {
   console.error(
     `Usage: --email <address> --name "<full name>" [--role ${STAFF_ROLES.join('|')}] [--reset]`,
   );

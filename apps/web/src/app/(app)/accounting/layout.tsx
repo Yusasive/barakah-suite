@@ -43,6 +43,11 @@ const GROUPS = [
         permission: 'accounting:requisition:read',
       },
       { href: '/accounting/expenses', label: 'Expenses', permission: 'accounting:expense:read' },
+      {
+        href: '/accounting/suppliers-bank',
+        label: 'Suppliers bank',
+        permission: 'accounting:contact:read',
+      },
     ],
   },
   {
@@ -73,6 +78,12 @@ const GROUPS = [
         label: 'Chart of accounts',
         permission: 'accounting:account:read',
       },
+      {
+        href: '/accounting/fiscal-years',
+        label: 'Fiscal years',
+        permission: 'accounting:account:read',
+      },
+      { href: '/accounting/tax', label: 'Tax rates', permission: 'accounting:account:read' },
       { href: '/accounting/reports', label: 'Reports', permission: 'reports:report:read' },
     ],
   },

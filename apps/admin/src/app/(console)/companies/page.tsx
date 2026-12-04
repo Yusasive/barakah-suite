@@ -6,6 +6,7 @@ import {
   Card,
   EmptyState,
   Icon,
+  Modal,
   PageHead,
   SelectField,
   Skeleton,
@@ -14,8 +15,8 @@ import {
 } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, download, get, qs } from '@/lib/api';
+import { Suspense, type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { act, ApiError, download, get, qs } from '@/lib/api';
 import {
   type Alerts,
   ATTENTION_LABEL,
@@ -103,6 +104,15 @@ function CompaniesList() {
   const [ticked, setTicked] = useState<string[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
 
+  const [addOpen, setAddOpen] = useState(false);
+  const [bizName, setBizName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [planKey, setPlanKey] = useState('');
+  const [adding, setAdding] = useState(false);
+
   useEffect(() => {
     get<Facets>('/admin/companies/facets')
       .then(setFacets)
@@ -147,15 +157,46 @@ function CompaniesList() {
     }
   };
 
+  const addCompany = async (e: FormEvent) => {
+    e.preventDefault();
+    setAdding(true);
+    try {
+      await act('POST', '/admin/companies', {
+        businessName: bizName.trim(),
+        ownerName: ownerName.trim(),
+        email: ownerEmail.trim(),
+        phone: ownerPhone.trim(),
+        password: ownerPassword,
+        planKey: planKey.trim() || undefined,
+      });
+      toast(`Onboarded "${bizName.trim()}"`, 'success');
+      setAddOpen(false);
+      setBizName('');
+      setOwnerName('');
+      setOwnerEmail('');
+      setOwnerPhone('');
+      setOwnerPassword('');
+      setPlanKey('');
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      toast((e as Error).message, 'danger');
+    } finally {
+      setAdding(false);
+    }
+  };
+
   return (
     <>
       <PageHead
         title="Companies"
         sub="Every business on the platform. Open one to see its people, plan and billing."
         actions={
-          <Button variant="secondary" loading={exporting} onClick={() => void exportCsv()}>
-            <Icon name="download" size="sm" /> Export spreadsheet
-          </Button>
+          <div className="actions">
+            <Button onClick={() => setAddOpen(true)}>Add company</Button>
+            <Button variant="secondary" loading={exporting} onClick={() => void exportCsv()}>
+              <Icon name="download" size="sm" /> Export spreadsheet
+            </Button>
+          </div>
         }
       />
 
@@ -524,6 +565,57 @@ function CompaniesList() {
           </div>
         </>
       ) : null}
+
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Onboard new business">
+        <form onSubmit={addCompany} style={{ display: 'grid', gap: 12 }}>
+          <TextField
+            label="Business name"
+            required
+            value={bizName}
+            onChange={(e) => setBizName(e.target.value)}
+          />
+          <TextField
+            label="Owner full name"
+            required
+            value={ownerName}
+            onChange={(e) => setOwnerName(e.target.value)}
+          />
+          <TextField
+            label="Owner e-mail"
+            type="email"
+            required
+            value={ownerEmail}
+            onChange={(e) => setOwnerEmail(e.target.value)}
+          />
+          <TextField
+            label="Owner phone (e.g. +2348012345678)"
+            required
+            value={ownerPhone}
+            onChange={(e) => setOwnerPhone(e.target.value)}
+          />
+          <TextField
+            label="Initial password (min 12 chars)"
+            type="password"
+            required
+            value={ownerPassword}
+            onChange={(e) => setOwnerPassword(e.target.value)}
+          />
+          <TextField
+            label="Plan key (optional)"
+            placeholder="e.g. starter, growth, enterprise"
+            value={planKey}
+            onChange={(e) => setPlanKey(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setAddOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={adding}>
+              Create company
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
 }

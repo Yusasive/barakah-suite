@@ -2,6 +2,7 @@
 import { Icon, Modal } from '@barakah/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
 interface CommandItem {
@@ -471,7 +472,34 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
+  const [remoteResults, setRemoteResults] = useState<
+    Array<{ id: string; type: string; title: string; subtitle: string; href: string }>
+  >([]);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!open || q.length < 2) {
+      setRemoteResults([]);
+      return;
+    }
+    let alive = true;
+    const t = setTimeout(() => {
+      api<{
+        results: Array<{ id: string; type: string; title: string; subtitle: string; href: string }>;
+      }>(`/dashboard/search?q=${encodeURIComponent(q)}`)
+        .then((res) => {
+          if (alive) setRemoteResults(res.results);
+        })
+        .catch(() => {
+          if (alive) setRemoteResults([]);
+        });
+    }, 180);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [open, query]);
 
   const permitted = useMemo(
     () =>
@@ -555,9 +583,9 @@ export function CommandPalette() {
               }}
             />
           </div>
-          {filtered.length === 0 ? (
+          {filtered.length === 0 && remoteResults.length === 0 ? (
             <p className="muted small" style={{ padding: '12px 4px' }}>
-              No matching pages or actions.
+              No matching pages, records, or actions.
             </p>
           ) : (
             <ul className="cmd-list" role="listbox" aria-label="Matching commands">
@@ -572,6 +600,17 @@ export function CommandPalette() {
                     <Icon name={item.icon} size="sm" />
                     <span className="cmd-row-label">{item.label}</span>
                     <span className="cmd-row-group">{item.group}</span>
+                  </button>
+                </li>
+              ))}
+              {remoteResults.map((r) => (
+                <li key={`${r.type}-${r.id}`} role="option" aria-selected={false}>
+                  <button type="button" className="cmd-row" onClick={() => go(r.href)}>
+                    <Icon name="search" size="sm" />
+                    <span className="cmd-row-label">
+                      {r.title} {r.subtitle ? `· ${r.subtitle}` : ''}
+                    </span>
+                    <span className="cmd-row-group">{r.type}</span>
                   </button>
                 </li>
               ))}

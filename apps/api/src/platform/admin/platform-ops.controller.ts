@@ -213,11 +213,16 @@ const updateSettingsBody = z
   })
   .strict();
 
+const roleKey = z
+  .string()
+  .trim()
+  .regex(/^[a-z][a-z0-9_]{1,40}$/);
+
 const createStaffBody = z
   .object({
     email: z.string().trim().email().max(254),
     name: z.string().trim().min(2).max(120),
-    role: z.enum(['super_admin', 'support', 'kyc_reviewer', 'finance']),
+    role: roleKey,
     password: z.string().min(12).max(128).optional(),
   })
   .strict();
@@ -225,7 +230,7 @@ const createStaffBody = z
 const updateStaffBody = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
-    role: z.enum(['super_admin', 'support', 'kyc_reviewer', 'finance']).optional(),
+    role: roleKey.optional(),
     status: z.enum(['active', 'disabled']).optional(),
   })
   .strict();
@@ -250,8 +255,8 @@ export class PlatformOpsController {
   @Get('plans')
   listPlans(@Req() req: StaffRequest) {
     if (
-      !staffCan(req.staff!.role, 'plans:manage') &&
-      !staffCan(req.staff!.role, 'companies:read')
+      !staffCan(req.staff!.role, 'plans:manage', req.staff!.permissions) &&
+      !staffCan(req.staff!.role, 'companies:read', req.staff!.permissions)
     ) {
       throw new DomainError('FORBIDDEN', 403, 'Your role is not allowed to do that');
     }

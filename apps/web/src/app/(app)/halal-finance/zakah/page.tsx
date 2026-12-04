@@ -54,6 +54,29 @@ interface ZakahOverview {
   }>;
 }
 
+interface ZakahFoundation {
+  id: string;
+  name: string;
+  registration_no: string | null;
+  bank_name: string;
+  bank_account_no: string;
+  bank_account_name: string;
+}
+
+interface ZakahRemittance {
+  id: string;
+  assessment_no: string;
+  foundation_name: string;
+  amount_kobo: string;
+  zakah_due_kobo: string;
+  method: string;
+  payment_date: string;
+  hijri_year: number;
+  evidence_reference: string | null;
+  status: string;
+  decision_note: string | null;
+}
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function ZakahPage() {
@@ -61,6 +84,8 @@ export default function ZakahPage() {
   const qc = useQueryClient();
   const { can } = useSession();
   const q = useApi<ZakahOverview>('/islamic/zakah');
+  const fq = useApi<{ foundations: ZakahFoundation[] }>('/islamic/zakah/foundations');
+  const rq = useApi<{ remittances: ZakahRemittance[] }>('/islamic/zakah/remittances');
 
   const [calcOpen, setCalcOpen] = useState(false);
   const [mode, setMode] = useState<'ledger' | 'manual'>('ledger');
@@ -77,6 +102,15 @@ export default function ZakahPage() {
   const [payAmount, setPayAmount] = useState('');
   const [payDate, setPayDate] = useState(today());
   const [payRecipient, setPayRecipient] = useState('');
+
+  const [remOpen, setRemOpen] = useState(false);
+  const [remAssessmentId, setRemAssessmentId] = useState('');
+  const [remFoundationId, setRemFoundationId] = useState('');
+  const [remAmount, setRemAmount] = useState('');
+  const [remMethod, setRemMethod] = useState<'bank_transfer' | 'cash' | 'cheque'>('bank_transfer');
+  const [remDate, setRemDate] = useState(today());
+  const [remHijriYear, setRemHijriYear] = useState('1448');
+  const [remRef, setRemRef] = useState('');
 
   const canCreate = can('islamic:zakah:create');
   const canApprove = can('islamic:zakah:approve');
@@ -116,6 +150,47 @@ export default function ZakahPage() {
       await api(`/islamic/zakah/assessments/${id}/approve`, { method: 'POST' });
       await qc.invalidateQueries({ queryKey: ['/islamic/zakah'] });
       toast('Zakah assessment approved', 'success');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitRemittance = async (e: FormEvent) => {
+    e.preventDefault();
+    const amtKobo = parseNairaToKobo(remAmount);
+    if (amtKobo === null || amtKobo <= 0n) {
+      toast('Enter a valid remittance amount', 'danger');
+      return;
+    }
+    const foundationId = remFoundationId || fq.data?.foundations[0]?.id || '';
+    if (!foundationId) {
+      toast('Select an accredited foundation', 'danger');
+      return;
+    }
+    const selectedAssessment = q.data?.assessments.find((a) => a.id === remAssessmentId);
+    setBusy(true);
+    try {
+      await api('/islamic/zakah/remittances', {
+        method: 'POST',
+        body: {
+          assessmentId: selectedAssessment?.id || undefined,
+          assessmentNo: selectedAssessment?.assessment_no || 'MANUAL-ZAKAH',
+          foundationId,
+          amountKobo: amtKobo.toString(),
+          zakahDueKobo: selectedAssessment?.zakah_due_kobo ?? amtKobo.toString(),
+          method: remMethod,
+          paymentDate: remDate,
+          hijriYear: Number(remHijriYear) || 1448,
+          evidenceReference: remRef.trim() || undefined,
+        },
+      });
+      await qc.invalidateQueries({ queryKey: ['/islamic/zakah/remittances'] });
+      toast('Zakah remittance submitted for verification', 'success');
+      setRemOpen(false);
+      setRemAmount('');
+      setRemRef('');
     } catch (err) {
       toast((err as Error).message, 'danger');
     } finally {
@@ -281,6 +356,81 @@ export default function ZakahPage() {
               </div>
             )}
           </Card>
+
+          <Card title="Recognised Zakah Foundations & Remittances">
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 12,
+              }}
+            >
+              <p className="small muted" style={{ margin: 0 }}>
+                Remit Zakah to an accredited foundation and submit payment evidence for platform
+                verification.
+              </p>
+              {canCreate && (
+                <Button small onClick={() => setRemOpen(true)}>
+                  Submit foundation remittance
+                </Button>
+              )}
+            </div>
+            {fq.data && fq.data.foundations.length > 0 && (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                {fq.data.foundations.map((f) => (
+                  <div
+                    key={f.id}
+                    style={{
+                      border: '1px solid var(--border)',
+                      borderRadius: 8,
+                      padding: '8px 12px',
+                    }}
+                  >
+                    <strong>{f.name}</strong>
+                    <div className="small muted">
+                      {f.bank_name} · <code>{f.bank_account_no}</code> ({f.bank_account_name})
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {rq.data && rq.data.remittances.length > 0 && (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Assessment</th>
+                      <th>Foundation</th>
+                      <th>Date</th>
+                      <th>Method</th>
+                      <th className="num">Amount</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rq.data.remittances.map((r) => (
+                      <tr key={r.id}>
+                        <td>{r.assessment_no}</td>
+                        <td>{r.foundation_name}</td>
+                        <td>
+                          {r.payment_date} ({r.hijri_year} AH)
+                        </td>
+                        <td>
+                          {r.method}
+                          {r.evidence_reference ? ` · ${r.evidence_reference}` : ''}
+                        </td>
+                        <td className="num num-col">{formatNaira(r.amount_kobo)}</td>
+                        <td>
+                          <StatusBadge status={r.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
         </>
       )}
 
@@ -386,6 +536,86 @@ export default function ZakahPage() {
             </Button>
             <Button type="submit" loading={busy}>
               Record payment
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={remOpen}
+        onClose={() => setRemOpen(false)}
+        title="Submit Zakah Foundation Remittance"
+      >
+        <form onSubmit={submitRemittance} style={{ display: 'grid', gap: 12 }}>
+          <SelectField
+            label="Zakah Assessment (optional)"
+            value={remAssessmentId}
+            onChange={(e) => setRemAssessmentId(e.target.value)}
+          >
+            <option value="">General / Manual Assessment</option>
+            {(q.data?.assessments ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.assessment_no} ({formatNaira(a.zakah_due_kobo)})
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Accredited Foundation"
+            required
+            value={remFoundationId || fq.data?.foundations[0]?.id || ''}
+            onChange={(e) => setRemFoundationId(e.target.value)}
+          >
+            {(fq.data?.foundations ?? []).map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </SelectField>
+          <MoneyField
+            label="Remittance Amount"
+            required
+            value={remAmount}
+            onChange={(e) => setRemAmount(e.target.value)}
+          />
+          <div className="form-row">
+            <SelectField
+              label="Payment Method"
+              value={remMethod}
+              onChange={(e) => setRemMethod(e.target.value as 'bank_transfer' | 'cash' | 'cheque')}
+            >
+              <option value="bank_transfer">Bank Transfer</option>
+              <option value="cheque">Cheque</option>
+              <option value="cash">Cash</option>
+            </SelectField>
+            <TextField
+              label="Payment Date"
+              type="date"
+              required
+              value={remDate}
+              onChange={(e) => setRemDate(e.target.value)}
+            />
+          </div>
+          <div className="form-row">
+            <TextField
+              label="Hijri Year"
+              type="number"
+              required
+              value={remHijriYear}
+              onChange={(e) => setRemHijriYear(e.target.value)}
+            />
+            <TextField
+              label="Evidence / Transfer Reference"
+              placeholder="Required for bank transfer/cheque approval"
+              value={remRef}
+              onChange={(e) => setRemRef(e.target.value)}
+            />
+          </div>
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setRemOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Submit remittance
             </Button>
           </div>
         </form>

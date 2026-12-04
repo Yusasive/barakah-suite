@@ -1,5 +1,6 @@
 'use client';
 import { Badge, Icon, ThemePicker } from '@barakah/ui';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Staff } from '@/lib/api';
@@ -75,6 +76,10 @@ export function StaffMenu({ staff, onSignOut }: { staff: Staff; onSignOut: () =>
             <Icon name="clock" size="sm" /> Your session ends after 15 minutes without activity.
           </p>
           <ThemePicker />
+          <Link href="/profile" className="user-item" onClick={() => setOpen(false)}>
+            <Icon name="user" />
+            Profile &amp; password
+          </Link>
           <button type="button" className="user-item" onClick={onSignOut}>
             <Icon name="log-out" />
             Sign out

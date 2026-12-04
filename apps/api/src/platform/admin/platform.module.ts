@@ -22,6 +22,8 @@ import { PlatformInvestmentsService } from './platform-investments.service.js';
 import { PlatformKycVendorController } from './platform-kyc-vendor.controller.js';
 import { PlatformOpsController } from './platform-ops.controller.js';
 import { PlatformOpsService } from './platform-ops.service.js';
+import { PlatformParityController } from './platform-parity.controller.js';
+import { PlatformParityService } from './platform-parity.service.js';
 import { PlatformOverviewService } from './platform-overview.service.js';
 import { PlatformTokenService } from './platform-token.service.js';
 import { PlatformBulkController } from './platform-bulk.controller.js';
@@ -43,6 +45,7 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformFundingController,
     PlatformInvestmentsController,
     PlatformOpsController,
+    PlatformParityController,
   ],
   providers: [
     PlatformDbService,
@@ -60,6 +63,7 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformFundingService,
     PlatformInvestmentsService,
     PlatformOpsService,
+    PlatformParityService,
   ],
 })
 export class PlatformModule {}

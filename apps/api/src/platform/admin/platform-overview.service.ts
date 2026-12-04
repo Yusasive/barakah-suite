@@ -26,6 +26,12 @@ export interface Overview {
   }>;
   /** Requests from the public site. Names and businesses only: no e-mail or phone on the overview. */
   enquiriesWaiting: number;
+  totals: {
+    employees: number;
+    inventoryItems: number;
+    documents: number;
+    assets: number;
+  };
   recentEnquiries: Array<{
     id: string;
     kind: string;
@@ -135,6 +141,12 @@ export class PlatformOverviewService {
         enquiriesWaiting: await n(
           `SELECT count(*)::int AS n FROM enquiries WHERE handled_at IS NULL`,
         ),
+        totals: {
+          employees: await n(`SELECT count(*)::int AS n FROM employees`),
+          inventoryItems: await n(`SELECT count(*)::int AS n FROM items`),
+          documents: await n(`SELECT count(*)::int AS n FROM tenant_documents`),
+          assets: await n(`SELECT count(*)::int AS n FROM fixed_assets`),
+        },
         recentEnquiries: enquiries.map((e) => ({
           id: e.id,
           kind: e.kind,

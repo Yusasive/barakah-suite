@@ -5,7 +5,7 @@ import { checkPasswordPolicy, hashPassword } from '../../auth/password.js';
 import { base32Encode, newTotpSecret, otpauthUrl } from '../../auth/totp.js';
 
 export const STAFF_ROLES = ['super_admin', 'support', 'kyc_reviewer', 'finance'] as const;
-export type StaffRole = (typeof STAFF_ROLES)[number];
+export type StaffRole = string;
 
 /** A password that passes the policy: 20 characters from a set with no look-alikes, always with a letter and a digit. */
 export function generatePassword(): string {
