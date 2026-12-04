@@ -399,7 +399,7 @@ export class WaybillsService {
         throw fail(
           'NOT_AWAITING_DELIVERY',
           409,
-          w.status === 'draft'
+          w.status === 'draft' || w.status === 'packed'
             ? 'Dispatch the waybill first'
             : 'Delivery has already been recorded or the waybill is cancelled',
         );

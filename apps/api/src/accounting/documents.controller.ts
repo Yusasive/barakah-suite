@@ -115,6 +115,22 @@ export class DocumentsController {
   ) {
     return this.docs.send(actor(), id, b.to, b.reminder);
   }
+
+  @Post('receipts/:id/send')
+  @HttpCode(200)
+  @RequirePermission('accounting:payment:export')
+  @RateLimit({ name: 'receipt-send', limit: 30, windowSeconds: 3600, by: 'ip' })
+  sendReceipt(
+    @Param('id', uuid) id: string,
+    @Body(
+      new ZodValidationPipe(
+        z.object({ to: z.string().trim().toLowerCase().email().max(254).optional() }).strict(),
+      ),
+    )
+    b: { to?: string },
+  ) {
+    return this.docs.sendReceipt(actor(), id, b.to);
+  }
 }
 
 /** What a customer opens from the link they were sent. No sign-in: the link itself is the credential. */

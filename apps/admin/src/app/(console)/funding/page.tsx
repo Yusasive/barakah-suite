@@ -20,6 +20,7 @@ import {
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { act, ApiError, get } from '@/lib/api';
+import { FundingApplicationsWorkbench } from '@/components/funding/applications-workbench';
 
 type InstitutionType = 'non_interest_bank' | 'microfinance' | 'dfi' | 'cooperative' | 'fintech';
 type FacilityStructure =
@@ -296,6 +297,7 @@ interface AdminInvestmentApp {
 }
 
 type TabKey =
+  | 'review_queue'
   | 'applications'
   | 'facilities'
   | 'disputes'
@@ -355,7 +357,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default function AdminFundingPage() {
   const toast = useToast();
-  const [tab, setTab] = useState<TabKey>('applications');
+  const [tab, setTab] = useState<TabKey>('review_queue');
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -469,7 +471,7 @@ export default function AdminFundingPage() {
       const [appsR, facsR, dispR, adjR, partR, compR, invLR, invAR, fndR, takR] = await Promise.all(
         [
           get<{ applications: AdminApplication[] }>(
-            `/admin/funding/applications?status=${appFilter}`,
+            `/admin/funding/afcr-applications?status=${appFilter}`,
           ),
           get<{ facilities: AdminFacility[] }>(`/admin/funding/facilities?status=${facFilter}`),
           get<{ disputes: AdminDispute[] }>(`/admin/funding/disputes?status=${disputeFilter}`),
@@ -892,7 +894,8 @@ export default function AdminFundingPage() {
           <div className="segmented" role="tablist" aria-label="Funding sections">
             {(
               [
-                ['applications', 'Applications'],
+                ['review_queue', 'Application Queue'],
+                ['applications', 'AFCR Disbursements'],
                 ['facilities', 'Facilities & Repayments'],
                 ['disputes', 'Disputes'],
                 ['adjustments', 'AFCR Overrides'],
@@ -910,6 +913,8 @@ export default function AdminFundingPage() {
       />
 
       {error && <Alert tone="danger">{error}</Alert>}
+
+      {tab === 'review_queue' && <FundingApplicationsWorkbench />}
 
       {/* 1. APPLICATIONS */}
       {tab === 'applications' && (

@@ -130,6 +130,7 @@ describe('Payroll module (M4-S3)', () => {
         staffNo: 'PAY-001',
         fullName: 'Musa Abdullahi',
         email: 'musa@example.ng',
+        phone: '08031112222',
         hireDate: '2025-01-01',
         bankName: 'Jaiz Bank',
         bankAccountName: 'Musa Abdullahi',
@@ -261,6 +262,8 @@ describe('Payroll module (M4-S3)', () => {
     expect(slipMail.attachments![0]!.content.subarray(0, 4).toString()).toBe('%PDF');
     const afterSend = (await get(c, `/payroll/runs/${run.id}`).expect(200)).body;
     expect(afterSend.items[0].payslipEmailedAt).toBeTruthy();
+    expect(afterSend.items[0].employeeEmail).toBe('musa@example.ng');
+    expect(afterSend.items[0].employeePhone).toBe('08031112222');
     // only those not yet sent: nobody left
     expect(
       (await post(c, `/payroll/runs/${run.id}/email-payslips`, { onlyUnsent: true }).expect(200))

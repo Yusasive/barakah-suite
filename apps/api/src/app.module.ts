@@ -10,6 +10,7 @@ import { CrmModule } from './crm/crm.module.js';
 import { AssetsModule } from './assets/assets.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { AmanahModule } from './amanah/amanah.module.js';
+import { FundingModule } from './funding/funding.module.js';
 import { VendorModule } from './vendor/vendor.module.js';
 import { IslamicModule } from './islamic/islamic.module.js';
 import { EnterpriseModule } from './enterprise/enterprise.module.js';
@@ -61,6 +62,7 @@ import { HealthController } from './health/health.controller.js';
     AssetsModule,
     ProjectsModule,
     AmanahModule,
+    FundingModule,
     VendorModule,
     IslamicModule,
     EnterpriseModule,

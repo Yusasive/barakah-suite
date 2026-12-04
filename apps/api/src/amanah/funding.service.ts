@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type {
-  FundingApplicationStatus,
+  AfcrApplicationStatus as FundingApplicationStatus,
   CreateDisputeInput,
   CreateFundingApplicationInput,
   DisputeCategory,

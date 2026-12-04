@@ -10,7 +10,7 @@ import { MailService } from '../notifications/email.service.js';
 import { type DocLayout, qty, renderDocument } from './document-pdf.js';
 import { SalesService } from './sales.service.js';
 import { WaybillsService } from './waybills.service.js';
-import { formatKobo } from '../reports/table-doc.js';
+import { formatKobo, safeFileName } from '../reports/table-doc.js';
 import { EntitlementsService } from '../access/entitlements.service.js';
 import { loadDocumentSettings } from './document-settings.js';
 import { fail } from './shared.js';
@@ -494,6 +494,58 @@ export class DocumentsService {
       { tenantId: a.tenantId, userId: a.userId },
     );
     return { sentTo: address, delivered, expiresAt: share.expiresAt };
+  }
+
+  /** Emails a receipt PDF directly to the customer as an attachment. */
+  async sendReceipt(a: { tenantId: string; userId: string }, receiptId: string, to?: string) {
+    const r = await this.sales.getReceipt(a.tenantId, receiptId);
+    const contact = await this.db.forTenant(
+      a.tenantId,
+      async (tx) =>
+        (await tx.query(`SELECT email, name FROM contacts WHERE id=$1`, [r.contact.id])).rows[0],
+    );
+    const address = to ?? contact?.email;
+    if (!address)
+      throw new DomainError(
+        'NO_EMAIL',
+        422,
+        'This customer has no e-mail address. Add one, or say where to send it',
+      );
+    const layout = await this.receiptLayout(a.tenantId, receiptId);
+    const buffer = await this.pdf(layout);
+    const company = await this.db.forTenant(
+      a.tenantId,
+      async (tx) => (await this.company(tx, r.branchId)).name,
+    );
+    const delivered = await this.mail.send(
+      {
+        to: address,
+        kind: 'notification',
+        brand: { name: company },
+        token: receiptId,
+        subject: `Receipt ${r.number} from ${company}`,
+        text: `Hello ${contact?.name ?? r.contact.name},\n\nThank you for your payment of ${money(r.amount)} on ${r.date}.\nYour payment receipt (${r.number}) from ${company} is attached.`,
+        attachments: [
+          {
+            filename: `${safeFileName(`RECEIPT-${r.number}`)}.pdf`,
+            contentType: 'application/pdf',
+            content: buffer,
+          },
+        ],
+      },
+      { tenantId: a.tenantId, userId: a.userId },
+    );
+    await this.audit.recordStandalone({
+      module: 'accounting',
+      action: 'receipt_emailed',
+      category: 'data',
+      entityType: 'receipt',
+      entityId: receiptId,
+      summary: `Emailed receipt ${r.number} to ${address}`,
+      tenantId: a.tenantId,
+      actorId: a.userId,
+    });
+    return { sentTo: address, delivered };
   }
 
   /** Looks a link up. Every way of being wrong (malformed, unknown, expired, withdrawn) is the same answer. */

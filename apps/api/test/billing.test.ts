@@ -133,11 +133,11 @@ async function addUsers(c: Co, count: number) {
 describe('plans and the trial', () => {
   it('lists plans publicly, in kobo, without partner prices', async () => {
     const r = await http.get('/billing/plans').expect(200);
-    expect(r.body.plans).toHaveLength(10);
+    expect(r.body.plans).toHaveLength(11);
     const g = r.body.plans.find((p: any) => p.key === 'growth-standard');
-    expect(g.monthlyPrice).toBe('2500000');
-    expect(g.yearlyPrice).toBe('25000000');
-    expect(g.yearlySavings).toBe('5000000');
+    expect(g.monthlyPrice).toBe('2175600');
+    expect(g.yearlyPrice).toBe('23496480');
+    expect(g.yearlySavings).toBe('2610720');
     expect(JSON.stringify(r.body)).not.toMatch(/partner/i);
   });
 
@@ -170,7 +170,7 @@ describe('paying', () => {
   it('charges exactly the plan price, and activates only when the signed webhook arrives', async () => {
     const c = await company();
     const out = (await checkout(c, 'growth-standard', 'monthly').expect(200)).body;
-    expect(out.invoice.total).toBe('2500000');
+    expect(out.invoice.total).toBe('2175600');
     expect(out.authorizationUrl).toContain(out.invoice.reference);
     expect((await sub(c)).status).toBe('trialing'); // raising an invoice changes nothing
     gateway.succeed(out.invoice.reference);
@@ -186,7 +186,7 @@ describe('paying', () => {
   it('a yearly plan is charged the yearly price, not twelve months', async () => {
     const c = await company();
     const out = await pay(c, 'growth-standard', 'yearly');
-    expect(out.invoice.total).toBe('25000000');
+    expect(out.invoice.total).toBe('23496480');
     const s = await sub(c);
     expect((new Date(s.currentPeriodEnd).getTime() - Date.now()) / DAY).toBeGreaterThan(360);
   });
@@ -393,7 +393,7 @@ describe('changing plan', () => {
     await pay(c, 'growth-standard', 'monthly');
     const before = (await sub(c)).currentPeriodEnd;
     const out = (await checkout(c, 'growth-premium', 'monthly').expect(200)).body;
-    expect(out.invoice.total).toBe('1500000'); // 40,000 - 25,000
+    expect(out.invoice.total).toBe('470400'); // 26,460 - 21,756
     gateway.succeed(out.invoice.reference);
     await deliver(out.invoice.reference).expect(200);
     const s = await sub(c);
@@ -495,8 +495,18 @@ describe('what a lapsed company can do', () => {
       ).status,
     ).toBe(402);
     const out = await pay(c, 'growth-premium', 'monthly');
-    expect(out.invoice.total).toBe('4000000');
+    expect(out.invoice.total).toBe('2646000');
     expect((await sub(c)).status).toBe('active');
+  });
+
+  it('free bookkeeping plan activates immediately without calling the payment provider', async () => {
+    const c = await company();
+    const res = (await checkout(c, 'free-bookkeeping', 'monthly').expect(200)).body;
+    expect(res).toEqual({ applied: true, planName: 'Free Bookkeeping' });
+    const s = await sub(c);
+    expect(s.status).toBe('active');
+    expect(s.plan.key).toBe('free-bookkeeping');
+    expect(await rows(c, `SELECT 1 FROM billing_invoices`)).toHaveLength(0);
   });
 
   it('the job records the change once, audits it, and tells the people who manage billing', async () => {
@@ -664,7 +674,7 @@ describe('the stand-in payment page (development only)', () => {
       `http://localhost:3001/dev/fake-pay?reference=${encodeURIComponent(out.invoice.reference)}`,
     );
     const info = (await http.get(`/dev/fake-gateway/${out.invoice.reference}`).expect(200)).body;
-    expect(info).toMatchObject({ amount: '2500000', currency: 'NGN', status: 'pending' });
+    expect(info).toMatchObject({ amount: '2175600', currency: 'NGN', status: 'pending' });
     expect((await sub(c)).status).toBe('trialing');
     const paid = (await http.post(`/dev/fake-gateway/${out.invoice.reference}/pay`).expect(201))
       .body;

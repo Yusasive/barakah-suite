@@ -1,7 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AmanahModule } from '../../amanah/amanah.module.js';
 import { AuthModule } from '../../auth/auth.module.js';
 import { BillingModule } from '../../billing/billing.module.js';
+import { FundingModule } from '../../funding/funding.module.js';
 import { NotificationsModule } from '../../notifications/notifications.module.js';
 import { OrgModule } from '../../org/org.module.js';
 import { CompanyOperations } from './company-operations.js';
@@ -25,6 +26,8 @@ import { PlatformOpsService } from './platform-ops.service.js';
 import { PlatformParityController } from './platform-parity.controller.js';
 import { PlatformParityService } from './platform-parity.service.js';
 import { PlatformOverviewService } from './platform-overview.service.js';
+import { PlatformPlansController } from './platform-plans.controller.js';
+import { PlatformPlansService } from './platform-plans.service.js';
 import { PlatformTokenService } from './platform-token.service.js';
 import { PlatformBulkController } from './platform-bulk.controller.js';
 import { PlatformBulkService } from './platform-bulk.service.js';
@@ -34,7 +37,14 @@ import { PlatformController } from './platform.controller.js';
 import { PlatformGuard } from './platform.guard.js';
 
 @Module({
-  imports: [AmanahModule, AuthModule, BillingModule, NotificationsModule, OrgModule],
+  imports: [
+    AmanahModule,
+    AuthModule,
+    BillingModule,
+    forwardRef(() => FundingModule),
+    NotificationsModule,
+    OrgModule,
+  ],
   controllers: [
     PlatformController,
     PlatformCompaniesController,
@@ -42,6 +52,7 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformApprovalsController,
     PlatformBulkController,
     PlatformKycVendorController,
+    PlatformPlansController,
     PlatformFundingController,
     PlatformInvestmentsController,
     PlatformOpsController,
@@ -57,6 +68,7 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformApprovalsService,
     PlatformBulkService,
     PlatformOverviewService,
+    PlatformPlansService,
     PlatformTokenService,
     PlatformAuthService,
     PlatformGuard,
@@ -65,5 +77,6 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformOpsService,
     PlatformParityService,
   ],
+  exports: [PlatformDbService, PlatformAuditService],
 })
 export class PlatformModule {}

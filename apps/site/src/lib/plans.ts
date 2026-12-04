@@ -7,7 +7,12 @@ export interface PublicPlan {
   description: string | null;
   userLimit: number | null;
   modules: string[];
-  features: { multi_currency?: boolean; api_access?: boolean };
+  features: {
+    multi_currency?: boolean;
+    api_access?: boolean;
+    priority_support?: boolean;
+    custom_pricing?: boolean;
+  };
   monthlyPrice: string;
   yearlyPrice: string;
   yearlySavings: string;
@@ -46,6 +51,8 @@ export function planPoints(p: Pick<PublicPlan, 'userLimit' | 'modules' | 'featur
     );
   if (p.features.multi_currency) points.push('Multi-currency');
   if (p.features.api_access) points.push('API access');
+  if (p.features.priority_support) points.push('Priority support');
+  if (p.features.custom_pricing) points.push('Custom organisation pricing available');
   return points;
 }
 

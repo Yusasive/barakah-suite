@@ -11,7 +11,7 @@ import type {
   DisputeStatus,
   FacilityStatus,
   FacilityStructure,
-  FundingApplicationStatus,
+  AfcrApplicationStatus as FundingApplicationStatus,
   FundingNeed,
   InstitutionType,
   RejectionCategory,

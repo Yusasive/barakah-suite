@@ -131,9 +131,11 @@ export default function InventoryWaybillDetailPage({
                   })
                 }
               >
-                {w.status === 'draft' || w.status === 'packed'
-                  ? 'Print packing list (PDF)'
-                  : 'Print / download PDF'}
+                {w.status === 'draft'
+                  ? 'Print draft (PDF)'
+                  : w.status === 'packed'
+                    ? 'Print packing list (PDF)'
+                    : 'Print / download PDF'}
               </Button>
             )}
           </>

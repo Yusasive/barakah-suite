@@ -55,7 +55,9 @@ export interface AmanahComplianceStateView {
 }
 
 export interface AmanahSummaryResponse {
+  snapshotId: string;
   snapshotDate: string;
+  calculatedAt: string;
   score: AmanahScoreResult;
   activeHistoryDays: number;
   kyc: KycCriterionView[];
@@ -80,7 +82,9 @@ export class AmanahService {
       const kyc = await this.loadKycViews(tx);
       const inactiveWeeks = await this.loadInactiveWeeks(tx, asOfDate);
       return {
+        snapshotId: computed.snapshotId,
         snapshotDate: asOfDate,
+        calculatedAt: computed.calculatedAt,
         score: computed.result,
         activeHistoryDays: computed.activeHistoryDays,
         kyc,
@@ -301,6 +305,8 @@ export class AmanahService {
     tenantId: string,
     asOfDate: string,
   ): Promise<{
+    snapshotId: string;
+    calculatedAt: string;
     result: AmanahScoreResult;
     activeHistoryDays: number;
     complianceState: AmanahComplianceStateView;
@@ -514,8 +520,9 @@ export class AmanahService {
       compliance,
     });
 
-    await tx.query(
-      `INSERT INTO amanah_index_snapshots (
+    const snapRow = (
+      await tx.query<{ id: string; calculated_at: string }>(
+        `INSERT INTO amanah_index_snapshots (
          tenant_id, snapshot_date, records_score, va_score, kyc_score,
          base_score, compliance_deduction, effective_score,
          readiness_band, compliance_classification,
@@ -544,34 +551,36 @@ export class AmanahService {
          application_locked = EXCLUDED.application_locked,
          lock_reasons = EXCLUDED.lock_reasons,
          breakdown = EXCLUDED.breakdown,
-         calculated_at = now()`,
-      [
-        tenantId,
-        asOfDate,
-        result.recordsScore,
-        result.vaScore,
-        result.kycScore,
-        result.baseScore,
-        result.complianceDeduction,
-        result.effectiveScore,
-        result.readinessBand,
-        result.complianceClassification,
-        result.qualifyingStreakDays,
-        activeHistoryDays,
-        result.mandatoryKycComplete,
-        result.eligibleToApply,
-        result.applicationLocked,
-        JSON.stringify(result.lockReasons),
-        JSON.stringify({
-          incomeScore: result.incomeScore,
-          expenditureScore: result.expenditureScore,
-          recordQualityScore: result.recordQualityScore,
-          vaInflowScore: result.vaInflowScore,
-          vaOutflowScore: result.vaOutflowScore,
-          reconciliationScore: result.reconciliationScore,
-        }),
-      ],
-    );
+         calculated_at = now()
+       RETURNING id, calculated_at::text`,
+        [
+          tenantId,
+          asOfDate,
+          result.recordsScore,
+          result.vaScore,
+          result.kycScore,
+          result.baseScore,
+          result.complianceDeduction,
+          result.effectiveScore,
+          result.readinessBand,
+          result.complianceClassification,
+          result.qualifyingStreakDays,
+          activeHistoryDays,
+          result.mandatoryKycComplete,
+          result.eligibleToApply,
+          result.applicationLocked,
+          JSON.stringify(result.lockReasons),
+          JSON.stringify({
+            incomeScore: result.incomeScore,
+            expenditureScore: result.expenditureScore,
+            recordQualityScore: result.recordQualityScore,
+            vaInflowScore: result.vaInflowScore,
+            vaOutflowScore: result.vaOutflowScore,
+            reconciliationScore: result.reconciliationScore,
+          }),
+        ],
+      )
+    ).rows[0]!;
 
     const recoveryEndsAt = afcrState?.recoveryEndsAt ?? null;
     const recoveryDaysRemaining =
@@ -580,6 +589,8 @@ export class AmanahService {
         : 0;
 
     return {
+      snapshotId: snapRow.id,
+      calculatedAt: snapRow.calculated_at,
       result,
       activeHistoryDays,
       complianceState: {

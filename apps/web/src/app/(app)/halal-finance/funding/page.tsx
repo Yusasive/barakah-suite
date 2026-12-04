@@ -26,15 +26,16 @@ import {
   DISPUTE_CATEGORY_LABELS,
   FACILITY_STRUCTURES,
   FACILITY_STRUCTURE_LABELS,
+  FUNDING_DISCRETION_NOTICE,
   FUNDING_NEEDS,
   FUNDING_NEED_LABELS,
   MANDATORY_AMANAH_NOTICE,
   REJECTION_CATEGORY_LABELS,
+  type AfcrApplicationStatus as FundingApplicationStatus,
   type DisputeCategory,
   type DisputeStatus,
   type FacilityStatus,
   type FacilityStructure,
-  type FundingApplicationStatus,
   type FundingNeed,
   type KycCriterionKey,
   type KycStatus,
@@ -47,6 +48,10 @@ import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import {
+  FundingCatalogueModal,
+  MyFundingApplicationsCard,
+} from '@/components/funding/catalogue-and-applications';
 
 interface KycItem {
   id: string | null;
@@ -311,6 +316,7 @@ export default function HalalFinanceFundingPage() {
 
   // Application creation modal state
   const [applyOpen, setApplyOpen] = useState(false);
+  const [catalogueOpen, setCatalogueOpen] = useState(false);
   const [partnerId, setPartnerId] = useState('');
   const [fundingNeed, setFundingNeed] = useState<FundingNeed>('working_capital');
   const [facilityStructure, setFacilityStructure] = useState<FacilityStructure>('murabahah');
@@ -500,24 +506,26 @@ export default function HalalFinanceFundingPage() {
         title="Funding & Barakah Amanah Index"
         sub="Continuous financial-readiness and ethical financing compliance assessment (40-30-30 framework)."
         actions={
-          <div className="actions">
-            <Button variant="secondary" loading={busy} onClick={recalculate}>
-              <Icon name="refresh-cw" size="sm" /> Recalculate score
-            </Button>
-            {canCreateApp && (
-              <Button
-                variant={canApply ? 'primary' : 'secondary'}
-                title={
-                  canApply
-                    ? 'Start a Shari’ah-compliant financing application'
-                    : 'Applications are locked; you can still prepare a draft'
-                }
-                onClick={() => setApplyOpen(true)}
-              >
-                <Icon name={canApply ? 'hand-coins' : 'lock'} size="sm" />{' '}
-                {canApply ? 'Apply for funding' : 'Prepare draft'}
+          <div style={{ display: 'grid', justifyItems: 'end', gap: 6 }}>
+            <div className="actions">
+              <Button variant="secondary" loading={busy} onClick={recalculate}>
+                <Icon name="refresh-cw" size="sm" /> Recalculate score
               </Button>
-            )}
+              {canCreateApp && (
+                <Button
+                  disabled={!canApply}
+                  title={
+                    canApply
+                      ? 'Open the Shari’ah financing catalogue'
+                      : 'Requires BAI score 75+, active eligibility criteria, and approved mandatory KYC'
+                  }
+                  onClick={() => setCatalogueOpen(true)}
+                >
+                  <Icon name={canApply ? 'hand-coins' : 'lock'} size="sm" /> Apply for Funding
+                </Button>
+              )}
+            </div>
+            <span className="small muted">{FUNDING_DISCRETION_NOTICE}</span>
           </div>
         }
       />
@@ -609,10 +617,11 @@ export default function HalalFinanceFundingPage() {
                     All mandatory BAI &amp; KYC eligibility criteria are currently satisfied.
                   </Alert>
                   {canCreateApp && (
-                    <Button onClick={() => setApplyOpen(true)}>
-                      <Icon name="hand-coins" size="sm" /> Apply for funding
+                    <Button onClick={() => setCatalogueOpen(true)}>
+                      <Icon name="hand-coins" size="sm" /> Apply for Funding
                     </Button>
                   )}
+                  <p className="small muted">{FUNDING_DISCRETION_NOTICE}</p>
                 </div>
               ) : (
                 <ul className="list">
@@ -655,6 +664,12 @@ export default function HalalFinanceFundingPage() {
               }
             />
           </div>
+
+          <MyFundingApplicationsCard
+            canApply={canApply && canCreateApp}
+            onOpenCatalogue={() => setCatalogueOpen(true)}
+          />
+          <FundingCatalogueModal open={catalogueOpen} onClose={() => setCatalogueOpen(false)} />
 
           <Card>
             <div className="card-head">

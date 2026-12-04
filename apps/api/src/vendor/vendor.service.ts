@@ -686,7 +686,7 @@ export class VendorService {
           case 'rating_desc':
             return Number(b.rating_avg) - Number(a.rating_avg) || b.review_count - a.review_count;
           case 'newest':
-            return b.created_at.localeCompare(a.created_at);
+            return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
           case 'name_asc':
             return a.trading_name.localeCompare(b.trading_name);
           case 'price_asc': {

@@ -35,6 +35,8 @@ export const PERMISSIONS = [
   'partners:read',
   /** Review financing applications, record facilities/repayments, and resolve disputes. */
   'funding:review',
+  /** Approve, decline, and configure Shari’ah financing rules. */
+  'funding:approve',
   /** Secondary four-eyes approval for manual AFCR compliance overrides. */
   'funding:approve_override',
   /** Create and edit subscription plans and publish new price versions. */
@@ -73,13 +75,20 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'companies:read',
     'companies:billing',
     'subscriptions:manage',
+    'plans:manage',
+    'funding:review',
+    'funding:approve',
     'notes:write',
     'partners:read',
-    'funding:review',
     'finance:read',
     'agents:manage',
   ]),
-  kyc_reviewer: new Set<Permission>(['companies:read', 'kyc:review', 'notes:write']),
+  kyc_reviewer: new Set<Permission>([
+    'companies:read',
+    'kyc:review',
+    'funding:review',
+    'notes:write',
+  ]),
 };
 
 export const staffCan = (role: string, p: Permission, permissions?: readonly string[]): boolean =>

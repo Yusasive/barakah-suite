@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  formatNaira,
   Icon,
   Modal,
   Money,
@@ -32,6 +33,7 @@ import {
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
+import { whatsappUrl } from '@/lib/whatsapp';
 
 export default function PayrollRunDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -146,6 +148,15 @@ export default function PayrollRunDetailPage() {
   const emailable = ['approved', 'posted', 'paid'].includes(run.status);
   const unsent = run.items.filter((i) => !i.payslipEmailedAt).length;
   const missingBankStaff = run.items.filter((i) => !i.bankName || !i.bankAccountMasked);
+  const payslipWhatsAppHref = (item: PayrollRunItem) =>
+    whatsappUrl(
+      item.employeePhone,
+      [
+        `Hello ${item.employeeName},`,
+        `Your payslip for ${fmtPeriod(run.periodYear, run.periodMonth)} (${run.number}) is ready.`,
+        `Gross: ${formatNaira(item.grossPay)} | Deductions: ${formatNaira(item.totalDeductions)} | Net pay: ${formatNaira(item.netPay)}.`,
+      ].join('\n'),
+    );
 
   return (
     <>
@@ -388,15 +399,26 @@ export default function PayrollRunDetailPage() {
                         </Button>
                       )}
                       {emailable && can('payroll:payslip:export') && (
-                        <Button
-                          small
-                          variant="ghost"
-                          disabled={s.pending}
-                          aria-label={`${i.payslipEmailedAt ? 'Resend' : 'Email'} payslip to ${i.employeeName}`}
-                          onClick={() => sendEmails({ itemIds: [i.id] })}
-                        >
-                          {i.payslipEmailedAt ? 'Resend' : 'Email'}
-                        </Button>
+                        <>
+                          <Button
+                            small
+                            variant="ghost"
+                            disabled={s.pending}
+                            aria-label={`${i.payslipEmailedAt ? 'Resend' : 'Email'} payslip to ${i.employeeName}`}
+                            onClick={() => sendEmails({ itemIds: [i.id] })}
+                          >
+                            {i.payslipEmailedAt ? 'Resend' : 'Email'}
+                          </Button>
+                          <a
+                            className="btn btn-ghost btn-sm"
+                            href={payslipWhatsAppHref(i)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Send payslip via WhatsApp to ${i.employeeName}`}
+                          >
+                            WhatsApp
+                          </a>
+                        </>
                       )}
                     </div>
                   </td>
@@ -674,6 +696,26 @@ export default function PayrollRunDetailPage() {
               <Stat label="Total deductions" value={<Money kobo={inspectSlip.totalDeductions} />} />
               <Stat label="Net pay" value={<Money kobo={inspectSlip.netPay} />} />
             </div>
+            {emailable && can('payroll:payslip:export') && (
+              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                <Button
+                  small
+                  variant="secondary"
+                  disabled={s.pending}
+                  onClick={() => sendEmails({ itemIds: [inspectSlip.id] })}
+                >
+                  <Icon name="mail" size="sm" /> Email PDF
+                </Button>
+                <a
+                  className="btn btn-secondary btn-sm"
+                  href={payslipWhatsAppHref(inspectSlip)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Send via WhatsApp
+                </a>
+              </div>
+            )}
           </div>
         )}
       </Modal>

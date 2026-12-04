@@ -449,4 +449,42 @@ describe('share links', () => {
         .body,
     ).toEqual({ revoked: 0 });
   });
+
+  it('returns contact phone & email on invoice/receipt details and emails a receipt PDF attachment', async () => {
+    const c = await company();
+    const k = await customer(c, { email: 'pay@customer.ng', phone: '08035554444' });
+    const inv = await invoice(c, k.id);
+
+    const invDetail = await http
+      .get(`/accounting/invoices/${inv.id}`)
+      .set(bearer(c.token))
+      .expect(200);
+    expect(invDetail.body.contact.phone).toBe('08035554444');
+    expect(invDetail.body.contact.email).toBe('pay@customer.ng');
+
+    const rcpt = (
+      await http
+        .post('/accounting/receipts')
+        .set(bearer(c.token))
+        .send({
+          contactId: k.id,
+          receivedDate: TODAY,
+          method: 'cash',
+          amount: '50000',
+          allocations: [{ invoiceId: inv.id, amount: '50000' }],
+        })
+        .expect(201)
+    ).body;
+    expect(rcpt.contact.phone).toBe('08035554444');
+
+    const sentRes = await http
+      .post(`/accounting/receipts/${rcpt.id}/send`)
+      .set(bearer(c.token))
+      .send({})
+      .expect(200);
+    expect(sentRes.body.sentTo).toBe('pay@customer.ng');
+    const emailed = mail.last('notification', 'pay@customer.ng');
+    expect(emailed?.subject).toContain(`Receipt ${rcpt.number}`);
+    expect(emailed?.attachments?.[0]?.contentType).toBe('application/pdf');
+  });
 });

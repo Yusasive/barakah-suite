@@ -19,54 +19,9 @@ import { Public } from '../../common/public.decorator.js';
 import { ZodValidationPipe } from '../../common/zod.pipe.js';
 import { PlatformGuard, type StaffRequest } from './platform.guard.js';
 import { PlatformOpsService } from './platform-ops.service.js';
-import { need, staffCan } from './staff-permissions.js';
-import { DomainError } from '../../common/domain-error.js';
+import { need } from './staff-permissions.js';
 
 const uuid = new ParseUUIDPipe();
-
-const createPlanBody = z
-  .object({
-    key: z
-      .string()
-      .trim()
-      .min(2)
-      .max(60)
-      .regex(/^[a-z0-9-]+$/),
-    name: z.string().trim().min(2).max(120),
-    tier: z.enum(['starter', 'growth', 'enterprise', 'foundation']),
-    description: z.string().trim().max(400).nullable().optional(),
-    userLimit: z.number().int().min(1).max(100_000).nullable().optional(),
-    modules: z.array(z.string().trim().min(1)).min(1),
-    features: z.record(z.unknown()).optional(),
-    isActive: z.boolean().optional(),
-    sortOrder: z.number().int().min(0).max(1000).optional(),
-    monthlyPriceKobo: z.number().int().min(0).max(10_000_000_000),
-    yearlyPriceKobo: z.number().int().min(0).max(100_000_000_000),
-    partnerMonthlyPriceKobo: z.number().int().min(0).max(10_000_000_000),
-    partnerYearlyPriceKobo: z.number().int().min(0).max(100_000_000_000),
-  })
-  .strict();
-
-const updatePlanBody = z
-  .object({
-    name: z.string().trim().min(2).max(120).optional(),
-    description: z.string().trim().max(400).nullable().optional(),
-    userLimit: z.number().int().min(1).max(100_000).nullable().optional(),
-    modules: z.array(z.string().trim().min(1)).min(1).optional(),
-    features: z.record(z.unknown()).optional(),
-    isActive: z.boolean().optional(),
-    sortOrder: z.number().int().min(0).max(1000).optional(),
-  })
-  .strict();
-
-const planVersionBody = z
-  .object({
-    monthlyPriceKobo: z.number().int().min(0).max(10_000_000_000),
-    yearlyPriceKobo: z.number().int().min(0).max(100_000_000_000),
-    partnerMonthlyPriceKobo: z.number().int().min(0).max(10_000_000_000),
-    partnerYearlyPriceKobo: z.number().int().min(0).max(100_000_000_000),
-  })
-  .strict();
 
 const periodQuery = z
   .object({
@@ -249,48 +204,6 @@ const createNisabBody = z
 @Controller('admin')
 export class PlatformOpsController {
   constructor(@Inject(PlatformOpsService) private readonly ops: PlatformOpsService) {}
-
-  // ---- Plans ---------------------------------------------------------------
-
-  @Get('plans')
-  listPlans(@Req() req: StaffRequest) {
-    if (
-      !staffCan(req.staff!.role, 'plans:manage', req.staff!.permissions) &&
-      !staffCan(req.staff!.role, 'companies:read', req.staff!.permissions)
-    ) {
-      throw new DomainError('FORBIDDEN', 403, 'Your role is not allowed to do that');
-    }
-    return this.ops.listPlans();
-  }
-
-  @Post('plans')
-  createPlan(
-    @Req() req: StaffRequest,
-    @Body(new ZodValidationPipe(createPlanBody)) body: z.infer<typeof createPlanBody>,
-  ) {
-    need(req.staff!, 'plans:manage');
-    return this.ops.createPlan(req.staff!, body, req.ip);
-  }
-
-  @Patch('plans/:id')
-  updatePlan(
-    @Req() req: StaffRequest,
-    @Param('id', uuid) id: string,
-    @Body(new ZodValidationPipe(updatePlanBody)) body: z.infer<typeof updatePlanBody>,
-  ) {
-    need(req.staff!, 'plans:manage');
-    return this.ops.updatePlan(req.staff!, id, body, req.ip);
-  }
-
-  @Post('plans/:id/versions')
-  publishPlanVersion(
-    @Req() req: StaffRequest,
-    @Param('id', uuid) id: string,
-    @Body(new ZodValidationPipe(planVersionBody)) body: z.infer<typeof planVersionBody>,
-  ) {
-    need(req.staff!, 'plans:manage');
-    return this.ops.publishPlanVersion(req.staff!, id, body, req.ip);
-  }
 
   // ---- Finance & Settlements -----------------------------------------------
 
