@@ -18,8 +18,9 @@ beforeAll(async () => {
   const plans = (await P.get(su.token, '/admin/companies/facets')).body.plans as Array<{
     key: string;
   }>;
-  planA = plans[0]!.key;
-  planB = plans.find((p) => p.key !== planA)!.key;
+  const paidPlans = plans.filter((p) => !p.key.startsWith('free'));
+  planA = paidPlans[0]!.key;
+  planB = paidPlans.find((p) => p.key !== planA)!.key;
 });
 afterAll(async () => {
   await P.close();
@@ -70,10 +71,17 @@ describe('who may do what', () => {
       'notes:write',
       'partners:read',
       'funding:review',
+      'funding:approve',
+      'plans:manage',
       'finance:read',
       'agents:manage',
     ]);
-    expect(grants('kyc_reviewer')).toEqual(['companies:read', 'notes:write', 'kyc:review']);
+    expect(grants('kyc_reviewer')).toEqual([
+      'companies:read',
+      'notes:write',
+      'kyc:review',
+      'funding:review',
+    ]);
     expect(staffCan('nobody', 'companies:read')).toBe(false);
     expect(Object.keys(ROLE_PERMISSIONS).sort()).toEqual([
       'finance',
