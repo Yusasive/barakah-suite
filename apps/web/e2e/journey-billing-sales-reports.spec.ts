@@ -13,7 +13,7 @@ test.describe('journey 2: plan and billing', () => {
 
     // yearly prices appear when asked for
     await page.getByRole('button', { name: 'Yearly' }).click();
-    await expect(page.getByText('₦250,000').first()).toBeVisible();
+    await expect(page.getByText('₦234,964.80').first()).toBeVisible(); // Growth Standard, yearly
     await page.getByRole('button', { name: 'Monthly' }).click();
 
     // choose Growth Premium: the exact amount is shown before paying
@@ -21,12 +21,12 @@ test.describe('journey 2: plan and billing', () => {
     await premium.getByRole('link', { name: 'Choose plan' }).click();
     await expect(page.getByRole('heading', { name: 'Subscribe to Growth Premium' })).toBeVisible();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByTestId('invoice-total')).toHaveText('₦40,000.00');
-    await page.getByRole('link', { name: /Pay ₦40,000.00 with Paystack/ }).click();
+    await expect(page.getByTestId('invoice-total')).toHaveText('₦26,460.00');
+    await page.getByRole('link', { name: /Pay ₦26,460.00 with Paystack/ }).click();
 
     // the stand-in payment page, then back to wait for confirmation
-    await expect(page.getByTestId('fake-amount')).toHaveText('₦40,000.00');
-    await page.getByRole('button', { name: /^Pay ₦40,000.00/ }).click();
+    await expect(page.getByTestId('fake-amount')).toHaveText('₦26,460.00');
+    await page.getByRole('button', { name: /^Pay ₦26,460.00/ }).click();
     await expect(page.getByText(/Payment received for Growth Premium/)).toBeVisible();
 
     // the plan is now active, and the billing history shows the paid invoice
@@ -42,17 +42,17 @@ test.describe('journey 2: plan and billing', () => {
     await expect(page.getByRole('cell', { name: /BSB-\d{6}/ }).first()).toBeVisible();
     await expect(page.getByText('Paid', { exact: true })).toBeVisible();
 
-    // an upgrade charges only the difference: 45,000 less 40,000
+    // an upgrade charges only the difference: Enterprise Standard 32,340 less Growth Premium 26,460
     await page.goto('/billing');
     await page
-      .locator('.plan', { hasText: 'Enterprise Basic' })
+      .locator('.plan', { hasText: 'Enterprise Standard' })
       .getByRole('link', { name: 'Upgrade' })
       .click();
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByTestId('invoice-total')).toHaveText('₦5,000.00');
-    await page.getByRole('link', { name: /Pay ₦5,000.00 with Paystack/ }).click();
-    await page.getByRole('button', { name: /^Pay ₦5,000.00/ }).click();
-    await expect(page.getByText(/Payment received for Enterprise Basic/)).toBeVisible();
+    await expect(page.getByTestId('invoice-total')).toHaveText('₦5,880.00');
+    await page.getByRole('link', { name: /Pay ₦5,880.00 with Paystack/ }).click();
+    await page.getByRole('button', { name: /^Pay ₦5,880.00/ }).click();
+    await expect(page.getByText(/Payment received for Enterprise Standard/)).toBeVisible();
 
     // a downgrade is scheduled, not applied, and costs nothing now
     await page.goto('/billing');
@@ -64,7 +64,7 @@ test.describe('journey 2: plan and billing', () => {
     await expect(page.getByText(/Your plan changes to Starter Standard on/)).toBeVisible();
     await page.goto('/billing');
     await expect(page.getByText(/changes to Starter Standard/)).toBeVisible();
-    await expect(page.getByText('Enterprise Basic').first()).toBeVisible();
+    await expect(page.getByText('Enterprise Standard').first()).toBeVisible();
   });
 
   test('a person without the permission is not offered the buttons', async ({ page }) => {
@@ -121,7 +121,7 @@ test.describe('quick sale and reports', () => {
     await expect(page.getByText('Kabiru Kano', { exact: true }).first()).toBeVisible();
 
     // the reports agree with the sale
-    await page.getByRole('link', { name: 'Reports' }).click();
+    await page.getByRole('link', { name: 'Reports', exact: true }).click();
     await expect(page.getByTestId('net-profit')).toHaveText('₦2,000.00'); // profit and loss: VAT is not income
     await page.getByRole('link', { name: 'Balance sheet' }).click();
     await expect(page.getByText('Balanced')).toBeVisible();

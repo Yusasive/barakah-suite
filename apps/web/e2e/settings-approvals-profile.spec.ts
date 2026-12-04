@@ -245,8 +245,8 @@ test.describe('approvals and notifications', () => {
 
     await page.goto('/approvals?tab=mine');
     await page.getByRole('link', { name: 'Generator fuel' }).click();
-    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
-    await expect(page.getByText(/own|yourself|author|creator/i).first()).toBeVisible();
+    // the Owner may approve their own (a one-person company has no one else); here the accountant decides
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
 
     await theirs.getByRole('link', { name: 'Generator fuel' }).click();
     await expectAccessible(theirs);

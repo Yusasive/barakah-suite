@@ -92,10 +92,17 @@ test.describe('requisitions and waybills', () => {
     await page.getByLabel('Sending now, line 1').fill('11');
     await expect(page.getByText('Only 10 left to send.')).toBeVisible();
     await page.getByLabel('Sending now, line 1').fill('6');
-    await page.getByLabel('Vehicle').fill('LND-123-XY');
     await page.getByRole('button', { name: 'Save waybill' }).click();
     await expect(page.getByRole('heading', { name: 'Draft waybill' })).toBeVisible();
-    await page.getByRole('button', { name: 'Dispatch' }).click();
+    // the warehouse packs, dispatches and confirms delivery, in Inventory
+    await page.getByRole('link', { name: 'Open in Inventory' }).click();
+    await page.getByRole('button', { name: 'Mark as packed' }).click();
+    await page.getByRole('button', { name: 'Confirm packed' }).click();
+    await expect(page.getByRole('heading', { name: 'Packed waybill' })).toBeVisible();
+    await page.getByRole('button', { name: 'Dispatch', exact: true }).click();
+    await page.getByLabel('Driver', { exact: true }).fill('Sani Driver');
+    await page.getByLabel('Vehicle number', { exact: true }).fill('LND-123-XY');
+    await page.getByRole('button', { name: 'Confirm dispatch' }).click();
     await expect(page.getByRole('heading', { name: /^Waybill / })).toBeVisible();
     await page.getByRole('button', { name: 'Confirm delivery' }).click();
     await page.getByLabel('Received by').fill('Tunde Store Keeper');

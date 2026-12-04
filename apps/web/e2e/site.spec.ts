@@ -53,7 +53,8 @@ test.describe('the public site', () => {
       );
     const first = plans.plans.find((p) => BigInt(p.monthlyPrice) > 0n)!;
     const card = page.getByRole('article', { name: first.name, exact: true });
-    const naira = (kobo: string) => `₦${(BigInt(kobo) / 100n).toLocaleString('en-NG')}.00`;
+    const naira = (kobo: string) =>
+      `₦${(BigInt(kobo) / 100n).toLocaleString('en-NG')}.${String(BigInt(kobo) % 100n).padStart(2, '0')}`;
     await expect(card).toContainText(naira(first.monthlyPrice));
     await expect(card).toContainText('a month');
     await page.getByRole('button', { name: 'Yearly' }).click();
