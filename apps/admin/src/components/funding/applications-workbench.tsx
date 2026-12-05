@@ -455,7 +455,7 @@ export function FundingApplicationsWorkbench() {
                 value={microMaxNaira}
                 onChange={(e) => setMicroMaxNaira(e.target.value)}
               />
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={microSimplified}

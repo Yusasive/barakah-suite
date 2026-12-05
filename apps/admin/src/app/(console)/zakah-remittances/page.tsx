@@ -124,57 +124,62 @@ export default function AdminZakahRemittancesPage() {
         </div>
       )}
 
-      <Card>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void load();
-          }}
-          style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}
+      <form
+        className="toolbar filter-panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void load();
+        }}
+      >
+        <TextField
+          label="Search business, assessment, or foundation"
+          grow
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <SelectField
+          label="Status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
         >
-          <TextField
-            label="Search business, assessment, or foundation"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <SelectField
-            label="Status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">All</option>
-            <option value="pending">Pending</option>
-            <option value="paid_awaiting_approval">Awaiting Approval</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </SelectField>
-          <SelectField
-            label="Method"
-            value={methodFilter}
-            onChange={(e) => setMethodFilter(e.target.value)}
-          >
-            <option value="all">All</option>
-            <option value="bank_transfer">Bank Transfer</option>
-            <option value="cash">Cash</option>
-            <option value="cheque">Cheque</option>
-          </SelectField>
-          <Button type="submit">Apply</Button>
-        </form>
-      </Card>
+          <option value="all">All</option>
+          <option value="pending">Pending</option>
+          <option value="paid_awaiting_approval">Awaiting Approval</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+        </SelectField>
+        <SelectField
+          label="Method"
+          value={methodFilter}
+          onChange={(e) => setMethodFilter(e.target.value)}
+        >
+          <option value="all">All</option>
+          <option value="bank_transfer">Bank Transfer</option>
+          <option value="cash">Cash</option>
+          <option value="cheque">Cheque</option>
+        </SelectField>
+        <Button type="submit">Apply</Button>
+      </form>
 
       {error && <Alert tone="danger">{error}</Alert>}
-      {loading && <Skeleton lines={6} />}
+      {loading && (
+        <Card>
+          <Skeleton lines={6} />
+        </Card>
+      )}
 
       {!loading && remittances.length === 0 && (
-        <EmptyState title="No Zakah remittances">
-          Submissions from tenant Halal Finance Zakah assessments appear here.
-        </EmptyState>
+        <Card>
+          <EmptyState icon="heart-handshake" title="No Zakah remittances">
+            Submissions from tenant Halal Finance Zakah assessments appear here.
+          </EmptyState>
+        </Card>
       )}
 
       {!loading && remittances.length > 0 && (
         <Card>
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap stack">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Business</th>

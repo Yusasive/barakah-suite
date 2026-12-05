@@ -19,6 +19,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 import { FundingApplicationsWorkbench } from '@/components/funding/applications-workbench';
 
@@ -890,26 +891,22 @@ export default function AdminFundingPage() {
       <PageHead
         title="Funding & AFCR Compliance"
         sub="Review financing applications, verify partner repayments, resolve compliance disputes, and govern four-eyes AFCR overrides."
-        actions={
-          <div className="segmented" role="tablist" aria-label="Funding sections">
-            {(
-              [
-                ['review_queue', 'Application Queue'],
-                ['applications', 'AFCR Disbursements'],
-                ['facilities', 'Facilities & Repayments'],
-                ['disputes', 'Disputes'],
-                ['adjustments', 'AFCR Overrides'],
-                ['partners', 'Partners'],
-                ['investments', 'Investments'],
-                ['foundations', 'Foundations & Takaful'],
-              ] as const
-            ).map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        }
+      />
+
+      <SectionTabs
+        label="Funding sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'review_queue', label: 'Application queue', icon: 'inbox' },
+          { key: 'applications', label: 'AFCR disbursements', icon: 'hand-coins' },
+          { key: 'facilities', label: 'Facilities & repayments', icon: 'calendar' },
+          { key: 'disputes', label: 'Disputes', icon: 'scale' },
+          { key: 'adjustments', label: 'AFCR overrides', icon: 'shield-check' },
+          { key: 'partners', label: 'Partners', icon: 'building-2' },
+          { key: 'investments', label: 'Investments', icon: 'trending-up' },
+          { key: 'foundations', label: 'Foundations & takaful', icon: 'heart-handshake' },
+        ]}
       />
 
       {error && <Alert tone="danger">{error}</Alert>}

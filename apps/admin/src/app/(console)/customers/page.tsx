@@ -90,39 +90,41 @@ export default function AdminCustomersPage() {
         }
       />
 
-      <Card>
-        <form
-          onSubmit={onFilter}
-          style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}
-        >
-          <TextField
-            label="Search name, email, or company"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search…"
-          />
-          <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </SelectField>
-          <Button type="submit">Apply filters</Button>
-        </form>
-      </Card>
+      <form className="toolbar filter-panel" onSubmit={onFilter}>
+        <TextField
+          label="Search name, email, or company"
+          grow
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search…"
+        />
+        <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </SelectField>
+        <Button type="submit">Apply filters</Button>
+      </form>
 
       {error && <Alert tone="danger">{error}</Alert>}
-      {loading && <Skeleton lines={6} />}
+      {loading && (
+        <Card>
+          <Skeleton lines={6} />
+        </Card>
+      )}
 
       {!loading && customers.length === 0 && (
-        <EmptyState title="No customers found">
-          Try adjusting the search or status filter.
-        </EmptyState>
+        <Card>
+          <EmptyState icon="users" title="No customers found">
+            Try adjusting the search or status filter.
+          </EmptyState>
+        </Card>
       )}
 
       {!loading && customers.length > 0 && (
         <Card>
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap stack">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Customer</th>

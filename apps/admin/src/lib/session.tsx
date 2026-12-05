@@ -29,6 +29,8 @@ interface Ctx {
   verify(mfaToken: string, code: string): Promise<void>;
   logout(): Promise<void>;
   stay(): void;
+  /** Reflect a change to the signed-in staff member (name, picture) without signing in again. */
+  updateStaff(patch: Partial<Staff>): void;
 }
 const SessionCtx = createContext<Ctx | null>(null);
 
@@ -115,6 +117,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         lastActive.current = Date.now();
         setIdleWarning(null);
       },
+      updateStaff: (patch) =>
+        setState((s) => (s.status === 'ready' ? { ...s, staff: { ...s.staff, ...patch } } : s)),
     }),
     [state, idleWarning, adopt, logout],
   );

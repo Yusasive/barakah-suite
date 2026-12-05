@@ -6,12 +6,15 @@ import {
   Card,
   EmptyState,
   Modal,
+  Icon,
   PageHead,
   Skeleton,
+  Stat,
   TextField,
   useToast,
 } from '@barakah/ui';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { Toolbar } from '@/components/console';
 import { act, ApiError, get, qs } from '@/lib/api';
 
 interface LinkedAccount {
@@ -37,6 +40,21 @@ export default function LinkedAccountsPage() {
   const [revokeTarget, setRevokeTarget] = useState<LinkedAccount | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<'all' | 'active' | 'revoked'>('all');
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return accounts.filter(
+      (a) =>
+        (status === 'all' || (status === 'active') === a.isActive) &&
+        (!q ||
+          [a.companyName, a.name, a.bankName ?? '', a.accountNumberMasked ?? '']
+            .join(' ')
+            .toLowerCase()
+            .includes(q)),
+    );
+  }, [accounts, search, status]);
+  const active = accounts.filter((a) => a.isActive).length;
 
   const load = useCallback(async (tenantId?: string) => {
     setError(null);
@@ -81,72 +99,114 @@ export default function LinkedAccountsPage() {
       <PageHead
         title="Linked Bank Accounts"
         sub="Monitor tenant settlement and bank accounts across the platform. Account numbers remain masked by default, and revocations are audited."
-        actions={
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void load(tenantFilter);
-            }}
-            style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}
-          >
-            <TextField
-              label="Filter by Company UUID"
-              placeholder="Optional tenant UUID"
-              value={tenantFilter}
-              onChange={(e) => setTenantFilter(e.target.value)}
-            />
-            <Button type="submit" variant="secondary">
-              Filter
-            </Button>
-          </form>
-        }
       />
 
       {error && <Alert tone="danger">{error}</Alert>}
-      {loading && <Skeleton lines={6} />}
 
-      {!loading && accounts.length === 0 && (
-        <EmptyState title="No linked bank accounts">No accounts matched your filter.</EmptyState>
-      )}
+      <div className="stats">
+        <Stat label="Linked accounts" icon="credit-card" value={loading ? '…' : accounts.length} />
+        <Stat label="Active" icon="circle-check" value={loading ? '…' : active} />
+        <Stat
+          label="Revoked"
+          icon="ban"
+          chip="red"
+          value={loading ? '…' : accounts.length - active}
+        />
+        <Stat
+          label="Businesses"
+          icon="building-2"
+          chip="blue"
+          value={loading ? '…' : new Set(accounts.map((a) => a.tenantId)).size}
+        />
+      </div>
 
-      {!loading && accounts.length > 0 && (
+      <Toolbar label="Filter linked accounts" onSubmit={() => void load(tenantFilter)}>
+        <TextField
+          label="Search"
+          grow
+          placeholder="Business, account label, bank or last digits"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <TextField
+          label="Company UUID"
+          placeholder="Optional: one business only"
+          value={tenantFilter}
+          onChange={(e) => setTenantFilter(e.target.value)}
+        />
+        <Button type="submit" variant="secondary">
+          <Icon name="filter" size="sm" />
+          Apply
+        </Button>
+        <div className="toolbar-end segmented" role="group" aria-label="Status">
+          {(['all', 'active', 'revoked'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={status === k} onClick={() => setStatus(k)}>
+              {k}
+            </button>
+          ))}
+        </div>
+      </Toolbar>
+
+      {loading ? (
         <Card>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Company</th>
-                  <th>Account Label</th>
-                  <th>Bank</th>
-                  <th>Account Number</th>
-                  <th>Currency</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {accounts.map((a) => (
-                  <tr key={a.id}>
-                    <td>{a.companyName}</td>
-                    <td>
-                      <strong>{a.name}</strong>
-                      {a.isDefault && (
-                        <span style={{ marginInlineStart: 6 }}>
-                          <Badge tone="info">Default</Badge>
-                        </span>
-                      )}
-                    </td>
-                    <td>{a.bankName ?? '—'}</td>
-                    <td>
-                      <code>{a.accountNumberMasked ?? '—'}</code>
-                    </td>
-                    <td>{a.currency}</td>
-                    <td>
-                      <Badge tone={a.isActive ? 'success' : 'neutral'}>
-                        {a.isActive ? 'Active' : 'Revoked'}
-                      </Badge>
-                    </td>
-                    <td>
+          <Skeleton lines={6} />
+        </Card>
+      ) : shown.length === 0 ? (
+        <Card>
+          <EmptyState icon="credit-card" title="No linked bank accounts">
+            {accounts.length === 0
+              ? 'Businesses link settlement accounts from their banking settings.'
+              : 'No account matches these filters.'}
+          </EmptyState>
+        </Card>
+      ) : (
+        <div className="table-wrap stack">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Business</th>
+                <th>Account</th>
+                <th>Bank</th>
+                <th>Number</th>
+                <th>Currency</th>
+                <th>Status</th>
+                <th>
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <strong>{a.companyName}</strong>
+                    <span className="cell-sub">
+                      Linked{' '}
+                      {new Date(a.createdAt).toLocaleDateString('en-NG', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="chips">
+                      {a.name}
+                      {a.isDefault && <Badge tone="info">Default</Badge>}
+                    </span>
+                  </td>
+                  <td>{a.bankName ?? <span className="muted">Not set</span>}</td>
+                  <td>
+                    <span className="mono">{a.accountNumberMasked ?? '—'}</span>
+                  </td>
+                  <td>{a.currency}</td>
+                  <td>
+                    <Badge tone={a.isActive ? 'success' : 'neutral'}>
+                      {a.isActive ? 'Active' : 'Revoked'}
+                    </Badge>
+                  </td>
+                  <td>
+                    <div className="row-actions">
                       {a.isActive && (
                         <Button
                           small
@@ -159,13 +219,13 @@ export default function LinkedAccountsPage() {
                           Revoke
                         </Button>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Modal
@@ -173,7 +233,7 @@ export default function LinkedAccountsPage() {
         onClose={() => setRevokeTarget(null)}
         title={`Revoke linked account · ${revokeTarget?.name ?? ''}`}
       >
-        <form onSubmit={submitRevoke} style={{ display: 'grid', gap: 12 }}>
+        <form onSubmit={submitRevoke} className="stack-form">
           <p className="small muted">
             Deactivating this linked bank account stops new payout/reconciliation use by{' '}
             <strong>{revokeTarget?.companyName}</strong> and writes a permanent platform audit

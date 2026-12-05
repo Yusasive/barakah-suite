@@ -14,6 +14,7 @@ import {
   parseNairaToKobo,
   SelectField,
   Skeleton,
+  Stat,
   TextField,
   useToast,
 } from '@barakah/ui';
@@ -21,6 +22,14 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { act, ApiError, get } from '@/lib/api';
 
 type PlanTier = 'free' | 'starter' | 'growth' | 'enterprise' | 'foundation';
+const TIER_ORDER: PlanTier[] = ['free', 'starter', 'growth', 'enterprise', 'foundation'];
+const TIER_ICON: Record<string, string> = {
+  free: 'sparkles',
+  starter: 'store',
+  growth: 'trending-up',
+  enterprise: 'building-2',
+  foundation: 'heart-handshake',
+};
 
 interface PlanVersionRow {
   id: string;
@@ -258,6 +267,13 @@ export default function AdminPlansPage() {
   };
 
   const visible = (plans ?? []).filter((p) => tierFilter === 'all' || p.tier === tierFilter);
+  const tiers = [
+    'all' as const,
+    ...TIER_ORDER.filter((t) => (plans ?? []).some((p) => p.tier === t)),
+  ];
+  const groups = TIER_ORDER.map((t) => [t, visible.filter((p) => p.tier === t)] as const).filter(
+    ([, l]) => l.length > 0,
+  );
 
   return (
     <>
@@ -265,25 +281,63 @@ export default function AdminPlansPage() {
         title="Plans and Pricing"
         sub="Edit subscription tiers, user limits, included modules, and monthly/annual Naira pricing. Price changes automatically version cleanly for new checkouts while preserving existing subscribers."
         actions={
-          <div className="actions">
-            <div className="segmented" role="group" aria-label="Filter by tier">
-              {(['all', 'free', 'starter', 'growth', 'enterprise'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={tierFilter === t}
-                  onClick={() => setTierFilter(t)}
-                >
-                  {t === 'all' ? 'All' : t[0]!.toUpperCase() + t.slice(1)}
-                </button>
-              ))}
-            </div>
-            <Button onClick={openCreate}>
-              <Icon name="plus" size="sm" /> New plan
-            </Button>
-          </div>
+          <Button onClick={openCreate}>
+            <Icon name="plus" size="sm" /> New plan
+          </Button>
         }
       />
+
+      {plans && (
+        <div className="stats">
+          <Stat
+            label="Plans on sale"
+            icon="credit-card"
+            value={plans.filter((p) => p.isActive).length}
+          />
+          <Stat
+            label="Active subscribers"
+            icon="users"
+            chip="blue"
+            value={plans.reduce((n, p) => n + p.activeSubscribers, 0)}
+          />
+          <Stat
+            label="Most subscribed"
+            icon="trending-up"
+            chip="gold"
+            value={
+              [...plans].sort((x, y) => y.activeSubscribers - x.activeSubscribers)[0]
+                ?.activeSubscribers
+                ? [...plans].sort((x, y) => y.activeSubscribers - x.activeSubscribers)[0]!.name
+                : 'None yet'
+            }
+          />
+          <Stat
+            label="Archived plans"
+            icon="clock"
+            value={plans.filter((p) => !p.isActive).length}
+          />
+        </div>
+      )}
+
+      <div className="page-tools">
+        <div className="segmented" role="group" aria-label="Filter by tier">
+          {tiers.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={tierFilter === t}
+              onClick={() => setTierFilter(t)}
+            >
+              {t === 'all' ? 'All tiers' : t}
+              <span className="seg-count">
+                {t === 'all'
+                  ? (plans?.length ?? 0)
+                  : (plans ?? []).filter((p) => p.tier === t).length}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       {error && <Alert tone="danger">{error}</Alert>}
 
@@ -298,64 +352,84 @@ export default function AdminPlansPage() {
           </EmptyState>
         </Card>
       ) : (
-        <Card>
-          <div className="table-wrap stack">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Plan</th>
-                  <th>Tier</th>
-                  <th>Users</th>
-                  <th className="num-col">Monthly (₦)</th>
-                  <th className="num-col">Annual (₦)</th>
-                  <th>Version</th>
-                  <th className="num-col">Subscribers</th>
-                  <th>Status</th>
-                  <th className="num-col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <div>
-                        <strong>{p.name}</strong> <span className="muted small">({p.key})</span>
+        groups.map(([tier, list]) => (
+          <section key={tier} className="tier-group" aria-label={`${tier} plans`}>
+            <h2>
+              <Icon name={TIER_ICON[tier] ?? 'credit-card'} size="sm" />
+              {tier} tier · {list.length} plan{list.length === 1 ? '' : 's'}
+            </h2>
+            <div className="plan-grid">
+              {list.map((p) => {
+                const v = p.currentVersion;
+                const yearly = v ? BigInt(v.yearlyPrice) : 0n;
+                const twelve = v ? BigInt(v.monthlyPrice) * 12n : 0n;
+                const saving =
+                  twelve > 0n && yearly < twelve ? Number(((twelve - yearly) * 100n) / twelve) : 0;
+                const modules = p.modules.filter(
+                  (m) => !ALL_MODULES.find((x) => x.key === m)?.core,
+                );
+                return (
+                  <Card key={p.id} className={`plan-card${p.isActive ? '' : ' retired'}`}>
+                    <div className="plan-card-head">
+                      <div style={{ display: 'grid', gap: 2, minInlineSize: 0 }}>
+                        <h3>{p.name}</h3>
+                        <span className="mono muted">{p.key}</span>
                       </div>
-                      {p.description && <div className="small muted">{p.description}</div>}
-                    </td>
-                    <td>
-                      <Badge tone="neutral">{p.tier}</Badge>
-                    </td>
-                    <td>{p.userLimit === null ? 'Unlimited' : `Up to ${p.userLimit}`}</td>
-                    <td className="num-col money">
-                      {p.currentVersion ? formatNaira(p.currentVersion.monthlyPrice) : '—'}
-                    </td>
-                    <td className="num-col money">
-                      {p.currentVersion ? formatNaira(p.currentVersion.yearlyPrice) : '—'}
-                    </td>
-                    <td>v{p.currentVersion?.version ?? 1}</td>
-                    <td className="num-col num">{p.activeSubscribers}</td>
-                    <td>
                       <Badge tone={p.isActive ? 'success' : 'neutral'}>
                         {p.isActive ? 'Active' : 'Archived'}
                       </Badge>
-                    </td>
-                    <td className="num-col">
-                      <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                        <Button small variant="secondary" onClick={() => setHistoryOf(p)}>
-                          History
-                        </Button>
-                        <Button small onClick={() => openEdit(p)}>
-                          Edit
-                        </Button>
+                    </div>
+                    <div className="plan-price">
+                      <strong className="money">{v ? formatNaira(v.monthlyPrice) : '—'}</strong>
+                      <span className="muted small">a month</span>
+                    </div>
+                    <span className="muted small">
+                      {v ? `${formatNaira(v.yearlyPrice)} a year` : 'No price set'}
+                      {saving > 0 ? ` · saves ${saving}%` : ''}
+                    </span>
+                    {p.description && (
+                      <p className="small muted" style={{ margin: 0 }}>
+                        {p.description}
+                      </p>
+                    )}
+                    <div className="plan-facts">
+                      <span>
+                        <Icon name="users" size="sm" />
+                        {p.userLimit === null ? 'Unlimited users' : `Up to ${p.userLimit} users`}
+                      </span>
+                      <span>
+                        <Icon name="building-2" size="sm" />
+                        {p.activeSubscribers} subscriber{p.activeSubscribers === 1 ? '' : 's'}
+                      </span>
+                      <span>
+                        <Icon name="tag" size="sm" />v{v?.version ?? 1}
+                      </span>
+                    </div>
+                    {modules.length > 0 && (
+                      <div className="perm-chips" aria-label="Included modules">
+                        {modules.map((m) => (
+                          <span key={m} className="perm-chip" style={{ fontFamily: 'var(--font)' }}>
+                            {ALL_MODULES.find((x) => x.key === m)?.label ?? m}
+                          </span>
+                        ))}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                    )}
+                    <div className="plan-card-foot">
+                      <Button small variant="secondary" onClick={() => setHistoryOf(p)}>
+                        <Icon name="history" size="sm" />
+                        Price history
+                      </Button>
+                      <Button small onClick={() => openEdit(p)}>
+                        <Icon name="pencil" size="sm" />
+                        Edit
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        ))
       )}
 
       <Modal
@@ -419,7 +493,7 @@ export default function AdminPlansPage() {
               value={form.userLimit}
               onChange={(e) => setForm({ ...form, userLimit: e.target.value })}
             />
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, paddingBlockEnd: 8 }}>
+            <label className="check-row" style={{ paddingBlockEnd: 8 }}>
               <input
                 type="checkbox"
                 checked={form.unlimitedUsers}
@@ -502,7 +576,7 @@ export default function AdminPlansPage() {
               Feature flags & visibility
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={form.multi_currency}
@@ -510,7 +584,7 @@ export default function AdminPlansPage() {
                 />
                 <span className="small">Multi-currency</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={form.api_access}
@@ -518,7 +592,7 @@ export default function AdminPlansPage() {
                 />
                 <span className="small">API access</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={form.priority_support}
@@ -526,7 +600,7 @@ export default function AdminPlansPage() {
                 />
                 <span className="small">Priority support</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={form.custom_pricing}
@@ -534,7 +608,7 @@ export default function AdminPlansPage() {
                 />
                 <span className="small">Custom organisation pricing</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={form.isActive}

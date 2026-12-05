@@ -10,6 +10,7 @@ import {
 import { base32Decode, verifyTotp } from '../../auth/totp.js';
 import { Clock } from '../../common/clock.js';
 import { DomainError } from '../../common/domain-error.js';
+import { checkAvatar } from '../../files/avatar.js';
 import { type Env, ENV } from '../../config/env.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
@@ -20,6 +21,8 @@ const LOCK_MINUTES = 15;
 
 const IDLE_MINUTES = 30;
 const ABSOLUTE_HOURS = 12;
+// How long a just-rotated refresh token is still accepted, to cover a reload racing an in-flight refresh.
+const REUSE_GRACE_SECONDS = 30;
 
 export interface StaffProfile {
   id: string;
@@ -27,6 +30,38 @@ export interface StaffProfile {
   name: string;
   role: string;
   permissions?: string[];
+  /** When the profile picture last changed (ms), or null when there is none. Also its cache key. */
+  avatarVersion?: number | null;
+}
+
+/** The editable parts of a staff member's own profile, beyond name and e-mail. Empty text clears a field. */
+export const PROFILE_FIELDS = {
+  phone: 'phone',
+  jobTitle: 'job_title',
+  department: 'department',
+  location: 'location',
+  timezone: 'timezone',
+  bio: 'bio',
+} as const;
+export type ProfileExtras = Partial<Record<keyof typeof PROFILE_FIELDS, string>>;
+
+export interface StaffProfileDetail extends StaffProfile {
+  phone: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  location: string | null;
+  timezone: string | null;
+  bio: string | null;
+  status: string;
+  createdAt: string;
+  lastLoginAt: string | null;
+  sessions: {
+    startedAt: string;
+    lastSeenAt: string;
+    ip: string | null;
+    userAgent: string | null;
+  }[];
+  activity: { at: string; action: string; summary: string; ip: string | null }[];
 }
 interface Meta {
   ip?: string;
@@ -130,8 +165,12 @@ export class PlatformAuthService {
       ).rows[0];
       if (!s) return { ok: false as const };
       if (s.revoked_at || new Date(s.expires_at) <= now) return { ok: false as const };
-      if (s.used_at) {
-        // a token that was already rotated is being used again: someone copied it. End every token of this sign-in.
+      // A token presented again moments after it was rotated is the browser losing the answer (the page reloaded while
+      // the refresh was in flight), not theft: let it through so a reload does not sign the person out.
+      const reusedLate =
+        s.used_at && now.getTime() - new Date(s.used_at).getTime() > REUSE_GRACE_SECONDS * 1000;
+      if (reusedLate) {
+        // a token that was rotated a while ago is being used again: someone copied it. End every token of this sign-in.
         await tx.query(
           `UPDATE platform_sessions SET revoked_at=$2 WHERE family_id=$1 AND revoked_at IS NULL`,
           [s.family_id, now.toISOString()],
@@ -143,10 +182,11 @@ export class PlatformAuthService {
         return { ok: false as const };
       const u = (await tx.query(`SELECT * FROM platform_users WHERE id=$1`, [s.user_id])).rows[0];
       if (!u || u.status !== 'active') return { ok: false as const };
-      await tx.query(`UPDATE platform_sessions SET used_at=$2 WHERE id=$1`, [
-        s.id,
-        now.toISOString(),
-      ]);
+      if (!s.used_at)
+        await tx.query(`UPDATE platform_sessions SET used_at=$2 WHERE id=$1`, [
+          s.id,
+          now.toISOString(),
+        ]);
       const next = await this.openSession(tx, u.id, s.family_id, started, now, meta);
       return { ok: true as const, user: this.profile(u), refresh: next };
     });
@@ -204,19 +244,23 @@ export class PlatformAuthService {
 
   async updateOwnProfile(
     staff: StaffProfile,
-    input: { name: string; email: string },
+    input: { name: string; email: string } & ProfileExtras,
     ip?: string,
   ): Promise<StaffProfile> {
     this.enabled();
     const email = input.email.trim().toLowerCase();
     const name = input.name.trim();
+    const sets = ['name = $2', 'email = $3'];
+    const values: unknown[] = [staff.id, name, email];
+    for (const [key, column] of Object.entries(PROFILE_FIELDS)) {
+      const v = input[key as keyof ProfileExtras];
+      if (v === undefined) continue;
+      values.push(v.trim() === '' ? null : v.trim());
+      sets.push(`${column} = $${values.length}`);
+    }
     return this.db.tx(async (tx) => {
       try {
-        await tx.query(`UPDATE platform_users SET name = $2, email = $3 WHERE id = $1`, [
-          staff.id,
-          name,
-          email,
-        ]);
+        await tx.query(`UPDATE platform_users SET ${sets.join(', ')} WHERE id = $1`, values);
       } catch (e) {
         if ((e as { code?: string }).code === '23505') {
           throw fail('EMAIL_EXISTS', 409, 'Another staff member already uses that e-mail address');
@@ -235,6 +279,135 @@ export class PlatformAuthService {
         },
       );
       return { ...staff, name, email };
+    });
+  }
+
+  /** Everything the profile page shows about the signed-in staff member: details, open sign-ins and their own recent actions. */
+  async profileDetail(staff: StaffProfile): Promise<StaffProfileDetail> {
+    this.enabled();
+    const now = this.clock.now().toISOString();
+    return this.db.tx(async (tx) => {
+      const u = (await tx.query(`SELECT * FROM platform_users WHERE id = $1`, [staff.id])).rows[0];
+      if (!u) throw fail('UNAUTHENTICATED', 401, 'Your session is not valid. Please sign in again');
+      // one row per sign-in: its newest, unspent token
+      const sessions = (
+        await tx.query(
+          `SELECT family_started_at, created_at, ip, user_agent FROM platform_sessions
+            WHERE user_id = $1 AND revoked_at IS NULL AND used_at IS NULL AND expires_at > $2
+            ORDER BY created_at DESC LIMIT 20`,
+          [staff.id, now],
+        )
+      ).rows;
+      const activity = (
+        await tx.query(
+          `SELECT at, action, summary, ip FROM platform_audit WHERE staff_id = $1 ORDER BY at DESC, id DESC LIMIT 12`,
+          [staff.id],
+        )
+      ).rows;
+      const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
+      return {
+        ...this.profile({ ...u, role_permissions: staff.permissions ?? null }),
+        phone: u.phone ?? null,
+        jobTitle: u.job_title ?? null,
+        department: u.department ?? null,
+        location: u.location ?? null,
+        timezone: u.timezone ?? null,
+        bio: u.bio ?? null,
+        status: u.status,
+        createdAt: iso(u.created_at)!,
+        lastLoginAt: iso(u.last_login_at),
+        sessions: sessions.map((r) => ({
+          startedAt: iso(r.family_started_at)!,
+          lastSeenAt: iso(r.created_at)!,
+          ip: r.ip ?? null,
+          userAgent: r.user_agent ?? null,
+        })),
+        activity: activity.map((r) => ({
+          at: iso(r.at)!,
+          action: r.action,
+          summary: r.summary,
+          ip: r.ip ?? null,
+        })),
+      };
+    });
+  }
+
+  async setAvatar(
+    staff: StaffProfile,
+    dataBase64: string,
+    ip?: string,
+  ): Promise<{ avatarVersion: number }> {
+    this.enabled();
+    const { mime, content } = checkAvatar(dataBase64);
+    return this.db.tx(async (tx) => {
+      const r = await tx.query(
+        `INSERT INTO platform_user_avatars (user_id, mime, content) VALUES ($1,$2,$3)
+         ON CONFLICT (user_id) DO UPDATE SET mime = EXCLUDED.mime, content = EXCLUDED.content, updated_at = now()
+         RETURNING updated_at`,
+        [staff.id, mime, content],
+      );
+      const at = r.rows[0].updated_at as Date;
+      await tx.query(`UPDATE platform_users SET avatar_updated_at = $2 WHERE id = $1`, [
+        staff.id,
+        at,
+      ]);
+      await this.audit.record(tx, staff, {
+        action: 'staff.avatar_updated',
+        entityType: 'platform_user',
+        entityId: staff.id,
+        summary: 'Changed own profile picture',
+        ip,
+      });
+      return { avatarVersion: new Date(at).getTime() };
+    });
+  }
+
+  async removeAvatar(staff: StaffProfile, ip?: string): Promise<void> {
+    this.enabled();
+    await this.db.tx(async (tx) => {
+      await tx.query(`DELETE FROM platform_user_avatars WHERE user_id = $1`, [staff.id]);
+      await tx.query(`UPDATE platform_users SET avatar_updated_at = NULL WHERE id = $1`, [
+        staff.id,
+      ]);
+      await this.audit.record(tx, staff, {
+        action: 'staff.avatar_removed',
+        entityType: 'platform_user',
+        entityId: staff.id,
+        summary: 'Removed own profile picture',
+        ip,
+      });
+    });
+  }
+
+  async avatar(userId: string): Promise<{ mime: string; content: Buffer; version: number } | null> {
+    this.enabled();
+    const r = (
+      await this.db.tx((tx) =>
+        tx.query(`SELECT mime, content, updated_at FROM platform_user_avatars WHERE user_id = $1`, [
+          userId,
+        ]),
+      )
+    ).rows[0];
+    return r
+      ? { mime: r.mime, content: r.content as Buffer, version: new Date(r.updated_at).getTime() }
+      : null;
+  }
+
+  /** Ends every sign-in of this staff member, this one included. */
+  async endAllSessions(staff: StaffProfile, ip?: string): Promise<void> {
+    this.enabled();
+    await this.db.tx(async (tx) => {
+      await tx.query(
+        `UPDATE platform_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+        [staff.id],
+      );
+      await this.audit.record(tx, staff, {
+        action: 'staff.sessions_ended',
+        entityType: 'platform_user',
+        entityId: staff.id,
+        summary: 'Signed out of every device',
+        ip,
+      });
     });
   }
 
@@ -284,12 +457,14 @@ export class PlatformAuthService {
     name: string;
     role: string;
     role_permissions?: string[] | null;
+    avatar_updated_at?: Date | string | null;
   }): StaffProfile {
     return {
       id: u.id,
       email: u.email,
       name: u.name,
       role: u.role,
+      avatarVersion: u.avatar_updated_at ? new Date(u.avatar_updated_at).getTime() : null,
       ...(Array.isArray(u.role_permissions) ? { permissions: u.role_permissions } : {}),
     };
   }

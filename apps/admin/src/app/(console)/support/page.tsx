@@ -16,6 +16,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { SectionTabs } from '@/components/console';
 import { act, ApiError, get, qs } from '@/lib/api';
 
 interface TicketRow {
@@ -202,14 +203,20 @@ export default function AdminSupportPage() {
 
       {error && <Alert tone="danger">{error}</Alert>}
 
-      <div className="panel-tabs">
-        <button type="button" aria-selected={tab === 'tickets'} onClick={() => setTab('tickets')}>
-          Tickets ({tickets?.length ?? 0})
-        </button>
-        <button type="button" aria-selected={tab === 'grants'} onClick={() => setTab('grants')}>
-          Support Access Grants ({grants?.filter((g) => g.is_active).length ?? 0} active)
-        </button>
-      </div>
+      <SectionTabs
+        label="Support sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'tickets', label: 'Tickets', icon: 'life-buoy', count: tickets?.length },
+          {
+            key: 'grants',
+            label: 'Active access grants',
+            icon: 'key-round',
+            count: grants?.filter((g) => g.is_active).length,
+          },
+        ]}
+      />
 
       {tab === 'tickets' && (
         <Card>
@@ -358,8 +365,8 @@ export default function AdminSupportPage() {
         onClose={() => setActiveTicket(null)}
       >
         {activeTicket && (
-          <div className="stack">
-            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div className="stack-form">
+            <div className="form-row">
               <SelectField
                 label="Status"
                 value={editStatus}
@@ -416,14 +423,14 @@ export default function AdminSupportPage() {
               )}
             </div>
 
-            <form onSubmit={sendReply} className="stack">
+            <form onSubmit={sendReply} className="stack-form">
               <TextAreaField
                 label="Reply or internal note"
                 value={replyBody}
                 onChange={(e) => setReplyBody(e.target.value)}
                 required
               />
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={isInternal}
@@ -451,7 +458,7 @@ export default function AdminSupportPage() {
         title="Issue time-limited support access grant"
         onClose={() => setGrantOpen(false)}
       >
-        <form onSubmit={createGrant} className="stack">
+        <form onSubmit={createGrant} className="stack-form">
           <Alert tone="info">
             Read-only access expires automatically after the chosen duration and is visible to the
             tenant and recorded in the platform audit log.

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -8,9 +9,11 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -51,6 +54,26 @@ const enquiriesQuery = z
   .strict();
 const handledBody = z.object({ handled: z.boolean() }).strict();
 const idParam = new ParseUUIDPipe();
+const optionalText = (max: number) => z.string().trim().max(max).optional();
+const profileBody = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(254),
+    phone: z
+      .string()
+      .trim()
+      .max(32)
+      .regex(/^[+()\d\s-]*$/, 'Use digits, spaces, +, - and brackets only')
+      .optional(),
+    jobTitle: optionalText(120),
+    department: optionalText(120),
+    location: optionalText(120),
+    timezone: optionalText(64),
+    bio: optionalText(600),
+  })
+  .strict();
+// 400,000 characters of base64 is about 300 KB: a little over the 256 KB kept, so the exact limit is checked on the bytes
+const avatarBody = z.object({ dataBase64: z.string().min(1).max(400_000) }).strict();
 
 const meta = (req: Request) => ({ ip: req.ip, userAgent: req.header('user-agent') });
 function readCookie(req: Request): string | undefined {
@@ -81,14 +104,22 @@ export class PlatformController {
         'This request came from an origin that is not allowed',
       );
   }
-  private setCookie(res: Response, token: string) {
-    res.cookie(COOKIE, token, {
+  // When the console and the API sit on different sites (e.g. *.netlify.app and *.onrender.com), a strict cookie is
+  // never stored or sent by the browser, so every reload signed the person out. Follow the same setting as the web app.
+  private cookieOptions() {
+    const sameSite = this.env.COOKIE_SAMESITE;
+    return {
       httpOnly: true,
-      secure: this.env.NODE_ENV === 'production',
-      sameSite: 'strict',
+      secure: this.env.NODE_ENV === 'production' || sameSite === 'none',
+      sameSite,
       path: PATH,
-      maxAge: 12 * 3600 * 1000,
-    });
+    } as const;
+  }
+  private setCookie(res: Response, token: string) {
+    res.cookie(COOKIE, token, { ...this.cookieOptions(), maxAge: 12 * 3600 * 1000 });
+  }
+  private clearCookie(res: Response) {
+    res.clearCookie(COOKIE, this.cookieOptions());
   }
 
   @RateLimit(
@@ -127,7 +158,7 @@ export class PlatformController {
       this.setCookie(res, out.refresh);
       return { accessToken: out.accessToken, expiresIn: out.expiresIn, staff: out.staff };
     } catch (e) {
-      res.clearCookie(COOKIE, { path: PATH });
+      this.clearCookie(res);
       throw e;
     }
   }
@@ -137,7 +168,7 @@ export class PlatformController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     this.origin(req);
     await this.auth.logout(readCookie(req), meta(req));
-    res.clearCookie(COOKIE, { path: PATH });
+    this.clearCookie(res);
   }
 
   @UseGuards(PlatformGuard)
@@ -147,22 +178,61 @@ export class PlatformController {
   }
 
   @UseGuards(PlatformGuard)
+  @Get('auth/profile')
+  profileDetail(@Req() req: StaffRequest) {
+    return this.auth.profileDetail(req.staff!);
+  }
+
+  @UseGuards(PlatformGuard)
   @Patch('auth/profile')
   updateProfile(
-    @Body(
-      new ZodValidationPipe(
-        z
-          .object({
-            name: z.string().trim().min(2).max(120),
-            email: z.string().trim().email().max(254),
-          })
-          .strict(),
-      ),
-    )
-    b: { name: string; email: string },
+    @Body(new ZodValidationPipe(profileBody)) b: z.infer<typeof profileBody>,
     @Req() req: StaffRequest,
   ) {
     return this.auth.updateOwnProfile(req.staff!, b, req.ip);
+  }
+
+  @UseGuards(PlatformGuard)
+  @RateLimit({ name: 'admin-avatar', limit: 30, windowSeconds: 3600, by: 'ip' })
+  @Put('auth/avatar')
+  @HttpCode(200)
+  setAvatar(
+    @Body(new ZodValidationPipe(avatarBody)) b: z.infer<typeof avatarBody>,
+    @Req() req: StaffRequest,
+  ) {
+    return this.auth.setAvatar(req.staff!, b.dataBase64, req.ip);
+  }
+
+  @UseGuards(PlatformGuard)
+  @Delete('auth/avatar')
+  @HttpCode(204)
+  async removeAvatar(@Req() req: StaffRequest) {
+    await this.auth.removeAvatar(req.staff!, req.ip);
+  }
+
+  @UseGuards(PlatformGuard)
+  @Get('auth/avatar')
+  async avatar(@Req() req: StaffRequest, @Res({ passthrough: true }) res: Response) {
+    const a = await this.auth.avatar(req.staff!.id);
+    if (!a) throw new DomainError('NOT_FOUND', 404, 'No picture');
+    const etag = `"staff-avatar-${a.version}"`;
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (req.header('if-none-match') === etag) {
+      res.status(304);
+      return;
+    }
+    res.setHeader('Content-Type', a.mime);
+    return new StreamableFile(a.content);
+  }
+
+  @UseGuards(PlatformGuard)
+  @Post('auth/sessions/end-all')
+  @HttpCode(204)
+  async endAllSessions(@Req() req: StaffRequest, @Res({ passthrough: true }) res: Response) {
+    await this.auth.endAllSessions(req.staff!, req.ip);
+    this.clearCookie(res);
   }
 
   @UseGuards(PlatformGuard)

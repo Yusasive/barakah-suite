@@ -21,6 +21,9 @@ export interface Staff {
   email: string;
   name: string;
   role: string;
+  permissions?: string[];
+  /** When the profile picture last changed, or null when there is none. */
+  avatarVersion?: number | null;
 }
 export interface Session {
   accessToken: string;
@@ -48,24 +51,36 @@ export const setAccessToken = (t: string | null) => {
   accessToken = t;
 };
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Only a clear answer from the API (401/403) ends the session. A network blip, a 5xx or a rate-limit answer, such as
+// while a sleeping API wakes up, is retried rather than signing the person out on reload.
 export function renew(): Promise<Session | null> {
   if (inflight) return inflight;
   inflight = (async () => {
     try {
-      const res = await fetch(`${API_URL}/admin/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: '{}',
-      });
-      if (!res.ok) {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (attempt) await wait(attempt * 1500);
+        let res: Response;
+        try {
+          res = await fetch(`${API_URL}/admin/auth/refresh`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'content-type': 'application/json' },
+            body: '{}',
+          });
+        } catch {
+          continue;
+        }
+        if (res.ok) {
+          const s = (await res.json()) as Session;
+          accessToken = s.accessToken;
+          return s;
+        }
+        if (res.status >= 500 || res.status === 429) continue;
         accessToken = null;
         return null;
       }
-      const s = (await res.json()) as Session;
-      accessToken = s.accessToken;
-      return s;
-    } catch {
       return null;
     } finally {
       inflight = null;

@@ -91,12 +91,25 @@ const SUB_BADGE: Record<string, 'success' | 'info' | 'warning' | 'danger' | 'neu
   cancelled: 'neutral',
 };
 
-function revenueTrend(thisMonth: bigint, lastMonth: bigint): string {
-  if (lastMonth === 0n) return thisMonth === 0n ? 'No payments yet' : 'First payments this month';
+function revenueTrend(thisMonth: bigint, lastMonth: bigint): { icon?: string; text: string } {
+  if (lastMonth === 0n)
+    return { text: thisMonth === 0n ? 'No payments yet' : 'First payments this month' };
   const pct = Number(((thisMonth - lastMonth) * 1000n) / lastMonth) / 10;
-  if (pct === 0) return 'Level with last month';
-  return `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct).toLocaleString('en-NG')}% on last month`;
+  if (pct === 0) return { text: 'Level with last month' };
+  return {
+    icon: pct > 0 ? 'arrow-up-right' : 'arrow-down-right',
+    text: `${Math.abs(pct).toLocaleString('en-NG')}% on last month`,
+  };
 }
+
+const SHORTCUTS = [
+  { href: '/approvals', icon: 'check-check', label: 'Approvals', hint: 'Second-person sign-off' },
+  { href: '/kyc', icon: 'shield-check', label: 'KYC review', hint: 'Verification queue' },
+  { href: '/funding', icon: 'hand-coins', label: 'Funding', hint: 'Applications & AFCR' },
+  { href: '/support', icon: 'life-buoy', label: 'Support', hint: 'Tickets and access' },
+  { href: '/broadcasts', icon: 'bell', label: 'Broadcasts', hint: 'Message businesses' },
+  { href: '/audit', icon: 'file-check', label: 'Audit log', hint: 'Everything staff did' },
+];
 
 export default function OverviewPage() {
   const { state } = useSession();
@@ -125,6 +138,7 @@ export default function OverviewPage() {
   const trialing = subs.trialing ?? 0;
   const pastDue = subs.past_due ?? 0;
   const totalSubs = STATUS.reduce((a, s) => a + (subs[s.key] ?? 0), 0);
+  const trend = revenueTrend(BigInt(data.revenue.thisMonth), BigInt(data.revenue.lastMonth));
   const peak = Math.max(1, ...data.signupsByMonth.map((m) => m.count));
   const attention = [
     {
@@ -162,8 +176,9 @@ export default function OverviewPage() {
           <div className="hero-aside">
             <span className="lbl">Subscription revenue this month</span>
             <span className="amt">{formatNaira(data.revenue.thisMonth)}</span>
-            <span className="small">
-              {revenueTrend(BigInt(data.revenue.thisMonth), BigInt(data.revenue.lastMonth))}
+            <span className="small trend">
+              {trend.icon && <Icon name={trend.icon} size="sm" />}
+              {trend.text}
             </span>
           </div>
         </div>
@@ -400,10 +415,25 @@ export default function OverviewPage() {
         </Card>
       </div>
 
-      <p className="muted small overview-note">
-        Companies, KYC review, plans, finance, support and the other sections arrive in Milestone 5.
-        Use the sidebar to see what each will do.
-      </p>
+      <Card>
+        <div className="card-head">
+          <h2>Jump to</h2>
+          <span className="muted small">Review queues and tools</span>
+        </div>
+        <nav className="quick-links" aria-label="Shortcuts">
+          {SHORTCUTS.map((q) => (
+            <Link key={q.href} href={q.href} className="quick-link">
+              <span className="list-icon" aria-hidden="true">
+                <Icon name={q.icon} size="sm" />
+              </span>
+              <span>
+                {q.label}
+                <small>{q.hint}</small>
+              </span>
+            </Link>
+          ))}
+        </nav>
+      </Card>
     </>
   );
 }

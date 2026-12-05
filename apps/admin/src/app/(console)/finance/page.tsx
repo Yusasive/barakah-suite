@@ -9,6 +9,7 @@ import {
   formatNaira,
   PageHead,
   SelectField,
+  Icon,
   Skeleton,
   Stat,
   StatusBadge,
@@ -16,6 +17,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { SectionTabs, Toolbar } from '@/components/console';
 import { act, ApiError, download, get, qs } from '@/lib/api';
 
 interface SettlementRow {
@@ -224,105 +226,93 @@ export default function AdminFinancePage() {
       <PageHead
         title="Finance & Partner Settlement"
         sub="Monthly subscription revenue, partner revenue shares frozen at payment time, price-integrity verification, and read-only company billing inspection."
-        actions={
-          <div className="actions">
-            <div className="segmented" role="tablist" aria-label="Finance view">
-              <button
-                type="button"
-                aria-pressed={finTab === 'settlements'}
-                onClick={() => setFinTab('settlements')}
-              >
-                SaaS &amp; Settlements
-              </button>
-              <button
-                type="button"
-                aria-pressed={finTab === 'tenantInvoices'}
-                onClick={() => setFinTab('tenantInvoices')}
-              >
-                Tenant Invoices
-              </button>
-            </div>
-            {finTab === 'settlements' && (
-              <>
-                <SelectField label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>
-                  {Array.from({ length: 12 }, (_, i) => (
-                    <option key={i + 1} value={String(i + 1)}>
-                      {new Date(Date.UTC(2026, i, 1)).toLocaleString('en-US', { month: 'long' })}
-                    </option>
-                  ))}
-                </SelectField>
-                <SelectField label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
-                  {[2025, 2026, 2027].map((y) => (
-                    <option key={y} value={String(y)}>
-                      {y}
-                    </option>
-                  ))}
-                </SelectField>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    download(
-                      `/admin/finance/settlements/export.csv${qs({ year, month })}`,
-                      `settlement-${year}-${month.padStart(2, '0')}.csv`,
-                    )
-                  }
-                >
-                  Export CSV
-                </Button>
-                {report && !report.batch && (
-                  <Button loading={busy} onClick={approveMonth}>
-                    Approve &amp; lock month
-                  </Button>
-                )}
-              </>
+      />
+
+      <SectionTabs
+        label="Finance view"
+        value={finTab}
+        onChange={setFinTab}
+        items={[
+          { key: 'settlements', label: 'SaaS & settlements', icon: 'landmark' },
+          { key: 'tenantInvoices', label: 'Tenant invoices', icon: 'receipt' },
+        ]}
+      />
+
+      {finTab === 'settlements' && (
+        <Toolbar label="Settlement period">
+          <SelectField label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <option key={i + 1} value={String(i + 1)}>
+                {new Date(Date.UTC(2026, i, 1)).toLocaleString('en-US', { month: 'long' })}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+            {[2025, 2026, 2027].map((y) => (
+              <option key={y} value={String(y)}>
+                {y}
+              </option>
+            ))}
+          </SelectField>
+          <div className="toolbar-end">
+            <Button
+              variant="secondary"
+              onClick={() =>
+                download(
+                  `/admin/finance/settlements/export.csv${qs({ year, month })}`,
+                  `settlement-${year}-${month.padStart(2, '0')}.csv`,
+                )
+              }
+            >
+              <Icon name="download" size="sm" />
+              Export CSV
+            </Button>
+            {report && !report.batch && (
+              <Button loading={busy} onClick={approveMonth}>
+                <Icon name="lock" size="sm" />
+                Approve &amp; lock month
+              </Button>
             )}
           </div>
-        }
-      />
+        </Toolbar>
+      )}
 
       {finTab === 'tenantInvoices' && (
         <div style={{ display: 'grid', gap: 16 }}>
-          <Card>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void loadTenantInvoices();
-              }}
-              style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}
+          <Toolbar label="Tenant invoice filters" onSubmit={() => void loadTenantInvoices()}>
+            <TextField
+              label="Company UUID (optional)"
+              grow
+              value={tiTenantId}
+              onChange={(e) => setTiTenantId(e.target.value)}
+              placeholder="All businesses"
+            />
+            <SelectField
+              label="Interval"
+              value={tiInterval}
+              onChange={(e) => setTiInterval(e.target.value)}
             >
-              <TextField
-                label="Company UUID (optional)"
-                value={tiTenantId}
-                onChange={(e) => setTiTenantId(e.target.value)}
-                placeholder="All businesses"
-              />
-              <SelectField
-                label="Interval"
-                value={tiInterval}
-                onChange={(e) => setTiInterval(e.target.value)}
-              >
-                <option value="all">All dates</option>
-                <option value="today">Today</option>
-                <option value="week">Last 7 days</option>
-                <option value="month">This month</option>
-                <option value="year">This year</option>
-              </SelectField>
-              <SelectField
-                label="Status"
-                value={tiStatus}
-                onChange={(e) => setTiStatus(e.target.value)}
-              >
-                <option value="all">All statuses</option>
-                <option value="draft">Draft</option>
-                <option value="issued">Issued</option>
-                <option value="posted">Posted</option>
-                <option value="cancelled">Cancelled</option>
-              </SelectField>
-              <Button type="submit" loading={busy}>
-                Load tenant invoices
-              </Button>
-            </form>
-          </Card>
+              <option value="all">All dates</option>
+              <option value="today">Today</option>
+              <option value="week">Last 7 days</option>
+              <option value="month">This month</option>
+              <option value="year">This year</option>
+            </SelectField>
+            <SelectField
+              label="Status"
+              value={tiStatus}
+              onChange={(e) => setTiStatus(e.target.value)}
+            >
+              <option value="all">All statuses</option>
+              <option value="draft">Draft</option>
+              <option value="issued">Issued</option>
+              <option value="posted">Posted</option>
+              <option value="cancelled">Cancelled</option>
+            </SelectField>
+            <Button type="submit" loading={busy}>
+              Load tenant invoices
+            </Button>
+          </Toolbar>
 
           {tiData && (
             <>
@@ -338,8 +328,8 @@ export default function AdminFinancePage() {
               </div>
 
               <Card title="Sales Invoices across Tenants">
-                <div className="table-wrap">
-                  <table>
+                <div className="table-wrap stack">
+                  <table className="table">
                     <thead>
                       <tr>
                         <th>Business</th>
@@ -371,8 +361,8 @@ export default function AdminFinancePage() {
               </Card>
 
               <Card title="Purchase Bills across Tenants">
-                <div className="table-wrap">
-                  <table>
+                <div className="table-wrap stack">
+                  <table className="table">
                     <thead>
                       <tr>
                         <th>Business</th>
@@ -432,13 +422,27 @@ export default function AdminFinancePage() {
               )}
 
               <div className="metrics">
-                <Stat label="Payments settled" value={String(report.totals.paymentCount)} />
-                <Stat label="Gross revenue" value={formatNaira(report.totals.grossAmountKobo)} />
+                <Stat
+                  label="Payments settled"
+                  icon="receipt"
+                  value={String(report.totals.paymentCount)}
+                />
+                <Stat
+                  label="Gross revenue"
+                  icon="trending-up"
+                  value={formatNaira(report.totals.grossAmountKobo)}
+                />
                 <Stat
                   label="Partner share owed"
+                  icon="handshake"
+                  chip="gold"
                   value={formatNaira(report.totals.partnerAmountKobo)}
                 />
-                <Stat label="Platform net" value={formatNaira(report.totals.netAmountKobo)} />
+                <Stat
+                  label="Platform net"
+                  icon="landmark"
+                  value={formatNaira(report.totals.netAmountKobo)}
+                />
               </div>
 
               <Card title="Settlement Ledger">
@@ -494,10 +498,7 @@ export default function AdminFinancePage() {
                 <p className="small muted">
                   Every inspection is recorded to the immutable platform audit log.
                 </p>
-                <form
-                  onSubmit={inspectCompany}
-                  style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}
-                >
+                <form onSubmit={inspectCompany} className="form-row">
                   <TextField
                     label="Company UUID"
                     value={lookupId}
@@ -510,7 +511,7 @@ export default function AdminFinancePage() {
                 </form>
 
                 {companyFin && (
-                  <div className="stack" style={{ display: 'grid', gap: 12 }}>
+                  <div className="stack-form" style={{ display: 'grid', gap: 12 }}>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                       <strong>{companyFin.company.name}</strong>
                       <StatusBadge status={companyFin.company.status} />

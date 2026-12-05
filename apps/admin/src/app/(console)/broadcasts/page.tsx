@@ -174,7 +174,7 @@ export default function AdminBroadcastsPage() {
       </Card>
 
       <Modal open={open} title="Compose broadcast" onClose={() => setOpen(false)}>
-        <form onSubmit={onCreate} className="stack">
+        <form onSubmit={onCreate} className="stack-form">
           <TextField
             label="Subject / Title"
             value={title}

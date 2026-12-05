@@ -4,6 +4,8 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
+  Icon,
   Modal,
   PageHead,
   Skeleton,
@@ -11,7 +13,93 @@ import {
   useToast,
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { humanize } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
+
+const AREA_ICON: Record<string, string> = {
+  companies: 'building-2',
+  subscriptions: 'credit-card',
+  support: 'life-buoy',
+  notes: 'file-text',
+  bulk: 'mail',
+  approvals: 'check-check',
+  kyc: 'shield-check',
+  partners: 'handshake',
+  agents: 'handshake',
+  funding: 'hand-coins',
+  plans: 'credit-card',
+  finance: 'landmark',
+  broadcasts: 'bell',
+  settings: 'settings',
+};
+const areaOf = (perm: string) => perm.split(':')[0] ?? perm;
+
+/** Permissions grouped by area (the part before the colon), each group with a select-all switch. */
+function PermissionPicker({
+  all,
+  value,
+  onChange,
+}: {
+  all: string[];
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const groups = new Map<string, string[]>();
+  for (const p of [...all].sort()) groups.set(areaOf(p), [...(groups.get(areaOf(p)) ?? []), p]);
+  return (
+    <fieldset className="perm-picker">
+      <legend>
+        Permissions{' '}
+        <span className="muted small">
+          ({value.length} of {all.length} chosen)
+        </span>
+      </legend>
+      <div className="perm-groups">
+        {[...groups].map(([area, perms]) => {
+          const on = perms.filter((p) => value.includes(p)).length;
+          return (
+            <div key={area} className="perm-group">
+              <label className="check-row perm-group-head">
+                <input
+                  type="checkbox"
+                  checked={on === perms.length}
+                  ref={(el) => {
+                    if (el) el.indeterminate = on > 0 && on < perms.length;
+                  }}
+                  onChange={() =>
+                    onChange(
+                      on === perms.length
+                        ? value.filter((p) => !perms.includes(p))
+                        : [...new Set([...value, ...perms])],
+                    )
+                  }
+                />
+                <Icon name={AREA_ICON[area] ?? 'key-round'} size="sm" />
+                <strong>{humanize(area)}</strong>
+                <span className="muted small">
+                  {on}/{perms.length}
+                </span>
+              </label>
+              {perms.map((p) => (
+                <label key={p} className="check-row perm-item">
+                  <input
+                    type="checkbox"
+                    checked={value.includes(p)}
+                    onChange={() =>
+                      onChange(value.includes(p) ? value.filter((x) => x !== p) : [...value, p])
+                    }
+                  />
+                  <span>{humanize(p.split(':')[1] ?? p)}</span>
+                  <span className="perm-chip">{p}</span>
+                </label>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
 
 interface RoleRow {
   key: string;
@@ -41,6 +129,8 @@ export default function AdminPermissionsPage() {
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editPerms, setEditPerms] = useState<string[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<RoleRow | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     setError(null);
@@ -58,10 +148,6 @@ export default function AdminPermissionsPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  function togglePerm(list: string[], setList: (next: string[]) => void, perm: string) {
-    setList(list.includes(perm) ? list.filter((p) => p !== perm) : [...list, perm]);
-  }
 
   async function submitCreate(e: FormEvent) {
     e.preventDefault();
@@ -132,6 +218,7 @@ export default function AdminPermissionsPage() {
     try {
       await act('DELETE', `/admin/roles/${r.key}`);
       toast(`Deleted role "${r.name}"`, 'info');
+      setDeleteTarget(null);
       await load();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -145,93 +232,112 @@ export default function AdminPermissionsPage() {
       <PageHead
         title="Platform Roles & Permissions"
         sub="Dynamic admin role matrix across all platform capabilities. Built-in super admin access stays protected."
-        actions={<Button onClick={() => setCreateOpen(true)}>Create role</Button>}
+        actions={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Icon name="plus" size="sm" />
+            Create role
+          </Button>
+        }
       />
 
       {error && <Alert tone="danger">{error}</Alert>}
-      {loading && <Skeleton lines={6} />}
-
-      {!loading && (
+      {loading && (
         <Card>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Role</th>
-                  <th>Key</th>
-                  <th>Staff</th>
-                  <th>Permissions</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {roles.map((r) => (
-                  <tr key={r.key}>
-                    <td>
-                      <strong>{r.name}</strong>
-                      {r.description && <div className="small muted">{r.description}</div>}
-                    </td>
-                    <td>
-                      <code>{r.key}</code>
-                    </td>
-                    <td className="num">{r.staff_count}</td>
-                    <td>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 420 }}>
-                        {r.permissions.map((p) => (
-                          <Badge key={p} tone="neutral">
-                            {p}
-                          </Badge>
-                        ))}
-                      </div>
-                    </td>
-                    <td>
-                      <Badge tone={r.is_active ? 'success' : 'warning'}>
-                        {r.is_active ? 'Active' : 'Disabled'}
-                      </Badge>
-                      {r.is_system && (
-                        <span style={{ marginInlineStart: 6 }}>
-                          <Badge tone="info">System</Badge>
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <div className="actions">
-                        <Button small variant="secondary" onClick={() => openEdit(r)}>
-                          Edit
-                        </Button>
-                        {r.key !== 'super_admin' && (
-                          <Button
-                            small
-                            variant="secondary"
-                            loading={busyKey === r.key}
-                            onClick={() => void toggleActive(r)}
-                          >
-                            {r.is_active ? 'Disable' : 'Enable'}
-                          </Button>
-                        )}
-                        {!r.is_system && (
-                          <Button
-                            small
-                            variant="danger"
-                            loading={busyKey === r.key}
-                            onClick={() => void deleteRole(r)}
-                          >
-                            Delete
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Skeleton lines={6} />
         </Card>
       )}
 
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create admin role">
-        <form onSubmit={submitCreate} style={{ display: 'grid', gap: 12 }}>
+      {!loading && roles.length === 0 && !error && (
+        <Card>
+          <EmptyState icon="shield-check" title="No roles yet" />
+        </Card>
+      )}
+
+      {!loading && roles.length > 0 && (
+        <div className="role-grid">
+          {roles.map((r) => {
+            const open = expanded[r.key] ?? false;
+            const perms = [...r.permissions].sort();
+            return (
+              <Card key={r.key} className={`role-card${r.is_active ? '' : ' retired'}`}>
+                <div className="plan-card-head">
+                  <div style={{ display: 'grid', gap: 4, minInlineSize: 0 }}>
+                    <h3>{r.name}</h3>
+                    <span className="mono muted">{r.key}</span>
+                  </div>
+                  <div className="role-meta">
+                    {r.is_system && <Badge tone="info">System</Badge>}
+                    <Badge tone={r.is_active ? 'success' : 'warning'}>
+                      {r.is_active ? 'Active' : 'Disabled'}
+                    </Badge>
+                  </div>
+                </div>
+                {r.description && (
+                  <p className="small muted" style={{ margin: 0 }}>
+                    {r.description}
+                  </p>
+                )}
+                <div className="plan-facts">
+                  <span>
+                    <Icon name="users" size="sm" /> {r.staff_count} staff
+                  </span>
+                  <span>
+                    <Icon name="key-round" size="sm" /> {perms.length} permission
+                    {perms.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <div className="perm-chips">
+                  {(open ? perms : perms.slice(0, 8)).map((p) => (
+                    <span key={p} className="perm-chip">
+                      {p}
+                    </span>
+                  ))}
+                  {perms.length > 8 && (
+                    <button
+                      type="button"
+                      className="link-btn"
+                      aria-expanded={open}
+                      onClick={() => setExpanded((x) => ({ ...x, [r.key]: !open }))}
+                    >
+                      {open ? 'Show fewer' : `+${perms.length - 8} more`}
+                    </button>
+                  )}
+                </div>
+                <div className="plan-card-foot">
+                  {!r.is_system && (
+                    <Button
+                      small
+                      variant="danger"
+                      disabled={busyKey === r.key}
+                      onClick={() => setDeleteTarget(r)}
+                    >
+                      <Icon name="trash-2" size="sm" />
+                      Delete
+                    </Button>
+                  )}
+                  {r.key !== 'super_admin' && (
+                    <Button
+                      small
+                      variant="secondary"
+                      loading={busyKey === r.key}
+                      onClick={() => void toggleActive(r)}
+                    >
+                      {r.is_active ? 'Disable' : 'Enable'}
+                    </Button>
+                  )}
+                  <Button small variant="secondary" onClick={() => openEdit(r)}>
+                    <Icon name="pencil" size="sm" />
+                    Edit
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create admin role" wide>
+        <form onSubmit={submitCreate} className="stack-form">
           <TextField
             label="Role key (lowercase letters, digits, underscores)"
             required
@@ -251,26 +357,7 @@ export default function AdminPermissionsPage() {
             value={newDesc}
             onChange={(e) => setNewDesc(e.target.value)}
           />
-          <div>
-            <p className="small muted" style={{ marginBottom: 6 }}>
-              Permissions
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              {allPerms.map((p) => (
-                <label
-                  key={p}
-                  style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={newPerms.includes(p)}
-                    onChange={() => togglePerm(newPerms, setNewPerms, p)}
-                  />
-                  <code>{p}</code>
-                </label>
-              ))}
-            </div>
-          </div>
+          <PermissionPicker all={allPerms} value={newPerms} onChange={setNewPerms} />
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
               Cancel
@@ -286,8 +373,9 @@ export default function AdminPermissionsPage() {
         open={Boolean(editTarget)}
         onClose={() => setEditTarget(null)}
         title={`Edit role · ${editTarget?.name ?? ''}`}
+        wide
       >
-        <form onSubmit={submitEdit} style={{ display: 'grid', gap: 12 }}>
+        <form onSubmit={submitEdit} className="stack-form">
           <TextField
             label="Display name"
             required
@@ -299,27 +387,10 @@ export default function AdminPermissionsPage() {
             value={editDesc}
             onChange={(e) => setEditDesc(e.target.value)}
           />
-          {editTarget?.key !== 'super_admin' && (
-            <div>
-              <p className="small muted" style={{ marginBottom: 6 }}>
-                Permissions
-              </p>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                {allPerms.map((p) => (
-                  <label
-                    key={p}
-                    style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={editPerms.includes(p)}
-                      onChange={() => togglePerm(editPerms, setEditPerms, p)}
-                    />
-                    <code>{p}</code>
-                  </label>
-                ))}
-              </div>
-            </div>
+          {editTarget?.key === 'super_admin' ? (
+            <Alert tone="info">Super admin always holds every permission.</Alert>
+          ) : (
+            <PermissionPicker all={allPerms} value={editPerms} onChange={setEditPerms} />
           )}
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setEditTarget(null)}>
@@ -330,6 +401,25 @@ export default function AdminPermissionsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title={`Delete the ${deleteTarget?.name ?? ''} role?`}
+        sub="This cannot be undone. Staff who hold this role must be moved to another role first."
+      >
+        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            loading={busyKey === deleteTarget?.key}
+            onClick={() => deleteTarget && void deleteRole(deleteTarget)}
+          >
+            Delete role
+          </Button>
+        </div>
       </Modal>
     </>
   );

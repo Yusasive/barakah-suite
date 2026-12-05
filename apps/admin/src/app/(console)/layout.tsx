@@ -126,7 +126,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             <nav className="crumbs-bar" aria-label="You are here">
               <span className="crumb-root">Console</span>
               <Icon name="chevron-right" size="sm" />
-              <strong>{here?.label ?? 'Not found'}</strong>
+              <strong>{here?.label ?? (inSection('profile') ? 'My profile' : 'Not found')}</strong>
             </nav>
           </div>
           <div className="topbar-right">

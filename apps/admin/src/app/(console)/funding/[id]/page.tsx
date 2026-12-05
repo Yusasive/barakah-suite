@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Icon,
   Alert,
   Badge,
   Button,
@@ -174,9 +175,10 @@ export default function AdminFundingDetailPage() {
 
   return (
     <>
-      <div style={{ marginBlockEnd: 10 }}>
-        <Link className={buttonClass('ghost')} href="/funding">
-          ← Back to Funding Queue
+      <div>
+        <Link className={buttonClass('ghost', true)} href="/funding">
+          <Icon name="arrow-left" size="sm" />
+          Back to funding queue
         </Link>
       </div>
 
@@ -309,7 +311,7 @@ export default function AdminFundingDetailPage() {
             )}
           </div>
           <div style={{ display: 'grid', gap: 10 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <label className="check-row">
               <input
                 type="checkbox"
                 checked={checks.quotationConfirmed}
@@ -317,7 +319,7 @@ export default function AdminFundingDetailPage() {
               />
               <span>Quotation / catalogue price verified</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <label className="check-row">
               <input
                 type="checkbox"
                 checked={checks.priceConfirmed}
@@ -325,7 +327,7 @@ export default function AdminFundingDetailPage() {
               />
               <span>Unit price & total estimated cost confirmed</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <label className="check-row">
               <input
                 type="checkbox"
                 checked={checks.quantityConfirmed}
@@ -333,7 +335,7 @@ export default function AdminFundingDetailPage() {
               />
               <span>Quantity confirmed for transaction</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <label className="check-row">
               <input
                 type="checkbox"
                 checked={checks.stockAvailableConfirmed}
@@ -343,7 +345,7 @@ export default function AdminFundingDetailPage() {
               />
               <span>Stock availability confirmed</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <label className="check-row">
               <input
                 type="checkbox"
                 checked={checks.supplierConfirmed}
@@ -553,7 +555,7 @@ export default function AdminFundingDetailPage() {
             value={corrSummary}
             onChange={(e) => setCorrSummary(e.target.value)}
           />
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <label className="check-row">
             <input
               type="checkbox"
               checked={corrMaterial}

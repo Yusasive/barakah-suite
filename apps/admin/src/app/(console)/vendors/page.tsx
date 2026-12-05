@@ -17,6 +17,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 
 interface AdminVendorRow {
@@ -241,22 +242,18 @@ export default function AdminVendorsPage() {
       <PageHead
         title="Vendor Management"
         sub="Approve, feature, investigate complaints, moderate reviews, and tune Barakah Vendor Network ranking."
-        actions={
-          <div className="segmented">
-            {(
-              [
-                ['vendors', 'Vendors'],
-                ['complaints', `Complaints (${complaints?.length ?? 0})`],
-                ['reviews', `Reviews (${reviews?.length ?? 0})`],
-                ['ranking', 'Ranking & Analytics'],
-              ] as const
-            ).map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        }
+      />
+
+      <SectionTabs
+        label="Vendor sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'vendors', label: 'Vendors', icon: 'store' },
+          { key: 'complaints', label: 'Complaints', icon: 'flag', count: complaints?.length },
+          { key: 'reviews', label: 'Reviews', icon: 'sparkles', count: reviews?.length },
+          { key: 'ranking', label: 'Ranking & analytics', icon: 'trending-up' },
+        ]}
       />
       {error && <Alert tone="danger">{error}</Alert>}
 

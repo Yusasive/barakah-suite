@@ -151,7 +151,12 @@ describe('platform staff sign-in', () => {
     expect(r1.status).toBe(200);
     const c2 = cookieOf(r1)!.split(';')[0]!;
     expect(c2).not.toBe(c1);
-    // replaying the first (already spent) token is theft: it fails, and the newest token dies with it
+    // a while later, replaying the first (already spent) token is theft: it fails, and the newest token dies with it
+    await pool.query(
+      `UPDATE platform_sessions SET used_at = used_at - interval '5 minutes' WHERE used_at IS NOT NULL
+         AND user_id = (SELECT id FROM platform_users WHERE lower(email) = lower($1))`,
+      [s.email],
+    );
     const replay = await http
       .post('/admin/auth/refresh')
       .set('Origin', platformEnv.ADMIN_BASE_URL)
@@ -162,6 +167,49 @@ describe('platform staff sign-in', () => {
       .set('Origin', platformEnv.ADMIN_BASE_URL)
       .set('Cookie', c2);
     expect(newest.status).toBe(401);
+  });
+
+  it('a reload that races an in-flight renewal keeps the person signed in', async () => {
+    const s = await newStaff();
+    const first = await signIn(s);
+    const c1 = cookieOf(first)!.split(';')[0]!;
+    const r1 = await http
+      .post('/admin/auth/refresh')
+      .set('Origin', platformEnv.ADMIN_BASE_URL)
+      .set('Cookie', c1);
+    expect(r1.status).toBe(200);
+    // the browser never saw r1's new cookie (the page reloaded), so it sends the spent one again straight away
+    const again = await http
+      .post('/admin/auth/refresh')
+      .set('Origin', platformEnv.ADMIN_BASE_URL)
+      .set('Cookie', c1);
+    expect(again.status).toBe(200);
+    const c3 = cookieOf(again)!.split(';')[0]!;
+    const next = await http
+      .post('/admin/auth/refresh')
+      .set('Origin', platformEnv.ADMIN_BASE_URL)
+      .set('Cookie', c3);
+    expect(next.status).toBe(200);
+  });
+
+  it('follows COOKIE_SAMESITE so a console on another site keeps its renewal cookie', async () => {
+    const other = await boot({ ...platformEnv, COOKIE_SAMESITE: 'none' });
+    try {
+      const s = await newStaff();
+      const l = await request(other.getHttpServer())
+        .post('/admin/auth/login')
+        .send({ email: s.email, password: s.password });
+      const m = await request(other.getHttpServer())
+        .post('/admin/auth/mfa')
+        .set('Origin', platformEnv.ADMIN_BASE_URL)
+        .send({ mfaToken: l.body.mfaToken, code: code(s.secret) });
+      const ck = cookieOf(m)!;
+      expect(ck).toMatch(/SameSite=None/i);
+      expect(ck).toMatch(/Secure/i);
+    } finally {
+      await other.close();
+      delete process.env.COOKIE_SAMESITE;
+    }
   });
 
   it('logging out ends the sign-in', async () => {
@@ -205,6 +253,116 @@ describe('platform staff sign-in', () => {
     ]);
     const me = await http.get('/admin/me').set('Authorization', `Bearer ${m.body.accessToken}`);
     expect(me.status).toBe(401);
+  });
+});
+
+// a 40x40 PNG: big enough for the picture checks, made by hand so the test needs no image library
+function tinyPng(): string {
+  const { deflateSync, crc32 } = require('node:zlib') as typeof import('node:zlib');
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(40, 0);
+  ihdr.writeUInt32BE(40, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const raw = Buffer.alloc(40 * (1 + 40 * 3), 0x7f);
+  for (let y = 0; y < 40; y++) raw[y * (1 + 40 * 3)] = 0;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]).toString('base64');
+}
+
+describe('a staff member’s own profile', () => {
+  it('keeps work and contact details, and shows open sign-ins and recent activity', async () => {
+    const s = await newStaff();
+    const token = (await signIn(s)).body.accessToken as string;
+    const auth = { Authorization: `Bearer ${token}` };
+    const save = await http.patch('/admin/auth/profile').set(auth).send({
+      name: 'Amina Bello',
+      email: s.email,
+      phone: '+234 801 234 5678',
+      jobTitle: 'Head of Operations',
+      department: 'Operations',
+      location: 'Lagos',
+      timezone: 'Africa/Lagos',
+      bio: 'Keeps the platform running.',
+    });
+    expect(save.status).toBe(200);
+    const p = await http.get('/admin/auth/profile').set(auth);
+    expect(p.status).toBe(200);
+    expect(p.body).toMatchObject({
+      name: 'Amina Bello',
+      phone: '+234 801 234 5678',
+      jobTitle: 'Head of Operations',
+      department: 'Operations',
+      location: 'Lagos',
+      timezone: 'Africa/Lagos',
+      avatarVersion: null,
+    });
+    expect(p.body.sessions.length).toBe(1);
+    expect(p.body.activity.map((a: { action: string }) => a.action)).toContain(
+      'staff.profile_updated',
+    );
+    // an empty field clears it; a field left out is kept
+    await http
+      .patch('/admin/auth/profile')
+      .set(auth)
+      .send({ name: 'Amina Bello', email: s.email, phone: '' });
+    const after = await http.get('/admin/auth/profile').set(auth);
+    expect(after.body.phone).toBeNull();
+    expect(after.body.jobTitle).toBe('Head of Operations');
+    const bad = await http
+      .patch('/admin/auth/profile')
+      .set(auth)
+      .send({ name: 'Amina Bello', email: s.email, phone: '<script>' });
+    expect(bad.status).toBe(422);
+  });
+
+  it('sets, serves and removes a profile picture, and the session carries its version', async () => {
+    const s = await newStaff();
+    const first = await signIn(s);
+    const auth = { Authorization: `Bearer ${first.body.accessToken}` };
+    expect((await http.get('/admin/auth/avatar').set(auth)).status).toBe(404);
+    const put = await http.put('/admin/auth/avatar').set(auth).send({ dataBase64: tinyPng() });
+    expect(put.status).toBe(200);
+    expect(typeof put.body.avatarVersion).toBe('number');
+    const img = await http.get('/admin/auth/avatar').set(auth);
+    expect(img.status).toBe(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    const renewed = await http
+      .post('/admin/auth/refresh')
+      .set('Origin', platformEnv.ADMIN_BASE_URL)
+      .set('Cookie', cookieOf(first)!.split(';')[0]!);
+    expect(renewed.body.staff.avatarVersion).toBe(put.body.avatarVersion);
+    const notImage = await http
+      .put('/admin/auth/avatar')
+      .set(auth)
+      .send({ dataBase64: Buffer.from('hello').toString('base64') });
+    expect(notImage.status).toBe(422);
+    expect((await http.delete('/admin/auth/avatar').set(auth)).status).toBe(204);
+    expect((await http.get('/admin/auth/avatar').set(auth)).status).toBe(404);
+  });
+
+  it('can sign out of every device at once', async () => {
+    const s = await newStaff();
+    const first = await signIn(s);
+    const auth = { Authorization: `Bearer ${first.body.accessToken}` };
+    expect((await http.post('/admin/auth/sessions/end-all').set(auth)).status).toBe(204);
+    const r = await http
+      .post('/admin/auth/refresh')
+      .set('Origin', platformEnv.ADMIN_BASE_URL)
+      .set('Cookie', cookieOf(first)!.split(';')[0]!);
+    expect(r.status).toBe(401);
   });
 });
 

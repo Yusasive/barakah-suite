@@ -18,6 +18,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 
 interface AgentRow {
@@ -268,20 +269,17 @@ export default function AdminAgentsPage() {
 
       {error && <Alert tone="danger">{error}</Alert>}
 
-      <div className="panel-tabs">
-        {(
-          [
-            ['agents', 'Agents'],
-            ['commissions', 'Commissions'],
-            ['payouts', 'Payouts'],
-            ['leaderboard', 'Leaderboard'],
-          ] as const
-        ).map(([k, label]) => (
-          <button key={k} type="button" aria-selected={tab === k} onClick={() => setTab(k)}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <SectionTabs
+        label="Agents sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'agents', label: 'Agents', icon: 'users', count: agents?.length },
+          { key: 'commissions', label: 'Commissions', icon: 'coins', count: commissions?.length },
+          { key: 'payouts', label: 'Payouts', icon: 'banknote', count: payouts?.length },
+          { key: 'leaderboard', label: 'Leaderboard', icon: 'trending-up' },
+        ]}
+      />
 
       {tab === 'agents' && (
         <Card>
@@ -509,7 +507,7 @@ export default function AdminAgentsPage() {
       )}
 
       <Modal open={agentOpen} title="Onboard agent" onClose={() => setAgentOpen(false)}>
-        <form onSubmit={onCreateAgent} className="stack">
+        <form onSubmit={onCreateAgent} className="stack-form">
           <TextField
             label="Full name"
             value={aName}
@@ -548,7 +546,7 @@ export default function AdminAgentsPage() {
       </Modal>
 
       <Modal open={commOpen} title="Record agent commission" onClose={() => setCommOpen(false)}>
-        <form onSubmit={onRecordCommission} className="stack">
+        <form onSubmit={onRecordCommission} className="stack-form">
           <SelectField label="Agent" value={cAgentId} onChange={(e) => setCAgentId(e.target.value)}>
             {(agents ?? []).map((a) => (
               <option key={a.id} value={a.id}>
@@ -587,7 +585,7 @@ export default function AdminAgentsPage() {
       </Modal>
 
       <Modal open={payOpen} title="Request agent payout" onClose={() => setPayOpen(false)}>
-        <form onSubmit={onCreatePayout} className="stack">
+        <form onSubmit={onCreatePayout} className="stack-form">
           <SelectField label="Agent" value={pAgentId} onChange={(e) => setPAgentId(e.target.value)}>
             {(agents ?? []).map((a) => (
               <option key={a.id} value={a.id}>
@@ -622,7 +620,7 @@ export default function AdminAgentsPage() {
             e.preventDefault();
             if (settleTarget) void decidePayout(settleTarget.id, 'paid', bankRef);
           }}
-          className="stack"
+          className="stack-form"
         >
           <TextField
             label="Bank settlement reference"
