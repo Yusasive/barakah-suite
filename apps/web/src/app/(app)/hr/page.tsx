@@ -263,12 +263,21 @@ export default function HrEmployeesPage() {
       />
 
       <div className="stats">
-        <Stat label="Current staff" value={headQ.data ? String(headQ.data.totalCurrent) : '—'} />
         <Stat
+          icon="users"
+          label="Current staff"
+          value={headQ.data ? String(headQ.data.totalCurrent) : '—'}
+        />
+        <Stat
+          icon="building"
           label="Departments"
           value={deptsQ.data ? String(deptsQ.data.departments.length) : '—'}
         />
-        <Stat label="Shifts" value={shiftsQ.data ? String(shiftsQ.data.shifts.length) : '—'} />
+        <Stat
+          icon="clock"
+          label="Shifts"
+          value={shiftsQ.data ? String(shiftsQ.data.shifts.length) : '—'}
+        />
       </div>
 
       {s.message && <Alert tone="danger">{s.message}</Alert>}
@@ -431,9 +440,18 @@ export default function HrEmployeesPage() {
               Open full profile: appraisals, plans and documents
             </Link>
             <div className="stats">
-              <Stat label="Department" value={inspectEmp.departmentName ?? 'Unassigned'} />
-              <Stat label="Designation" value={inspectEmp.designationName ?? '—'} />
               <Stat
+                icon="briefcase"
+                label="Department"
+                value={inspectEmp.departmentName ?? 'Unassigned'}
+              />
+              <Stat
+                icon="briefcase"
+                label="Designation"
+                value={inspectEmp.designationName ?? '—'}
+              />
+              <Stat
+                icon="credit-card"
                 label="Bank account"
                 value={
                   inspectEmp.bankName

@@ -219,19 +219,22 @@ function Dashboard() {
       ) : d ? (
         <>
           <div className="stats">
-            <Stat label="Due for appraisal" value={String(d.totals.due)} />
-            <Stat label="Completed" value={String(d.totals.completed)} />
-            <Stat label="Pending" value={String(d.totals.pending)} />
+            <Stat icon="hourglass" label="Due for appraisal" value={String(d.totals.due)} />
+            <Stat icon="circle-check" label="Completed" value={String(d.totals.completed)} />
+            <Stat icon="hourglass" label="Pending" value={String(d.totals.pending)} />
             <Stat
+              icon="triangle-alert"
               label="Overdue"
               value={String(d.totals.overdue)}
               chip={d.totals.overdue ? 'gold' : undefined}
             />
             <Stat
+              icon="gauge"
               label="Average score"
               value={d.totals.averageScore === null ? '—' : `${d.totals.averageScore}%`}
             />
             <Stat
+              icon="gauge"
               label="KPI achievement"
               value={d.totals.kpiAchievement === null ? '—' : `${d.totals.kpiAchievement}%`}
               hint={`${d.totals.kpiCount} KPIs`}

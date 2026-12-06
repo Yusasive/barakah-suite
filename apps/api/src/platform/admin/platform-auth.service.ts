@@ -19,7 +19,8 @@ import { PlatformTokenService } from './platform-token.service.js';
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
 
-const IDLE_MINUTES = 30;
+// a refresh token's own idle limit: at least 30 minutes, and never shorter than twice the console's idle sign-out
+const MIN_TOKEN_IDLE_SECONDS = 30 * 60;
 const ABSOLUTE_HOURS = 12;
 // How long a just-rotated refresh token is still accepted, to cover a reload racing an in-flight refresh.
 const REUSE_GRACE_SECONDS = 30;
@@ -79,7 +80,7 @@ export class PlatformAuthService {
     @Inject(PlatformAuditService) private readonly audit: PlatformAuditService,
     @Inject(PlatformTokenService) private readonly tokens: PlatformTokenService,
     @Inject(Clock) private readonly clock: Clock,
-    @Inject(ENV) env: Env,
+    @Inject(ENV) private readonly env: Env,
   ) {
     this.totpKey = Buffer.from(env.TOTP_ENC_KEY, 'base64');
   }
@@ -141,7 +142,11 @@ export class PlatformAuthService {
       );
       const session = await this.openSession(tx, u.id, randomUUID(), now, now, meta);
       await this.audit.record(tx, u, { action: 'signed_in', summary: 'Signed in', ip: meta.ip });
-      return { bad: false as const, user: this.profile(u), refresh: session };
+      return {
+        bad: false as const,
+        user: this.profile(await this.withRole(tx, u)),
+        refresh: session,
+      };
     });
     if (out.bad)
       throw fail('INVALID_CODE', 401, 'That code is not right, or has already been used');
@@ -188,7 +193,7 @@ export class PlatformAuthService {
           now.toISOString(),
         ]);
       const next = await this.openSession(tx, u.id, s.family_id, started, now, meta);
-      return { ok: true as const, user: this.profile(u), refresh: next };
+      return { ok: true as const, user: this.profile(await this.withRole(tx, u)), refresh: next };
     });
     if (!out.ok) throw fail('UNAUTHENTICATED', 401, 'Your session has ended. Please sign in again');
     const access = await this.tokens.signAccess(out.user.id);
@@ -451,6 +456,20 @@ export class PlatformAuthService {
     });
   }
 
+  /** The staff row with its role's stored permissions, so the session tells the console what to show (SEC-08). */
+  private async withRole<T extends { role: string }>(
+    tx: import('./platform-db.service.js').PTx,
+    u: T,
+  ): Promise<T & { role_permissions: string[] | null }> {
+    const r = (
+      await tx.query<{ permissions: string[]; is_active: boolean }>(
+        `SELECT permissions, is_active FROM platform_roles WHERE key = $1`,
+        [u.role],
+      )
+    ).rows[0];
+    return { ...u, role_permissions: r ? (r.is_active ? r.permissions : []) : null };
+  }
+
   private profile(u: {
     id: string;
     email: string;
@@ -487,7 +506,9 @@ export class PlatformAuthService {
         family,
         sha256Hex(token),
         started.toISOString(),
-        new Date(now.getTime() + IDLE_MINUTES * 60_000).toISOString(),
+        new Date(
+          now.getTime() + Math.max(MIN_TOKEN_IDLE_SECONDS, 2 * this.env.ADMIN_IDLE_SECONDS) * 1000,
+        ).toISOString(),
         meta.userAgent?.slice(0, 300) ?? null,
         meta.ip ?? null,
       ],

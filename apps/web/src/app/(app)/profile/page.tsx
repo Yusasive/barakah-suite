@@ -13,9 +13,10 @@ import {
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { AvatarCard } from '@/components/avatar-card';
 import { MyAvatar } from '@/components/avatar';
+import { YourDataCard } from '@/components/your-data-card';
 import { api, setAccessToken } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -49,7 +50,11 @@ export default function ProfilePage() {
   const [offPassword, setOffPassword] = useState('');
   const [offCode, setOffCode] = useState('');
   const [disabling, setDisabling] = useState(false);
+  // /profile#two-step (from the company's two-step requirement) opens the Security tab straight away
   const [tab, setTab] = useState<'details' | 'security' | 'devices'>('details');
+  useEffect(() => {
+    if (window.location.hash === '#two-step') setTab('security');
+  }, []);
   const [signingOutAll, setSigningOutAll] = useState(false);
   const profile = useSubmit();
   const mfa = useSubmit();
@@ -225,7 +230,7 @@ export default function ProfilePage() {
       )}
       {tab === 'security' && (
         <>
-          <Card title="Two-step check">
+          <Card title="Two-step check" id="two-step">
             <div className="mfa-status">
               <span className={`mfa-icon${me.twoFactorEnabled ? ' on' : ''}`} aria-hidden="true">
                 <Icon name="shield-check" />
@@ -387,6 +392,7 @@ export default function ProfilePage() {
               </div>
             </form>
           </Modal>
+          <YourDataCard />
         </>
       )}
       {tab === 'devices' && (

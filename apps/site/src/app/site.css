@@ -2311,3 +2311,109 @@ body {
     padding-block-start: var(--s-4);
   }
 }
+
+/* API for developers (FEAT-05) */
+.dev-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-block-start: var(--s-5);
+}
+.dev-doc {
+  max-inline-size: 920px;
+  display: grid;
+  gap: var(--s-4);
+}
+.dev-doc h2 {
+  margin: 0;
+}
+.dev-doc h3 {
+  margin: var(--s-3) 0 0;
+}
+.dev-doc p {
+  margin: 0;
+  line-height: 1.7;
+}
+.dev-doc code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+.dev-steps {
+  margin: 0;
+  padding-inline-start: 1.3em;
+  display: grid;
+  gap: var(--s-2);
+  line-height: 1.7;
+}
+.dev-code {
+  margin: 0;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: #16201b;
+  color: #e6efe9;
+}
+.dev-code figcaption {
+  padding: var(--s-2) var(--s-4);
+  font-size: var(--text-sm);
+  color: #b9cbbf;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.08);
+}
+.dev-code pre {
+  margin: 0;
+  padding: var(--s-4);
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+.dev-code pre:focus-visible {
+  outline: 2px solid var(--accent, #c9a227);
+  outline-offset: -2px;
+}
+.dev-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--card);
+}
+.dev-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.dev-table th,
+.dev-table td {
+  padding: var(--s-2) var(--s-3);
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--border);
+}
+.dev-table tr:last-child td {
+  border-block-end: 0;
+}
+.dev-table th {
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.dev-method {
+  display: inline-block;
+  min-inline-size: 3.4em;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+}
+.dev-get {
+  background: var(--green-100);
+  color: var(--green-800);
+}
+.dev-post {
+  background: #fdf3d8;
+  color: #7a5a00;
+}
+.dev-note {
+  color: var(--text-muted);
+}

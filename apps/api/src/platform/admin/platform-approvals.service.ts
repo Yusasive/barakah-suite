@@ -162,7 +162,7 @@ export class PlatformApprovalsService {
     staff: StaffProfile,
     q: { status: 'pending' | 'all'; limit: number; offset: number },
   ): Promise<{ approvals: ApprovalRow[]; more: boolean; pending: number }> {
-    const decider = staffCan(staff.role, 'approvals:decide');
+    const decider = staffCan(staff.role, 'approvals:decide', staff.permissions);
     return this.db.tx(async (tx) => {
       // a person who can only ASK sees their own requests; a super admin sees all
       const scope = decider ? '' : `AND a.requested_by = $3`;
@@ -257,7 +257,10 @@ export class PlatformApprovalsService {
       if (!a) throw fail('NOT_FOUND', 404, 'That request was not found');
       if (a.status !== 'pending')
         throw fail('ALREADY_DECIDED', 409, 'That request has already been dealt with');
-      if (a.requested_by !== staff.id && !staffCan(staff.role, 'approvals:decide'))
+      if (
+        a.requested_by !== staff.id &&
+        !staffCan(staff.role, 'approvals:decide', staff.permissions)
+      )
         throw fail(
           'FORBIDDEN',
           403,

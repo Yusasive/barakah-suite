@@ -55,10 +55,23 @@ export default function ProjectsReportsPage() {
 
       {q.data && (
         <div className="stats">
-          <Stat label="Total budget" value={<Money kobo={q.data.totals.budget} />} />
-          <Stat label="Total revenue" value={<Money kobo={q.data.totals.revenue} />} />
-          <Stat label="Total cost" value={<Money kobo={q.data.totals.cost} />} />
           <Stat
+            icon="calculator"
+            label="Total budget"
+            value={<Money kobo={q.data.totals.budget} />}
+          />
+          <Stat
+            icon="trending-up"
+            label="Total revenue"
+            value={<Money kobo={q.data.totals.revenue} />}
+          />
+          <Stat
+            icon="arrow-down-right"
+            label="Total cost"
+            value={<Money kobo={q.data.totals.cost} />}
+          />
+          <Stat
+            icon="trending-up"
             label="Net profit"
             value={
               <>

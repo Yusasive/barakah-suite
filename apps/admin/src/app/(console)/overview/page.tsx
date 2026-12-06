@@ -3,6 +3,7 @@ import { Alert, Badge, Card, formatNaira, Icon, PageHead, Skeleton, Stat } from 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ApiError, get } from '@/lib/api';
+import { sectionOf } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 
 interface Overview {
@@ -12,7 +13,8 @@ interface Overview {
   signupsByMonth: Array<{ month: string; count: number }>;
   subscriptions: Record<string, number>;
   trialsEndingSoon: number;
-  revenue: { thisMonth: string; lastMonth: string };
+  /** null for roles that may not read finance figures */
+  revenue: { thisMonth: string; lastMonth: string } | null;
   plans: Array<{ name: string; count: number }>;
   recentTenants: Array<{
     id: string;
@@ -138,7 +140,9 @@ export default function OverviewPage() {
   const trialing = subs.trialing ?? 0;
   const pastDue = subs.past_due ?? 0;
   const totalSubs = STATUS.reduce((a, s) => a + (subs[s.key] ?? 0), 0);
-  const trend = revenueTrend(BigInt(data.revenue.thisMonth), BigInt(data.revenue.lastMonth));
+  const trend = data.revenue
+    ? revenueTrend(BigInt(data.revenue.thisMonth), BigInt(data.revenue.lastMonth))
+    : null;
   const peak = Math.max(1, ...data.signupsByMonth.map((m) => m.count));
   const attention = [
     {
@@ -173,14 +177,16 @@ export default function OverviewPage() {
                 : `${n(attention.reduce((a, x) => a + x.count, 0))} things need your attention.`}
             </p>
           </div>
-          <div className="hero-aside">
-            <span className="lbl">Subscription revenue this month</span>
-            <span className="amt">{formatNaira(data.revenue.thisMonth)}</span>
-            <span className="small trend">
-              {trend.icon && <Icon name={trend.icon} size="sm" />}
-              {trend.text}
-            </span>
-          </div>
+          {data.revenue && trend && (
+            <div className="hero-aside">
+              <span className="lbl">Subscription revenue this month</span>
+              <span className="amt">{formatNaira(data.revenue.thisMonth)}</span>
+              <span className="small trend">
+                {trend.icon && <Icon name={trend.icon} size="sm" />}
+                {trend.text}
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -421,7 +427,10 @@ export default function OverviewPage() {
           <span className="muted small">Review queues and tools</span>
         </div>
         <nav className="quick-links" aria-label="Shortcuts">
-          {SHORTCUTS.map((q) => (
+          {SHORTCUTS.filter((q) => {
+            const need = sectionOf(q.href.slice(1))?.permission;
+            return !need || !state.staff.permissions || state.staff.permissions.includes(need);
+          }).map((q) => (
             <Link key={q.href} href={q.href} className="quick-link">
               <span className="list-icon" aria-hidden="true">
                 <Icon name={q.icon} size="sm" />

@@ -14,7 +14,9 @@ export function SetupChecklist() {
   useEffect(() => {
     try {
       setHidden(window.localStorage.getItem(key) === '1');
-    } catch {}
+    } catch {
+      // storage can be blocked (private browsing, full quota); nothing is remembered then
+    }
   }, [key]);
 
   // offered only what the person can actually do: a step they could not complete would be a dead end
@@ -120,7 +122,9 @@ export function SetupChecklist() {
             setHidden(true);
             try {
               window.localStorage.setItem(key, '1');
-            } catch {}
+            } catch {
+              // storage can be blocked (private browsing, full quota); nothing is remembered then
+            }
           }}
         >
           Hide

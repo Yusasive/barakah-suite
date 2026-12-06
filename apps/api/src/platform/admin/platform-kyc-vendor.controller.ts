@@ -26,6 +26,8 @@ import { Public } from '../../common/public.decorator.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
 import { PlatformGuard, type StaffRequest } from './platform.guard.js';
+import { need } from './staff-permissions.js';
+import { paged, pageSql, readPage } from './paging.js';
 
 const uuid = new ParseUUIDPipe();
 const vendorReviewSchema = z.object({
@@ -44,7 +46,14 @@ export class PlatformKycVendorController {
   ) {}
 
   @Get('kyc')
-  async listKyc(@Query('status') status = 'pending') {
+  async listKyc(
+    @Req() req: StaffRequest,
+    @Query('status') status = 'pending',
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    const page = readPage(limit, offset);
+    need(req.staff!, 'kyc:review');
     const filterPending = status === 'pending';
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query<{
@@ -60,17 +69,18 @@ export class PlatformKycVendorController {
         review_reason: string | null;
         expires_at: string | null;
       }>(
-        `SELECT k.id, k.tenant_id, t.name AS company_name, k.criterion, k.status,
+        `SELECT count(*) OVER()::int AS total_count, k.id, k.tenant_id, t.name AS company_name, k.criterion, k.status,
                 k.reference_no, k.evidence_note, k.submitted_at::text,
                 k.reviewed_at::text, k.review_reason, k.expires_at::text
            FROM kyc_verifications k
            JOIN tenants t ON t.id = k.tenant_id
           WHERE ($1::boolean = false OR k.status = 'pending')
           ORDER BY k.submitted_at ASC NULLS LAST
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [filterPending],
       );
-      return { items: rows };
+      const pg = paged(rows, page);
+      return { items: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
@@ -82,6 +92,7 @@ export class PlatformKycVendorController {
     @Param('criterion') rawCriterion: string,
     @Body() body: unknown,
   ) {
+    need(req.staff!, 'kyc:review');
     const criterion = kycCriterionSchema.safeParse(rawCriterion);
     if (!criterion.success) {
       throw new DomainError('VALIDATION_ERROR', 400, 'Invalid KYC criterion.');
@@ -99,7 +110,14 @@ export class PlatformKycVendorController {
   }
 
   @Get('vendors')
-  async listVendors(@Query('status') status = 'all') {
+  async listVendors(
+    @Req() req: StaffRequest,
+    @Query('status') status = 'all',
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    const page = readPage(limit, offset);
+    need(req.staff!, 'vendors:manage');
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -123,7 +141,7 @@ export class PlatformKycVendorController {
         product_count: number;
         created_at: string;
       }>(
-        `SELECT vp.id, vp.tenant_id, t.name AS company_name, vp.vendor_code, vp.trading_name,
+        `SELECT count(*) OVER()::int AS total_count, vp.id, vp.tenant_id, t.name AS company_name, vp.vendor_code, vp.trading_name,
                 vp.business_type, vp.category, vp.state, vp.tier, vp.subscription_status,
                 vp.verification_status, vp.compliance_restricted, vp.restriction_reason,
                 vp.published, vp.featured, vp.badges, vp.rating_avg::text, vp.review_count,
@@ -133,10 +151,11 @@ export class PlatformKycVendorController {
            JOIN tenants t ON t.id = vp.tenant_id
           WHERE ($1 = 'all' OR vp.verification_status = $1 OR ($1 = 'restricted' AND vp.compliance_restricted = true))
           ORDER BY vp.created_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status],
       );
-      return { vendors: rows };
+      const pg = paged(rows, page);
+      return { vendors: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
@@ -147,6 +166,7 @@ export class PlatformKycVendorController {
     @Param('vendorId', uuid) vendorId: string,
     @Body() body: unknown,
   ) {
+    need(req.staff!, 'vendors:manage');
     const parsed = vendorReviewSchema.safeParse(body ?? {});
     if (!parsed.success) {
       throw new DomainError('VALIDATION_ERROR', 400, 'Invalid vendor review action.');
@@ -206,10 +226,17 @@ export class PlatformKycVendorController {
   }
 
   @Get('vendors/complaints')
-  async listComplaints(@Query('status') status = 'all') {
+  async listComplaints(
+    @Req() req: StaffRequest,
+    @Query('status') status = 'all',
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    const page = readPage(limit, offset);
+    need(req.staff!, 'vendors:manage');
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query(
-        `SELECT c.id, c.vendor_id, vp.trading_name AS vendor_name, t.name AS complainant_name,
+        `SELECT count(*) OVER()::int AS total_count, c.id, c.vendor_id, vp.trading_name AS vendor_name, t.name AS complainant_name,
                 c.category, c.description, c.evidence_reference, c.status,
                 c.resolution_note, c.action_taken, c.created_at::text
            FROM vendor_complaints c
@@ -217,10 +244,11 @@ export class PlatformKycVendorController {
            JOIN tenants t ON t.id = c.tenant_id
           WHERE ($1 = 'all' OR c.status = $1)
           ORDER BY (c.status IN ('open', 'investigating')) DESC, c.created_at ASC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status],
       );
-      return { complaints: rows };
+      const pg = paged(rows, page);
+      return { complaints: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
@@ -231,6 +259,7 @@ export class PlatformKycVendorController {
     @Param('id', uuid) id: string,
     @Body() body: unknown,
   ) {
+    need(req.staff!, 'vendors:manage');
     const parsed = resolveVendorComplaintSchema.safeParse(body ?? {});
     if (!parsed.success) {
       throw new DomainError(
@@ -277,10 +306,17 @@ export class PlatformKycVendorController {
   }
 
   @Get('vendors/reviews')
-  async listReviews(@Query('status') status = 'all') {
+  async listReviews(
+    @Req() req: StaffRequest,
+    @Query('status') status = 'all',
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    const page = readPage(limit, offset);
+    need(req.staff!, 'vendors:manage');
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query(
-        `SELECT r.id, r.vendor_id, vp.trading_name AS vendor_name, t.name AS reviewer_name,
+        `SELECT count(*) OVER()::int AS total_count, r.id, r.vendor_id, vp.trading_name AS vendor_name, t.name AS reviewer_name,
                 r.source_type, r.overall_rating::text, r.comment, r.status,
                 r.moderation_reason, r.created_at::text
            FROM vendor_reviews r
@@ -288,10 +324,11 @@ export class PlatformKycVendorController {
            JOIN tenants t ON t.id = r.tenant_id
           WHERE ($1 = 'all' OR r.status = $1)
           ORDER BY r.created_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status],
       );
-      return { reviews: rows };
+      const pg = paged(rows, page);
+      return { reviews: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
@@ -302,6 +339,7 @@ export class PlatformKycVendorController {
     @Param('id', uuid) id: string,
     @Body() body: unknown,
   ) {
+    need(req.staff!, 'vendors:manage');
     const parsed = moderateVendorReviewSchema.safeParse(body ?? {});
     if (!parsed.success) {
       throw new DomainError(
@@ -342,7 +380,8 @@ export class PlatformKycVendorController {
   }
 
   @Get('vendors/ranking-config')
-  async getRankingConfig() {
+  async getRankingConfig(@Req() req: StaffRequest) {
+    need(req.staff!, 'vendors:manage');
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query(
         `SELECT relevance_weight, rating_weight, response_weight, reliability_weight,
@@ -355,6 +394,7 @@ export class PlatformKycVendorController {
 
   @Patch('vendors/ranking-config')
   async updateRankingConfig(@Req() req: StaffRequest, @Body() body: unknown) {
+    need(req.staff!, 'vendors:manage');
     const parsed = updateVendorRankingConfigSchema.safeParse(body ?? {});
     if (!parsed.success) {
       throw new DomainError(
@@ -399,7 +439,8 @@ export class PlatformKycVendorController {
   }
 
   @Get('vendors/analytics')
-  async getVendorAnalytics() {
+  async getVendorAnalytics(@Req() req: StaffRequest) {
+    need(req.staff!, 'vendors:manage');
     return this.pdb.tx(async (tx) => {
       const statsQ = await tx.query<{
         total_vendors: number;

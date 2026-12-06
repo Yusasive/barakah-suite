@@ -16,6 +16,7 @@ import {
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useSession } from '@/lib/session';
 
 interface Ticket {
   id: string;
@@ -35,6 +36,33 @@ interface AccessGrant {
   scope: string;
   expires_at: string;
   revoked_at: string | null;
+  created_at: string;
+  status: 'requested' | 'approved' | 'denied' | 'lapsed';
+  duration_minutes: number;
+  decided_at: string | null;
+  last_session_at: string | null;
+  is_active: boolean;
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-NG', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+function grantBadge(g: AccessGrant): {
+  tone: 'warning' | 'success' | 'neutral' | 'danger';
+  label: string;
+} {
+  if (g.revoked_at) return { tone: 'neutral', label: 'Ended' };
+  if (g.status === 'requested') return { tone: 'warning', label: 'Waiting for your answer' };
+  if (g.status === 'denied') return { tone: 'danger', label: 'Refused' };
+  if (g.status === 'lapsed') return { tone: 'neutral', label: 'Not answered' };
+  return g.is_active
+    ? { tone: 'success', label: 'Access open' }
+    : { tone: 'neutral', label: 'Finished' };
 }
 
 interface TicketMessage {
@@ -47,6 +75,10 @@ interface TicketMessage {
 
 export default function TenantSupportPage() {
   const toast = useToast();
+  const { can, state } = useSession();
+  // staff in a support view never answer their own access request
+  const canDecide = can('org:settings:edit') && !(state.status === 'ready' && state.me.support);
+  const [deciding, setDeciding] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [grants, setGrants] = useState<AccessGrant[]>([]);
   const [loading, setLoading] = useState(true);
@@ -115,6 +147,26 @@ export default function TenantSupportPage() {
     }
   }
 
+  async function decide(g: AccessGrant, decision: 'approve' | 'deny' | 'revoke') {
+    setDeciding(g.id);
+    try {
+      await api(`/support/access-grants/${g.id}/${decision}`, { method: 'POST' });
+      toast(
+        decision === 'approve'
+          ? `${g.staff_name} can now view your account (read-only) for ${g.duration_minutes} minutes`
+          : decision === 'deny'
+            ? 'Request refused'
+            : 'Access ended',
+        'success',
+      );
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setDeciding(null);
+    }
+  }
+
   async function sendReply(e: FormEvent) {
     e.preventDefault();
     if (!activeTicket || !replyBody.trim()) return;
@@ -139,7 +191,7 @@ export default function TenantSupportPage() {
     <>
       <PageHead
         title="Help & Support"
-        sub="Open support requests with Mtech Platform Support and monitor any active read-only troubleshooting grants."
+        sub="Open support requests, and decide when Barakah support may look at your account."
         actions={<Button onClick={() => setNewOpen(true)}>New support ticket</Button>}
       />
 
@@ -154,8 +206,8 @@ export default function TenantSupportPage() {
                 Need help with billing, KYC, or module setup? Open a ticket anytime.
               </EmptyState>
             ) : (
-              <div className="table-wrap">
-                <table>
+              <div className="table-wrap stack">
+                <table className="table">
                   <thead>
                     <tr>
                       <th>Ticket</th>
@@ -197,37 +249,99 @@ export default function TenantSupportPage() {
             )}
           </Card>
 
-          <Card title="Logged Support Access Grants">
+          <Card>
+            <div className="card-head">
+              <div>
+                <h2>Access to your account</h2>
+                <p className="small muted">
+                  Barakah support can only see your account if you allow it. Access is read-only,
+                  ends by itself, and you can end it at any time. Every visit is in your audit log.
+                </p>
+              </div>
+            </div>
             {grants.length === 0 ? (
-              <p className="small muted">No platform support staff have accessed your workspace.</p>
+              <p className="small muted">Barakah support has never asked to view your account.</p>
             ) : (
-              <div className="table-wrap">
-                <table>
+              <div className="table-wrap stack">
+                <table className="table">
                   <thead>
                     <tr>
-                      <th>Support Staff</th>
-                      <th>Scope</th>
+                      <th>Asked by</th>
                       <th>Reason</th>
-                      <th>Expires</th>
-                      <th>State</th>
+                      <th>For how long</th>
+                      <th>Status</th>
+                      <th>
+                        <span className="visually-hidden">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {grants.map((g) => (
-                      <tr key={g.id}>
-                        <td>
-                          <strong>{g.staff_name}</strong>
-                        </td>
-                        <td>{g.scope}</td>
-                        <td>{g.reason}</td>
-                        <td>{g.expires_at.slice(0, 16).replace('T', ' ')}</td>
-                        <td>
-                          <Badge tone={g.revoked_at ? 'neutral' : 'info'}>
-                            {g.revoked_at ? 'Revoked' : 'Logged grant'}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
+                    {grants.map((g) => {
+                      const b = grantBadge(g);
+                      const pending = g.status === 'requested' && !g.revoked_at;
+                      return (
+                        <tr key={g.id}>
+                          <td>
+                            <strong>{g.staff_name}</strong>
+                            <div className="small muted">
+                              Barakah support · {when(g.created_at)}
+                            </div>
+                          </td>
+                          <td>{g.reason}</td>
+                          <td>
+                            {g.duration_minutes} minutes
+                            <div className="small muted">
+                              {g.is_active
+                                ? `Until ${when(g.expires_at)}`
+                                : g.last_session_at
+                                  ? `Viewed ${when(g.last_session_at)}`
+                                  : pending
+                                    ? `Answer by ${when(g.expires_at)}`
+                                    : ''}
+                            </div>
+                          </td>
+                          <td>
+                            <Badge tone={b.tone}>{b.label}</Badge>
+                          </td>
+                          <td>
+                            {canDecide && pending && (
+                              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                                <Button
+                                  small
+                                  variant="secondary"
+                                  allowReadOnly
+                                  disabled={deciding === g.id}
+                                  onClick={() => void decide(g, 'deny')}
+                                >
+                                  Refuse
+                                </Button>
+                                <Button
+                                  small
+                                  allowReadOnly
+                                  loading={deciding === g.id}
+                                  onClick={() => void decide(g, 'approve')}
+                                >
+                                  Allow read-only access
+                                </Button>
+                              </div>
+                            )}
+                            {canDecide && g.is_active && !g.revoked_at && (
+                              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                                <Button
+                                  small
+                                  variant="danger"
+                                  allowReadOnly
+                                  loading={deciding === g.id}
+                                  onClick={() => void decide(g, 'revoke')}
+                                >
+                                  End access now
+                                </Button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

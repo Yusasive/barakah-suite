@@ -14,3 +14,4 @@ export {
   THEME_STORAGE_KEY,
   type ThemeChoice,
 } from './theme';
+export { ErrorScreen, reportError, useErrorReporting } from './error-reporting';

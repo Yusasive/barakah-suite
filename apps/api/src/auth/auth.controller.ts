@@ -113,7 +113,7 @@ export class AuthController {
     assertAllowedOrigin(req, this.env);
     const token = readRefreshCookie(req);
     if (!token) {
-      clearRefreshCookie(res);
+      clearRefreshCookie(res, this.env);
       return this.auth.refresh('', meta(req)); // throws UNAUTHENTICATED with the standard message
     }
     try {
@@ -156,6 +156,16 @@ export class AuthController {
                   daysLeft: resolved.entitlements.state?.daysLeft ?? null,
                   graceEndsAt: resolved.entitlements.state?.graceEndsAt ?? null,
                 },
+                // the same gates /me/access reports (SEC-09, FEAT-08), so a reload shows them at once
+                support: null,
+                twoFactorRequired: resolved.access.twoFactorMissing,
+                signInMethodRequired:
+                  resolved.access.allowedSignIn !== 'any' &&
+                  r.signInMethod &&
+                  r.signInMethod !== resolved.access.allowedSignIn
+                    ? resolved.access.allowedSignIn
+                    : null,
+                sessionIdleMinutes: resolved.access.sessionIdleMinutes,
               }
             : null;
         return {
@@ -167,7 +177,7 @@ export class AuthController {
       }
       return { accessToken: r.accessToken, expiresIn: r.expiresIn };
     } catch (e) {
-      if ((e as { code?: string }).code !== 'REFRESH_RACE') clearRefreshCookie(res);
+      clearRefreshCookie(res, this.env);
       throw e;
     }
   }
@@ -177,7 +187,7 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     assertAllowedOrigin(req, this.env);
     await this.auth.logout(readRefreshCookie(req));
-    clearRefreshCookie(res);
+    clearRefreshCookie(res, this.env);
   }
 
   @RateLimit(

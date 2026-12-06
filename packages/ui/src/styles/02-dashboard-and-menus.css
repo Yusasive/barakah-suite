@@ -507,6 +507,11 @@
 @media (max-width: 720px) {
   .setup-list li {
     flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  /* the words take the row beside the tick, and the button sits under them (WEB-06) */
+  .setup-body {
+    flex: 1 1 calc(100% - 40px);
   }
   .setup-list li > .btn {
     margin-inline-start: 38px;

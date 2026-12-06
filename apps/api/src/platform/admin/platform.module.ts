@@ -25,6 +25,9 @@ import { PlatformOpsController } from './platform-ops.controller.js';
 import { PlatformOpsService } from './platform-ops.service.js';
 import { PlatformParityController } from './platform-parity.controller.js';
 import { PlatformParityService } from './platform-parity.service.js';
+import { PlatformMonitoringController } from './platform-monitoring.controller.js';
+import { PlatformMonitoringService } from './platform-monitoring.service.js';
+import { PlatformAnalyticsService } from './platform-analytics.service.js';
 import { PlatformOverviewService } from './platform-overview.service.js';
 import { PlatformPlansController } from './platform-plans.controller.js';
 import { PlatformPlansService } from './platform-plans.service.js';
@@ -46,6 +49,7 @@ import { PlatformGuard } from './platform.guard.js';
     OrgModule,
   ],
   controllers: [
+    PlatformMonitoringController,
     PlatformController,
     PlatformCompaniesController,
     PlatformActionsController,
@@ -68,6 +72,8 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformApprovalsService,
     PlatformBulkService,
     PlatformOverviewService,
+    PlatformMonitoringService,
+    PlatformAnalyticsService,
     PlatformPlansService,
     PlatformTokenService,
     PlatformAuthService,

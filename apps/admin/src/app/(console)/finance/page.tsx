@@ -318,13 +318,26 @@ export default function AdminFinancePage() {
             <>
               <Alert tone="info">{tiData.notice}</Alert>
               <div className="metrics">
-                <Stat label="Sales Invoices" value={String(tiData.summary.salesCount)} />
-                <Stat label="Purchase Bills" value={String(tiData.summary.purchaseCount)} />
                 <Stat
+                  icon="file-text"
+                  label="Sales Invoices"
+                  value={String(tiData.summary.salesCount)}
+                />
+                <Stat
+                  icon="file-text"
+                  label="Purchase Bills"
+                  value={String(tiData.summary.purchaseCount)}
+                />
+                <Stat
+                  icon="file-text"
                   label="Issued Receivables"
                   value={formatNaira(tiData.summary.receivablesKobo)}
                 />
-                <Stat label="Posted Payables" value={formatNaira(tiData.summary.payablesKobo)} />
+                <Stat
+                  icon="file-text"
+                  label="Posted Payables"
+                  value={formatNaira(tiData.summary.payablesKobo)}
+                />
               </div>
 
               <Card title="Sales Invoices across Tenants">
@@ -524,18 +537,22 @@ export default function AdminFinancePage() {
                     </div>
                     <div className="metrics">
                       <Stat
+                        icon="file-text"
                         label="Invoices (Paid)"
                         value={`${companyFin.billingTotals.paid_invoice_count} / ${companyFin.billingTotals.invoice_count}`}
                       />
                       <Stat
+                        icon="wallet"
                         label="Total Subscription Paid"
                         value={formatNaira(companyFin.billingTotals.total_paid_kobo)}
                       />
                       <Stat
+                        icon="handshake"
                         label="Partner Share"
                         value={formatNaira(companyFin.billingTotals.partner_share_kobo)}
                       />
                       <Stat
+                        icon="hand-coins"
                         label="Active Financing"
                         value={`${companyFin.financingSummary.active_count} (${formatNaira(companyFin.financingSummary.total_repayable_kobo)})`}
                       />

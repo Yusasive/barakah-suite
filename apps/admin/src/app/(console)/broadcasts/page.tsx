@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   Modal,
   PageHead,
   SelectField,
@@ -16,7 +17,9 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { act, ApiError, get } from '@/lib/api';
+import { PAGE_SIZE, Pager } from '@/components/console';
+import { useDebounced } from '@/lib/use-debounced';
+import { act, ApiError, get, qs } from '@/lib/api';
 
 interface BroadcastRow {
   id: string;
@@ -44,11 +47,43 @@ export default function AdminBroadcastsPage() {
   const [channel, setChannel] = useState<'in_app' | 'email' | 'both'>('both');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterPlan, setFilterPlan] = useState('');
+  // how many businesses the audience reaches, shown while composing and before sending (ADM-06)
+  const [reach, setReach] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState<BroadcastRow | null>(null);
+  const [confirmReach, setConfirmReach] = useState<number | null>(null);
+  const planQ = useDebounced(filterPlan.trim(), 300);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setReach(null);
+    get<{ businesses: number }>(
+      `/admin/broadcasts/audience${qs({ status: filterStatus || undefined, planKey: planQ || undefined })}`,
+    )
+      .then((r) => alive && setReach(r.businesses))
+      .catch(() => alive && setReach(null));
+    return () => {
+      alive = false;
+    };
+  }, [open, filterStatus, planQ]);
+  const openConfirm = (b: BroadcastRow) => {
+    setConfirming(b);
+    setConfirmReach(null);
+    get<{ businesses: number }>(
+      `/admin/broadcasts/audience${qs({ status: b.audience_filter?.status, planKey: b.audience_filter?.planKey })}`,
+    )
+      .then((r) => setConfirmReach(r.businesses))
+      .catch(() => setConfirmReach(null));
+  };
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState<number>();
 
   const load = useCallback(async () => {
     try {
-      const res = await get<{ broadcasts: BroadcastRow[] }>('/admin/broadcasts');
+      const res = await get<{ broadcasts: BroadcastRow[]; total: number }>(
+        `/admin/broadcasts?limit=${PAGE_SIZE}&offset=${offset}`,
+      );
       setRows(res.broadcasts);
+      setTotal(res.total);
       setError(null);
     } catch (e) {
       setError(
@@ -57,7 +92,7 @@ export default function AdminBroadcastsPage() {
           : (e as Error).message,
       );
     }
-  }, []);
+  }, [offset]);
 
   useEffect(() => {
     void load();
@@ -130,7 +165,7 @@ export default function AdminBroadcastsPage() {
                   <th>Announcement</th>
                   <th>Channel &amp; Audience</th>
                   <th>Status</th>
-                  <th className="num-col">Recipients / Delivered / Failed</th>
+                  <th className="num-col">Delivery</th>
                   <th className="num-col">Action</th>
                 </tr>
               </thead>
@@ -153,16 +188,38 @@ export default function AdminBroadcastsPage() {
                     <td>
                       <StatusBadge status={b.status} />
                     </td>
-                    <td className="num num-col">
-                      {b.recipient_count} / {b.delivered_count} / {b.failed_count}
+                    <td className="num-col">
+                      {b.status === 'sent' ? (
+                        <span className="small">
+                          {b.recipient_count} businesses
+                          <span className="cell-sub">
+                            {b.delivered_count} delivered
+                            {b.failed_count ? ` · ${b.failed_count} failed` : ''}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="muted small">Not sent yet</span>
+                      )}
                     </td>
                     <td className="num-col">
                       {b.status === 'draft' ? (
-                        <Button small loading={busyId === b.id} onClick={() => sendNow(b.id)}>
-                          Send broadcast
+                        <Button small loading={busyId === b.id} onClick={() => openConfirm(b)}>
+                          <Icon name="send" size="sm" />
+                          Send…
                         </Button>
                       ) : (
-                        <span className="small muted">{b.sent_at?.slice(0, 10) ?? 'Sent'}</span>
+                        <span className="small muted">
+                          Sent{' '}
+                          {b.sent_at
+                            ? new Date(b.sent_at).toLocaleString('en-NG', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : ''}
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -171,6 +228,7 @@ export default function AdminBroadcastsPage() {
             </table>
           </div>
         )}
+        <Pager total={total} offset={offset} onChange={setOffset} noun="broadcasts" />
       </Card>
 
       <Modal open={open} title="Compose broadcast" onClose={() => setOpen(false)}>
@@ -212,6 +270,24 @@ export default function AdminBroadcastsPage() {
             onChange={(e) => setFilterPlan(e.target.value)}
             placeholder="e.g. growth-standard"
           />
+          <div className="broadcast-preview" aria-label="Preview">
+            <span className="mini-title" style={{ margin: 0 }}>
+              Preview
+            </span>
+            <strong>{title.trim() || 'Your title'}</strong>
+            <p>{body.trim() || 'Your message appears here, as business owners will read it.'}</p>
+            <span className="muted small">
+              {reach === null
+                ? 'Counting the audience…'
+                : `Reaches ${reach} business${reach === 1 ? '' : 'es'} · ${
+                    channel === 'both'
+                      ? 'in the app and by e-mail'
+                      : channel === 'email'
+                        ? 'by e-mail to owners'
+                        : 'in the app only'
+                  }`}
+            </span>
+          </div>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button variant="secondary" type="button" onClick={() => setOpen(false)}>
               Cancel
@@ -221,6 +297,39 @@ export default function AdminBroadcastsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(confirming)}
+        onClose={() => setConfirming(null)}
+        title={`Send "${confirming?.title ?? ''}"?`}
+        sub="A broadcast cannot be recalled once it is sent."
+      >
+        <p style={{ margin: 0 }}>
+          {confirmReach === null
+            ? 'Counting who it reaches…'
+            : `It goes to ${confirmReach} business${confirmReach === 1 ? '' : 'es'}${
+                confirming?.channel === 'in_app'
+                  ? ' in the app'
+                  : ', including an e-mail to each owner'
+              }.`}
+        </p>
+        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          <Button variant="secondary" onClick={() => setConfirming(null)}>
+            Cancel
+          </Button>
+          <Button
+            loading={busyId === confirming?.id}
+            disabled={confirmReach === null || confirmReach === 0}
+            onClick={() => {
+              const b = confirming!;
+              setConfirming(null);
+              void sendNow(b.id);
+            }}
+          >
+            Send now
+          </Button>
+        </div>
       </Modal>
     </>
   );

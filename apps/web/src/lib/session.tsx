@@ -13,9 +13,13 @@ import {
   api,
   ApiError,
   consumeBootstrapSession,
+  endSupportSession,
+  inSupportMode,
   refreshSession,
   setAccessToken,
   setSessionLostHandler,
+  startSupportSession,
+  SUPPORT_KEY,
 } from './api';
 
 export interface Me {
@@ -30,6 +34,10 @@ export interface Me {
   avatarVersion: number | null;
   tenant: { id: string; name: string; role: string } | null;
   tenants: Array<{ id: string; name: string; role: string }>;
+  /** set when Barakah staff view this account through a read-only support session the business approved */
+  support?: { grantId: string; staffName: string; endsAt: string } | null;
+  /** set while a request to delete the account is waiting (SEC-10) */
+  deletionDueAt?: string | null;
 }
 export interface Access {
   company: { id: string; name: string };
@@ -48,6 +56,12 @@ export interface Access {
     daysLeft: number | null;
     graceEndsAt: string | null;
   };
+  /** the company requires two-step sign-in and this person has not set it up yet (SEC-09) */
+  twoFactorRequired?: boolean;
+  /** the company allows only another way to sign in; this sign-in must start again (FEAT-08) */
+  signInMethodRequired?: 'password' | 'google' | null;
+  /** sign out after this many minutes without activity (FEAT-08) */
+  sessionIdleMinutes?: number | null;
 }
 export interface GoogleSignupBody {
   ticket: string;
@@ -101,6 +115,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (started.current) return; // React runs effects twice in development; refreshing twice would look like token theft
     started.current = true;
     (async () => {
+      let supportToken: string | null = null;
+      try {
+        supportToken = window.sessionStorage.getItem(SUPPORT_KEY);
+      } catch {
+        // storage blocked: this tab simply is not a support view
+      }
+      if (supportToken) {
+        startSupportSession(supportToken);
+        try {
+          await reload();
+        } catch {
+          endSupportSession();
+          setState({ status: 'anonymous' });
+        }
+        return;
+      }
       const token = await refreshSession({ bootstrap: true });
       if (!token) return setState({ status: 'anonymous' });
       const hydrated = consumeBootstrapSession();
@@ -161,6 +191,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [reload],
   );
   const logout = useCallback(async () => {
+    if (inSupportMode()) {
+      // leaving a support view drops its token only; it never touches anyone's normal sign-in
+      endSupportSession();
+      setState({ status: 'anonymous' });
+      return;
+    }
     try {
       await api('/auth/logout', { method: 'POST', body: {}, anonymous: true });
     } finally {

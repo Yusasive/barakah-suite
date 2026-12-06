@@ -5,8 +5,10 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { roleLabel, StaffAvatar } from '@/components/console';
 import type { Staff } from '@/lib/api';
+import { idleWords, useSession } from '@/lib/session';
 
 export function StaffMenu({ staff, onSignOut }: { staff: Staff; onSignOut: () => void }) {
+  const { idleSeconds } = useSession();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const path = usePathname();
@@ -60,7 +62,8 @@ export function StaffMenu({ staff, onSignOut }: { staff: Staff; onSignOut: () =>
             </span>
           </div>
           <p className="staff-note">
-            <Icon name="clock" size="sm" /> Your session ends after 15 minutes without activity.
+            <Icon name="clock" size="sm" /> Your session ends after {idleWords(idleSeconds)} without
+            activity.
           </p>
           <ThemePicker />
           <Link href="/profile" className="user-item" onClick={() => setOpen(false)}>

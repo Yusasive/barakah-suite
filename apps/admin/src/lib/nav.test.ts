@@ -11,6 +11,7 @@ describe('the console sections', () => {
       'requests',
       'plans',
       'finance',
+      'analytics',
       'approvals',
       'kyc',
       'vendors',
@@ -23,6 +24,7 @@ describe('the console sections', () => {
       'linked-accounts',
       'customers',
       'permissions',
+      'monitoring',
       'audit',
       'settings',
     ]);
@@ -32,6 +34,7 @@ describe('the console sections', () => {
       'requests',
       'plans',
       'finance',
+      'analytics',
       'approvals',
       'kyc',
       'vendors',
@@ -44,6 +47,7 @@ describe('the console sections', () => {
       'linked-accounts',
       'customers',
       'permissions',
+      'monitoring',
       'audit',
       'settings',
     ]);
@@ -81,5 +85,12 @@ describe('the console sections', () => {
     expect(showUpcoming('false', 'development')).toBe(false);
     expect(visibleSections(false).every((s) => s.built)).toBe(true);
     expect(visibleSections(true)).toHaveLength(SECTIONS.length);
+  });
+
+  it('shows each staff member only the sections their role can open [SEC-08]', () => {
+    const keys = visibleSections(true, ['kyc:review', 'vendors:manage']).map((s) => s.key);
+    expect(keys).toEqual(['overview', 'kyc', 'vendors']);
+    expect(visibleSections(true, undefined)).toHaveLength(SECTIONS.length);
+    expect(SECTIONS.filter((s) => s.key !== 'overview').every((s) => s.permission)).toBe(true);
   });
 });

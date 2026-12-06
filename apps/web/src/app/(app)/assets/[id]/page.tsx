@@ -209,10 +209,14 @@ export default function AssetDetailPage() {
       </Card>
 
       <div className="stats">
-        <Stat label="Purchase cost" value={<Money kobo={a.purchaseCost} />} />
-        <Stat label="Accum. depreciation" value={<Money kobo={a.accumulatedDepreciation} />} />
-        <Stat label="Net book value" value={<Money kobo={a.netBookValue} />} />
-        <Stat label="Residual value" value={<Money kobo={a.residualValue} />} />
+        <Stat icon="coins" label="Purchase cost" value={<Money kobo={a.purchaseCost} />} />
+        <Stat
+          icon="coins"
+          label="Accum. depreciation"
+          value={<Money kobo={a.accumulatedDepreciation} />}
+        />
+        <Stat icon="coins" label="Net book value" value={<Money kobo={a.netBookValue} />} />
+        <Stat icon="coins" label="Residual value" value={<Money kobo={a.residualValue} />} />
       </div>
 
       {(a.capitalisationJournalId || a.disposalJournalId) && (

@@ -516,14 +516,16 @@ export default function ProjectDetailPage() {
       {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <div className="stats">
-        <Stat label="Budget" value={<Money kobo={p.budget} />} />
-        <Stat label="Revenue" value={<Money kobo={p.revenue} />} />
+        <Stat icon="calculator" label="Budget" value={<Money kobo={p.budget} />} />
+        <Stat icon="trending-up" label="Revenue" value={<Money kobo={p.revenue} />} />
         <Stat
+          icon="arrow-down-right"
           label="Actual cost"
           value={<Money kobo={p.cost} />}
           tone={p.overBudget ? 'danger' : undefined}
         />
         <Stat
+          icon="trending-up"
           label="Profit"
           value={
             <>
@@ -532,7 +534,7 @@ export default function ProjectDetailPage() {
             </>
           }
         />
-        <Stat label="Task progress" value={`${p.progressPct}%`} />
+        <Stat icon="gauge" label="Task progress" value={`${p.progressPct}%`} />
       </div>
 
       <Card>

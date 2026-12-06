@@ -174,10 +174,11 @@ export default function ProjectsPage() {
       {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <div className="stats">
-        <Stat label="Total budget" value={<Money kobo={totalBudget} />} />
-        <Stat label="Linked revenue" value={<Money kobo={totalRevenue} />} />
-        <Stat label="Linked cost" value={<Money kobo={totalCost} />} />
+        <Stat icon="calculator" label="Total budget" value={<Money kobo={totalBudget} />} />
+        <Stat icon="trending-up" label="Linked revenue" value={<Money kobo={totalRevenue} />} />
+        <Stat icon="arrow-down-right" label="Linked cost" value={<Money kobo={totalCost} />} />
         <Stat
+          icon="triangle-alert"
           label="Over-budget projects"
           value={String(overCount)}
           tone={overCount > 0 ? 'danger' : undefined}

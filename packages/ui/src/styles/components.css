@@ -852,3 +852,79 @@ a.side-card:hover {
   opacity: 0.45;
   pointer-events: none;
 }
+
+/* how many items wait in a section, beside its sidebar link */
+.nav-count {
+  margin-inline-start: auto;
+  min-inline-size: 20px;
+  block-size: 20px;
+  padding-inline: 6px;
+  border-radius: var(--r-pill);
+  background: var(--yellow-500);
+  color: #0f2418;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* marks a menu entry whose feature is not built yet (WEB-01) */
+.soon-pill {
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--yellow-100);
+  color: var(--warning-text);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+/* API and webhooks settings (FEAT-05) */
+.endpoint-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.endpoint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.endpoint-main {
+  flex: 1 1 260px;
+  min-inline-size: 0;
+}
+.copy-row {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  margin-block: var(--s-3);
+}
+.secret-value {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-subtle);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.api-doc p {
+  margin-block: 0 var(--s-2);
+  line-height: 1.7;
+}
+.api-doc code {
+  overflow-wrap: anywhere;
+}

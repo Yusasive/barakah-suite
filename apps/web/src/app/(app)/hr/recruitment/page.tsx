@@ -99,22 +99,25 @@ export default function RecruitmentPage() {
       ) : d ? (
         <div className="stats">
           <Stat
+            icon="briefcase"
             label="Job openings"
             value={String(d.jobs.total)}
             hint={`${d.jobs.open} open · ${d.jobs.closed} closed · ${d.jobs.draft} draft`}
           />
           <Stat
+            icon="users"
             label="Applications"
             value={String(d.applications.total)}
             hint={`${d.applications.new} new`}
           />
           <Stat
+            icon="users"
             label="Shortlisted"
             value={String(d.applications.shortlisted)}
             hint={`${d.applications.inProgress} in the process`}
           />
-          <Stat label="Interviews ahead" value={String(d.upcomingInterviews)} />
-          <Stat label="Hired" value={String(d.applications.hired)} />
+          <Stat icon="hourglass" label="Interviews ahead" value={String(d.upcomingInterviews)} />
+          <Stat icon="circle-check" label="Hired" value={String(d.applications.hired)} />
         </div>
       ) : null}
 

@@ -264,19 +264,19 @@ describe('refresh tokens and sessions', () => {
     await refresh(current).expect(401); // the legitimate holder is signed out too
   });
 
-  it('a near-simultaneous second use (two tabs) is asked to retry, not signed out', async () => {
+  it('a reload that lost the renewed cookie keeps the person signed in [SEC-03]', async () => {
     const s = await session();
-    const first = await refresh(s.cookie).expect(200);
-    const race = await refresh(s.cookie).expect(409);
-    expect(race.body.code).toBe('REFRESH_RACE');
-    await refresh(cookieOf(first)!).expect(200);
+    await refresh(s.cookie).expect(200); // the page reloaded before the browser stored this answer
+    const again = await refresh(s.cookie).expect(200); // so it sends the spent token again
+    await http.get('/me').set(authed(again.body.accessToken)).expect(200);
+    await refresh(cookieOf(again)!).expect(200);
   });
 
-  it('two simultaneous refreshes produce exactly one winner', async () => {
+  it('simultaneous refreshes (several tabs) all keep working [SEC-03]', async () => {
     const s = await session();
     const rs = await Promise.all([refresh(s.cookie), refresh(s.cookie), refresh(s.cookie)]);
-    expect(rs.filter((r) => r.status === 200)).toHaveLength(1);
-    expect(rs.filter((r) => r.status === 409)).toHaveLength(2);
+    expect(rs.map((r) => r.status)).toEqual([200, 200, 200]);
+    for (const r of rs) await refresh(cookieOf(r)!).expect(200);
   });
 
   it('refuses requests with no cookie, and browser requests from another origin', async () => {

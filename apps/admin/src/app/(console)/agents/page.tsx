@@ -18,7 +18,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { SectionTabs } from '@/components/console';
+import { PAGE_SIZE, Pager, SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 
 interface AgentRow {
@@ -106,18 +106,26 @@ export default function AdminAgentsPage() {
   // Mark payout paid modal
   const [settleTarget, setSettleTarget] = useState<PayoutRow | null>(null);
   const [bankRef, setBankRef] = useState('');
+  const [coOff, setCoOff] = useState(0);
+  const [paOff, setPaOff] = useState(0);
+  const [totals, setTotals] = useState<{ co?: number; pa?: number }>({});
 
   const load = useCallback(async () => {
     try {
       const [agR, coR, paR, lbR] = await Promise.all([
         get<{ agents: AgentRow[] }>('/admin/agents'),
-        get<{ commissions: CommissionRow[] }>('/admin/agents/commissions'),
-        get<{ payouts: PayoutRow[] }>('/admin/agents/payouts'),
+        get<{ commissions: CommissionRow[]; total: number }>(
+          `/admin/agents/commissions?limit=${PAGE_SIZE}&offset=${coOff}`,
+        ),
+        get<{ payouts: PayoutRow[]; total: number }>(
+          `/admin/agents/payouts?limit=${PAGE_SIZE}&offset=${paOff}`,
+        ),
         get<{ leaderboard: LeaderboardRow[] }>('/admin/agents/leaderboard'),
       ]);
       setAgents(agR.agents);
       setCommissions(coR.commissions);
       setPayouts(paR.payouts);
+      setTotals({ co: coR.total, pa: paR.total });
       setLeaderboard(lbR.leaderboard);
       if (!cAgentId && agR.agents[0]) setCAgentId(agR.agents[0].id);
       if (!pAgentId && agR.agents[0]) setPAgentId(agR.agents[0].id);
@@ -129,7 +137,7 @@ export default function AdminAgentsPage() {
           : (e as Error).message,
       );
     }
-  }, [cAgentId, pAgentId]);
+  }, [cAgentId, pAgentId, coOff, paOff]);
 
   useEffect(() => {
     void load();
@@ -275,8 +283,8 @@ export default function AdminAgentsPage() {
         onChange={setTab}
         items={[
           { key: 'agents', label: 'Agents', icon: 'users', count: agents?.length },
-          { key: 'commissions', label: 'Commissions', icon: 'coins', count: commissions?.length },
-          { key: 'payouts', label: 'Payouts', icon: 'banknote', count: payouts?.length },
+          { key: 'commissions', label: 'Commissions', icon: 'coins', count: totals.co },
+          { key: 'payouts', label: 'Payouts', icon: 'banknote', count: totals.pa },
           { key: 'leaderboard', label: 'Leaderboard', icon: 'trending-up' },
         ]}
       />
@@ -396,6 +404,7 @@ export default function AdminAgentsPage() {
               </table>
             </div>
           )}
+          <Pager total={totals.co} offset={coOff} onChange={setCoOff} noun="commissions" />
         </Card>
       )}
 
@@ -464,6 +473,7 @@ export default function AdminAgentsPage() {
               </table>
             </div>
           )}
+          <Pager total={totals.pa} offset={paOff} onChange={setPaOff} noun="payouts" />
         </Card>
       )}
 

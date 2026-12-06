@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presignS3GetUrl, signS3Request } from '../src/files/blob-storage.js';
+import { BlobStorage, presignS3GetUrl, signS3Request } from '../src/files/blob-storage.js';
 import { EICAR_SIGNATURE, MalwareScanner, parseClamAvReply } from '../src/files/malware-scanner.js';
 import { loadEnv } from '../src/config/env.js';
 
@@ -88,5 +88,23 @@ describe('BlobStorage SigV4 signing & MalwareScanner (DOC-001, DOC-002)', () => 
         ATTACHMENT_STORAGE: 's3',
       }),
     ).toThrow(/S3_BUCKET/);
+  });
+
+  it('signs for S3_REGION (R2 uses "auto") while AWS_REGION stays free for e-mail [SEC-04]', () => {
+    const base = {
+      DATABASE_APP_URL: 'postgres://u:p@localhost:5432/db',
+      JWT_SECRET: 'a'.repeat(32),
+      TOTP_ENC_KEY: Buffer.alloc(32, 1).toString('base64'),
+      ATTACHMENT_STORAGE: 's3',
+      S3_BUCKET: 'barakah-docs',
+      S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com',
+      S3_ACCESS_KEY_ID: 'r2-key-id',
+      S3_SECRET_ACCESS_KEY: 'r2-secret-key',
+      AWS_REGION: 'eu-west-1',
+    };
+    const r2 = new BlobStorage(loadEnv({ ...base, S3_REGION: 'auto' })).presignDownload('k.pdf')!;
+    expect(decodeURIComponent(r2)).toContain('/auto/s3/aws4_request');
+    const fallback = new BlobStorage(loadEnv({ ...base, S3_REGION: '' })).presignDownload('k.pdf')!;
+    expect(decodeURIComponent(fallback)).toContain('/eu-west-1/s3/aws4_request');
   });
 });

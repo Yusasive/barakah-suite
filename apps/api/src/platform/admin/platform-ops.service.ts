@@ -9,13 +9,19 @@ import { createStaff, type StaffRole } from './create-staff.js';
 import type { StaffProfile } from './platform-auth.service.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
+import { csvCell } from '../../common/csv.js';
+import { paged, pageSql, type Page } from './paging.js';
+
+/** Who a broadcast reaches: every business not closed, narrowed by status and plan. Sending and the preview count share it. */
+const BROADCAST_AUDIENCE = `FROM tenants t
+           LEFT JOIN subscriptions s ON s.tenant_id = t.id
+           LEFT JOIN plan_versions pv ON pv.id = s.plan_version_id
+           LEFT JOIN plans p ON p.id = pv.plan_id
+          WHERE t.status <> 'closed'
+            AND ($1::text IS NULL OR t.status = $1 OR s.status = $1)
+            AND ($2::text IS NULL OR p.key = $2)`;
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
-
-function csvCell(v: unknown): string {
-  const s = v === null || v === undefined ? '' : String(v);
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 function monthRangeUtc(year: number, month: number): { fromIso: string; toIso: string } {
   const from = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
@@ -833,7 +839,7 @@ export class PlatformOpsService {
     });
   }
 
-  async listCommissions(agentId?: string) {
+  async listCommissions(agentId?: string, page: Page = { limit: 50, offset: 0 }) {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -850,7 +856,7 @@ export class PlatformOpsService {
         notes: string | null;
         created_at: string;
       }>(
-        `SELECT c.id, c.agent_id, a.name AS agent_name, a.referral_code,
+        `SELECT count(*) OVER()::int AS total_count, c.id, c.agent_id, a.name AS agent_name, a.referral_code,
                 c.tenant_id, t.name AS company_name, c.payment_id,
                 c.gross_amount_kobo::text, c.commission_bps, c.commission_amount_kobo::text,
                 c.status, c.notes, c.created_at::text
@@ -859,10 +865,11 @@ export class PlatformOpsService {
            JOIN tenants t ON t.id = c.tenant_id
           WHERE ($1::uuid IS NULL OR c.agent_id = $1)
           ORDER BY c.created_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [agentId ?? null],
       );
-      return { commissions: rows };
+      const pg = paged(rows, page);
+      return { commissions: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
@@ -972,7 +979,7 @@ export class PlatformOpsService {
     });
   }
 
-  async listPayouts(agentId?: string) {
+  async listPayouts(agentId?: string, page: Page = { limit: 50, offset: 0 }) {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -987,17 +994,18 @@ export class PlatformOpsService {
         paid_at: string | null;
         created_at: string;
       }>(
-        `SELECT p.id, p.agent_id, a.name AS agent_name, a.referral_code,
+        `SELECT count(*) OVER()::int AS total_count, p.id, p.agent_id, a.name AS agent_name, a.referral_code,
                 p.amount_kobo::text, p.bank_reference, p.status, p.notes,
                 p.approved_at::text, p.paid_at::text, p.created_at::text
            FROM agent_payouts p
            JOIN platform_agents a ON a.id = p.agent_id
           WHERE ($1::uuid IS NULL OR p.agent_id = $1)
           ORDER BY p.created_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [agentId ?? null],
       );
-      return { payouts: rows };
+      const pg = paged(rows, page);
+      return { payouts: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
@@ -1150,7 +1158,10 @@ export class PlatformOpsService {
     });
   }
 
-  async listSupportTickets(filters: { status?: string; priority?: string; search?: string }) {
+  async listSupportTickets(
+    filters: { status?: string; priority?: string; search?: string },
+    page: Page = { limit: 50, offset: 0 },
+  ) {
     return this.db.tx(async (tx) => {
       const status = filters.status && filters.status !== 'all' ? filters.status : null;
       const priority = filters.priority && filters.priority !== 'all' ? filters.priority : null;
@@ -1172,7 +1183,7 @@ export class PlatformOpsService {
         updated_at: string;
         message_count: number;
       }>(
-        `SELECT st.id, st.ticket_no, st.tenant_id, t.name AS company_name,
+        `SELECT count(*) OVER()::int AS total_count, st.id, st.ticket_no, st.tenant_id, t.name AS company_name,
                 st.subject, st.category, st.priority, st.status,
                 st.assigned_to, pu.name AS assigned_name,
                 st.resolved_at::text, st.created_at::text, st.updated_at::text,
@@ -1186,10 +1197,11 @@ export class PlatformOpsService {
           ORDER BY
             CASE st.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
             st.updated_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status, priority, search],
       );
-      return { tickets: rows };
+      const pg = paged(rows, page);
+      return { tickets: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
@@ -1332,7 +1344,7 @@ export class PlatformOpsService {
     });
   }
 
-  async listAccessGrants() {
+  async listAccessGrants(page: Page = { limit: 50, offset: 0 }) {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -1346,50 +1358,165 @@ export class PlatformOpsService {
         revoked_at: string | null;
         created_at: string;
         is_active: boolean;
+        status: 'requested' | 'approved' | 'denied';
+        duration_minutes: number;
+        decided_at: string | null;
+        last_session_at: string | null;
       }>(
-        `SELECT g.id, g.tenant_id, t.name AS company_name, g.staff_id, g.staff_name,
+        `SELECT count(*) OVER()::int AS total_count, g.id, g.tenant_id, t.name AS company_name, g.staff_id, g.staff_name,
                 g.reason, g.scope, g.expires_at::text, g.revoked_at::text, g.created_at::text,
-                (g.revoked_at IS NULL AND g.expires_at > now()) AS is_active
+                g.duration_minutes, g.decided_at::text, g.last_session_at::text,
+                CASE WHEN g.status = 'requested' AND g.expires_at <= now() THEN 'denied' ELSE g.status END AS status,
+                (g.status = 'approved' AND g.revoked_at IS NULL AND g.expires_at > now()) AS is_active
            FROM support_access_grants g
            JOIN tenants t ON t.id = g.tenant_id
           ORDER BY g.created_at DESC
-          LIMIT 100`,
+          ${pageSql(page)}`,
       );
-      return { grants: rows };
+      const pg = paged(rows, page);
+      return { grants: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
+  /**
+   * Staff ask the business for read-only access (SEC-06). Nothing is granted until an owner or admin of the
+   * business approves it; an unanswered request lapses after a day.
+   */
   async createAccessGrant(
     staff: StaffProfile,
     input: { tenantId: string; reason: string; durationMinutes?: number },
     ip?: string,
   ) {
     const minutes = Math.min(120, Math.max(5, input.durationMinutes ?? 30));
-    return this.db.tx(async (tx) => {
-      const tenantRes = await tx.query<{ id: string; name: string }>(
-        `SELECT id, name FROM tenants WHERE id = $1`,
-        [input.tenantId],
-      );
-      const company = tenantRes.rows[0];
+    const out = await this.db.tx(async (tx) => {
+      const company = (
+        await tx.query<{ id: string; name: string }>(`SELECT id, name FROM tenants WHERE id = $1`, [
+          input.tenantId,
+        ])
+      ).rows[0];
       if (!company) throw fail('NOT_FOUND', 404, 'Company not found.');
-
       const ins = await tx.query<{ id: string; expires_at: string }>(
         `INSERT INTO support_access_grants (
-           tenant_id, staff_id, staff_name, reason, scope, expires_at
-         ) VALUES ($1, $2, $3, $4, 'read_only', now() + make_interval(mins => $5))
+           tenant_id, staff_id, staff_name, reason, scope, status, duration_minutes, expires_at
+         ) VALUES ($1, $2, $3, $4, 'read_only', 'requested', $5, now() + interval '24 hours')
          RETURNING id, expires_at::text`,
         [input.tenantId, staff.id, staff.name, input.reason.trim(), minutes],
       );
-
+      // the people who can answer: owners and admins of the business
+      const approvers = (
+        await tx.query<{ email: string; name: string }>(
+          `SELECT u.email, u.name FROM tenant_users tu
+             JOIN users u ON u.id = tu.user_id
+             JOIN roles r ON r.id = tu.role_id
+            WHERE tu.tenant_id = $1 AND tu.status = 'active' AND r.key IN ('owner', 'admin')`,
+          [input.tenantId],
+        )
+      ).rows;
       await this.audit.record(tx, staff, {
-        action: 'support.access_granted',
+        action: 'support.access_requested',
         entityType: 'company',
         entityId: input.tenantId,
-        summary: `Opened ${minutes}m read-only support access for ${company.name}. Reason: ${input.reason.trim()}`,
+        summary: `Asked ${company.name} for ${minutes}m read-only support access. Reason: ${input.reason.trim()}`,
         ip,
       });
+      return { id: ins.rows[0]!.id, requestExpiresAt: ins.rows[0]!.expires_at, company, approvers };
+    });
+    for (const a of out.approvers) {
+      try {
+        await this.mail.send(
+          {
+            to: a.email,
+            kind: 'notification',
+            token: '',
+            subject: `Barakah support asks to view ${out.company.name}`,
+            text:
+              `Hello ${a.name},\n\n${staff.name} from Barakah support asks for ${minutes} minutes of read-only access ` +
+              `to ${out.company.name}.\n\nReason: ${input.reason.trim()}\n\n` +
+              `Nothing is shared unless you approve it. Answer in Settings, then Support, within 24 hours. ` +
+              `You can end the access at any time.`,
+          },
+          { tenantId: input.tenantId },
+        );
+      } catch (e) {
+        this.log.warn({ err: e }, 'support access request e-mail failed');
+      }
+    }
+    return {
+      id: out.id,
+      status: 'requested',
+      requestExpiresAt: out.requestExpiresAt,
+      durationMinutes: minutes,
+    };
+  }
 
-      return { id: ins.rows[0]!.id, expiresAt: ins.rows[0]!.expires_at, durationMinutes: minutes };
+  /** An approved grant becomes a short read-only session for the staff member who asked for it, and no one else. */
+  async openSupportSession(
+    staff: StaffProfile,
+    grantId: string,
+    sign: (c: {
+      grantId: string;
+      tenantId: string;
+      ownerUserId: string;
+      staffId: string;
+      staffName: string;
+      secondsLeft: number;
+    }) => Promise<{ token: string; expiresIn: number }>,
+    appBaseUrl: string,
+    ip?: string,
+  ) {
+    return this.db.tx(async (tx) => {
+      const g = (
+        await tx.query<{
+          tenant_id: string;
+          staff_id: string;
+          company_name: string;
+          seconds_left: number;
+        }>(
+          `SELECT g.tenant_id, g.staff_id, t.name AS company_name,
+                  extract(epoch from (g.expires_at - now()))::int AS seconds_left
+             FROM support_access_grants g JOIN tenants t ON t.id = g.tenant_id
+            WHERE g.id = $1 AND g.status = 'approved' AND g.revoked_at IS NULL AND g.expires_at > now()`,
+          [grantId],
+        )
+      ).rows[0];
+      if (!g)
+        throw fail(
+          'SUPPORT_ACCESS_NOT_APPROVED',
+          409,
+          'The business has not approved this request, or the access has ended.',
+        );
+      if (g.staff_id !== staff.id)
+        throw fail('FORBIDDEN', 403, 'Only the staff member who asked for this access can use it.');
+      const owner = (
+        await tx.query<{ user_id: string }>(
+          `SELECT tu.user_id FROM tenant_users tu JOIN roles r ON r.id = tu.role_id
+            WHERE tu.tenant_id = $1 AND tu.status = 'active' AND r.key = 'owner'
+            ORDER BY tu.created_at LIMIT 1`,
+          [g.tenant_id],
+        )
+      ).rows[0];
+      if (!owner) throw fail('NOT_FOUND', 404, 'This business has no active owner to view as.');
+      const t = await sign({
+        grantId,
+        tenantId: g.tenant_id,
+        ownerUserId: owner.user_id,
+        staffId: staff.id,
+        staffName: staff.name,
+        secondsLeft: g.seconds_left,
+      });
+      await this.audit.record(tx, staff, {
+        action: 'support.session_opened',
+        entityType: 'support_access_grant',
+        entityId: grantId,
+        summary: `Opened a read-only support view of ${g.company_name}`,
+        ip,
+      });
+      return {
+        token: t.token,
+        expiresIn: t.expiresIn,
+        companyName: g.company_name,
+        url: `${appBaseUrl.replace(/\/$/, '')}/support-view#token=${encodeURIComponent(t.token)}`,
+      };
     });
   }
 
@@ -1420,7 +1547,18 @@ export class PlatformOpsService {
     });
   }
 
-  async listBroadcasts() {
+  /** How many businesses a broadcast with this audience would reach, so staff see it before sending (ADM-06). */
+  async broadcastAudience(filter: { status?: string; planKey?: string }) {
+    return this.db.tx(async (tx) => {
+      const r = await tx.query<{ n: number }>(
+        `SELECT count(DISTINCT t.id)::int AS n ${BROADCAST_AUDIENCE}`,
+        [filter.status?.trim() || null, filter.planKey?.trim() || null],
+      );
+      return { businesses: r.rows[0]?.n ?? 0 };
+    });
+  }
+
+  async listBroadcasts(page: Page = { limit: 50, offset: 0 }) {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -1435,14 +1573,15 @@ export class PlatformOpsService {
         sent_at: string | null;
         created_at: string;
       }>(
-        `SELECT id, title, body, channel, audience_filter, status,
+        `SELECT count(*) OVER()::int AS total_count, id, title, body, channel, audience_filter, status,
                 recipient_count, delivered_count, failed_count,
                 sent_at::text, created_at::text
            FROM platform_broadcasts
           ORDER BY created_at DESC
-          LIMIT 100`,
+          ${pageSql(page)}`,
       );
-      return { broadcasts: rows };
+      const pg = paged(rows, page);
+      return { broadcasts: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
   }
 
@@ -1507,16 +1646,8 @@ export class PlatformOpsService {
       const filterPlan = b.audience_filter?.planKey?.trim() || null;
 
       const tRes = await tx.query<{ id: string; name: string }>(
-        `SELECT t.id, t.name
-           FROM tenants t
-           LEFT JOIN subscriptions s ON s.tenant_id = t.id
-           LEFT JOIN plan_versions pv ON pv.id = s.plan_version_id
-           LEFT JOIN plans p ON p.id = pv.plan_id
-          WHERE t.status <> 'closed'
-            AND ($1::text IS NULL OR t.status = $1 OR s.status = $1)
-            AND ($2::text IS NULL OR p.key = $2)
-          ORDER BY t.created_at DESC
-          LIMIT 500`,
+        `SELECT DISTINCT t.id, t.name, t.created_at ${BROADCAST_AUDIENCE}
+          ORDER BY t.created_at DESC`,
         [filterStatus, filterPlan],
       );
 

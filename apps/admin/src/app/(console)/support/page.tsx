@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   Modal,
   PageHead,
   SelectField,
@@ -16,8 +17,9 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { SectionTabs } from '@/components/console';
+import { PAGE_SIZE, Pager, SectionTabs } from '@/components/console';
 import { act, ApiError, get, qs } from '@/lib/api';
+import { useSession } from '@/lib/session';
 
 interface TicketRow {
   id: string;
@@ -48,7 +50,12 @@ interface AccessGrantRow {
   id: string;
   tenant_id: string;
   company_name: string;
+  staff_id: string;
   staff_name: string;
+  status: 'requested' | 'approved' | 'denied';
+  duration_minutes: number;
+  decided_at: string | null;
+  last_session_at: string | null;
   reason: string;
   scope: string;
   expires_at: string;
@@ -57,7 +64,30 @@ interface AccessGrantRow {
   created_at: string;
 }
 
+const whenShort = (iso: string) =>
+  new Date(iso).toLocaleString('en-NG', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Africa/Lagos',
+  });
+
+function grantState(g: AccessGrantRow): {
+  tone: 'info' | 'success' | 'neutral' | 'danger' | 'warning';
+  label: string;
+} {
+  if (g.revoked_at) return { tone: 'neutral', label: 'Ended' };
+  if (g.status === 'denied') return { tone: 'danger', label: g.decided_at ? 'Refused' : 'Lapsed' };
+  if (g.status === 'requested') return { tone: 'warning', label: 'Awaiting the business' };
+  return g.is_active
+    ? { tone: 'success', label: 'Approved' }
+    : { tone: 'neutral', label: 'Expired' };
+}
+
 export default function AdminSupportPage() {
+  const { state } = useSession();
+  const myId = state.status === 'ready' ? state.staff.id : null;
   const toast = useToast();
   const [tab, setTab] = useState<'tickets' | 'grants'>('tickets');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -80,17 +110,23 @@ export default function AdminSupportPage() {
   const [gTenantId, setGTenantId] = useState('');
   const [gReason, setGReason] = useState('');
   const [gDuration, setGDuration] = useState('30');
+  const [tOff, setTOff] = useState(0);
+  const [gOff, setGOff] = useState(0);
+  const [totals, setTotals] = useState<{ t?: number; g?: number }>({});
 
   const load = useCallback(async () => {
     try {
       const [tR, gR] = await Promise.all([
-        get<{ tickets: TicketRow[] }>(
-          `/admin/support/tickets${qs({ status: statusFilter, search })}`,
+        get<{ tickets: TicketRow[]; total: number }>(
+          `/admin/support/tickets${qs({ status: statusFilter, search, limit: PAGE_SIZE, offset: tOff })}`,
         ),
-        get<{ grants: AccessGrantRow[] }>('/admin/support/access-grants'),
+        get<{ grants: AccessGrantRow[]; total: number }>(
+          `/admin/support/access-grants?limit=${PAGE_SIZE}&offset=${gOff}`,
+        ),
       ]);
       setTickets(tR.tickets);
       setGrants(gR.grants);
+      setTotals({ t: tR.total, g: gR.total });
       setError(null);
     } catch (e) {
       setError(
@@ -99,7 +135,7 @@ export default function AdminSupportPage() {
           : (e as Error).message,
       );
     }
-  }, [statusFilter, search]);
+  }, [statusFilter, search, tOff, gOff]);
 
   useEffect(() => {
     void load();
@@ -168,10 +204,27 @@ export default function AdminSupportPage() {
         reason: gReason.trim(),
         durationMinutes: Number(gDuration || 30),
       });
-      toast('Time-limited read-only access opened & logged', 'success');
+      toast('Request sent. The business owner has been e-mailed to approve it', 'success');
       setGrantOpen(false);
       setGTenantId('');
       setGReason('');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openView(id: string) {
+    setBusy(true);
+    try {
+      const r = await act<{ url: string; companyName: string }>(
+        'POST',
+        `/admin/support/access-grants/${id}/session`,
+      );
+      window.open(r.url, '_blank', 'noopener,noreferrer');
+      toast(`Opened a read-only view of ${r.companyName}`, 'success');
       await load();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -197,8 +250,8 @@ export default function AdminSupportPage() {
     <>
       <PageHead
         title="Support & Logged Access"
-        sub="Triage customer tickets with internal staff notes (invisible to tenants via RLS) and issue time-limited, reason-logged read-only support access grants."
-        actions={<Button onClick={() => setGrantOpen(true)}>Grant time-limited access</Button>}
+        sub="Triage customer tickets with internal staff notes (invisible to tenants), and ask businesses for time-limited, read-only access when you need to see their account."
+        actions={<Button onClick={() => setGrantOpen(true)}>Request access to an account</Button>}
       />
 
       {error && <Alert tone="danger">{error}</Alert>}
@@ -208,12 +261,13 @@ export default function AdminSupportPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { key: 'tickets', label: 'Tickets', icon: 'life-buoy', count: tickets?.length },
+          { key: 'tickets', label: 'Tickets', icon: 'life-buoy', count: totals.t },
           {
             key: 'grants',
-            label: 'Active access grants',
+            label: 'Account access',
             icon: 'key-round',
-            count: grants?.filter((g) => g.is_active).length,
+            count: grants?.filter((g) => g.is_active || (g.status === 'requested' && !g.revoked_at))
+              .length,
           },
         ]}
       />
@@ -229,7 +283,10 @@ export default function AdminSupportPage() {
                       key={s}
                       type="button"
                       aria-pressed={statusFilter === s}
-                      onClick={() => setStatusFilter(s)}
+                      onClick={() => {
+                        setStatusFilter(s);
+                        setTOff(0);
+                      }}
                     >
                       {s.replace(/_/g, ' ')}
                     </button>
@@ -296,66 +353,97 @@ export default function AdminSupportPage() {
               </table>
             </div>
           )}
+          <Pager total={totals.t} offset={tOff} onChange={setTOff} noun="tickets" />
         </Card>
       )}
 
       {tab === 'grants' && (
-        <Card title="Time-Limited Read-Only Support Access Grants">
+        <Card>
+          <div className="card-head">
+            <div>
+              <h2>Account access requests</h2>
+              <p className="small muted">
+                The business approves each request. Access is read-only, ends on its own, and the
+                business can end it at any time.
+              </p>
+            </div>
+          </div>
           {!grants ? (
             <Skeleton lines={4} />
           ) : grants.length === 0 ? (
-            <EmptyState icon="shield-check" title="No support access grants issued" />
+            <EmptyState icon="shield-check" title="No access requested yet">
+              Ask a business for read-only access when a ticket needs you to see their account.
+            </EmptyState>
           ) : (
             <div className="table-wrap stack">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Company</th>
-                    <th>Staff member</th>
+                    <th>Business</th>
+                    <th>Requested by</th>
                     <th>Reason</th>
-                    <th>Expires</th>
+                    <th>Access</th>
                     <th>Status</th>
-                    <th className="num-col">Action</th>
+                    <th>
+                      <span className="visually-hidden">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {grants.map((g) => (
-                    <tr key={g.id}>
-                      <td>
-                        <strong>{g.company_name}</strong>
-                      </td>
-                      <td>{g.staff_name}</td>
-                      <td>{g.reason}</td>
-                      <td className="small num">
-                        {g.expires_at.slice(0, 16).replace('T', ' ')} UTC
-                      </td>
-                      <td>
-                        {g.revoked_at ? (
-                          <Badge tone="neutral">Revoked</Badge>
-                        ) : g.is_active ? (
-                          <Badge tone="warning">Active (read-only)</Badge>
-                        ) : (
-                          <Badge tone="neutral">Expired</Badge>
-                        )}
-                      </td>
-                      <td className="num-col">
-                        {g.is_active && (
-                          <Button
-                            small
-                            variant="danger"
-                            loading={busy}
-                            onClick={() => revokeGrant(g.id)}
-                          >
-                            Revoke
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {grants.map((g) => {
+                    const st = grantState(g);
+                    const mine = g.staff_id === myId;
+                    return (
+                      <tr key={g.id}>
+                        <td>
+                          <strong>{g.company_name}</strong>
+                          <span className="cell-sub">Asked {whenShort(g.created_at)}</span>
+                        </td>
+                        <td>{g.staff_name}</td>
+                        <td>{g.reason}</td>
+                        <td className="small">
+                          {g.duration_minutes} min
+                          <span className="cell-sub">
+                            {g.status === 'approved' && g.is_active
+                              ? `Ends ${whenShort(g.expires_at)}`
+                              : g.status === 'requested' && !g.revoked_at
+                                ? `Request lapses ${whenShort(g.expires_at)}`
+                                : g.last_session_at
+                                  ? `Last viewed ${whenShort(g.last_session_at)}`
+                                  : ''}
+                          </span>
+                        </td>
+                        <td>
+                          <Badge tone={st.tone}>{st.label}</Badge>
+                        </td>
+                        <td>
+                          <div className="row-actions">
+                            {g.is_active && mine && (
+                              <Button small loading={busy} onClick={() => void openView(g.id)}>
+                                <Icon name="eye" size="sm" />
+                                Open read-only view
+                              </Button>
+                            )}
+                            {(g.is_active || (g.status === 'requested' && !g.revoked_at)) && (
+                              <Button
+                                small
+                                variant="danger"
+                                loading={busy}
+                                onClick={() => revokeGrant(g.id)}
+                              >
+                                {g.status === 'requested' ? 'Withdraw' : 'End access'}
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
+          <Pager total={totals.g} offset={gOff} onChange={setGOff} noun="requests" />
         </Card>
       )}
 
@@ -455,13 +543,14 @@ export default function AdminSupportPage() {
 
       <Modal
         open={grantOpen}
-        title="Issue time-limited support access grant"
+        title="Request read-only access to an account"
         onClose={() => setGrantOpen(false)}
       >
         <form onSubmit={createGrant} className="stack-form">
           <Alert tone="info">
-            Read-only access expires automatically after the chosen duration and is visible to the
-            tenant and recorded in the platform audit log.
+            The business owner is e-mailed and must approve before you can see anything. Access is
+            read-only, starts when they approve, and ends after the chosen time or whenever they end
+            it. Everything is recorded in both audit logs.
           </Alert>
           <TextField
             label="Company UUID"
@@ -483,14 +572,14 @@ export default function AdminSupportPage() {
             <option value="15">15 minutes</option>
             <option value="30">30 minutes</option>
             <option value="60">60 minutes</option>
-            <option value="120">120 minutes (max)</option>
+            <option value="120">2 hours (most allowed)</option>
           </SelectField>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button variant="secondary" type="button" onClick={() => setGrantOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={busy}>
-              Grant read-only access
+              Send request
             </Button>
           </div>
         </form>

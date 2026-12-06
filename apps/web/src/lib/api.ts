@@ -34,6 +34,25 @@ let lastBootstrap: { me?: unknown; access?: unknown } | null = null;
 
 let refreshWasOffline = false;
 
+// A read-only support session (SEC-06): Barakah staff view a business that approved it. The token lives in this tab
+// only (sessionStorage), is never renewed through the sign-in cookie, and any 401 ends the session.
+export const SUPPORT_KEY = 'barakah.supportSession';
+let supportMode = false;
+export const inSupportMode = () => supportMode;
+export function startSupportSession(token: string) {
+  supportMode = true;
+  accessToken = token;
+}
+export function endSupportSession() {
+  supportMode = false;
+  accessToken = null;
+  try {
+    window.sessionStorage.removeItem(SUPPORT_KEY);
+  } catch {
+    // storage can be blocked (private browsing, full quota); nothing is remembered then
+  }
+}
+
 export const getActiveBranchId = (): string | null => {
   if (activeBranchId !== null) return activeBranchId;
   if (typeof window !== 'undefined') {
@@ -51,7 +70,9 @@ export const setActiveBranchId = (id: string | null) => {
     try {
       if (activeBranchId) window.localStorage.setItem(BRANCH_KEY, activeBranchId);
       else window.localStorage.removeItem(BRANCH_KEY);
-    } catch {}
+    } catch {
+      // storage can be blocked (private browsing, full quota); nothing is remembered then
+    }
   }
 };
 
@@ -72,7 +93,9 @@ async function toError(res: Response): Promise<ApiError> {
   let body: Record<string, unknown> = {};
   try {
     body = (await res.json()) as Record<string, unknown>;
-  } catch {}
+  } catch {
+    // a gateway error page is not JSON: the error below falls back to a plain message
+  }
   const detail =
     typeof body.detail === 'string'
       ? body.detail
@@ -93,6 +116,7 @@ async function toError(res: Response): Promise<ApiError> {
 }
 
 export function refreshSession(opts?: { bootstrap?: boolean }): Promise<string | null> {
+  if (supportMode) return Promise.resolve(null);
   if (inflight) return inflight;
   if (lastRefresh && Date.now() - lastRefresh.at < 3000) return Promise.resolve(lastRefresh.token);
   const endpoint = opts?.bootstrap
@@ -101,7 +125,8 @@ export function refreshSession(opts?: { bootstrap?: boolean }): Promise<string |
   inflight = (async () => {
     refreshWasOffline = false;
     try {
-      // 409 "just renewed, retry": another tab renewed the session a moment ago and its new cookie is in the shared jar.
+      // Only a clear "no" from the API (401/403 and other client errors) ends the session. A 409 from an older API,
+      // a 429, or a 5xx while the API wakes up or restarts is retried, then treated like being offline.
       for (let attempt = 0; attempt < 4; attempt++) {
         const res = await fetch(endpoint, {
           method: 'POST',
@@ -109,9 +134,14 @@ export function refreshSession(opts?: { bootstrap?: boolean }): Promise<string |
           headers: { 'content-type': 'application/json' },
           body: '{}',
         });
-        if (res.status === 409 && attempt < 3) {
-          await new Promise((r) => setTimeout(r, 700));
-          continue;
+        const transient = res.status === 409 || res.status === 429 || res.status >= 500;
+        if (transient) {
+          if (attempt < 3) {
+            await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+            continue;
+          }
+          refreshWasOffline = true;
+          return null;
         }
         if (!res.ok) {
           accessToken = null;
@@ -187,6 +217,11 @@ async function isSessionProblem(res: Response): Promise<boolean> {
 
 async function execute(path: string, o: RequestOptions): Promise<Response> {
   let res = await send(path, o, accessToken);
+  if (supportMode && res.status === 401) {
+    endSupportSession();
+    onSessionLost?.();
+    throw await toError(res);
+  }
   if (res.status === 401 && !o.anonymous && (await isSessionProblem(res))) {
     const fresh = await refreshSession();
     // The connection dropped while renewing: that is a network problem to report, not the end of the session.
@@ -230,6 +265,7 @@ export function saveFile(blob: Blob, fileName: string) {
 }
 
 export function __resetForTests() {
+  supportMode = false;
   accessToken = null;
   activeBranchId = null;
   inflight = null;

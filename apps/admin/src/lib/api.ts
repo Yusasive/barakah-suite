@@ -29,13 +29,17 @@ export interface Session {
   accessToken: string;
   expiresIn: number;
   staff: Staff;
+  /** how long the console may sit idle before signing the person out, set on the API (SEC-12) */
+  idleSeconds?: number;
 }
 
 async function fail(res: Response): Promise<ApiError> {
   let body: Record<string, unknown> = {};
   try {
     body = (await res.json()) as Record<string, unknown>;
-  } catch {}
+  } catch {
+    // a gateway error page is not JSON: the error below falls back to a plain message
+  }
   return new ApiError(
     res.status,
     typeof body.code === 'string' ? body.code : `HTTP_${res.status}`,

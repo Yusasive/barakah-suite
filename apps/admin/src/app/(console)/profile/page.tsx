@@ -17,7 +17,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { humanize, roleLabel, StaffAvatar } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 import { prepareAvatar, problemWith } from '@/lib/avatar-image';
-import { useSession } from '@/lib/session';
+import { idleWords, useSession } from '@/lib/session';
 
 interface ProfileDetail {
   id: string;
@@ -152,7 +152,7 @@ function strength(p: string): number {
 const STRENGTH = ['', 'Weak', 'Fair', 'Good', 'Strong'];
 
 export default function AdminProfilePage() {
-  const { state, logout, updateStaff } = useSession();
+  const { state, logout, updateStaff, idleSeconds } = useSession();
   const toast = useToast();
   const [profile, setProfile] = useState<ProfileDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -645,7 +645,9 @@ export default function AdminProfilePage() {
             <div className="card-head">
               <div>
                 <h2>Where you are signed in</h2>
-                <p className="muted small">Sessions end after 15 minutes without activity.</p>
+                <p className="muted small">
+                  Sessions end after {idleWords(idleSeconds)} without activity.
+                </p>
               </div>
             </div>
             {!profile ? (

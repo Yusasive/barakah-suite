@@ -516,10 +516,15 @@ export default function ProcurementPage() {
 
       {summary && (
         <div className="stats">
-          <Stat label="RFQs" value={String(summary.counts.rfqs)} />
-          <Stat label="Purchase Orders" value={String(summary.counts.purchase_orders)} />
-          <Stat label="Goods Receipts" value={String(summary.counts.goods_receipts)} />
+          <Stat icon="file-text" label="RFQs" value={String(summary.counts.rfqs)} />
           <Stat
+            icon="shopping-cart"
+            label="Purchase Orders"
+            value={String(summary.counts.purchase_orders)}
+          />
+          <Stat icon="truck" label="Goods Receipts" value={String(summary.counts.goods_receipts)} />
+          <Stat
+            icon="file-check"
             label="Contracts & Bids"
             value={String(summary.counts.contracts + summary.counts.biddings)}
           />

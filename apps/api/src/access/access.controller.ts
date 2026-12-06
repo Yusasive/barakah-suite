@@ -2,7 +2,7 @@ import { Controller, Get, Inject } from '@nestjs/common';
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import { DbService } from '../db/db.service.js';
-import { TenantMember } from './require.decorators.js';
+import { AllowWithoutTwoFactor, TenantMember } from './require.decorators.js';
 import { EntitlementsService } from './entitlements.service.js';
 
 @Controller('me')
@@ -14,6 +14,7 @@ export class AccessController {
 
   @Get('access')
   @TenantMember()
+  @AllowWithoutTwoFactor()
   async access() {
     const c = currentContext();
     if (!c?.tenantId || !c.userId || !c.permissions)
@@ -39,10 +40,16 @@ export class AccessController {
       },
       subscription: {
         status: plan.state?.status ?? null,
-        readOnly: plan.readOnly,
+        // a support session can never change anything, so the app shows it as read-only (SEC-06)
+        readOnly: plan.readOnly || !!c.support,
         daysLeft: plan.state?.daysLeft ?? null,
         graceEndsAt: plan.state?.graceEndsAt ?? null,
       },
+      support: c.support ?? null,
+      twoFactorRequired: c.twoFactorMissing === true,
+      // FEAT-08: the app shows a sign-in-method screen, and signs people out after the idle limit
+      signInMethodRequired: c.signInBlocked ?? null,
+      sessionIdleMinutes: c.support ? null : (c.sessionIdleMinutes ?? null),
     };
   }
 }

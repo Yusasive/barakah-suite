@@ -24,6 +24,7 @@ const AREA_ICON: Record<string, string> = {
   bulk: 'mail',
   approvals: 'check-check',
   kyc: 'shield-check',
+  vendors: 'store',
   partners: 'handshake',
   agents: 'handshake',
   funding: 'hand-coins',

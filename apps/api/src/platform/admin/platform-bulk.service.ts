@@ -7,6 +7,7 @@ import { CompanyOperations } from './company-operations.js';
 import type { StaffProfile } from './platform-auth.service.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
+import { pageSql, type Page } from './paging.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 export const MAX_BULK = 100;
@@ -214,19 +215,19 @@ export class PlatformBulkService {
 
   // ---------------------------------------------------------------- partners and referrals
 
-  async partners() {
+  async partners(page: Page = { limit: 50, offset: 0 }) {
     return this.db.tx(async (tx) => {
       const r = await tx.query(
         `WITH sums AS (
            SELECT referral_code AS code, count(DISTINCT tenant_id)::int AS paying,
                   coalesce(sum(amount_paid), 0)::text AS paid, coalesce(sum(partner_amount), 0)::text AS owed
              FROM settlements WHERE referral_code IS NOT NULL GROUP BY referral_code)
-         SELECT t.referral_code AS code, count(*)::int AS businesses, max(t.created_at) AS latest,
+         SELECT count(*) OVER()::int AS total_count, t.referral_code AS code, count(*)::int AS businesses, max(t.created_at) AS latest,
                 coalesce(s.paying, 0) AS paying, coalesce(s.paid, '0') AS paid, coalesce(s.owed, '0') AS owed
            FROM tenants t LEFT JOIN sums s ON s.code = t.referral_code
           WHERE t.referral_code IS NOT NULL AND t.referral_code <> ''
           GROUP BY t.referral_code, s.paying, s.paid, s.owed
-          ORDER BY businesses DESC, code LIMIT 200`,
+          ORDER BY businesses DESC, code ${pageSql(page)}`,
       );
       return {
         partners: r.rows.map((x) => ({
@@ -237,6 +238,8 @@ export class PlatformBulkService {
           partnerShare: x.owed as string,
           latestSignup: (x.latest as Date).toISOString(),
         })),
+        total: r.rows.length ? Number(r.rows[0].total_count) : 0,
+        ...page,
       };
     });
   }

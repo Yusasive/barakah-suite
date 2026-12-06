@@ -72,6 +72,11 @@ function LoginForm() {
         </>
       }
     >
+      {params.get('reason') === 'idle' && !mfaToken && (
+        <Alert tone="info">
+          You were signed out because there was no activity for a while. Sign in again to continue.
+        </Alert>
+      )}
       {googleError && <Alert tone="danger">{googleError}</Alert>}
       {googleLost && !googleError && (
         <Alert tone="danger">{googleErrorMessage('GOOGLE_SESSION')}</Alert>

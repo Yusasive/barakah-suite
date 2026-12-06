@@ -1,12 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../common/domain-error.js';
+import { AuditService } from '../audit/audit.service.js';
 import { DbService } from '../db/db.service.js';
 import { actor } from './org.guards.js';
 
 @Injectable()
 export class SupportService {
-  constructor(@Inject(DbService) private readonly db: DbService) {}
+  constructor(
+    @Inject(DbService) private readonly db: DbService,
+    @Inject(AuditService) private readonly audits: AuditService,
+  ) {}
 
   async listTickets() {
     const a = actor();
@@ -40,7 +44,10 @@ export class SupportService {
         revoked_at: string | null;
         created_at: string;
       }>(
-        `SELECT id, staff_name, reason, scope, expires_at::text, revoked_at::text, created_at::text
+        `SELECT id, staff_name, reason, scope, expires_at::text, revoked_at::text, created_at::text,
+                duration_minutes, decided_at::text, last_session_at::text,
+                CASE WHEN status = 'requested' AND expires_at <= now() THEN 'lapsed' ELSE status END AS status,
+                (status = 'approved' AND revoked_at IS NULL AND expires_at > now()) AS is_active
            FROM support_access_grants
           WHERE tenant_id = $1
           ORDER BY created_at DESC
@@ -49,6 +56,68 @@ export class SupportService {
       );
 
       return { tickets: ticketsRes.rows, accessGrants: grantsRes.rows };
+    });
+  }
+
+  /**
+   * The business answers a support access request, or ends access it gave (SEC-06). Approval starts the clock:
+   * access lasts the requested number of minutes from now.
+   */
+  async decideAccess(grantId: string, decision: 'approve' | 'deny' | 'revoke') {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const g = (
+        await tx.query<{
+          status: string;
+          staff_name: string;
+          duration_minutes: number;
+          live: boolean;
+          revoked: boolean;
+        }>(
+          `SELECT status, staff_name, duration_minutes, (expires_at > now()) AS live, (revoked_at IS NOT NULL) AS revoked
+             FROM support_access_grants WHERE id = $1 FOR UPDATE`,
+          [grantId],
+        )
+      ).rows[0];
+      if (!g) throw new DomainError('NOT_FOUND', 404, 'That request was not found');
+      if (decision === 'revoke') {
+        if (g.status !== 'approved' || g.revoked || !g.live)
+          throw new DomainError('INVALID_STATE', 409, 'This access is not active');
+        await tx.query(
+          `UPDATE support_access_grants SET revoked_at = now(), revoked_by_user = $2 WHERE id = $1`,
+          [grantId, a.userId],
+        );
+      } else {
+        if (g.status !== 'requested' || !g.live)
+          throw new DomainError(
+            'INVALID_STATE',
+            409,
+            'This request was already answered or has lapsed',
+          );
+        await tx.query(
+          decision === 'approve'
+            ? `UPDATE support_access_grants SET status = 'approved', decided_at = now(), decided_by = $2,
+                      expires_at = now() + make_interval(mins => duration_minutes) WHERE id = $1`
+            : `UPDATE support_access_grants SET status = 'denied', decided_at = now(), decided_by = $2 WHERE id = $1`,
+          [grantId, a.userId],
+        );
+      }
+      const verb =
+        decision === 'approve'
+          ? `Allowed ${g.staff_name} (Barakah support) ${g.duration_minutes} minutes of read-only access`
+          : decision === 'deny'
+            ? `Refused ${g.staff_name} (Barakah support) access`
+            : `Ended ${g.staff_name}'s (Barakah support) access early`;
+      await this.audits.record(tx, {
+        tenantId: a.tenantId,
+        module: 'support',
+        action: `support_access_${decision === 'approve' ? 'approved' : decision === 'deny' ? 'denied' : 'revoked'}`,
+        category: 'access',
+        entityType: 'support_access_grant',
+        entityId: grantId,
+        summary: verb,
+      });
+      return { id: grantId, decision };
     });
   }
 

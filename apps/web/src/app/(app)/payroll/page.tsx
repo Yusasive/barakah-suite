@@ -114,10 +114,10 @@ export default function PayrollRunsPage() {
       />
 
       <div className="stats">
-        <Stat label="Runs this year" value={String(activeRuns.length)} />
-        <Stat label="Pending approval" value={String(pendingCount)} />
-        <Stat label="Total net pay" value={<Money kobo={totalNet} />} />
-        <Stat label="Total PAYE" value={<Money kobo={totalPaye} />} />
+        <Stat icon="clipboard-list" label="Runs this year" value={String(activeRuns.length)} />
+        <Stat icon="hourglass" label="Pending approval" value={String(pendingCount)} />
+        <Stat icon="banknote" label="Total net pay" value={<Money kobo={totalNet} />} />
+        <Stat icon="banknote" label="Total PAYE" value={<Money kobo={totalPaye} />} />
       </div>
 
       <Card>

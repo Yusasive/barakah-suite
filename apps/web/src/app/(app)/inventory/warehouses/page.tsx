@@ -119,9 +119,13 @@ export default function WarehousesPage() {
       />
 
       <div className="stats">
-        <Stat label="Warehouses" value={String(warehouses.length)} />
-        <Stat label="Total stock value" value={<Money kobo={totalValue.toString()} />} />
-        <Stat label="Default warehouse" value={defaultWh ? defaultWh.name : '—'} />
+        <Stat icon="building" label="Warehouses" value={String(warehouses.length)} />
+        <Stat
+          icon="coins"
+          label="Total stock value"
+          value={<Money kobo={totalValue.toString()} />}
+        />
+        <Stat icon="building" label="Default warehouse" value={defaultWh ? defaultWh.name : '—'} />
       </div>
 
       {s.message && <Alert tone="danger">{s.message}</Alert>}

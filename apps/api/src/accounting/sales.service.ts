@@ -1,3 +1,4 @@
+import { WebhookQueue } from '../developer/webhook-queue.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { z } from 'zod';
@@ -106,6 +107,7 @@ export class SalesService implements OnModuleInit {
     @Inject(Clock) private readonly clock: Clock,
     @Inject(WorkflowService) private readonly wf: WorkflowService,
     @Inject(StockService) private readonly stock: StockService,
+    @Inject(WebhookQueue) private readonly webhooks: WebhookQueue,
   ) {}
 
   onModuleInit() {
@@ -204,6 +206,7 @@ export class SalesService implements OnModuleInit {
     sourceId: string,
     parts: Array<{ invoiceId: string; amount: bigint }>,
   ) {
+    const settled: string[] = [];
     for (const p of [...parts].sort((x, y) => (x.invoiceId < y.invoiceId ? -1 : 1))) {
       const inv = (
         await tx.query(
@@ -240,7 +243,11 @@ export class SalesService implements OnModuleInit {
           a.userId,
         ],
       );
+      if (p.amount === outstanding) settled.push(inv.id);
     }
+    // FEAT-05: tell the business's systems about each invoice this paid in full
+    for (const id of settled)
+      await this.webhooks.queue(tx, 'invoice.paid', { invoice: await this.getIn(tx, id) });
   }
 
   // ---------------------------------------------------------------- invoices
@@ -614,7 +621,9 @@ export class SalesService implements OnModuleInit {
         number: { from: null, to: number },
       },
     });
-    return this.getIn(tx, id);
+    const issued = await this.getIn(tx, id);
+    await this.webhooks.queue(tx, 'invoice.issued', { invoice: issued });
+    return issued;
   }
 
   async cancel(a: Actor, id: string, reason: string) {
@@ -946,7 +955,9 @@ export class SalesService implements OnModuleInit {
         method: { from: null, to: i.method },
       },
     });
-    return this.receiptIn(tx, id);
+    const received = await this.receiptIn(tx, id);
+    await this.webhooks.queue(tx, 'payment.received', { payment: received });
+    return received;
   }
 
   private async receiptIn(tx: Tx, id: string) {

@@ -366,6 +366,119 @@ describe('a staff member’s own profile', () => {
   });
 });
 
+describe('staff permissions on KYC and vendor governance [SEC-01]', () => {
+  const routes: Array<[string, string, object?]> = [
+    ['get', '/admin/kyc'],
+    ['post', `/admin/kyc/${randomUUID()}/cac/review`, { decision: 'approved' }],
+    ['get', '/admin/vendors'],
+    ['post', `/admin/vendors/${randomUUID()}/review`, { decision: 'approved' }],
+    ['get', '/admin/vendors/complaints'],
+    ['post', `/admin/vendors/complaints/${randomUUID()}/resolve`, {}],
+    ['get', '/admin/vendors/reviews'],
+    ['post', `/admin/vendors/reviews/${randomUUID()}/moderate`, {}],
+    ['get', '/admin/vendors/ranking-config'],
+    ['patch', '/admin/vendors/ranking-config', {}],
+    ['get', '/admin/vendors/analytics'],
+  ];
+  const call = (token: string, [method, path, body]: (typeof routes)[number]) => {
+    const r = (http as unknown as Record<string, (p: string) => request.Test>)[method]!(path).set(
+      'Authorization',
+      `Bearer ${token}`,
+    );
+    return body ? r.send(body) : r;
+  };
+
+  it('refuses every KYC and vendor route to a support role', async () => {
+    const s = await newStaff({ role: 'support' });
+    const token = (await signIn(s)).body.accessToken as string;
+    for (const r of routes) expect((await call(token, r)).status, `${r[0]} ${r[1]}`).toBe(403);
+  });
+
+  it('still lets a super admin and a KYC reviewer read the queues', async () => {
+    for (const role of ['super_admin', 'kyc_reviewer'] as const) {
+      const s = await newStaff({ role });
+      const token = (await signIn(s)).body.accessToken as string;
+      expect((await call(token, routes[0]!)).status).toBe(200);
+      expect((await call(token, routes[2]!)).status).toBe(200);
+    }
+  });
+});
+
+describe('sidebar queue counts [ADM-01]', () => {
+  it('counts only the queues the role can open', async () => {
+    const get = async (role?: 'kyc_reviewer') => {
+      const t = (await signIn(await newStaff(role ? { role } : {}))).body.accessToken;
+      return (await http.get('/admin/queue-counts').set('Authorization', `Bearer ${t}`).expect(200))
+        .body.counts as Record<string, number>;
+    };
+    expect(Object.keys(await get('kyc_reviewer')).sort()).toEqual([
+      'funding',
+      'kyc',
+      'vendors',
+      'zakah-remittances',
+    ]);
+    const all = await get();
+    expect(Object.keys(all).sort()).toEqual([
+      'approvals',
+      'funding',
+      'kyc',
+      'requests',
+      'support',
+      'vendors',
+      'zakah-remittances',
+    ]);
+    expect(Object.values(all).every((n) => Number.isInteger(n))).toBe(true);
+  });
+});
+
+describe('revenue on the overview is finance information [SEC-14]', () => {
+  it('only roles with finance:read see it', async () => {
+    const kyc = (await signIn(await newStaff({ role: 'kyc_reviewer' }))).body.accessToken;
+    const su = (await signIn(await newStaff())).body.accessToken;
+    const as = (t: string) => http.get('/admin/overview').set('Authorization', `Bearer ${t}`);
+    expect((await as(kyc).expect(200)).body.revenue).toBeNull();
+    expect((await as(su).expect(200)).body.revenue).toMatchObject({
+      thisMonth: expect.any(String),
+    });
+  });
+});
+
+describe('one idle limit for the staff console [SEC-12]', () => {
+  it('sends ADMIN_IDLE_SECONDS with each session, so the console timer and its wording agree', async () => {
+    const m = await signIn(await newStaff());
+    expect(m.body.idleSeconds).toBe(900);
+  });
+});
+
+describe('the session tells the console what the role may open [SEC-08]', () => {
+  it('carries the role permissions after sign-in and after renewal', async () => {
+    const s = await newStaff({ role: 'kyc_reviewer' });
+    const m = await signIn(s);
+    expect(m.body.staff.permissions).toContain('kyc:review');
+    expect(m.body.staff.permissions).not.toContain('finance:read');
+    const r = await http
+      .post('/admin/auth/refresh')
+      .set('Origin', platformEnv.ADMIN_BASE_URL)
+      .set('Cookie', cookieOf(m)!.split(';')[0]!);
+    expect(r.body.staff.permissions).toContain('vendors:manage');
+  });
+});
+
+describe('who may read site requests and the staff audit trail [SEC-07]', () => {
+  it('site requests need support:tickets, the audit trail needs audit:read', async () => {
+    const as = async (role: 'support' | 'kyc_reviewer' | 'super_admin') =>
+      (await signIn(await newStaff({ role }))).body.accessToken as string;
+    const get = (t: string, p: string) => http.get(p).set('Authorization', `Bearer ${t}`);
+    const kyc = await as('kyc_reviewer');
+    const sup = await as('support');
+    const su = await as('super_admin');
+    expect((await get(kyc, '/admin/enquiries')).status).toBe(403);
+    expect((await get(sup, '/admin/enquiries')).status).toBe(200);
+    expect((await get(sup, '/admin/audit')).status).toBe(403);
+    expect((await get(su, '/admin/audit')).status).toBe(200);
+  });
+});
+
 describe('the two realms stay apart', () => {
   it('a business token is not a staff token, and a staff token is not a business token', async () => {
     const tenantKey = new TextEncoder().encode(testEnv().JWT_SECRET!);

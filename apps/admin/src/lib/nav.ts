@@ -6,6 +6,8 @@ export interface Section {
 
   short?: string;
   icon: string;
+  /** the staff permission the section's API needs; staff without it never see the section (SEC-08) */
+  permission?: string;
   built: boolean;
   summary: string;
 
@@ -23,6 +25,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'companies',
+    permission: 'companies:read',
     label: 'Companies',
     icon: 'building-2',
     built: true,
@@ -31,6 +34,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'requests',
+    permission: 'support:tickets',
     label: 'Requests',
     icon: 'inbox',
     built: true,
@@ -39,6 +43,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'plans',
+    permission: 'plans:manage',
     label: 'Plans and pricing',
     icon: 'credit-card',
     built: true,
@@ -47,6 +52,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'finance',
+    permission: 'finance:read',
     label: 'Finance',
     icon: 'landmark',
     built: true,
@@ -54,7 +60,17 @@ export const SECTIONS: Section[] = [
     will: [],
   },
   {
+    key: 'analytics',
+    permission: 'finance:read',
+    label: 'Analytics',
+    icon: 'trending-up',
+    built: true,
+    summary: 'Revenue trend, churn, trial conversion and module usage.',
+    will: [],
+  },
+  {
     key: 'approvals',
+    permission: 'approvals:decide',
     group: 'Review',
     label: 'Approvals',
     icon: 'check-check',
@@ -64,6 +80,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'kyc',
+    permission: 'kyc:review',
     group: 'Review',
     label: 'KYC review',
     icon: 'shield-check',
@@ -73,6 +90,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'vendors',
+    permission: 'vendors:manage',
     group: 'Review',
     label: 'Vendor management',
     short: 'Vendors',
@@ -83,6 +101,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'funding',
+    permission: 'funding:review',
     group: 'Review',
     label: 'Funding and investments',
     short: 'Funding',
@@ -93,6 +112,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'zakah-remittances',
+    permission: 'funding:review',
     group: 'Review',
     label: 'Zakah remittances',
     short: 'Zakah',
@@ -103,6 +123,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'referrals',
+    permission: 'partners:read',
     group: 'Partners',
     label: 'Referrals',
     icon: 'handshake',
@@ -112,6 +133,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'agents',
+    permission: 'agents:manage',
     group: 'Partners',
     label: 'Agents and commissions',
     short: 'Agents',
@@ -122,6 +144,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'support',
+    permission: 'support:tickets',
     group: 'Operations',
     label: 'Support',
     icon: 'life-buoy',
@@ -131,6 +154,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'broadcasts',
+    permission: 'broadcasts:send',
     group: 'Operations',
     label: 'Broadcasts',
     icon: 'bell',
@@ -140,6 +164,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'linked-accounts',
+    permission: 'finance:read',
     group: 'Operations',
     label: 'Linked accounts',
     short: 'Bank Links',
@@ -150,6 +175,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'customers',
+    permission: 'companies:read',
     group: 'Operations',
     label: 'Customers directory',
     short: 'Customers',
@@ -160,6 +186,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'permissions',
+    permission: 'settings:manage',
     group: 'Operations',
     label: 'Roles & permissions',
     short: 'Permissions',
@@ -169,7 +196,18 @@ export const SECTIONS: Section[] = [
     will: [],
   },
   {
+    key: 'monitoring',
+    permission: 'system:read',
+    group: 'Operations',
+    label: 'System health',
+    icon: 'activity',
+    built: true,
+    summary: 'Errors and background queues, with alerts when something breaks.',
+    will: [],
+  },
+  {
     key: 'audit',
+    permission: 'audit:read',
     group: 'Operations',
     label: 'Audit log',
     icon: 'file-check',
@@ -179,6 +217,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: 'settings',
+    permission: 'settings:manage',
     group: 'Operations',
     label: 'Settings and staff',
     short: 'Settings',
@@ -194,7 +233,18 @@ export const showUpcoming = (
   env = process.env.NODE_ENV,
 ): boolean => (flag === 'true' ? true : flag === 'false' ? false : env !== 'production');
 
-export const visibleSections = (upcoming = showUpcoming()): Section[] =>
-  SECTIONS.filter((s) => s.built || upcoming);
+/**
+ * The sections this staff member can open. `permissions` comes with the session; when it is missing (an older
+ * session shape) every section shows and the API still refuses what the role may not do.
+ */
+export const visibleSections = (
+  upcoming = showUpcoming(),
+  permissions?: readonly string[],
+): Section[] =>
+  SECTIONS.filter(
+    (s) =>
+      (s.built || upcoming) &&
+      (!s.permission || !permissions || permissions.includes(s.permission)),
+  );
 
 export const sectionOf = (key: string) => SECTIONS.find((s) => s.key === key);

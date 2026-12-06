@@ -437,6 +437,16 @@ const COMMANDS: CommandItem[] = [
     permission: 'org:settings:read',
   },
   {
+    id: 'settings-developer',
+    label: 'API keys and webhooks',
+    group: 'Settings',
+    href: '/settings/developer',
+    icon: 'key-round',
+    keywords: 'api key webhook integration developer connect',
+    module: 'org',
+    permission: 'org:settings:edit',
+  },
+  {
     id: 'settings-users',
     label: 'Users & invitations',
     group: 'Settings',

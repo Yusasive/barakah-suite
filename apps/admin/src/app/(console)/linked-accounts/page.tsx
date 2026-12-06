@@ -14,7 +14,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { Toolbar } from '@/components/console';
+import { PAGE_SIZE, Pager, Toolbar } from '@/components/console';
 import { act, ApiError, get, qs } from '@/lib/api';
 
 interface LinkedAccount {
@@ -35,6 +35,8 @@ export default function LinkedAccountsPage() {
   const [accounts, setAccounts] = useState<LinkedAccount[]>([]);
   const [tenantFilter, setTenantFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState<number>();
   const [error, setError] = useState<string | null>(null);
 
   const [revokeTarget, setRevokeTarget] = useState<LinkedAccount | null>(null);
@@ -55,15 +57,19 @@ export default function LinkedAccountsPage() {
     );
   }, [accounts, search, status]);
   const active = accounts.filter((a) => a.isActive).length;
+  // with more than one page, the per-status figures describe only the page on screen
+  const partial = (total ?? 0) > accounts.length;
 
-  const load = useCallback(async (tenantId?: string) => {
+  const load = useCallback(async (tenantId?: string, off = 0) => {
     setError(null);
     setLoading(true);
     try {
-      const res = await get<{ accounts: LinkedAccount[] }>(
-        `/admin/linked-accounts${qs({ tenantId: tenantId?.trim() || undefined })}`,
+      const res = await get<{ accounts: LinkedAccount[]; total: number }>(
+        `/admin/linked-accounts${qs({ tenantId: tenantId?.trim() || undefined, limit: PAGE_SIZE, offset: off })}`,
       );
       setAccounts(res.accounts);
+      setTotal(res.total);
+      setOffset(off);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load linked accounts');
     } finally {
@@ -104,19 +110,30 @@ export default function LinkedAccountsPage() {
       {error && <Alert tone="danger">{error}</Alert>}
 
       <div className="stats">
-        <Stat label="Linked accounts" icon="credit-card" value={loading ? '…' : accounts.length} />
-        <Stat label="Active" icon="circle-check" value={loading ? '…' : active} />
+        <Stat
+          label="Linked accounts"
+          icon="credit-card"
+          value={loading ? '…' : (total ?? accounts.length)}
+        />
+        <Stat
+          label="Active"
+          icon="circle-check"
+          value={loading ? '…' : active}
+          hint={partial ? 'On this page' : undefined}
+        />
         <Stat
           label="Revoked"
           icon="ban"
           chip="red"
           value={loading ? '…' : accounts.length - active}
+          hint={partial ? 'On this page' : undefined}
         />
         <Stat
           label="Businesses"
           icon="building-2"
           chip="blue"
           value={loading ? '…' : new Set(accounts.map((a) => a.tenantId)).size}
+          hint={partial ? 'On this page' : undefined}
         />
       </div>
 
@@ -227,6 +244,12 @@ export default function LinkedAccountsPage() {
           </table>
         </div>
       )}
+      <Pager
+        total={total}
+        offset={offset}
+        onChange={(o) => void load(tenantFilter, o)}
+        noun="linked accounts"
+      />
 
       <Modal
         open={Boolean(revokeTarget)}

@@ -22,6 +22,7 @@ import { ZodValidationPipe } from '../../common/zod.pipe.js';
 import { PlatformParityService } from './platform-parity.service.js';
 import { PlatformGuard, type StaffRequest } from './platform.guard.js';
 import { need, staffCan } from './staff-permissions.js';
+import { readPage } from './paging.js';
 
 const uuid = new ParseUUIDPipe();
 
@@ -168,10 +169,16 @@ export class PlatformParityController {
     @Req() req: StaffRequest,
     @Query('tenantId') tenantId?: string,
     @Query('reveal') reveal?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ) {
     need(req.staff!, 'finance:read');
     const canReveal = reveal === 'true' && req.staff!.role === 'super_admin';
-    return this.parity.listLinkedAccounts(tenantId || undefined, canReveal);
+    return this.parity.listLinkedAccounts(
+      tenantId || undefined,
+      canReveal,
+      readPage(limit, offset),
+    );
   }
 
   @Post('linked-accounts/:id/revoke')
@@ -191,9 +198,11 @@ export class PlatformParityController {
     @Query('tenantId') tenantId?: string,
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ) {
     need(req.staff!, 'companies:read');
-    return this.parity.listCustomers({ tenantId, status, search });
+    return this.parity.listCustomers({ tenantId, status, search }, readPage(limit, offset));
   }
 
   @Get('customers/export.csv')
@@ -258,9 +267,11 @@ export class PlatformParityController {
     @Query('status') status?: string,
     @Query('method') method?: string,
     @Query('search') search?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ) {
     need(req.staff!, 'funding:review');
-    return this.parity.listZakahRemittances({ status, method, search });
+    return this.parity.listZakahRemittances({ status, method, search }, readPage(limit, offset));
   }
 
   @Post('zakah-remittances/:id/decide')

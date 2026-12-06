@@ -276,11 +276,13 @@ export default function MyHrPage() {
         </Card>
         <div className="stats">
           <Stat
+            icon="calendar"
             label="Leave left"
             value={String(m.leave.balances.reduce((t, b) => t + (b.isPaid ? b.remaining : 0), 0))}
             hint={`Paid days, ${m.leave.year}`}
           />
           <Stat
+            icon="hourglass"
             label="Waiting for you"
             value={String(
               m.todo.appraisalsToDo +

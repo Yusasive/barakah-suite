@@ -198,8 +198,16 @@ function HrReportsView() {
           ) : (
             <>
               <div className="stats">
-                <Stat label="Total current staff" value={String(headQ.data.totalCurrent)} />
-                <Stat label="Departments represented" value={String(headQ.data.rows.length)} />
+                <Stat
+                  icon="users"
+                  label="Total current staff"
+                  value={String(headQ.data.totalCurrent)}
+                />
+                <Stat
+                  icon="building"
+                  label="Departments represented"
+                  value={String(headQ.data.rows.length)}
+                />
               </div>
               {headQ.data.rows.length === 0 ? (
                 <EmptyState icon="users" title="No staff recorded yet">

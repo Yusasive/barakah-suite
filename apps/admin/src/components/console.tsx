@@ -1,6 +1,6 @@
 'use client';
 import { Icon } from '@barakah/ui';
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { fetchBlob, type Staff } from '@/lib/api';
 
 export interface TabItem<K extends string> {
@@ -133,7 +133,7 @@ function picture(staffId: string, version: number): Promise<string | null> {
   if (!p) {
     p = fetchBlob('/admin/auth/avatar')
       .then((b) => URL.createObjectURL(b))
-      .catch(() => null);
+      .catch(() => null); // no picture to show: the initials are shown instead
     pictures.set(key, p);
   }
   return p;
@@ -173,4 +173,155 @@ export function StaffAvatar({
       {shown ? <img src={shown} alt="" /> : initials(staff.name)}
     </span>
   );
+}
+
+export const PAGE_SIZE = 50;
+
+/** "Showing 51–100 of 312" with Previous and Next: every staff work queue pages instead of stopping short (OPS-04). */
+export function Pager({
+  total,
+  offset,
+  limit = PAGE_SIZE,
+  onChange,
+  noun = 'items',
+}: {
+  total: number | undefined;
+  offset: number;
+  limit?: number;
+  onChange: (offset: number) => void;
+  noun?: string;
+}) {
+  if (!total) return null;
+  const from = Math.min(total, offset + 1);
+  const to = Math.min(total, offset + limit);
+  return (
+    <nav className="pager" aria-label={`Pages of ${noun}`}>
+      <span className="muted small">
+        Showing {from.toLocaleString('en-NG')}–{to.toLocaleString('en-NG')} of{' '}
+        {total.toLocaleString('en-NG')} {noun}
+      </span>
+      {total > limit && (
+        <span className="actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={offset === 0}
+            onClick={() => onChange(Math.max(0, offset - limit))}
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={offset + limit >= total}
+            onClick={() => onChange(offset + limit)}
+          >
+            Next
+          </button>
+        </span>
+      )}
+    </nav>
+  );
+}
+
+/**
+ * A panel that slides in from the right, for reviewing one item of a queue without leaving the list (ADM-03).
+ * Built on <dialog>, like Modal, so focus stays inside and Escape closes it.
+ */
+export function Drawer({
+  open,
+  onClose,
+  title,
+  sub,
+  children,
+  footer,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  sub?: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      className="drawer"
+      aria-labelledby={id}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onMouseDown={(e) => {
+        if (e.target === ref.current) onClose(); // a click on the backdrop
+      }}
+    >
+      <div className="drawer-inner">
+        <header className="drawer-head">
+          <div>
+            <h2 id={id}>{title}</h2>
+            {sub && <div className="muted small">{sub}</div>}
+          </div>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+            <Icon name="x" />
+          </button>
+        </header>
+        <div className="drawer-body">{children}</div>
+        {footer && <footer className="drawer-foot">{footer}</footer>}
+      </div>
+    </dialog>
+  );
+}
+
+/** Ticked rows of one page of a queue. Changing page or filter should call clear(). */
+export function useSelection() {
+  const [ids, setIds] = useState<string[]>([]);
+  const toggle = (id: string) =>
+    setIds((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  const setAll = (all: string[], on: boolean) => setIds(on ? all : []);
+  return { ids, has: (id: string) => ids.includes(id), toggle, setAll, clear: () => setIds([]) };
+}
+
+/** Shown while rows are ticked: how many, the bulk actions, and a way to untick (ADM-04). */
+export function SelectionBar({
+  count,
+  noun,
+  onClear,
+  children,
+}: {
+  count: number;
+  noun: string;
+  onClear: () => void;
+  children: ReactNode;
+}) {
+  if (!count) return null;
+  return (
+    <div className="selection-bar" role="group" aria-label={`Actions for the ticked ${noun}`}>
+      <strong>
+        {count} {count === 1 ? noun.replace(/s$/, '') : noun} ticked
+      </strong>
+      <span className="actions">{children}</span>
+      <button type="button" className="link-btn" onClick={onClear}>
+        Untick all
+      </button>
+    </div>
+  );
+}
+
+/** Runs one action per ticked row and says how it went, e.g. "Approved 3, 1 could not be changed". */
+export async function eachOf(
+  ids: string[],
+  run: (id: string) => Promise<unknown>,
+): Promise<{ done: number; failed: number }> {
+  const r = await Promise.allSettled(ids.map(run));
+  const failed = r.filter((x) => x.status === 'rejected').length;
+  return { done: r.length - failed, failed };
 }

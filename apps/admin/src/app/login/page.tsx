@@ -98,7 +98,7 @@ export default function LoginPage() {
             <p className="sub">
               {pass
                 ? 'Enter the 6-digit code from your authenticator app.'
-                : 'This is separate from the business app. Two-step sign-in is required, and sessions end after 15 minutes without activity.'}
+                : 'This is separate from the business app. Two-step sign-in is required, and sessions end on their own when left idle.'}
             </p>
           </div>
           <ol className="steps-dots" aria-label="Sign-in steps">

@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import { RateLimit } from '../../security/rate-limit.decorator.js';
 import { MAX_BULK, PlatformBulkService } from './platform-bulk.service.js';
 import { PlatformGuard, type StaffRequest } from './platform.guard.js';
 import { need } from './staff-permissions.js';
+import { readPage } from './paging.js';
 
 const uuid = new ParseUUIDPipe();
 const ids = z.array(z.string().uuid()).min(1).max(MAX_BULK);
@@ -99,8 +101,12 @@ export class PlatformBulkController {
   }
 
   @Get('partners')
-  partners(@Req() req: StaffRequest) {
+  partners(
+    @Req() req: StaffRequest,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'partners:read');
-    return this.bulk.partners();
+    return this.bulk.partners(readPage(limit, offset));
   }
 }

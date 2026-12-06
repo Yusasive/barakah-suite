@@ -14,6 +14,11 @@ export interface Access {
   branchScope: 'all' | string[];
   tenantStatus: string;
   membershipStatus: string;
+  /** the business requires two-step sign-in and this member has not set it up (SEC-09) */
+  twoFactorMissing: boolean;
+  /** the business's sign-in rules (FEAT-08) */
+  allowedSignIn: 'any' | 'password' | 'google';
+  sessionIdleMinutes: number | null;
 }
 
 @Injectable()
@@ -67,6 +72,20 @@ export class AccessService {
             ).rows.map((g) => g.permission as string),
           );
     const branches: string[] | null = row.branch_ids;
+    const tf = (
+      await tx.query<{
+        required: boolean | null;
+        enabled: boolean | null;
+        allowed: 'any' | 'password' | 'google' | null;
+        idle: number | null;
+      }>(
+        `SELECT (SELECT require_two_factor FROM tenant_settings LIMIT 1) AS required,
+                (SELECT allowed_sign_in FROM tenant_settings LIMIT 1) AS allowed,
+                (SELECT session_idle_minutes FROM tenant_settings LIMIT 1) AS idle,
+                (SELECT totp_enabled_at IS NOT NULL FROM users WHERE id = $1) AS enabled`,
+        [userId],
+      )
+    ).rows[0];
     return {
       membershipId: row.id,
       roleId: row.role_id,
@@ -77,6 +96,9 @@ export class AccessService {
       branchScope: branches && branches.length ? branches : 'all',
       tenantStatus: row.tenant_status,
       membershipStatus: row.status,
+      twoFactorMissing: tf?.required === true && tf.enabled !== true,
+      allowedSignIn: tf?.allowed ?? 'any',
+      sessionIdleMinutes: tf?.idle ?? null,
     } satisfies Access;
   }
 }

@@ -1,9 +1,17 @@
-import { Inject, Injectable, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import { type Env, ENV } from '../config/env.js';
 import { Logger } from '../logger/logger.js';
 import { EmailDispatcher } from './email.service.js';
 import { OutboxPublisher } from './outbox.publisher.js';
 import { WorkerDbService } from './worker-db.service.js';
+import { HealthCheck } from './health-check.js';
+import { ErrorReporter } from '../monitoring/error-reporter.js';
 
 @Injectable()
 export class JobsRunner implements OnApplicationBootstrap, OnModuleDestroy {
@@ -16,6 +24,8 @@ export class JobsRunner implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(OutboxPublisher) private readonly publisher: OutboxPublisher,
     @Inject(EmailDispatcher) private readonly dispatcher: EmailDispatcher,
     @Inject(Logger) private readonly log: Logger,
+    @Inject(HealthCheck) private readonly health: HealthCheck,
+    @Optional() @Inject(ErrorReporter) private readonly reporter?: ErrorReporter,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -30,8 +40,10 @@ export class JobsRunner implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       await this.publisher.tick();
       await this.dispatcher.tick();
+      await this.health.maybeRun();
     } catch (err) {
       this.log.error({ err }, 'background job run failed');
+      this.reporter?.capture({ source: 'worker', error: err, location: 'background jobs' });
     } finally {
       this.running = false;
     }

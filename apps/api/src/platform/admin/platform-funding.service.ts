@@ -33,6 +33,7 @@ import { DomainError } from '../../common/domain-error.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import type { StaffProfile } from './platform-auth.service.js';
 import { PlatformDbService } from './platform-db.service.js';
+import { pageSql, type Page } from './paging.js';
 import { staffCan } from './staff-permissions.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
@@ -171,7 +172,7 @@ export class PlatformFundingService {
 
   // ---------------------------------------------------------------- Applications
 
-  async listApplications(status = 'all') {
+  async listApplications(status = 'all', page: Page = { limit: 50, offset: 0 }) {
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -195,7 +196,7 @@ export class PlatformFundingService {
         reviewed_at: string | null;
         created_at: string;
       }>(
-        `SELECT a.id, a.tenant_id, t.name AS company_name, a.application_no,
+        `SELECT count(*) OVER()::int AS total_count, a.id, a.tenant_id, t.name AS company_name, a.application_no,
                 a.partner_id, p.name AS partner_name, a.funding_need, a.facility_structure,
                 a.title, a.purpose, a.requested_amount_kobo::text, a.preferred_tenure_months,
                 a.status, a.rejection_category, a.decision_note,
@@ -206,32 +207,35 @@ export class PlatformFundingService {
            LEFT JOIN financing_partners p ON p.id = a.partner_id
           WHERE ($1 = 'all' OR a.status = $1)
           ORDER BY a.submitted_at ASC NULLS LAST, a.created_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status],
       );
-      return rows.map((r) => ({
-        id: r.id,
-        tenantId: r.tenant_id,
-        companyName: r.company_name,
-        applicationNo: r.application_no,
-        partnerId: r.partner_id,
-        partnerName: r.partner_name,
-        fundingNeed: r.funding_need,
-        facilityStructure: r.facility_structure,
-        title: r.title,
-        purpose: r.purpose,
-        requestedAmountKobo: r.requested_amount_kobo,
-        preferredTenureMonths: r.preferred_tenure_months,
-        status: r.status,
-        rejectionCategory: r.rejection_category,
-        decisionNote: r.decision_note,
-        snapshotEffectiveScore:
-          r.snapshot_effective_score !== null ? Number(r.snapshot_effective_score) : null,
-        snapshotComplianceClassification: r.snapshot_compliance_classification,
-        submittedAt: r.submitted_at,
-        reviewedAt: r.reviewed_at,
-        createdAt: r.created_at,
-      }));
+      return withTotal(
+        rows,
+        rows.map((r) => ({
+          id: r.id,
+          tenantId: r.tenant_id,
+          companyName: r.company_name,
+          applicationNo: r.application_no,
+          partnerId: r.partner_id,
+          partnerName: r.partner_name,
+          fundingNeed: r.funding_need,
+          facilityStructure: r.facility_structure,
+          title: r.title,
+          purpose: r.purpose,
+          requestedAmountKobo: r.requested_amount_kobo,
+          preferredTenureMonths: r.preferred_tenure_months,
+          status: r.status,
+          rejectionCategory: r.rejection_category,
+          decisionNote: r.decision_note,
+          snapshotEffectiveScore:
+            r.snapshot_effective_score !== null ? Number(r.snapshot_effective_score) : null,
+          snapshotComplianceClassification: r.snapshot_compliance_classification,
+          submittedAt: r.submitted_at,
+          reviewedAt: r.reviewed_at,
+          createdAt: r.created_at,
+        })),
+      );
     });
   }
 
@@ -477,7 +481,7 @@ export class PlatformFundingService {
 
   // ---------------------------------------------------------------- Facilities & Repayments
 
-  async listFacilities(status = 'all') {
+  async listFacilities(status = 'all', page: Page = { limit: 50, offset: 0 }) {
     const today = new Date().toISOString().slice(0, 10);
     return this.pdb.tx(async (tx) => {
       const facQ = await tx.query<{
@@ -500,7 +504,7 @@ export class PlatformFundingService {
         default_reason: string | null;
         repaid_at: string | null;
       }>(
-        `SELECT f.id, f.tenant_id, t.name AS company_name, f.partner_id, p.name AS partner_name,
+        `SELECT count(*) OVER()::int AS total_count, f.id, f.tenant_id, t.name AS company_name, f.partner_id, p.name AS partner_name,
                 f.facility_ref, f.facility_structure,
                 f.principal_amount_kobo::text, f.markup_amount_kobo::text,
                 f.total_repayable_kobo::text, f.tenure_months,
@@ -511,7 +515,7 @@ export class PlatformFundingService {
            JOIN financing_partners p ON p.id = f.partner_id
           WHERE ($1 = 'all' OR f.status = $1)
           ORDER BY f.disbursed_at DESC, f.created_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status],
       );
 
@@ -594,27 +598,30 @@ export class PlatformFundingService {
         }
       }
 
-      return facQ.rows.map((f) => ({
-        id: f.id,
-        tenantId: f.tenant_id,
-        companyName: f.company_name,
-        partnerId: f.partner_id,
-        partnerName: f.partner_name,
-        facilityRef: f.facility_ref,
-        facilityStructure: f.facility_structure,
-        principalAmountKobo: f.principal_amount_kobo,
-        markupAmountKobo: f.markup_amount_kobo,
-        totalRepayableKobo: f.total_repayable_kobo,
-        tenureMonths: f.tenure_months,
-        disbursedAt: f.disbursed_at,
-        maturityDate: f.maturity_date,
-        status: f.status,
-        completedOnTime: f.completed_on_time,
-        hadArrears: f.had_arrears,
-        defaultReason: f.default_reason,
-        repaidAt: f.repaid_at,
-        repayments: repsByFacility.get(f.id) ?? [],
-      }));
+      return withTotal(
+        facQ.rows,
+        facQ.rows.map((f) => ({
+          id: f.id,
+          tenantId: f.tenant_id,
+          companyName: f.company_name,
+          partnerId: f.partner_id,
+          partnerName: f.partner_name,
+          facilityRef: f.facility_ref,
+          facilityStructure: f.facility_structure,
+          principalAmountKobo: f.principal_amount_kobo,
+          markupAmountKobo: f.markup_amount_kobo,
+          totalRepayableKobo: f.total_repayable_kobo,
+          tenureMonths: f.tenure_months,
+          disbursedAt: f.disbursed_at,
+          maturityDate: f.maturity_date,
+          status: f.status,
+          completedOnTime: f.completed_on_time,
+          hadArrears: f.had_arrears,
+          defaultReason: f.default_reason,
+          repaidAt: f.repaid_at,
+          repayments: repsByFacility.get(f.id) ?? [],
+        })),
+      );
     });
   }
 
@@ -829,7 +836,7 @@ export class PlatformFundingService {
 
   // ---------------------------------------------------------------- Disputes
 
-  async listDisputes(status = 'all') {
+  async listDisputes(status = 'all', page: Page = { limit: 50, offset: 0 }) {
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -846,7 +853,7 @@ export class PlatformFundingService {
         created_at: string;
         reviewed_at: string | null;
       }>(
-        `SELECT d.id, d.tenant_id, t.name AS company_name, d.facility_id, f.facility_ref,
+        `SELECT count(*) OVER()::int AS total_count, d.id, d.tenant_id, t.name AS company_name, d.facility_id, f.facility_ref,
                 d.repayment_id, d.category, d.description, d.evidence_reference, d.status,
                 d.resolution_note, d.created_at::text, d.reviewed_at::text
            FROM financing_disputes d
@@ -854,24 +861,27 @@ export class PlatformFundingService {
            LEFT JOIN financing_facilities f ON f.id = d.facility_id
           WHERE ($1 = 'all' OR d.status = $1)
           ORDER BY (d.status IN ('open', 'under_review')) DESC, d.created_at ASC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status],
       );
-      return rows.map((d) => ({
-        id: d.id,
-        tenantId: d.tenant_id,
-        companyName: d.company_name,
-        facilityId: d.facility_id,
-        facilityRef: d.facility_ref,
-        repaymentId: d.repayment_id,
-        category: d.category,
-        description: d.description,
-        evidenceReference: d.evidence_reference,
-        status: d.status,
-        resolutionNote: d.resolution_note,
-        createdAt: d.created_at,
-        reviewedAt: d.reviewed_at,
-      }));
+      return withTotal(
+        rows,
+        rows.map((d) => ({
+          id: d.id,
+          tenantId: d.tenant_id,
+          companyName: d.company_name,
+          facilityId: d.facility_id,
+          facilityRef: d.facility_ref,
+          repaymentId: d.repayment_id,
+          category: d.category,
+          description: d.description,
+          evidenceReference: d.evidence_reference,
+          status: d.status,
+          resolutionNote: d.resolution_note,
+          createdAt: d.created_at,
+          reviewedAt: d.reviewed_at,
+        })),
+      );
     });
   }
 
@@ -918,8 +928,12 @@ export class PlatformFundingService {
 
   // ---------------------------------------------------------------- AFCR Manual Adjustments (Four-Eyes)
 
-  async listAdjustments(staff: StaffProfile, status = 'all') {
-    const canApprove = staffCan(staff.role, 'funding:approve_override');
+  async listAdjustments(
+    staff: StaffProfile,
+    status = 'all',
+    page: Page = { limit: 50, offset: 0 },
+  ) {
+    const canApprove = staffCan(staff.role, 'funding:approve_override', staff.permissions);
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -937,34 +951,37 @@ export class PlatformFundingService {
         decided_at: string | null;
         decision_note: string | null;
       }>(
-        `SELECT m.id, m.tenant_id, t.name AS company_name, m.adjustment_type, m.payload,
+        `SELECT count(*) OVER()::int AS total_count, m.id, m.tenant_id, t.name AS company_name, m.adjustment_type, m.payload,
                 m.reason, m.evidence_reference, m.requested_by, m.requested_by_name,
                 m.requested_at::text, m.status, m.decided_by_name, m.decided_at::text, m.decision_note
            FROM afcr_manual_adjustments m
            JOIN tenants t ON t.id = m.tenant_id
           WHERE ($1 = 'all' OR m.status = $1)
           ORDER BY (m.status = 'pending') DESC, m.requested_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status],
       );
-      return rows.map((r) => ({
-        id: r.id,
-        tenantId: r.tenant_id,
-        companyName: r.company_name,
-        adjustmentType: r.adjustment_type,
-        payload: r.payload,
-        reason: r.reason,
-        evidenceReference: r.evidence_reference,
-        requestedBy: r.requested_by_name,
-        requestedById: r.requested_by,
-        requestedAt: r.requested_at,
-        status: r.status,
-        decidedBy: r.decided_by_name,
-        decidedAt: r.decided_at,
-        decisionNote: r.decision_note,
-        mine: r.requested_by === staff.id,
-        canDecide: canApprove && r.status === 'pending' && r.requested_by !== staff.id,
-      }));
+      return withTotal(
+        rows,
+        rows.map((r) => ({
+          id: r.id,
+          tenantId: r.tenant_id,
+          companyName: r.company_name,
+          adjustmentType: r.adjustment_type,
+          payload: r.payload,
+          reason: r.reason,
+          evidenceReference: r.evidence_reference,
+          requestedBy: r.requested_by_name,
+          requestedById: r.requested_by,
+          requestedAt: r.requested_at,
+          status: r.status,
+          decidedBy: r.decided_by_name,
+          decidedAt: r.decided_at,
+          decisionNote: r.decision_note,
+          mine: r.requested_by === staff.id,
+          canDecide: canApprove && r.status === 'pending' && r.requested_by !== staff.id,
+        })),
+      );
     });
   }
 
@@ -1101,7 +1118,10 @@ export class PlatformFundingService {
       if (adj.status !== 'pending') {
         throw fail('ALREADY_DECIDED', 409, 'This adjustment request is no longer pending.');
       }
-      if (adj.requested_by !== staff.id && !staffCan(staff.role, 'funding:approve_override')) {
+      if (
+        adj.requested_by !== staff.id &&
+        !staffCan(staff.role, 'funding:approve_override', staff.permissions)
+      ) {
         throw fail(
           'FORBIDDEN',
           403,
@@ -1220,4 +1240,10 @@ export class PlatformFundingService {
       }
     }
   }
+}
+
+/** A page of rows plus how many there are in all, read from the count(*) OVER() column (OPS-04). */
+function withTotal<T>(raw: readonly object[], rows: T[]) {
+  const first = raw[0] as { total_count?: unknown } | undefined;
+  return { rows, total: first ? Number(first.total_count) : 0 };
 }

@@ -115,6 +115,7 @@ export default function EmployeeProfilePage() {
 
       <div className="stats">
         <Stat
+          icon="calendar"
           label="Status"
           value={
             <Badge tone={x.status === 'active' ? 'success' : 'neutral'}>
@@ -123,13 +124,15 @@ export default function EmployeeProfilePage() {
           }
         />
         <Stat
+          icon="calendar"
           label="Started"
           value={showDate(x.hireDate)}
           hint={TYPE[x.employmentType] ?? x.employmentType}
         />
-        <Stat label="Reports to" value={x.managerName ?? '—'} />
+        <Stat icon="user" label="Reports to" value={x.managerName ?? '—'} />
         {perf && (
           <Stat
+            icon="gauge"
             label="Latest score"
             value={
               done[0]?.score === undefined || done[0]?.score === null ? '—' : `${done[0].score}%`
@@ -138,7 +141,11 @@ export default function EmployeeProfilePage() {
           />
         )}
         {perf && trend !== null && (
-          <Stat label="Since the cycle before" value={`${trend > 0 ? '+' : ''}${trend} points`} />
+          <Stat
+            icon="calendar"
+            label="Since the cycle before"
+            value={`${trend > 0 ? '+' : ''}${trend} points`}
+          />
         )}
       </div>
 

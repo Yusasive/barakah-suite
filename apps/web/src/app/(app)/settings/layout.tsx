@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { BackLink } from '@/components/back-link';
+import { UPCOMING } from '@/components/integration-placeholder';
 import { useSession } from '@/lib/session';
 
 const TABS = [
@@ -19,6 +20,7 @@ const TABS = [
   { href: '/settings/users', label: 'Users', permission: 'org:user:read' },
   { href: '/settings/roles', label: 'Roles', permission: 'org:role:read' },
   { href: '/settings/workflows', label: 'Workflows', permission: 'org:settings:read' },
+  { href: '/settings/developer', label: 'API and webhooks', permission: 'org:settings:edit' },
   { href: '/settings/audit', label: 'Audit log', permission: 'org:audit_log:read' },
 ];
 
@@ -36,6 +38,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
             aria-current={path.startsWith(t.href) ? 'page' : undefined}
           >
             {t.label}
+            {UPCOMING.has(t.href) && <span className="soon-pill">Soon</span>}
           </Link>
         ))}
       </nav>

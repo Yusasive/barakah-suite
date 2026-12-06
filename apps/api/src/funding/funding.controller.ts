@@ -35,13 +35,13 @@ const createDraftSchema = z
 
 const updateDraftSchema = z
   .object({
-    answers: z.record(z.unknown()),
+    answers: z.record(z.string(), z.unknown()),
   })
   .strict();
 
 const submitSchema = z
   .object({
-    answers: z.record(z.unknown()).optional(),
+    answers: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 

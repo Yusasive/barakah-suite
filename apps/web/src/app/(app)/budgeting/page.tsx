@@ -261,10 +261,27 @@ export default function BudgetingPage() {
           {tab === 'summary' && (
             <>
               <div className="stats">
-                <Stat label="Total Budget" value={formatNaira(data.totals.budgetAmountKobo)} />
-                <Stat label="Posted Spend" value={formatNaira(data.totals.actualAmountKobo)} />
-                <Stat label="Remaining Variance" value={formatNaira(data.totals.varianceKobo)} />
-                <Stat label="Utilization" value={`${data.totals.utilizationPct}%`} chip="gold" />
+                <Stat
+                  icon="calculator"
+                  label="Total Budget"
+                  value={formatNaira(data.totals.budgetAmountKobo)}
+                />
+                <Stat
+                  icon="arrow-down-right"
+                  label="Posted Spend"
+                  value={formatNaira(data.totals.actualAmountKobo)}
+                />
+                <Stat
+                  icon="calculator"
+                  label="Remaining Variance"
+                  value={formatNaira(data.totals.varianceKobo)}
+                />
+                <Stat
+                  icon="calculator"
+                  label="Utilization"
+                  value={`${data.totals.utilizationPct}%`}
+                  chip="gold"
+                />
               </div>
 
               {data.revisions.length > 0 && (

@@ -37,6 +37,7 @@ import { FundingService } from '../../funding/funding.service.js';
 import { PlatformFundingService } from './platform-funding.service.js';
 import { PlatformGuard, type StaffRequest } from './platform.guard.js';
 import { need } from './staff-permissions.js';
+import { readPage } from './paging.js';
 
 const uuid = new ParseUUIDPipe();
 
@@ -71,7 +72,7 @@ const correctionSchema = z
   .object({
     summary: z.string().trim().min(3).max(2000),
     material: z.boolean().default(false),
-    updatedAnswers: z.record(z.unknown()).optional(),
+    updatedAnswers: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 const supplierCheckSchema = z
@@ -132,9 +133,17 @@ export class PlatformFundingController {
   }
 
   @Get('afcr-applications')
-  listAfcrApplications(@Req() req: StaffRequest, @Query('status') status = 'all') {
+  listAfcrApplications(
+    @Req() req: StaffRequest,
+    @Query('status') status = 'all',
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'funding:review');
-    return this.afcr.listApplications(status).then((applications) => ({ applications }));
+    const page = readPage(limit, offset);
+    return this.afcr
+      .listApplications(status, page)
+      .then((r) => ({ applications: r.rows, total: r.total, ...page }));
   }
 
   @Get('applications/:id')
@@ -344,9 +353,17 @@ export class PlatformFundingController {
   }
 
   @Get('facilities')
-  listFacilities(@Req() req: StaffRequest, @Query('status') status = 'all') {
+  listFacilities(
+    @Req() req: StaffRequest,
+    @Query('status') status = 'all',
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'funding:review');
-    return this.afcr.listFacilities(status).then((facilities) => ({ facilities }));
+    const page = readPage(limit, offset);
+    return this.afcr
+      .listFacilities(status, page)
+      .then((r) => ({ facilities: r.rows, total: r.total, ...page }));
   }
 
   @Post('facilities')
@@ -390,9 +407,17 @@ export class PlatformFundingController {
   }
 
   @Get('disputes')
-  listDisputes(@Req() req: StaffRequest, @Query('status') status = 'all') {
+  listDisputes(
+    @Req() req: StaffRequest,
+    @Query('status') status = 'all',
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'funding:review');
-    return this.afcr.listDisputes(status).then((disputes) => ({ disputes }));
+    const page = readPage(limit, offset);
+    return this.afcr
+      .listDisputes(status, page)
+      .then((r) => ({ disputes: r.rows, total: r.total, ...page }));
   }
 
   @Post('disputes/:id/resolve')
@@ -407,9 +432,17 @@ export class PlatformFundingController {
   }
 
   @Get('adjustments')
-  listAdjustments(@Req() req: StaffRequest, @Query('status') status = 'all') {
+  listAdjustments(
+    @Req() req: StaffRequest,
+    @Query('status') status = 'all',
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'funding:review');
-    return this.afcr.listAdjustments(req.staff!, status).then((adjustments) => ({ adjustments }));
+    const page = readPage(limit, offset);
+    return this.afcr
+      .listAdjustments(req.staff!, status, page)
+      .then((r) => ({ adjustments: r.rows, total: r.total, ...page }));
   }
 
   @Post('adjustments')

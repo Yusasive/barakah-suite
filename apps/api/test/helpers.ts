@@ -54,6 +54,8 @@ export const testEnv = (over: Record<string, string> = {}): NodeJS.ProcessEnv =>
     LOG_LEVEL: 'silent',
     DATABASE_APP_URL: url('barakah_app', 'app_dev'),
     DATABASE_WORKER_URL: url('barakah_worker', 'worker_dev'),
+    // webhook tests deliver to a server on this machine (FEAT-05)
+    WEBHOOK_ALLOW_PRIVATE_URLS: 'true',
     JWT_SECRET: 'test-secret-test-secret-test-secret-123',
     TOTP_ENC_KEY: Buffer.alloc(32, 7).toString('base64'),
     APP_BASE_URL: 'http://localhost:3001',
