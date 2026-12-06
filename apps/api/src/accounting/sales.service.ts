@@ -1,3 +1,4 @@
+import { PaymentMethodsService } from './payment-methods.service.js';
 import { WebhookQueue } from '../developer/webhook-queue.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
@@ -108,6 +109,7 @@ export class SalesService implements OnModuleInit {
     @Inject(WorkflowService) private readonly wf: WorkflowService,
     @Inject(StockService) private readonly stock: StockService,
     @Inject(WebhookQueue) private readonly webhooks: WebhookQueue,
+    @Inject(PaymentMethodsService) private readonly methods: PaymentMethodsService,
   ) {}
 
   onModuleInit() {
@@ -871,6 +873,9 @@ export class SalesService implements OnModuleInit {
       ).rows[0];
       if (again) return this.receiptIn(tx, again.id);
     }
+    // the business's own method decides how the payment is posted
+    const pm = await this.methods.resolve(tx, i.paymentMethodId, i.method);
+    i = { ...i, method: pm.kind };
     const c = await this.lockContact(tx, i.contactId, 'any');
     const amount = BigInt(i.amount);
     if (amount <= 0n) throw fail('INVALID_AMOUNT', 422, 'The amount must be above zero');
@@ -904,7 +909,7 @@ export class SalesService implements OnModuleInit {
       ),
     });
     await tx.query(
-      `INSERT INTO receipts (id, tenant_id, number, contact_id, branch_id, received_date, method, amount, reference, notes, entry_id, idempotency_key, created_by, bank_account_id, sales_person_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      `INSERT INTO receipts (id, tenant_id, number, contact_id, branch_id, received_date, method, amount, reference, notes, entry_id, idempotency_key, created_by, bank_account_id, sales_person_id, payment_method_id, method_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
       [
         id,
         a.tenantId,
@@ -921,6 +926,8 @@ export class SalesService implements OnModuleInit {
         a.userId,
         i.method === 'cash' ? null : (i.bankAccountId ?? null),
         i.salesPersonId ?? null,
+        pm.id,
+        pm.name,
       ],
     );
     let parts: Array<{ invoiceId: string; amount: bigint }>;
@@ -987,6 +994,8 @@ export class SalesService implements OnModuleInit {
       branchId: (r.branch_id as string | null) ?? null,
       date: r.d,
       method: r.method,
+      // the business's own name for the method, when one was chosen
+      methodName: (r.method_name as string | null) ?? null,
 
       bank: r.bank_id ? { id: r.bank_id as string, name: r.bank_name as string } : null,
 
@@ -1013,7 +1022,7 @@ export class SalesService implements OnModuleInit {
   ) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
-        `SELECT r.id, r.number, r.received_date::text AS d, r.method, r.amount, r.contact_id, c.name AS contact_name, ba.name AS bank_name,
+        `SELECT r.id, r.number, r.received_date::text AS d, r.method, r.method_name, r.amount, r.contact_id, c.name AS contact_name, ba.name AS bank_name,
                 r.amount - COALESCE((SELECT SUM(a.amount) FROM allocations a WHERE a.source_type='receipt' AND a.source_id=r.id),0) AS unallocated
            FROM receipts r JOIN contacts c ON c.id=r.contact_id AND c.tenant_id=r.tenant_id LEFT JOIN bank_accounts ba ON ba.tenant_id=r.tenant_id AND r.method <> 'cash' AND ((r.bank_account_id IS NOT NULL AND ba.id = r.bank_account_id) OR (r.bank_account_id IS NULL AND ba.is_default)) WHERE ($1::uuid IS NULL OR r.contact_id=$1) AND ($4::text IS NULL OR r.number ILIKE $4 OR c.name ILIKE $4) ORDER BY r.received_date DESC, r.created_at DESC LIMIT $2 OFFSET $3`,
         [q.contactId ?? null, Math.min(q.limit ?? 50, 200), q.offset ?? 0, likePattern(q.search)],
@@ -1024,6 +1033,7 @@ export class SalesService implements OnModuleInit {
           number: x.number,
           date: x.d,
           method: x.method,
+          methodName: (x.method_name as string | null) ?? null,
           bank: (x.bank_name as string | null) ?? null,
           amount: String(x.amount),
           unallocated: String(x.unallocated),

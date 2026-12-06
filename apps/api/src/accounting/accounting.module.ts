@@ -34,9 +34,12 @@ import { ImportsService } from './imports.service.js';
 import { JournalsService } from './journals.service.js';
 import { SalesService } from './sales.service.js';
 
+import { PaymentMethodsController } from './payment-methods.controller.js';
+import { PaymentMethodsService } from './payment-methods.service.js';
 @Module({
   imports: [LedgerModule, ReportsModule, BillingModule, InventoryModule],
   controllers: [
+    PaymentMethodsController,
     AccountingController,
     ImportsController,
     PurchasesController,
@@ -52,6 +55,7 @@ import { SalesService } from './sales.service.js';
     AccountingExtrasController,
   ],
   providers: [
+    PaymentMethodsService,
     ContactsService,
     ItemsService,
     InvoicePaymentsService,
@@ -69,6 +73,13 @@ import { SalesService } from './sales.service.js';
     ImportsService,
     AccountingExtrasService,
   ],
-  exports: [ContactsService, SalesService, PurchasesService, RequisitionsService, BankingService],
+  exports: [
+    PaymentMethodsService,
+    ContactsService,
+    SalesService,
+    PurchasesService,
+    RequisitionsService,
+    BankingService,
+  ],
 })
 export class AccountingModule {}

@@ -1,3 +1,4 @@
+import { PaymentMethodsService } from './payment-methods.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { z } from 'zod';
@@ -43,6 +44,8 @@ const view = (e: any) => ({
   merchant: (e.merchant as string | null) ?? null,
   paidBy: e.paid_by as 'company' | 'employee',
   method: e.method as string,
+  methodName: (e.method_name as string | null) ?? null,
+  paymentMethodId: (e.payment_method_id as string | null) ?? null,
   bankAccountId: (e.bank_account_id as string | null) ?? null,
   branchId: (e.branch_id as string | null) ?? null,
   workflowId: e.workflow_id as string,
@@ -62,6 +65,7 @@ export class ExpensesService implements OnModuleInit {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(WorkflowService) private readonly wf: WorkflowService,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(PaymentMethodsService) private readonly methods: PaymentMethodsService,
   ) {}
 
   onModuleInit() {
@@ -96,6 +100,8 @@ export class ExpensesService implements OnModuleInit {
 
   async create(a: ExpenseActor, i: z.infer<typeof expenseSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
+      const pm = await this.methods.resolve(tx, i.paymentMethodId, i.method);
+      i = { ...i, method: pm.kind };
       await this.check(tx, i);
       const branchId = await resolveBranch(tx, i.branchId);
       const id = randomUUID();
@@ -107,8 +113,8 @@ export class ExpensesService implements OnModuleInit {
         branchId,
       });
       await tx.query(
-        `INSERT INTO expense_claims (id, tenant_id, claimant_id, category_id, amount, expense_date, description, merchant, paid_by, method, bank_account_id, branch_id, project_id, workflow_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        `INSERT INTO expense_claims (id, tenant_id, claimant_id, category_id, amount, expense_date, description, merchant, paid_by, method, bank_account_id, branch_id, project_id, workflow_id, payment_method_id, method_name)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
         [
           id,
           a.tenantId,
@@ -124,6 +130,8 @@ export class ExpensesService implements OnModuleInit {
           branchId,
           i.projectId ?? null,
           w.id,
+          pm.id,
+          pm.name,
         ],
       );
       await this.audit.record(tx, {
@@ -147,10 +155,12 @@ export class ExpensesService implements OnModuleInit {
       if (cur.claimant_id !== a.userId)
         throw fail('NOT_YOURS', 403, 'Only the person who made this claim can change it');
       await this.wf.assertWithAuthor(tx, cur.workflow_id, 'expense', 'edited');
+      const pm = await this.methods.resolve(tx, i.paymentMethodId, i.method);
+      i = { ...i, method: pm.kind };
       await this.check(tx, i);
       const branchId = await resolveBranch(tx, i.branchId ?? cur.branch_id ?? undefined);
       await tx.query(
-        `UPDATE expense_claims SET category_id=$2, amount=$3, expense_date=$4, description=$5, merchant=$6, paid_by=$7, method=$8, bank_account_id=$9, branch_id=$10, updated_at=$11 WHERE id=$1`,
+        `UPDATE expense_claims SET category_id=$2, amount=$3, expense_date=$4, description=$5, merchant=$6, paid_by=$7, method=$8, bank_account_id=$9, branch_id=$10, updated_at=$11, payment_method_id=$12, method_name=$13 WHERE id=$1`,
         [
           id,
           i.categoryId,
@@ -163,6 +173,8 @@ export class ExpensesService implements OnModuleInit {
           i.bankAccountId ?? null,
           branchId,
           this.clock.now().toISOString(),
+          pm.id,
+          pm.name,
         ],
       );
       await tx.query(`UPDATE workflow_instances SET title=$2, amount=$3 WHERE id=$1`, [

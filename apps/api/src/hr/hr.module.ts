@@ -15,9 +15,16 @@ import {
   SelfController,
 } from './talent.controller.js';
 
+import {
+  AttendanceDevicesController,
+  DevicePunchesController,
+} from './attendance-devices.controller.js';
+import { AttendanceDevicesService } from './attendance-devices.service.js';
 @Module({
   imports: [ReportsModule, WorkflowModule],
   controllers: [
+    AttendanceDevicesController,
+    DevicePunchesController,
     HrController,
     SelfController,
     RecruitmentController,
@@ -25,6 +32,7 @@ import {
     PerformanceController,
   ],
   providers: [
+    AttendanceDevicesService,
     HrService,
     HrReportsService,
     SelfService,

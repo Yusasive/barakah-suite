@@ -6,11 +6,18 @@ import { BackLink } from '@/components/back-link';
 import { UPCOMING } from '@/components/integration-placeholder';
 import { useSession } from '@/lib/session';
 
-const TABS = [
+const TABS: Array<{ href: string; label: string; permission: string; module?: string }> = [
   { href: '/settings/company', label: 'Company', permission: 'org:settings:read' },
   { href: '/settings/kyc', label: 'KYC & Verification', permission: 'org:settings:read' },
   { href: '/settings/invoices', label: 'Invoice settings', permission: 'org:settings:read' },
+  { href: '/settings/payment-methods', label: 'Payment methods', permission: 'org:settings:read' },
   { href: '/settings/branches', label: 'Branches', permission: 'org:branch:read' },
+  {
+    href: '/settings/attendance-devices',
+    label: 'Attendance devices',
+    permission: 'hr:attendance:read',
+    module: 'hr',
+  },
   { href: '/settings/pos', label: 'POS integration', permission: 'org:settings:read' },
   {
     href: '/settings/virtual-bank-account',
@@ -26,11 +33,11 @@ const TABS = [
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { can } = useSession();
+  const { can, hasModule } = useSession();
   return (
     <>
       <nav className="tabs" aria-label="Settings sections">
-        {TABS.filter((t) => can(t.permission)).map((t) => (
+        {TABS.filter((t) => can(t.permission) && (!t.module || hasModule(t.module))).map((t) => (
           <Link
             key={t.href}
             className="tab"

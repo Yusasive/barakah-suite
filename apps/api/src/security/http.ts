@@ -9,7 +9,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
-import { json, type NextFunction, type Request, type Response } from 'express';
+import { json, text, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { DomainError } from '../common/domain-error.js';
 import type { Env } from '../config/env.js';
@@ -106,15 +106,19 @@ export function configureApp(app: INestApplication, env: Env): void {
   const large = json({ limit: '15mb', verify: keepRaw }); // document uploads: 10 MB of file is about 13.4 MB as base64 (DOC-001)
   const logoUpload = json({ limit: '3mb', verify: keepRaw }); // a 2 MB logo is about 2.8 MB as base64
   const applicantFile = json({ limit: '7mb', verify: keepRaw }); // a 5 MB CV is about 6.7 MB as base64
+  // attendance devices on the ZKTeco ADMS protocol send tab-separated text, whatever content type they claim
+  const deviceText = text({ type: () => true, limit: '2mb' });
   express.use((req: Request, res: Response, next: NextFunction) =>
-    req.method === 'POST' && req.path.startsWith('/attachments/')
-      ? large(req, res, next)
-      : req.method === 'POST' &&
-          /^\/public\/careers\/[^/]+\/applications\/[^/]+\/files$/.test(req.path)
-        ? applicantFile(req, res, next)
-        : req.method === 'PUT' && req.path === '/org/logo'
-          ? logoUpload(req, res, next)
-          : small(req, res, next),
+    req.method === 'POST' && req.path.startsWith('/iclock/')
+      ? deviceText(req, res, next)
+      : req.method === 'POST' && req.path.startsWith('/attachments/')
+        ? large(req, res, next)
+        : req.method === 'POST' &&
+            /^\/public\/careers\/[^/]+\/applications\/[^/]+\/files$/.test(req.path)
+          ? applicantFile(req, res, next)
+          : req.method === 'PUT' && req.path === '/org/logo'
+            ? logoUpload(req, res, next)
+            : small(req, res, next),
   );
   express.use(
     (err: { status?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {
@@ -142,6 +146,8 @@ export function configureApp(app: INestApplication, env: Env): void {
 @Injectable()
 export class RequireJsonMiddleware implements NestMiddleware {
   use(req: Request, _res: Response, next: NextFunction): void {
+    // attendance devices speak their own text protocol
+    if (req.originalUrl.startsWith('/iclock/')) return next();
     const hasBody =
       ['POST', 'PUT', 'PATCH'].includes(req.method) &&
       (Number(req.header('content-length')) > 0 || req.header('transfer-encoding') === 'chunked');

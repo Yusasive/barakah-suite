@@ -206,6 +206,7 @@ export interface QuickSaleResult {
     id: string;
     number: string;
     method: string;
+    methodName?: string | null;
     amount: string;
     salesPerson?: { id: string; name: string } | null;
   };
@@ -376,6 +377,7 @@ export interface SupplierPaymentRow {
   approval: string | null;
   date: string;
   method: string;
+  methodName?: string | null;
 
   bank?: string | null;
   amount: string;
@@ -450,6 +452,7 @@ export interface ReceiptRow {
   number: string;
   date: string;
   method: string;
+  methodName?: string | null;
 
   bank?: string | null;
   amount: string;
@@ -703,6 +706,8 @@ export interface Expense {
   merchant: string | null;
   paidBy: 'company' | 'employee';
   method: string;
+  methodName?: string | null;
+  paymentMethodId?: string | null;
   bankAccountId: string | null;
   workflowId: string;
   entryId: string | null;

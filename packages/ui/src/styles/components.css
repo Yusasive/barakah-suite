@@ -611,8 +611,34 @@ dialog.modal::backdrop {
   position: sticky;
   inset-block-start: 0;
   block-size: 100vh;
+  block-size: 100dvh;
+  /* the menu scrolls inside; the logo stays on top and the cards at the bottom stay in view */
+  overflow: hidden;
+}
+.sidebar-nav {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  /* room for the focus ring and the active item's edge */
+  margin-inline: -4px;
+  padding-inline: 4px;
+  padding-block-end: var(--s-2);
+}
+.sidebar-foot {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  padding-block-start: var(--s-3);
+  border-block-start: 1px solid rgba(255, 255, 255, 0.08);
+}
+.sidebar-foot .side-card {
+  margin-block-start: 0;
 }
 .sidebar .brand {
   padding: 6px var(--s-3) var(--s-4);

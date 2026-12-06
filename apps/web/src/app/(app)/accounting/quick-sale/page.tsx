@@ -1,5 +1,10 @@
 'use client';
 import {
+  methodName,
+  PaymentMethodSelect,
+  type PickedMethod,
+} from '@/components/payment-method-select';
+import {
   Alert,
   Button,
   Card,
@@ -12,7 +17,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { api, apiFile, isNetworkFailure, newIdempotencyKey, saveFile } from '@/lib/api';
 import { useOffline } from '@/lib/offline';
 import { VatToggle } from '@/components/vat-toggle';
@@ -47,6 +52,12 @@ export default function QuickSalePage() {
   const qc = useQueryClient();
   const [lines, setLines] = useState<FormLine[]>([{ ...blankLine(), unitPrice: '' }]);
   const [method, setMethod] = useState('cash');
+  // the business's own payment method; `method` is the kind it posts as
+  const [methodId, setMethodId] = useState<string>('');
+  const pickMethod = useCallback((m: PickedMethod) => {
+    setMethodId(m.id);
+    setMethod(m.kind);
+  }, []);
   const [bankId, setBankId] = useState('');
   const [contactId, setContactId] = useState('');
   const [salesPersonId, setSalesPersonId] = useState('');
@@ -117,6 +128,7 @@ export default function QuickSalePage() {
     const body = {
       lines: checks.map((c) => c.payload!),
       method,
+      ...(methodId ? { paymentMethodId: methodId } : {}),
       ...(contactId ? { contactId } : {}),
       ...(salesPersonId ? { salesPersonId } : {}),
       ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
@@ -196,7 +208,7 @@ export default function QuickSalePage() {
           </span>
           <Alert tone="success">
             Receipt <strong>{done.receipt.number}</strong> · invoice {done.invoice.number} ·{' '}
-            {METHOD_LABEL[done.receipt.method] ?? done.receipt.method}
+            {methodName(done.receipt)}
           </Alert>
           <dl className="kv">
             <>
@@ -415,13 +427,7 @@ export default function QuickSalePage() {
                 {formatNaira(totals.total)}
               </strong>
             </div>
-            <SelectField label="Paid by" value={method} onChange={(e) => setMethod(e.target.value)}>
-              {METHODS.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </SelectField>
+            <PaymentMethodSelect value={methodId} kind={method} onChange={pickMethod} />
             <BankSelect
               label="Into account"
               method={method}

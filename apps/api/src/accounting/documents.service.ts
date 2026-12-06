@@ -264,7 +264,7 @@ export class DocumentsService {
         number: r.number,
         meta: [
           ['Date', r.date],
-          ['Paid by', METHOD[r.method] ?? r.method],
+          ['Paid by', r.methodName ?? METHOD[r.method] ?? r.method],
           // only when someone was named: a blank stays off the receipt
           ...(r.salesPerson
             ? ([['Sales person', r.salesPerson.name]] as Array<[string, string]>)

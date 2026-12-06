@@ -1,4 +1,5 @@
 'use client';
+import { methodName } from '@/components/payment-method-select';
 import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
@@ -13,7 +14,6 @@ import {
 import Link from 'next/link';
 import { useState } from 'react';
 import { showDate } from '@/lib/invoice-form';
-import { METHOD_LABEL } from '@/lib/methods';
 import { Pager, PartyCell, SearchBox } from '@/components/list-kit';
 import { useApi } from '@/lib/queries';
 import { useDebounced } from '@/lib/use-debounced';
@@ -103,7 +103,7 @@ export default function SupplierPaymentsPage() {
                       </Link>
                     </td>
                     <td>{showDate(p.date)}</td>
-                    <td>{METHOD_LABEL[p.method] ?? p.method}</td>
+                    <td>{methodName(p)}</td>
                     <td>{p.bank ?? 'Cash'}</td>
                     <td>
                       <StatusBadge

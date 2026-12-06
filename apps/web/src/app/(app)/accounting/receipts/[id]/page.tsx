@@ -1,4 +1,5 @@
 'use client';
+import { methodName } from '@/components/payment-method-select';
 import {
   Alert,
   Button,
@@ -17,7 +18,6 @@ import Link from 'next/link';
 import { use, useState } from 'react';
 import { api, apiFile, saveFile } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
-import { METHOD_LABEL } from '@/lib/methods';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { InvoiceRow, Receipt } from '@/lib/types';
@@ -64,7 +64,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
     [
       `Hello ${r.contact.name},`,
       `Payment Receipt ${r.number} (${showDate(r.date)})`,
-      `Amount received: ${formatNaira(r.amount)} via ${METHOD_LABEL[r.method] ?? r.method}.`,
+      `Amount received: ${formatNaira(r.amount)} via ${methodName(r)}.`,
       r.allocations.length
         ? `Applied to: ${r.allocations.map((a) => `Invoice ${a.invoice}`).join(', ')}.`
         : 'Held as customer credit.',
@@ -149,7 +149,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
         </div>
         <div>
           <span className="muted small">Paid by</span>
-          <strong>{METHOD_LABEL[r.method] ?? r.method}</strong>
+          <strong>{methodName(r)}</strong>
           {r.reference && <span className="muted small">{r.reference}</span>}
         </div>
         <div>
