@@ -1,4 +1,5 @@
 'use client';
+import { methodName } from '@/components/payment-method-select';
 import {
   Alert,
   Button,
@@ -188,7 +189,7 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
               <dt>Paid by</dt>
               <dd>
                 {e.paidBy === 'employee' ? `${e.claimant.name}, to be reimbursed` : 'The business'},{' '}
-                {METHOD_LABEL[e.method] ?? e.method}
+                {methodName(e)}
               </dd>
             </>
           </dl>

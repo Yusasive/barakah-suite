@@ -1437,7 +1437,7 @@ export class HrService implements OnModuleInit {
 
   // ---------------------------------------------------------------- attendance (HR-007)
 
-  private async shiftForEmployee(tx: Tx, tenantId: string, employeeId: string) {
+  async shiftForEmployee(tx: Tx, tenantId: string, employeeId: string) {
     const r = await tx.query(
       `SELECT s.id, s.start_time, s.end_time, s.grace_minutes, s.working_days
          FROM employees e JOIN shifts s ON s.id = e.shift_id WHERE e.id=$1`,

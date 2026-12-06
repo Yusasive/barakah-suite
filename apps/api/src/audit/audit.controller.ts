@@ -36,6 +36,23 @@ export class AuditController {
       });
   }
 
+  /** The areas and actions this business has recorded in the last year, for the log's filters. */
+  @Get('filters')
+  @RequirePermission('org:audit_log:read')
+  filters() {
+    return this.db.forTenant(tenant(), async (tx) => {
+      const r = await tx.query<{ module: string; action: string }>(
+        `SELECT DISTINCT module, action FROM audit_log
+          WHERE created_at > now() - interval '365 days'
+          ORDER BY module, action LIMIT 500`,
+      );
+      return {
+        modules: [...new Set(r.rows.map((x) => x.module))],
+        actions: r.rows.map((x) => ({ module: x.module, action: x.action })),
+      };
+    });
+  }
+
   @Get('export')
   @RequirePermission('org:audit_log:export')
   @Header('Content-Type', 'text/csv; charset=utf-8')

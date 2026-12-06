@@ -80,6 +80,7 @@ export class QuickSaleService {
             contactId,
             receivedDate: today,
             method: i.method,
+            ...(i.paymentMethodId ? { paymentMethodId: i.paymentMethodId } : {}),
             amount: total.toString(),
             reference: i.reference,
             bankAccountId: i.bankAccountId,

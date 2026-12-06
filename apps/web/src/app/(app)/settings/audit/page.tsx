@@ -19,16 +19,30 @@ import { useSession } from '@/lib/session';
 import type { AuditEntry, Member } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
-const MODULES: Array<[string, string]> = [
-  ['accounting', 'Accounting'],
-  ['org', 'People and company'],
-  ['auth', 'Sign-in and security'],
-  ['billing', 'Plan and billing'],
-  ['workflow', 'Approvals'],
-  ['reports', 'Reports'],
-];
-const LABEL = Object.fromEntries(MODULES);
-const PAGE = 50;
+/** Plain names for the areas the log records; an area not listed here still shows, in words. */
+const LABEL: Record<string, string> = {
+  accounting: 'Accounting',
+  org: 'People and company',
+  auth: 'Sign-in and security',
+  security: 'Sign-in and security',
+  billing: 'Plan and billing',
+  workflow: 'Approvals',
+  reports: 'Reports',
+  hr: 'HR',
+  payroll: 'Payroll',
+  inventory: 'Inventory',
+  procurement: 'Procurement',
+  crm: 'CRM',
+  assets: 'Fixed assets',
+  projects: 'Projects',
+  documents: 'Documents',
+  budgeting: 'Budgeting',
+  qhse: 'QHSE',
+  islamic: 'Halal finance',
+  funding: 'Funding',
+  support: 'Support',
+};
+const PAGE_SIZES = [25, 50, 100, 200];
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-NG', {
@@ -49,6 +63,22 @@ export default function AuditPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [module, setModule] = useState('');
+  // who did it, what they did, and how many to show at once
+  const [actorId, setActorId] = useState('');
+  const [action, setAction] = useState('');
+  const [perPage, setPerPage] = useState(50);
+  const options = useApi<{ modules: string[]; actions: Array<{ module: string; action: string }> }>(
+    '/org/audit-log/filters',
+    undefined,
+    { enabled: can('org:audit_log:read'), staleTime: 5 * 60_000 },
+  );
+  const actions = [
+    ...new Set(
+      (options.data?.actions ?? [])
+        .filter((a) => !module || a.module === module)
+        .map((a) => a.action),
+    ),
+  ].sort();
   const [rows, setRows] = useState<AuditEntry[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -67,11 +97,11 @@ export default function AuditPage() {
   };
 
   const first = useQuery({
-    queryKey: ['audit', from, to, module],
+    queryKey: ['audit', from, to, module, actorId, action, perPage],
     enabled: can('org:audit_log:read'),
     queryFn: () =>
       api<{ data: AuditEntry[]; nextCursor: string | null }>('/org/audit-log', {
-        query: { from, to, module, limit: PAGE },
+        query: { from, to, module, actorId, action, limit: perPage },
       }),
   });
   useEffect(() => {
@@ -87,7 +117,7 @@ export default function AuditPage() {
       <Alert tone="warning">You do not have permission to see the audit log. Ask the owner.</Alert>
     );
 
-  const filtered = Boolean(from || to || module);
+  const filtered = Boolean(from || to || module || actorId || action);
   const rangeOk = Boolean(
     from && to && from <= to && (Date.parse(to) - Date.parse(from)) / 86_400_000 <= 366,
   );
@@ -99,14 +129,39 @@ export default function AuditPage() {
         sub="Everything done in this business: who, what and when. Entries can never be changed or deleted."
       />
       <div className="toolbar">
-        <SelectField label="Area" value={module} onChange={(e) => setModule(e.target.value)}>
+        <SelectField
+          label="Area"
+          value={module}
+          onChange={(e) => {
+            setModule(e.target.value);
+            setAction('');
+          }}
+        >
           <option value="">Everything</option>
-          {MODULES.map(([k, l]) => (
+          {(options.data?.modules ?? Object.keys(LABEL)).map((k) => (
             <option key={k} value={k}>
-              {l}
+              {LABEL[k] ?? words(k)}
             </option>
           ))}
         </SelectField>
+        <SelectField label="Action" value={action} onChange={(e) => setAction(e.target.value)}>
+          <option value="">Any action</option>
+          {actions.map((a) => (
+            <option key={a} value={a}>
+              {words(a)}
+            </option>
+          ))}
+        </SelectField>
+        {members.data && (
+          <SelectField label="Person" value={actorId} onChange={(e) => setActorId(e.target.value)}>
+            <option value="">Anyone</option>
+            {members.data.members.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.name}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <TextField
           label="From"
           type="date"
@@ -114,6 +169,17 @@ export default function AuditPage() {
           onChange={(e) => setFrom(e.target.value)}
         />
         <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <SelectField
+          label="Per page"
+          value={String(perPage)}
+          onChange={(e) => setPerPage(Number(e.target.value))}
+        >
+          {PAGE_SIZES.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </SelectField>
         {filtered && (
           <Button
             allowReadOnly
@@ -122,6 +188,8 @@ export default function AuditPage() {
               setFrom('');
               setTo('');
               setModule('');
+              setAction('');
+              setActorId('');
             }}
           >
             Clear filters
@@ -137,7 +205,9 @@ export default function AuditPage() {
               title={rangeOk ? undefined : 'Choose a From and To date, up to a year apart'}
               onClick={() =>
                 void exp.run(async () => {
-                  const f = await apiFile('/org/audit-log/export', { query: { from, to, module } });
+                  const f = await apiFile('/org/audit-log/export', {
+                    query: { from, to, module, action, actorId },
+                  });
                   saveFile(f.blob, f.fileName);
                 })
               }
@@ -219,7 +289,7 @@ export default function AuditPage() {
                     const next = await api<{ data: AuditEntry[]; nextCursor: string | null }>(
                       '/org/audit-log',
                       {
-                        query: { from, to, module, limit: PAGE, cursor },
+                        query: { from, to, module, actorId, action, limit: perPage, cursor },
                       },
                     );
                     setRows((r) => [...r, ...next.data]);

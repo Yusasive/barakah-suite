@@ -13,6 +13,8 @@ export const expenseSchema = z
     merchant: z.string().trim().max(200).optional(),
     paidBy: z.enum(['company', 'employee']),
     method,
+    // a method from the business's own list; its kind replaces `method`
+    paymentMethodId: z.string().uuid().optional(),
     bankAccountId: z.string().uuid().optional(),
     branchId: z.string().uuid().optional(),
     projectId: z.string().uuid().nullable().optional(),

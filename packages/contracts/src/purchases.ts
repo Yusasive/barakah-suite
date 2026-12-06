@@ -30,6 +30,8 @@ export const supplierPaymentSchema = z
     contactId: z.string().uuid(),
     paymentDate: date,
     method,
+    // a method from the business's own list; its kind replaces `method`
+    paymentMethodId: z.string().uuid().optional(),
     amount: kobo,
     reference: text(120).optional(),
     notes: text(500).optional(),

@@ -1,3 +1,4 @@
+import { PaymentMethodsService } from './payment-methods.service.js';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { z } from 'zod';
@@ -109,6 +110,7 @@ export class PurchasesService implements OnModuleInit {
     @Inject(WorkflowService) private readonly wf: WorkflowService,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(StockService) private readonly stock: StockService,
+    @Inject(PaymentMethodsService) private readonly methods: PaymentMethodsService,
   ) {}
   private today = () => lagosDate(this.clock.now());
 
@@ -656,6 +658,9 @@ export class PurchasesService implements OnModuleInit {
 
   async createPayment(a: Actor, i: z.infer<typeof supplierPaymentSchema>) {
     return this.db.forTenant(a.tenantId, async (tx) => {
+      // the business's own method decides how the payment is posted
+      const pm = await this.methods.resolve(tx, i.paymentMethodId, i.method);
+      i = { ...i, method: pm.kind };
       const c = await lockContact(tx, i.contactId, 'supplier');
       const amount = BigInt(i.amount);
       if (amount <= 0n) throw fail('INVALID_AMOUNT', 422, 'The amount must be above zero');
@@ -689,7 +694,7 @@ export class PurchasesService implements OnModuleInit {
         branchId,
       });
       await tx.query(
-        `INSERT INTO supplier_payments (id, tenant_id, contact_id, branch_id, payment_date, method, amount, reference, notes, allocations, workflow_id, created_by, bank_account_id, expense_account_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        `INSERT INTO supplier_payments (id, tenant_id, contact_id, branch_id, payment_date, method, amount, reference, notes, allocations, workflow_id, created_by, bank_account_id, expense_account_id, payment_method_id, method_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
         [
           id,
           a.tenantId,
@@ -705,6 +710,8 @@ export class PurchasesService implements OnModuleInit {
           a.userId,
           i.bankAccountId ?? null,
           i.expenseAccountId ?? null,
+          pm.id,
+          pm.name,
         ],
       );
       await this.audit.record(tx, {
@@ -833,6 +840,8 @@ export class PurchasesService implements OnModuleInit {
       contact: { id: p.contact_id, name: p.contact_name },
       date: p.d,
       method: p.method,
+      // the business's own name for the method, when one was chosen
+      methodName: (p.method_name as string | null) ?? null,
 
       bank: p.bank_id ? { id: p.bank_id as string, name: p.bank_name as string } : null,
 
@@ -866,7 +875,7 @@ export class PurchasesService implements OnModuleInit {
   ) {
     return this.db.forTenant(tenantId, async (tx) => {
       const r = await tx.query(
-        `SELECT p.id, p.number, p.status, p.payment_date::text AS d, p.method, p.amount, p.contact_id, c.name AS contact_name, w.state AS wf_state, ba.name AS bank_name
+        `SELECT p.id, p.number, p.status, p.payment_date::text AS d, p.method, p.method_name, p.amount, p.contact_id, c.name AS contact_name, w.state AS wf_state, ba.name AS bank_name
            FROM supplier_payments p JOIN contacts c ON c.id=p.contact_id AND c.tenant_id=p.tenant_id LEFT JOIN workflow_instances w ON w.id=p.workflow_id
           LEFT JOIN bank_accounts ba ON ba.tenant_id=p.tenant_id AND p.method <> 'cash' AND ((p.bank_account_id IS NOT NULL AND ba.id = p.bank_account_id) OR (p.bank_account_id IS NULL AND ba.is_default))
           WHERE ($1::uuid IS NULL OR p.contact_id=$1) AND ($2::text IS NULL OR p.status=$2) AND ($5::text IS NULL OR p.number ILIKE $5 OR c.name ILIKE $5) ORDER BY p.payment_date DESC, p.created_at DESC LIMIT $3 OFFSET $4`,
@@ -886,6 +895,7 @@ export class PurchasesService implements OnModuleInit {
           approval: x.wf_state,
           date: x.d,
           method: x.method,
+          methodName: (x.method_name as string | null) ?? null,
           bank: (x.bank_name as string | null) ?? null,
           amount: String(x.amount),
           contact: { id: x.contact_id, name: x.contact_name },

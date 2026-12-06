@@ -1,10 +1,10 @@
 'use client';
+import { methodName } from '@/components/payment-method-select';
 import { ExportCsv } from '@/components/list-export';
 import { Alert, buttonClass, EmptyState, Money, PageHead, Skeleton } from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { showDate } from '@/lib/invoice-form';
-import { METHOD_LABEL } from '@/lib/methods';
 import { Pager, PartyCell, SearchBox } from '@/components/list-kit';
 import { useApi } from '@/lib/queries';
 import { useDebounced } from '@/lib/use-debounced';
@@ -89,7 +89,7 @@ export default function ReceiptsPage() {
                       </Link>
                     </td>
                     <td>{showDate(r.date)}</td>
-                    <td>{METHOD_LABEL[r.method] ?? r.method}</td>
+                    <td>{methodName(r)}</td>
                     <td>{r.bank ?? 'Cash'}</td>
                     <td className="num-col">
                       <Money kobo={r.amount} />

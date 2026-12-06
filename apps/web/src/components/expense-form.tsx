@@ -1,4 +1,5 @@
 'use client';
+import { PaymentMethodSelect, type PickedMethod } from '@/components/payment-method-select';
 import {
   Alert,
   Button,
@@ -12,11 +13,10 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useState, useCallback } from 'react';
 import { BankSelect } from '@/components/bank-select';
 import { api } from '@/lib/api';
 import { lagosToday } from '@/lib/invoice-form';
-import { METHOD_LABEL } from '@/lib/methods';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Expense } from '@/lib/types';
@@ -44,6 +44,12 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
   const [merchant, setMerchant] = useState(expense?.merchant ?? '');
   const [paidBy, setPaidBy] = useState<'company' | 'employee'>(expense?.paidBy ?? 'company');
   const [method, setMethod] = useState(expense?.method ?? 'cash');
+  // the business's own payment method; `method` is the kind it posts as
+  const [methodId, setMethodId] = useState<string>(expense?.paymentMethodId ?? '');
+  const pickMethod = useCallback((m: PickedMethod) => {
+    setMethodId(m.id);
+    setMethod(m.kind);
+  }, []);
   const [bankId, setBankId] = useState(expense?.bankAccountId ?? '');
   const [tried, setTried] = useState(false);
   const s = useSubmit();
@@ -67,6 +73,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
         ...(merchant.trim() ? { merchant: merchant.trim() } : {}),
         paidBy,
         method,
+        ...(methodId ? { paymentMethodId: methodId } : {}),
         ...(bankId && method !== 'cash' && paidBy === 'company' ? { bankAccountId: bankId } : {}),
         ...(projectId ? { projectId } : {}),
       };
@@ -134,13 +141,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
             <option value="company">The business paid</option>
             <option value="employee">I paid and need to be reimbursed</option>
           </SelectField>
-          <SelectField label="Paid by" value={method} onChange={(e) => setMethod(e.target.value)}>
-            {Object.entries(METHOD_LABEL).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </SelectField>
+          <PaymentMethodSelect value={methodId} kind={method} onChange={pickMethod} />
           {paidBy === 'company' && (
             <BankSelect
               label="Paid from"

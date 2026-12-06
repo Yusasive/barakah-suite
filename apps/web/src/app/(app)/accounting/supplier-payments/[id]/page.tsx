@@ -1,4 +1,5 @@
 'use client';
+import { methodName } from '@/components/payment-method-select';
 import {
   Alert,
   Button,
@@ -22,7 +23,6 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { SupplierPayment } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
-import { METHOD_LABEL } from '@/lib/methods';
 
 export default function PaymentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -107,7 +107,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
         </div>
         <div>
           <span className="muted small">Method</span>
-          <strong>{METHOD_LABEL[p.method] ?? p.method}</strong>
+          <strong>{methodName(p)}</strong>
           {p.reference && <span className="muted small">{p.reference}</span>}
         </div>
         {posted && (

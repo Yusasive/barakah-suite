@@ -122,6 +122,8 @@ export const receiptSchema = z
     contactId: z.string().uuid(),
     receivedDate: date,
     method: z.enum(['cash', 'bank_transfer', 'cheque', 'card', 'pos', 'mobile_money']),
+    // a method from the business's own list; its kind replaces `method`
+    paymentMethodId: z.string().uuid().optional(),
     amount: kobo,
     reference: optText(120),
     notes: optText(500),
@@ -157,6 +159,8 @@ export const quickSaleSchema = z
     contactId: z.string().uuid().optional(),
     lines: z.array(lineSchema).min(1).max(100),
     method: z.enum(['cash', 'bank_transfer', 'cheque', 'card', 'pos', 'mobile_money']),
+    // a method from the business's own list; its kind replaces `method`
+    paymentMethodId: z.string().uuid().optional(),
 
     amountTendered: kobo.optional(),
 
@@ -222,3 +226,22 @@ export const deliverSchema = z
       .max(100),
   })
   .strict();
+
+/** The built-in kinds a business's own payment methods work like: the kind decides where the money is posted. */
+export const PAYMENT_KINDS = [
+  'cash',
+  'bank_transfer',
+  'cheque',
+  'card',
+  'pos',
+  'mobile_money',
+] as const;
+export const paymentMethodSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    kind: z.enum(PAYMENT_KINDS),
+    description: z.string().trim().max(200).nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+export const updatePaymentMethodSchema = paymentMethodSchema.partial().strict();

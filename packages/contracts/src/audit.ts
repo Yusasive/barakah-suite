@@ -22,7 +22,13 @@ export const auditQuerySchema = z.object({
 export type AuditQuery = z.infer<typeof auditQuerySchema>;
 
 export const auditExportSchema = z
-  .object({ from: date, to: date, module: word.optional(), action: word.optional() })
+  .object({
+    from: date,
+    to: date,
+    module: word.optional(),
+    action: word.optional(),
+    actorId: z.string().uuid().optional(),
+  })
   .refine((v) => v.from <= v.to, { message: 'from must not be after to', path: ['to'] })
   .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 <= 366, {
     message: 'Export at most 366 days at a time',

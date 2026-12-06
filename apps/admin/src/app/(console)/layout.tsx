@@ -95,37 +95,41 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             Admin
           </span>
         </div>
-        {sections.map((s, i) => (
-          <Fragment key={s.key}>
-            {s.group && s.group !== sections[i - 1]?.group && (
-              <div className="nav-label">{s.group}</div>
-            )}
-            <Link
-              className={`nav-item${s.built ? '' : ' soon'}`}
-              href={`/${s.key}`}
-              aria-current={inSection(s.key) ? 'page' : undefined}
-            >
-              <Icon name={s.icon} />
-              <span>{s.short ?? s.label}</span>
-              {(counts[s.key] ?? 0) > 0 && (
-                <span className="nav-count" aria-label={`${counts[s.key]} waiting`}>
-                  {counts[s.key]! > 99 ? '99+' : counts[s.key]}
-                </span>
+        <div className="sidebar-nav">
+          {sections.map((s, i) => (
+            <Fragment key={s.key}>
+              {s.group && s.group !== sections[i - 1]?.group && (
+                <div className="nav-label">{s.group}</div>
               )}
-              {!s.built && (
-                <>
-                  <span className="soon-tag" aria-hidden="true">
-                    Soon
+              <Link
+                className={`nav-item${s.built ? '' : ' soon'}`}
+                href={`/${s.key}`}
+                aria-current={inSection(s.key) ? 'page' : undefined}
+              >
+                <Icon name={s.icon} />
+                <span>{s.short ?? s.label}</span>
+                {(counts[s.key] ?? 0) > 0 && (
+                  <span className="nav-count" aria-label={`${counts[s.key]} waiting`}>
+                    {counts[s.key]! > 99 ? '99+' : counts[s.key]}
                   </span>
-                  <span className="visually-hidden"> (arrives in Milestone 5)</span>
-                </>
-              )}
-            </Link>
-          </Fragment>
-        ))}
-        <div className="side-card">
-          <b>Staff session</b>
-          <span>Ends after {idleWords(idleSeconds)} of inactivity.</span>
+                )}
+                {!s.built && (
+                  <>
+                    <span className="soon-tag" aria-hidden="true">
+                      Soon
+                    </span>
+                    <span className="visually-hidden"> (arrives in Milestone 5)</span>
+                  </>
+                )}
+              </Link>
+            </Fragment>
+          ))}
+        </div>
+        <div className="sidebar-foot">
+          <div className="side-card">
+            <b>Staff session</b>
+            <span>Ends after {idleWords(idleSeconds)} of inactivity.</span>
+          </div>
         </div>
       </aside>
       {open && (

@@ -1,4 +1,5 @@
 'use client';
+import { PaymentMethodSelect, type PickedMethod } from '@/components/payment-method-select';
 import {
   Alert,
   Button,
@@ -13,7 +14,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type FormEvent, Suspense, useRef, useState } from 'react';
+import { type FormEvent, Suspense, useRef, useState, useCallback } from 'react';
 import { api, newIdempotencyKey } from '@/lib/api';
 import { lagosToday } from '@/lib/invoice-form';
 import { BankSelect } from '@/components/bank-select';
@@ -21,7 +22,6 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Contact, SupplierPayment } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
-import { METHOD_LABEL } from '@/lib/methods';
 
 function NewPayment() {
   const { can } = useSession();
@@ -40,6 +40,12 @@ function NewPayment() {
     preset && /^\d+$/.test(preset) ? formatNaira(preset, { symbol: false }) : '',
   );
   const [method, setMethod] = useState('bank_transfer');
+  // the business's own payment method; `method` is the kind it posts as
+  const [methodId, setMethodId] = useState<string>('');
+  const pickMethod = useCallback((m: PickedMethod) => {
+    setMethodId(m.id);
+    setMethod(m.kind);
+  }, []);
   const [bankId, setBankId] = useState('');
   const [date, setDate] = useState(lagosToday());
   const [reference, setReference] = useState('');
@@ -73,6 +79,7 @@ function NewPayment() {
           contactId,
           paymentDate: date,
           method,
+          ...(methodId ? { paymentMethodId: methodId } : {}),
           amount: kobo.toString(),
           ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
           ...(purpose === 'expense' ? { expenseAccountId: expenseId } : {}),
@@ -149,13 +156,7 @@ function NewPayment() {
                   : undefined
               }
             />
-            <SelectField label="Paid by" value={method} onChange={(e) => setMethod(e.target.value)}>
-              {Object.entries(METHOD_LABEL).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </SelectField>
+            <PaymentMethodSelect value={methodId} kind={method} onChange={pickMethod} />
             <BankSelect
               label="Paid from"
               method={method}

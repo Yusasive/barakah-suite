@@ -194,29 +194,34 @@ export function AppShell({ children }: { children: ReactNode }) {
           {}
           <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
         </div>
-        {items.map((e) =>
-          'group' in e ? (
-            <div key={e.label} className="nav-label">
-              {e.label}
-            </div>
-          ) : (
-            <Link
-              key={e.href}
-              className="nav-item"
-              href={e.href}
-              aria-current={isCurrent(e as NavItem, path) ? 'page' : undefined}
-            >
-              <Icon name={e.icon} />
-              <span>{e.label}</span>
-              {e.href === '/approvals' && pendingApprovals > 0 && (
-                <span className="nav-count" aria-label={`${pendingApprovals} waiting for approval`}>
-                  {pendingApprovals > 99 ? '99+' : pendingApprovals}
-                </span>
-              )}
-            </Link>
-          ),
-        )}
-        <div style={{ marginBlockStart: 'auto', display: 'grid', gap: 10, paddingBlockStart: 12 }}>
+        <div className="sidebar-nav">
+          {items.map((e) =>
+            'group' in e ? (
+              <div key={e.label} className="nav-label">
+                {e.label}
+              </div>
+            ) : (
+              <Link
+                key={e.href}
+                className="nav-item"
+                href={e.href}
+                aria-current={isCurrent(e as NavItem, path) ? 'page' : undefined}
+              >
+                <Icon name={e.icon} />
+                <span>{e.label}</span>
+                {e.href === '/approvals' && pendingApprovals > 0 && (
+                  <span
+                    className="nav-count"
+                    aria-label={`${pendingApprovals} waiting for approval`}
+                  >
+                    {pendingApprovals > 99 ? '99+' : pendingApprovals}
+                  </span>
+                )}
+              </Link>
+            ),
+          )}
+        </div>
+        <div className="sidebar-foot">
           <Link
             href="/vendor"
             className="side-card"

@@ -1,4 +1,5 @@
 'use client';
+import { PaymentMethodSelect, type PickedMethod } from '@/components/payment-method-select';
 import {
   Alert,
   Button,
@@ -9,7 +10,6 @@ import {
   Money,
   PageHead,
   parseNairaToKobo,
-  SelectField,
   Skeleton,
   StatusBadge,
   TextField,
@@ -22,7 +22,7 @@ import { InlineApproveButton } from '@/components/approval-actions';
 import { ApprovalTrail } from '@/components/approval-trail';
 import { Attachments } from '@/components/attachments';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, use, useRef, useState } from 'react';
+import { type FormEvent, use, useRef, useState, useCallback } from 'react';
 import { BankSelect } from '@/components/bank-select';
 import { DeleteDraft } from '@/components/confirm';
 import { api, apiFile, newIdempotencyKey, saveFile } from '@/lib/api';
@@ -38,15 +38,6 @@ const qty = (milli: string) => {
   const f = (v % 1000n).toString().padStart(3, '0').replace(/0+$/, '');
   return `${v / 1000n}${f ? `.${f}` : ''}`;
 };
-const METHODS: Array<[string, string]> = [
-  ['bank_transfer', 'Bank transfer'],
-  ['cash', 'Cash'],
-  ['pos', 'POS'],
-  ['card', 'Card'],
-  ['cheque', 'Cheque'],
-  ['mobile_money', 'Mobile money'],
-];
-
 export default function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
@@ -523,6 +514,12 @@ function PaymentPanel({
 }) {
   const [amount, setAmount] = useState(formatNaira(inv.outstanding, { symbol: false }));
   const [method, setMethod] = useState('bank_transfer');
+  // the business's own payment method; `method` is the kind it posts as
+  const [methodId, setMethodId] = useState<string>('');
+  const pickMethod = useCallback((m: PickedMethod) => {
+    setMethodId(m.id);
+    setMethod(m.kind);
+  }, []);
   const [date, setDate] = useState(lagosToday());
   const [reference, setReference] = useState('');
   const [bankId, setBankId] = useState('');
@@ -541,6 +538,7 @@ function PaymentPanel({
           contactId: inv.contact.id,
           receivedDate: date,
           method,
+          ...(methodId ? { paymentMethodId: methodId } : {}),
           amount: kobo.toString(),
           ...(reference.trim() ? { reference: reference.trim() } : {}),
           ...(method !== 'cash' && bankId ? { bankAccountId: bankId } : {}),
@@ -569,13 +567,7 @@ function PaymentPanel({
                   : undefined
             }
           />
-          <SelectField label="Paid by" value={method} onChange={(e) => setMethod(e.target.value)}>
-            {METHODS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </SelectField>
+          <PaymentMethodSelect value={methodId} kind={method} onChange={pickMethod} />
           <BankSelect
             label="Paid into"
             method={method}
