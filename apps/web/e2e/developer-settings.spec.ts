@@ -7,7 +7,9 @@ test('an owner creates and revokes an API key, and adds and removes a webhook [F
 }) => {
   await signUpAndLogIn(page);
   await page.goto('/settings/developer');
-  await expect(page.getByRole('heading', { name: 'API and webhooks', level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'API and webhooks', exact: true, level: 1 }),
+  ).toBeVisible();
   await expect(page.getByRole('link', { name: 'API and webhooks' })).toHaveAttribute(
     'aria-current',
     'page',

@@ -10,7 +10,7 @@ test('owner sets an idle limit, sees who is signed in, and is signed out when aw
 
   await page.goto('/settings/company');
   const card = page.locator('.card', {
-    has: page.getByRole('heading', { name: 'Sign-in and sessions' }),
+    has: page.getByRole('heading', { name: 'Sign-in and sessions', exact: true }),
   });
   await expect(card.getByText('Defaults')).toBeVisible();
   // Google sign-in is not configured in tests, so it cannot be required
@@ -23,7 +23,7 @@ test('owner sets an idle limit, sees who is signed in, and is signed out when aw
 
   await page.goto('/settings/users');
   const sessions = page.locator('.card', {
-    has: page.getByRole('heading', { name: 'Where members are signed in' }),
+    has: page.getByRole('heading', { name: 'Where members are signed in', exact: true }),
   });
   await expect(sessions.getByText('This device')).toBeVisible();
   // you cannot sign yourself out from here; that is what Sign out in the menu is for
@@ -31,7 +31,9 @@ test('owner sets an idle limit, sees who is signed in, and is signed out when aw
 
   // a reload picks up the new limit; then the clock runs on with no activity
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Where members are signed in' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Where members are signed in', exact: true }),
+  ).toBeVisible();
   await page.clock.fastForward('14:30');
   await expect(
     page.getByRole('alert').filter({ hasText: /signed out in \d+ seconds?/ }),

@@ -240,14 +240,16 @@ test('staff who may read finance open Analytics, which fits a phone and passes t
   const s = createStaff(staffEmail(), 'Ada Analytics');
   await signIn(page, s);
   await page.goto(`${ADMIN}/analytics`);
-  await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Analytics', exact: true, level: 1 }),
+  ).toBeVisible();
   for (const h of [
     'Monthly recurring revenue',
     'Trial to paid, by sign-up month',
     'Churn',
     'Module usage',
   ])
-    await expect(page.getByRole('heading', { name: h, level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Module usage' }).getByRole('cell', { name: 'Accounting' }),
   ).toBeVisible();
@@ -280,8 +282,10 @@ test('staff see a reported error in System health, open it, and mark it resolved
   const s = createStaff(staffEmail(), 'Ola Operations');
   await signIn(page, s);
   await page.goto(`${ADMIN}/monitoring`);
-  await expect(page.getByRole('heading', { name: 'System health', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Errors by hour' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'System health', exact: true, level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Errors by hour', exact: true })).toBeVisible();
   await page.getByLabel('Search', { exact: true }).fill(message.slice(-13));
   await page.getByLabel('Search', { exact: true }).press('Enter');
   const row = page
@@ -317,7 +321,9 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
   const s = createStaff(staffEmail(), 'Fola Funding');
   await signIn(page, s);
   await page.goto(`${ADMIN}/funding`);
-  await expect(page.getByRole('heading', { name: 'Funding & AFCR Compliance' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Funding & AFCR Compliance', exact: true }),
+  ).toBeVisible();
   const tab = (name: string) => page.getByRole('tab', { name }).click();
   const noError = () =>
     expect(page.getByText('Your role cannot access the Funding console.')).toHaveCount(0);
@@ -327,7 +333,9 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
   // partners: add one, then switch it off
   const code = `P${Date.now().toString().slice(-6)}`;
   await tab('Partners');
-  await expect(page.getByRole('heading', { name: 'Partner Financial Institutions' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Partner Financial Institutions', exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Add partner institution' }).click();
   const add = page.getByRole('dialog', { name: 'Add Partner Institution' });
   await add.getByLabel('Institution name').fill(`Test Bank ${code}`);
@@ -339,7 +347,9 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
 
   // facilities: the shared facility form opens with the partner to pick
   await tab('Facilities & repayments');
-  await expect(page.getByRole('heading', { name: /Disbursed Facilities/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Disbursed Facilities & Repayment Schedules', exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Record partner facility' }).click();
   const fac = page.getByRole('dialog', { name: 'Record Partner-Verified Facility' });
   await expect(
@@ -350,13 +360,17 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
   await noError();
 
   await tab('AFCR disbursements');
-  await expect(page.getByRole('heading', { name: 'Financing Applications' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Financing Applications', exact: true }),
+  ).toBeVisible();
   await tab('Disputes');
   await expect(
-    page.getByRole('heading', { name: /Compliance & Repayment Disputes/ }),
+    page.getByRole('heading', { name: 'Compliance & Repayment Disputes', exact: true }),
   ).toBeVisible();
   await tab('AFCR overrides');
-  await expect(page.getByRole('heading', { name: /Manual AFCR Overrides/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Manual AFCR Overrides (Four-Eyes Control)', exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Request manual adjustment' }).click();
   await expect(page.getByRole('dialog', { name: 'Request Manual AFCR Adjustment' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
@@ -379,7 +393,9 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
   await expect(listing.getByRole('button', { name: 'Publish' })).toBeVisible();
 
   await tab('Foundations & takaful');
-  await expect(page.getByRole('heading', { name: 'Accredited Zakah Foundations' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Accredited Zakah Foundations', exact: true }),
+  ).toBeVisible();
   await noError();
 
   // back on Partners, switching it off reloads only that tab

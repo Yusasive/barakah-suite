@@ -185,10 +185,10 @@ test('the developer page explains the API and links to a valid OpenAPI descripti
 }) => {
   await page.goto(`${SITE}/developers`);
   await expect(
-    page.getByRole('heading', { name: 'Connect your own systems', level: 1 }),
+    page.getByRole('heading', { name: 'Connect your own systems', exact: true, level: 1 }),
   ).toBeVisible();
   for (const h of ['Quick start', 'Endpoints', 'Webhooks', 'Errors and limits'])
-    await expect(page.getByRole('heading', { name: h, level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Endpoints' }).getByText('/invoices/{id}/issue'),
   ).toBeVisible();
