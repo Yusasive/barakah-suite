@@ -2,9 +2,18 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+
+# a newer push to the same branch or pull request cancels the run it replaces
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  verify:
+  # Format, types and the unit and API tests. The apps' production builds are checked by the image builds in
+  # `infrastructure`, and the browser tests build them again, so a separate `pnpm build` here only cost time.
+  checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17
@@ -29,22 +38,84 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: No high-severity advisories in production dependencies
         run: pnpm audit --prod --audit-level=high
+      - run: pnpm format:check
       - name: Create application roles (same script as local dev)
         run: PGPASSWORD=migrator_dev psql -h localhost -p 5440 -U barakah_migrator -d barakah -f infra/docker/init/01-roles.sql
-      - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
-      - name: Browser tests (the M2 journeys against the real API)
-        run: |
-          pnpm --filter @barakah/web exec playwright install --with-deps chromium
-          pnpm --filter @barakah/web e2e
+
+  # The browser tests, split across three machines that run at the same time. Each has its own database, and every
+  # spec file stays whole on one machine, so the files do not depend on each other.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: barakah_migrator
+          POSTGRES_PASSWORD: migrator_dev
+          POSTGRES_DB: barakah
+        ports: ['5440:5432']
+        options: >-
+          --health-cmd "pg_isready -U barakah_migrator -d barakah"
+          --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6390:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Create application roles (same script as local dev)
+        run: PGPASSWORD=migrator_dev psql -h localhost -p 5440 -U barakah_migrator -d barakah -f infra/docker/init/01-roles.sql
+      - name: Build the shared packages the API runs on
+        run: pnpm --filter "./packages/**" build
+      - name: Find the Playwright version
+        id: pw
+        run: echo "version=$(pnpm --filter @barakah/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Reuse the downloaded browser
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install the browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @barakah/web exec playwright install --with-deps chromium
+      - name: Install the browser's system libraries
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @barakah/web exec playwright install-deps chromium
+      - name: Reuse the Next.js build caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/web/.next-e2e/cache
+            apps/site/.next-e2e/cache
+            apps/admin/.next-e2e/cache
+          key: next-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/*/src/**', 'packages/*/src/**') }}
+          restore-keys: |
+            next-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-e2e-${{ runner.os }}-
+      - name: Browser tests (shard ${{ matrix.shard }} of 3)
+        run: pnpm --filter @barakah/web e2e --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: playwright-traces, path: apps/web/test-results }
+        with:
+          name: playwright-traces-${{ matrix.shard }}
+          path: apps/web/test-results
 
   infrastructure:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
