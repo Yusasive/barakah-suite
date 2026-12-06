@@ -222,11 +222,19 @@ export default function PayrollRunDetailPage() {
       {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <div className="stats">
-        <Stat label="Employees" value={String(run.employeeCount)} />
-        <Stat label="Gross pay" value={<Money kobo={run.totalGross} />} />
-        <Stat label="Total deductions" value={<Money kobo={run.totalDeductions} />} />
-        <Stat label="Net pay" value={<Money kobo={run.totalNet} />} />
-        <Stat label="Employer pension" value={<Money kobo={run.totalPensionEmployer} />} />
+        <Stat icon="users" label="Employees" value={String(run.employeeCount)} />
+        <Stat icon="banknote" label="Gross pay" value={<Money kobo={run.totalGross} />} />
+        <Stat
+          icon="arrow-down-right"
+          label="Total deductions"
+          value={<Money kobo={run.totalDeductions} />}
+        />
+        <Stat icon="banknote" label="Net pay" value={<Money kobo={run.totalNet} />} />
+        <Stat
+          icon="banknote"
+          label="Employer pension"
+          value={<Money kobo={run.totalPensionEmployer} />}
+        />
       </div>
 
       <Card>
@@ -691,9 +699,17 @@ export default function PayrollRunDetailPage() {
               </tbody>
             </table>
             <div className="stats">
-              <Stat label="Gross pay" value={<Money kobo={inspectSlip.grossPay} />} />
-              <Stat label="Total deductions" value={<Money kobo={inspectSlip.totalDeductions} />} />
-              <Stat label="Net pay" value={<Money kobo={inspectSlip.netPay} />} />
+              <Stat
+                icon="banknote"
+                label="Gross pay"
+                value={<Money kobo={inspectSlip.grossPay} />}
+              />
+              <Stat
+                icon="arrow-down-right"
+                label="Total deductions"
+                value={<Money kobo={inspectSlip.totalDeductions} />}
+              />
+              <Stat icon="banknote" label="Net pay" value={<Money kobo={inspectSlip.netPay} />} />
             </div>
             {emailable && can('payroll:payslip:export') && (
               <div className="actions" style={{ justifyContent: 'flex-end' }}>

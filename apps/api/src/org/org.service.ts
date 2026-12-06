@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { expandPermissions, PERMISSION_CATALOGUE } from '@barakah/contracts';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
+import { currentContext } from '../common/request-context.js';
 import { type Env, ENV } from '../config/env.js';
 import { AuditService } from '../audit/audit.service.js';
 import { checkPasswordPolicy, hashPassword, verifyPassword } from '../auth/password.js';
@@ -1059,25 +1060,195 @@ export class OrgService {
     });
   }
 
+  /** Where the business's members are signed in (FEAT-08): one row per sign-in currently using this business. */
+  async teamSessions() {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `SELECT rt.family_id, rt.user_id, u.name, u.email,
+                min(rt.created_at) AS started_at, max(rt.created_at) AS last_active_at,
+                max(rt.user_agent) AS user_agent, max(rt.ip) AS ip, max(rt.sign_in_method) AS sign_in_method
+           FROM refresh_tokens rt
+           JOIN tenant_users tu ON tu.user_id = rt.user_id AND tu.tenant_id = $1 AND tu.status = 'active'
+           JOIN users u ON u.id = rt.user_id
+          WHERE rt.active_tenant_id = $1 AND rt.revoked_at IS NULL AND rt.expires_at > now()
+          GROUP BY rt.family_id, rt.user_id, u.name, u.email
+          ORDER BY max(rt.created_at) DESC
+          LIMIT 200`,
+        [a.tenantId],
+      );
+      return {
+        sessions: r.rows.map((x) => ({
+          id: x.family_id as string,
+          userId: x.user_id as string,
+          name: x.name as string,
+          email: x.email as string,
+          startedAt: new Date(x.started_at).toISOString(),
+          lastActiveAt: new Date(x.last_active_at).toISOString(),
+          userAgent: (x.user_agent as string | null) ?? null,
+          ip: (x.ip as string | null) ?? null,
+          signInMethod: (x.sign_in_method as string | null) ?? null,
+          current: x.family_id === currentContext()?.sessionId,
+        })),
+      };
+    });
+  }
+
+  /** Ends one member's sign-in in this business. It cannot renew again; its last access lasts at most 15 minutes. */
+  async endTeamSession(familyId: string) {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query<{ user_id: string }>(
+        `UPDATE refresh_tokens rt SET revoked_at = now()
+           FROM tenant_users tu
+          WHERE rt.family_id = $2 AND rt.active_tenant_id = $1 AND rt.revoked_at IS NULL
+            AND tu.user_id = rt.user_id AND tu.tenant_id = $1
+          RETURNING rt.user_id`,
+        [a.tenantId, familyId],
+      );
+      if (!r.rowCount)
+        throw fail('NOT_FOUND', 404, 'That sign-in was not found or has already ended');
+      const who = (
+        await tx.query<{ name: string }>(`SELECT name FROM users WHERE id = $1`, [
+          r.rows[0]!.user_id,
+        ])
+      ).rows[0]?.name;
+      await this.audit.record(tx, {
+        module: 'org',
+        action: 'member_session_ended',
+        category: 'security',
+        entityType: 'user',
+        entityId: r.rows[0]!.user_id,
+        summary: `Signed ${who ?? 'a member'} out of the company`,
+      });
+      return { ended: true };
+    });
+  }
+
   async getSettings() {
     const a = actor();
     return this.db.forTenant(a.tenantId, async (tx) => {
       const s = (
-        await tx.query(`SELECT negative_stock_policy, accounting_method FROM tenant_settings`)
+        await tx.query(
+          `SELECT negative_stock_policy, accounting_method, require_two_factor,
+                  session_idle_minutes, session_max_hours, allowed_sign_in FROM tenant_settings`,
+        )
       ).rows[0];
       return {
         negativeStockPolicy: s.negative_stock_policy,
         accountingMethod: s.accounting_method,
+        requireTwoFactor: s.require_two_factor === true,
+        sessionIdleMinutes: (s.session_idle_minutes as number | null) ?? null,
+        sessionMaxHours: (s.session_max_hours as number | null) ?? null,
+        allowedSignIn: (s.allowed_sign_in as 'any' | 'password' | 'google') ?? 'any',
+        googleSignInAvailable: Boolean(this.env.GOOGLE_CLIENT_ID && this.env.GOOGLE_CLIENT_SECRET),
       };
+    });
+  }
+
+  /** Session length and allowed sign-in methods (FEAT-08), each change recorded as a security event. */
+  private async updateSessionRules(
+    tx: Parameters<Parameters<DbService['forTenant']>[1]>[0],
+    input: {
+      sessionIdleMinutes?: number | null;
+      sessionMaxHours?: number | null;
+      allowedSignIn?: 'any' | 'password' | 'google';
+    },
+  ) {
+    const was = (
+      await tx.query(
+        `SELECT session_idle_minutes, session_max_hours, allowed_sign_in FROM tenant_settings FOR UPDATE`,
+      )
+    ).rows[0];
+    if (input.allowedSignIn && input.allowedSignIn !== was.allowed_sign_in) {
+      if (
+        input.allowedSignIn === 'google' &&
+        !(this.env.GOOGLE_CLIENT_ID && this.env.GOOGLE_CLIENT_SECRET)
+      )
+        throw new DomainError(
+          'GOOGLE_SIGN_IN_UNAVAILABLE',
+          409,
+          'Google sign-in is not available on this platform yet, so it cannot be the only way in',
+        );
+      // never let the person changing it lock themselves out
+      const mine = currentContext()?.signInMethod;
+      if (input.allowedSignIn !== 'any' && mine && mine !== input.allowedSignIn)
+        throw new DomainError(
+          'SIGN_IN_METHOD_MISMATCH',
+          409,
+          input.allowedSignIn === 'google'
+            ? 'Sign in with Google yourself first, then require it for everyone'
+            : 'Sign in with your e-mail and password yourself first, then require it for everyone',
+        );
+    }
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    const sets: string[] = [];
+    const args: unknown[] = [];
+    const set = (col: string, key: string, value: unknown) => {
+      if (value === undefined || value === was[col]) return;
+      args.push(value);
+      sets.push(`${col}=$${args.length}`);
+      changes[key] = { from: was[col], to: value };
+    };
+    set('session_idle_minutes', 'sessionIdleMinutes', input.sessionIdleMinutes);
+    set('session_max_hours', 'sessionMaxHours', input.sessionMaxHours);
+    set('allowed_sign_in', 'allowedSignIn', input.allowedSignIn);
+    if (!sets.length) return;
+    await tx.query(`UPDATE tenant_settings SET ${sets.join(', ')}, updated_at=now()`, args);
+    await this.audit.record(tx, {
+      module: 'org',
+      action: 'setting_changed',
+      category: 'security',
+      entityType: 'tenant_settings',
+      summary: 'Sign-in and session rules changed',
+      changes,
     });
   }
 
   async updateSettings(input: {
     negativeStockPolicy?: 'block' | 'warn' | 'allow';
     accountingMethod?: 'accrual' | 'cash';
+    requireTwoFactor?: boolean;
+    sessionIdleMinutes?: number | null;
+    sessionMaxHours?: number | null;
+    allowedSignIn?: 'any' | 'password' | 'google';
   }) {
     const a = actor();
     await this.db.forTenant(a.tenantId, async (tx) => {
+      await this.updateSessionRules(tx, input);
+      if (input.requireTwoFactor !== undefined) {
+        const was = (await tx.query(`SELECT require_two_factor FROM tenant_settings FOR UPDATE`))
+          .rows[0].require_two_factor as boolean;
+        if (was !== input.requireTwoFactor) {
+          if (input.requireTwoFactor) {
+            // never let the person switching it on lock themselves out
+            const me = (
+              await tx.query(`SELECT totp_enabled_at IS NOT NULL AS on FROM users WHERE id = $1`, [
+                a.userId,
+              ])
+            ).rows[0];
+            if (!me?.on)
+              throw new DomainError(
+                'TWO_FACTOR_NOT_SET_UP',
+                409,
+                'Turn on two-step check for your own account first, then require it for everyone',
+              );
+          }
+          await tx.query(`UPDATE tenant_settings SET require_two_factor=$1, updated_at=now()`, [
+            input.requireTwoFactor,
+          ]);
+          await this.audit.record(tx, {
+            module: 'org',
+            action: 'setting_changed',
+            category: 'security',
+            entityType: 'tenant_settings',
+            summary: input.requireTwoFactor
+              ? 'Two-step check is now required for everyone in the company'
+              : 'Two-step check is no longer required',
+            changes: { requireTwoFactor: { from: was, to: input.requireTwoFactor } },
+          });
+        }
+      }
       const before = (
         await tx.query(`SELECT negative_stock_policy FROM tenant_settings FOR UPDATE`)
       ).rows[0].negative_stock_policy;

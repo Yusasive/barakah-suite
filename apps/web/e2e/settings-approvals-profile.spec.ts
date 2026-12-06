@@ -42,7 +42,11 @@ test.describe('users and roles', () => {
 
     // the owner now sees them, and can change what they may do
     await page.reload();
-    await expect(page.getByRole('cell', { name: /Chidi Accounts/ })).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'People in this business' })
+        .getByRole('cell', { name: /Chidi Accounts/ }),
+    ).toBeVisible();
     await page.getByLabel('Role for Chidi Accounts').selectOption({ label: 'Read-only' });
     await expect(page.getByText('Chidi Accounts is now Read-only')).toBeVisible();
     await theirs.goto('/accounting/invoices/new'); // one fresh load, so no renewal is interrupted half way

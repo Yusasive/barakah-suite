@@ -80,6 +80,7 @@ describe('who may do what', () => {
       'companies:read',
       'notes:write',
       'kyc:review',
+      'vendors:manage',
       'funding:review',
     ]);
     expect(staffCan('nobody', 'companies:read')).toBe(false);

@@ -15,6 +15,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { PAGE_SIZE, Pager } from '@/components/console';
 import { act, ApiError, get, qs } from '@/lib/api';
 
 interface Remittance {
@@ -63,30 +64,37 @@ export default function AdminZakahRemittancesPage() {
   } | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState<number>();
 
   const load = useCallback(async () => {
     setError(null);
     setLoading(true);
     try {
-      const res = await get<{ summary: Summary; remittances: Remittance[] }>(
+      const res = await get<{ summary: Summary; remittances: Remittance[]; total: number }>(
         `/admin/zakah-remittances${qs({
           status: statusFilter,
           method: methodFilter,
           search: search.trim() || undefined,
+          limit: PAGE_SIZE,
+          offset,
         })}`,
       );
       setSummary(res.summary);
       setRemittances(res.remittances);
+      setTotal(res.total);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load Zakah remittances');
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, methodFilter, search]);
+  }, [statusFilter, methodFilter, search, offset]);
 
   useEffect(() => {
     void load();
   }, [load]);
+  // a new filter starts again from the first page
+  useEffect(() => setOffset(0), [statusFilter, methodFilter, search]);
 
   async function submitDecision(e: FormEvent) {
     e.preventDefault();
@@ -117,64 +125,83 @@ export default function AdminZakahRemittancesPage() {
 
       {summary && (
         <div className="stats">
-          <Stat label="Records" value={String(summary.totalRecords)} />
-          <Stat label="Pending Review" value={String(summary.pendingCount)} chip="gold" />
-          <Stat label="Total Submitted" value={formatNaira(summary.totalAmountKobo)} />
-          <Stat label="Verified & Approved" value={formatNaira(summary.approvedAmountKobo)} />
+          <Stat icon="clipboard-list" label="Records" value={String(summary.totalRecords)} />
+          <Stat
+            icon="hourglass"
+            label="Pending Review"
+            value={String(summary.pendingCount)}
+            chip="gold"
+          />
+          <Stat
+            icon="wallet"
+            label="Total Submitted"
+            value={formatNaira(summary.totalAmountKobo)}
+          />
+          <Stat
+            icon="circle-check"
+            label="Verified & Approved"
+            value={formatNaira(summary.approvedAmountKobo)}
+          />
         </div>
       )}
 
-      <Card>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void load();
-          }}
-          style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}
+      <form
+        className="toolbar filter-panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (offset) setOffset(0);
+          else void load();
+        }}
+      >
+        <TextField
+          label="Search business, assessment, or foundation"
+          grow
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <SelectField
+          label="Status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
         >
-          <TextField
-            label="Search business, assessment, or foundation"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <SelectField
-            label="Status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">All</option>
-            <option value="pending">Pending</option>
-            <option value="paid_awaiting_approval">Awaiting Approval</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </SelectField>
-          <SelectField
-            label="Method"
-            value={methodFilter}
-            onChange={(e) => setMethodFilter(e.target.value)}
-          >
-            <option value="all">All</option>
-            <option value="bank_transfer">Bank Transfer</option>
-            <option value="cash">Cash</option>
-            <option value="cheque">Cheque</option>
-          </SelectField>
-          <Button type="submit">Apply</Button>
-        </form>
-      </Card>
+          <option value="all">All</option>
+          <option value="pending">Pending</option>
+          <option value="paid_awaiting_approval">Awaiting Approval</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+        </SelectField>
+        <SelectField
+          label="Method"
+          value={methodFilter}
+          onChange={(e) => setMethodFilter(e.target.value)}
+        >
+          <option value="all">All</option>
+          <option value="bank_transfer">Bank Transfer</option>
+          <option value="cash">Cash</option>
+          <option value="cheque">Cheque</option>
+        </SelectField>
+        <Button type="submit">Apply</Button>
+      </form>
 
       {error && <Alert tone="danger">{error}</Alert>}
-      {loading && <Skeleton lines={6} />}
+      {loading && (
+        <Card>
+          <Skeleton lines={6} />
+        </Card>
+      )}
 
       {!loading && remittances.length === 0 && (
-        <EmptyState title="No Zakah remittances">
-          Submissions from tenant Halal Finance Zakah assessments appear here.
-        </EmptyState>
+        <Card>
+          <EmptyState icon="heart-handshake" title="No Zakah remittances">
+            Submissions from tenant Halal Finance Zakah assessments appear here.
+          </EmptyState>
+        </Card>
       )}
 
       {!loading && remittances.length > 0 && (
         <Card>
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap stack">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Business</th>
@@ -236,6 +263,7 @@ export default function AdminZakahRemittancesPage() {
               </tbody>
             </table>
           </div>
+          <Pager total={total} offset={offset} onChange={setOffset} noun="remittances" />
         </Card>
       )}
 

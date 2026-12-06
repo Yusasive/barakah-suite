@@ -269,8 +269,11 @@ describe('the spreadsheet', () => {
     expect((await P.http.get('/admin/companies/export')).status).toBe(401);
   });
   it('makes any cell that would start a formula plain text', () => {
-    for (const v of ['=1+1', '+1', '-1', '@SUM(A1)', '\tcmd'])
+    for (const v of ['=1+1', '+1+1', '-1+cmd', '@SUM(A1)', '\tcmd'])
       expect(csvCell(v)).toBe(csvCell(`'${v}`));
+    // plain numbers cannot run anything, so they stay numbers
+    for (const v of ['+1', '-1', '-1,250.00'])
+      expect(csvCell(v)).toBe(v.includes(',') ? `"${v}"` : v);
     expect(csvCell('plain')).toBe('plain');
     expect(csvCell(null)).toBe('');
     expect(csvCell('a,b')).toBe('"a,b"');

@@ -59,7 +59,7 @@ async function call<T>(path: string, init: RequestInit & { key?: string } = {}):
       ...(init.key ? { 'x-upload-key': init.key } : {}),
     },
   });
-  const body = res.status === 204 ? null : await res.json().catch(() => null);
+  const body = res.status === 204 ? null : await res.json().catch(() => null); // a body that is not JSON is handled as no body
   if (!res.ok)
     throw new Error(body?.title ?? body?.detail ?? 'Something went wrong. Please try again.');
   return body as T;

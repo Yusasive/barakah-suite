@@ -1,11 +1,14 @@
 'use client';
-import { ToastProvider } from '@barakah/ui';
+import { ToastProvider, useErrorReporting } from '@barakah/ui';
+import { API_URL } from '@/lib/api';
 import { type ReactNode, useEffect } from 'react';
 import { OfflineProvider } from '@/lib/offline';
 import { QueryProvider } from '@/lib/queries';
 import { SessionProvider } from '@/lib/session';
 
 export function Providers({ children }: { children: ReactNode }) {
+  // OPS-02: crashes in the browser are reported to the platform's monitoring
+  useErrorReporting(API_URL, 'web');
   // the offline page and static-file cache (see public/sw.js); not in development, where cached files would hide edits
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator)

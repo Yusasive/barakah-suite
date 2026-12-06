@@ -58,7 +58,10 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     if (!who) return setWaiting([]);
     try {
       setWaiting(await listSales(who.userId, who.tenantId));
-    } catch {}
+    } catch (e) {
+      // the browser's offline store could not be read: keep the last list, and say so in the console for support
+      console.warn('Could not read the sales waiting to sync', e);
+    }
   }, [who?.userId, who?.tenantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = useCallback(async () => {

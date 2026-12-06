@@ -6,13 +6,16 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   Modal,
   PageHead,
   Skeleton,
   TextField,
   useToast,
 } from '@barakah/ui';
+import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Drawer, eachOf, PAGE_SIZE, Pager, SelectionBar, useSelection } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 
 interface KycRow {
@@ -24,8 +27,22 @@ interface KycRow {
   reference_no: string | null;
   evidence_note: string | null;
   submitted_at: string | null;
+  reviewed_at?: string | null;
+  expires_at?: string | null;
   review_reason: string | null;
 }
+
+const when = (iso: string | null | undefined) =>
+  iso
+    ? new Date(iso).toLocaleString('en-NG', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Not yet';
+const label = (c: string) => c.replace(/_/g, ' ').replace(/^\w/, (x) => x.toUpperCase());
 
 const tone = (s: string): 'success' | 'warning' | 'danger' | 'info' | 'neutral' => {
   if (s === 'approved') return 'success';
@@ -38,20 +55,32 @@ export default function AdminKycPage() {
   const toast = useToast();
   const [scope, setScope] = useState<'pending' | 'all'>('pending');
   const [rows, setRows] = useState<KycRow[] | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState<number>();
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<KycRow | null>(null);
   const [reason, setReason] = useState('');
+  // the submission open in the review panel (ADM-03)
+  const [reviewing, setReviewing] = useState<KycRow | null>(null);
+  // ticked rows and the shared reason for rejecting them together (ADM-04)
+  const sel = useSelection();
+  const [bulkReject, setBulkReject] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const load = useCallback(
     () =>
-      get<{ items: KycRow[] }>(`/admin/kyc?status=${scope}`)
+      get<{ items: KycRow[]; total: number }>(
+        `/admin/kyc?status=${scope}&limit=${PAGE_SIZE}&offset=${offset}`,
+      )
         .then((r) => {
+          sel.clear();
           setRows(r.items);
+          setTotal(r.total);
           setError(null);
         })
         .catch((e: ApiError) => setError(e.message)),
-    [scope],
+    [scope, offset],
   );
 
   useEffect(() => {
@@ -65,6 +94,7 @@ export default function AdminKycPage() {
         decision: 'approved',
       });
       toast(`Approved ${row.criterion.replace(/_/g, ' ')} for ${row.company_name}`, 'success');
+      setReviewing(null);
       await load();
     } catch (e) {
       toast((e as Error).message, 'danger');
@@ -93,6 +123,30 @@ export default function AdminKycPage() {
     }
   };
 
+  const ticked = (rows ?? []).filter((r) => sel.has(r.id));
+  const decideTicked = async (decision: 'approved' | 'rejected') => {
+    const targets = ticked.filter((r) => r.status !== decision);
+    setBulkBusy(true);
+    const { done, failed } = await eachOf(
+      targets.map((r) => r.id),
+      (id) => {
+        const r = targets.find((x) => x.id === id)!;
+        return act('POST', `/admin/kyc/${r.tenant_id}/${r.criterion}/review`, {
+          decision,
+          ...(decision === 'rejected' ? { reason } : {}),
+        });
+      },
+    );
+    setBulkBusy(false);
+    setBulkReject(false);
+    setReason('');
+    toast(
+      `${decision === 'approved' ? 'Approved' : 'Rejected'} ${done}${failed ? `, ${failed} could not be changed` : ''}`,
+      failed ? 'danger' : 'success',
+    );
+    await load();
+  };
+
   return (
     <>
       <PageHead
@@ -103,11 +157,21 @@ export default function AdminKycPage() {
             <button
               type="button"
               aria-pressed={scope === 'pending'}
-              onClick={() => setScope('pending')}
+              onClick={() => {
+                setScope('pending');
+                setOffset(0);
+              }}
             >
               Pending
             </button>
-            <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
+            <button
+              type="button"
+              aria-pressed={scope === 'all'}
+              onClick={() => {
+                setScope('all');
+                setOffset(0);
+              }}
+            >
               All
             </button>
           </div>
@@ -127,10 +191,32 @@ export default function AdminKycPage() {
         </Card>
       ) : (
         <Card>
+          <SelectionBar count={ticked.length} noun="submissions" onClear={sel.clear}>
+            <Button small loading={bulkBusy} onClick={() => void decideTicked('approved')}>
+              <Icon name="check" size="sm" />
+              Approve ticked
+            </Button>
+            <Button small variant="secondary" onClick={() => setBulkReject(true)}>
+              Reject ticked
+            </Button>
+          </SelectionBar>
           <div className="table-wrap stack">
             <table className="table">
               <thead>
                 <tr>
+                  <th className="check-cell">
+                    <input
+                      type="checkbox"
+                      aria-label="Tick every submission on this page"
+                      checked={rows.length > 0 && ticked.length === rows.length}
+                      onChange={(e) =>
+                        sel.setAll(
+                          rows.map((r) => r.id),
+                          e.target.checked,
+                        )
+                      }
+                    />
+                  </th>
                   <th>Business</th>
                   <th>Criterion</th>
                   <th>Reference / Notes</th>
@@ -141,6 +227,14 @@ export default function AdminKycPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id}>
+                    <td className="check-cell">
+                      <input
+                        type="checkbox"
+                        aria-label={`Tick ${label(r.criterion)} for ${r.company_name}`}
+                        checked={sel.has(r.id)}
+                        onChange={() => sel.toggle(r.id)}
+                      />
+                    </td>
                     <td>
                       <strong>{r.company_name}</strong>
                     </td>
@@ -154,6 +248,10 @@ export default function AdminKycPage() {
                     </td>
                     <td className="num-col">
                       <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                        <Button small variant="secondary" onClick={() => setReviewing(r)}>
+                          <Icon name="eye" size="sm" />
+                          Review
+                        </Button>
                         {r.status !== 'approved' && (
                           <Button small loading={busyId === r.id} onClick={() => approve(r)}>
                             Approve
@@ -178,8 +276,145 @@ export default function AdminKycPage() {
               </tbody>
             </table>
           </div>
+          <Pager total={total} offset={offset} onChange={setOffset} noun="submissions" />
         </Card>
       )}
+
+      <Modal
+        open={bulkReject}
+        onClose={() => setBulkReject(false)}
+        title={`Reject ${ticked.length} submission${ticked.length === 1 ? '' : 's'}?`}
+        sub="Each business sees this reason and can submit again."
+      >
+        <form
+          className="stack-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void decideTicked('rejected');
+          }}
+        >
+          <TextField
+            label="Reason"
+            required
+            minLength={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setBulkReject(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={bulkBusy}>
+              Reject all
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Drawer
+        open={Boolean(reviewing)}
+        onClose={() => setReviewing(null)}
+        title={reviewing ? `${label(reviewing.criterion)} check` : ''}
+        sub={reviewing?.company_name}
+        footer={
+          reviewing && (
+            <>
+              {reviewing.status !== 'rejected' && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setRejecting(reviewing);
+                    setReason('');
+                    setReviewing(null);
+                  }}
+                >
+                  Reject
+                </Button>
+              )}
+              {reviewing.status !== 'approved' && (
+                <Button loading={busyId === reviewing.id} onClick={() => approve(reviewing)}>
+                  <Icon name="check" size="sm" />
+                  Approve
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
+        {reviewing && (
+          <>
+            <section className="drawer-section">
+              <h3>Submission</h3>
+              <dl className="kv">
+                <dt>Business</dt>
+                <dd>
+                  <Link className="link" href={`/companies/${reviewing.tenant_id}`}>
+                    {reviewing.company_name}
+                  </Link>
+                </dd>
+                <dt>Check</dt>
+                <dd>{label(reviewing.criterion)}</dd>
+                <dt>Status</dt>
+                <dd>
+                  <Badge tone={tone(reviewing.status)}>{label(reviewing.status)}</Badge>
+                </dd>
+                <dt>Submitted</dt>
+                <dd>{when(reviewing.submitted_at)}</dd>
+                <dt>Reference</dt>
+                <dd className="mono">{reviewing.reference_no ?? 'None given'}</dd>
+                {reviewing.expires_at && (
+                  <>
+                    <dt>Valid until</dt>
+                    <dd>{when(reviewing.expires_at)}</dd>
+                  </>
+                )}
+              </dl>
+            </section>
+            <section className="drawer-section">
+              <h3>Evidence notes from the business</h3>
+              <div className="evidence-box">
+                {reviewing.evidence_note || 'The business added no notes.'}
+              </div>
+            </section>
+            {(reviewing.reviewed_at || reviewing.review_reason) && (
+              <section className="drawer-section">
+                <h3>Last decision</h3>
+                <dl className="kv">
+                  <dt>Decided</dt>
+                  <dd>{when(reviewing.reviewed_at)}</dd>
+                  {reviewing.review_reason && (
+                    <>
+                      <dt>Reason</dt>
+                      <dd>{reviewing.review_reason}</dd>
+                    </>
+                  )}
+                </dl>
+              </section>
+            )}
+            {(rows ?? []).filter(
+              (x) => x.tenant_id === reviewing.tenant_id && x.id !== reviewing.id,
+            ).length > 0 && (
+              <section className="drawer-section">
+                <h3>Other checks from this business</h3>
+                <ul className="list">
+                  {(rows ?? [])
+                    .filter((x) => x.tenant_id === reviewing.tenant_id && x.id !== reviewing.id)
+                    .map((x) => (
+                      <li key={x.id}>
+                        <span>{label(x.criterion)}</span>
+                        <Badge tone={tone(x.status)}>{label(x.status)}</Badge>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
+            <p className="muted small" style={{ margin: 0 }}>
+              Approving updates the business&rsquo;s Barakah Amanah Index straight away. Every
+              decision is recorded in the staff audit log.
+            </p>
+          </>
+        )}
+      </Drawer>
 
       <Modal
         open={Boolean(rejecting)}

@@ -177,3 +177,32 @@ test.describe('light and dark mode on the public site', () => {
     });
   }
 });
+
+// FEAT-05 follow-up: the published API documentation
+test('the developer page explains the API and links to a valid OpenAPI description [FEAT-05]', async ({
+  page,
+  request,
+}) => {
+  await page.goto(`${SITE}/developers`);
+  await expect(
+    page.getByRole('heading', { name: 'Connect your own systems', exact: true, level: 1 }),
+  ).toBeVisible();
+  for (const h of ['Quick start', 'Endpoints', 'Webhooks', 'Errors and limits'])
+    await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Endpoints' }).getByText('/invoices/{id}/issue'),
+  ).toBeVisible();
+  await expect(page.getByText('Node.js', { exact: true })).toBeVisible();
+  const spec = page.getByRole('link', { name: 'OpenAPI description' }).first();
+  const href = await spec.getAttribute('href');
+  expect(href).toMatch(/\/v1\/openapi\.json$/);
+  const doc = await request.get(href!);
+  expect(doc.ok()).toBe(true);
+  expect((await doc.json()).openapi).toBe('3.1.0');
+  await expect(
+    page.getByRole('contentinfo').getByRole('link', { name: 'API for developers' }),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalScroll(page);
+});

@@ -1,4 +1,5 @@
 'use client';
+import { PAGE_SIZE, Pager } from '@/components/console';
 import {
   Alert,
   Badge,
@@ -36,17 +37,21 @@ export default function AdminCustomersPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState<number>();
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (qSearch?: string, qStatus?: string) => {
+  const load = useCallback(async (qSearch?: string, qStatus?: string, off = 0) => {
     setError(null);
     setLoading(true);
     try {
-      const res = await get<{ customers: CustomerRow[] }>(
-        `/admin/customers${qs({ search: qSearch?.trim(), status: qStatus })}`,
+      const res = await get<{ customers: CustomerRow[]; total: number }>(
+        `/admin/customers${qs({ search: qSearch?.trim(), status: qStatus, limit: PAGE_SIZE, offset: off })}`,
       );
       setCustomers(res.customers);
+      setTotal(res.total);
+      setOffset(off);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load customers');
     } finally {
@@ -90,39 +95,41 @@ export default function AdminCustomersPage() {
         }
       />
 
-      <Card>
-        <form
-          onSubmit={onFilter}
-          style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}
-        >
-          <TextField
-            label="Search name, email, or company"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search…"
-          />
-          <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </SelectField>
-          <Button type="submit">Apply filters</Button>
-        </form>
-      </Card>
+      <form className="toolbar filter-panel" onSubmit={onFilter}>
+        <TextField
+          label="Search name, email, or company"
+          grow
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search…"
+        />
+        <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </SelectField>
+        <Button type="submit">Apply filters</Button>
+      </form>
 
       {error && <Alert tone="danger">{error}</Alert>}
-      {loading && <Skeleton lines={6} />}
+      {loading && (
+        <Card>
+          <Skeleton lines={6} />
+        </Card>
+      )}
 
       {!loading && customers.length === 0 && (
-        <EmptyState title="No customers found">
-          Try adjusting the search or status filter.
-        </EmptyState>
+        <Card>
+          <EmptyState icon="users" title="No customers found">
+            Try adjusting the search or status filter.
+          </EmptyState>
+        </Card>
       )}
 
       {!loading && customers.length > 0 && (
         <Card>
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap stack">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Customer</th>
@@ -159,6 +166,12 @@ export default function AdminCustomersPage() {
               </tbody>
             </table>
           </div>
+          <Pager
+            total={total}
+            offset={offset}
+            onChange={(o) => void load(search, status, o)}
+            noun="customers"
+          />
         </Card>
       )}
     </>

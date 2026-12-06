@@ -173,6 +173,7 @@ describe('the production environment check', () => {
       PAYSTACK_SECRET_KEY: 'sk_test_12345678',
       EMAIL_TRANSPORT: 'ses',
       EMAIL_FROM: 'Barakah <no-reply@example.ng>',
+      WEBHOOK_ALLOW_PRIVATE_URLS: 'false',
       ...over,
     });
   it('accepts a complete production setup', () => {
@@ -203,6 +204,9 @@ describe('the production environment check', () => {
       loadEnv(prod({ ...z, ZEPTOMAIL_API_URL: 'https://api.zeptomail.eu/v1.1/email' }))
         .ZEPTOMAIL_API_URL,
     ).toContain('.eu');
+  });
+  it('refuses webhooks to private networks in production [FEAT-05]', () => {
+    expect(() => loadEnv(prod({ WEBHOOK_ALLOW_PRIVATE_URLS: 'true' }))).toThrow(/private networks/);
   });
   it('still lets development use the log', () => {
     expect(loadEnv(testEnv()).EMAIL_TRANSPORT).toBe('log');

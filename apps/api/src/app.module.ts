@@ -19,6 +19,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AccessModule } from './access/access.module.js';
 import { PermissionGuard } from './access/permission.guard.js';
 import { AuditModule } from './audit/audit.module.js';
+import { PrivacyModule } from './privacy/privacy.module.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { MailModule } from './auth/mail.module.js';
@@ -39,6 +40,9 @@ import { AttachmentsModule } from './attachments/attachments.module.js';
 import { DbModule } from './db/db.module.js';
 import { HealthController } from './health/health.controller.js';
 
+import { DeveloperModule } from './developer/developer.module.js';
+import { WebhooksCoreModule } from './developer/webhooks-core.module.js';
+import { MonitoringModule } from './monitoring/monitoring.module.js';
 @Module({
   imports: [
     ConfigModule,
@@ -46,6 +50,7 @@ import { HealthController } from './health/health.controller.js';
     MailModule,
     AccessModule,
     AuditModule,
+    PrivacyModule,
     LedgerModule,
     AuthModule,
     OrgModule,
@@ -71,6 +76,9 @@ import { HealthController } from './health/health.controller.js';
     AttachmentsModule,
     EnquiriesModule,
     PlatformModule,
+    WebhooksCoreModule,
+    MonitoringModule,
+    DeveloperModule,
   ],
   controllers: [HealthController],
   providers: [

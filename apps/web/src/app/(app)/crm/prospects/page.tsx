@@ -220,11 +220,13 @@ export default function CrmProspectsPage() {
 
       <div className="stats">
         <Stat
+          icon="hourglass"
           label="Pending prospects"
           value={String(q.data?.counts.pending ?? 0)}
           hint="Not yet converted to leads"
         />
         <Stat
+          icon="circle-check"
           label="Converted to leads"
           value={String(q.data?.counts.converted ?? 0)}
           hint="Moved into the sales pipeline"

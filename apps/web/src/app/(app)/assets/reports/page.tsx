@@ -84,12 +84,17 @@ export default function AssetsReportsPage() {
       ) : (
         <>
           <div className="stats">
-            <Stat label="Active cost" value={<Money kobo={q.data.totals.cost} />} />
+            <Stat icon="coins" label="Active cost" value={<Money kobo={q.data.totals.cost} />} />
             <Stat
+              icon="coins"
               label="Accum. depreciation"
               value={<Money kobo={q.data.totals.accumulatedDepreciation} />}
             />
-            <Stat label="Net book value" value={<Money kobo={q.data.totals.netBookValue} />} />
+            <Stat
+              icon="coins"
+              label="Net book value"
+              value={<Money kobo={q.data.totals.netBookValue} />}
+            />
           </div>
 
           <Card>

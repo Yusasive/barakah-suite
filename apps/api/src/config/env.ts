@@ -12,11 +12,24 @@ const base = z.object({
 
   PLATFORM_JWT_SECRET: z.string().min(32).optional(),
 
+  // how long a staff member may be idle before the console signs them out (SEC-12): the one value behind the
+  // console's timer and its wording, which the API sends with every staff session
+  ADMIN_IDLE_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(10)
+    .max(4 * 3600)
+    .default(900),
   ADMIN_BASE_URL: z.string().url().default('http://localhost:3003'),
 
   DATABASE_WORKER_URL: z.string().url().optional(),
 
   JOBS_ENABLED: z.enum(['true', 'false']).default('false'),
+
+  // OPS-02: extra addresses for error alerts, comma separated, on top of staff who may see system health
+  ALERT_EMAILS: z.string().max(1000).optional(),
+  // FEAT-05: let webhooks reach http:// and private addresses. Only for local development and tests.
+  WEBHOOK_ALLOW_PRIVATE_URLS: z.enum(['true', 'false']).default('false'),
 
   CRON_SECRET: z.string().min(32).optional(),
 
@@ -67,6 +80,8 @@ const base = z.object({
   S3_BUCKET: z.string().min(2).optional(),
 
   S3_ENDPOINT: z.string().url().optional(),
+  // the bucket's region; Cloudflare R2 uses "auto". Falls back to AWS_REGION, which e-mail (SES) also uses
+  S3_REGION: z.string().min(2).optional(),
   S3_ACCESS_KEY_ID: z.string().min(4).optional(),
   S3_SECRET_ACCESS_KEY: z.string().min(8).optional(),
 
@@ -131,6 +146,12 @@ const schema = base.superRefine((v, ctx) => {
       message:
         'the log transport delivers nothing, so sign-up and reset e-mails would never arrive. Use ses, resend or zeptomail',
     });
+  if (v.NODE_ENV === 'production' && v.WEBHOOK_ALLOW_PRIVATE_URLS === 'true')
+    ctx.addIssue({
+      code: 'custom',
+      path: ['WEBHOOK_ALLOW_PRIVATE_URLS'],
+      message: 'webhooks must never reach private networks in production',
+    });
   if (v.NODE_ENV === 'production' && v.PAYMENT_PROVIDER === 'fake')
     ctx.addIssue({
       code: 'custom',
@@ -169,6 +190,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     'S3_ENDPOINT',
     'S3_ACCESS_KEY_ID',
     'S3_SECRET_ACCESS_KEY',
+    'S3_REGION',
   ])
     if (env[k] === '') delete env[k];
   const parsed = schema.safeParse(env);

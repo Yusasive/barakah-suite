@@ -132,14 +132,15 @@ export function Stat({
   label,
   value,
   hint,
-  icon = 'wallet',
+  icon,
   chip,
   tone,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
-  icon?: string;
+  /** what the figure is about; required so no card falls back to a meaningless default (WEB-05) */
+  icon: string;
   chip?: 'gold' | 'red' | 'blue';
   tone?: 'danger';
 }) {

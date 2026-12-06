@@ -1,4 +1,5 @@
 'use client';
+import { PAGE_SIZE, Pager } from '@/components/console';
 import { Alert, EmptyState, PageHead, Skeleton } from '@barakah/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -17,13 +18,20 @@ interface Partner {
 export default function ReferralsPage() {
   const [rows, setRows] = useState<Partner[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState<number>();
   useEffect(() => {
-    get<{ partners: Partner[] }>('/admin/partners')
-      .then((r) => setRows(r.partners))
+    get<{ partners: Partner[]; total: number }>(
+      `/admin/partners?limit=${PAGE_SIZE}&offset=${offset}`,
+    )
+      .then((r) => {
+        setRows(r.partners);
+        setTotal(r.total);
+      })
       .catch((e: ApiError) =>
         setError(e.status === 403 ? 'Your role does not see partner figures.' : e.message),
       );
-  }, []);
+  }, [offset]);
   return (
     <>
       <PageHead
@@ -73,6 +81,7 @@ export default function ReferralsPage() {
           </table>
         </div>
       )}
+      <Pager total={total} offset={offset} onChange={setOffset} noun="referral codes" />
     </>
   );
 }

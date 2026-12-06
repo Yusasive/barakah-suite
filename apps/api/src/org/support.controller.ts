@@ -1,6 +1,19 @@
-import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { z } from 'zod';
-import { TenantMember } from '../access/require.decorators.js';
+import {
+  AllowWhenReadOnly,
+  RequirePermission,
+  TenantMember,
+} from '../access/require.decorators.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
 import { SupportService } from './support.service.js';
 
@@ -54,5 +67,30 @@ export class SupportController {
     @Body(new ZodValidationPipe(replyTicketBody)) body: z.infer<typeof replyTicketBody>,
   ) {
     return this.support.replyTicket(id, body.body);
+  }
+
+  // Support access requests from Barakah staff (SEC-06). A lapsed subscription must not stop a business ending access.
+  @Post('access-grants/:id/approve')
+  @HttpCode(200)
+  @RequirePermission('org:settings:edit')
+  @AllowWhenReadOnly()
+  approveAccess(@Param('id', uuid) id: string) {
+    return this.support.decideAccess(id, 'approve');
+  }
+
+  @Post('access-grants/:id/deny')
+  @HttpCode(200)
+  @RequirePermission('org:settings:edit')
+  @AllowWhenReadOnly()
+  denyAccess(@Param('id', uuid) id: string) {
+    return this.support.decideAccess(id, 'deny');
+  }
+
+  @Post('access-grants/:id/revoke')
+  @HttpCode(200)
+  @RequirePermission('org:settings:edit')
+  @AllowWhenReadOnly()
+  revokeAccess(@Param('id', uuid) id: string) {
+    return this.support.decideAccess(id, 'revoke');
   }
 }

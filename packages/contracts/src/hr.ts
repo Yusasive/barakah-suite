@@ -100,7 +100,8 @@ export const updateLeaveTypeSchema = leaveTypeSchema
   .extend({ isActive: z.boolean().optional() })
   .strict();
 
-export const leaveRequestSchema = z
+/** The leave request fields without the date-order rule, for schemas that build on it (e.g. self-service leave). */
+export const leaveRequestBase = z
   .object({
     employeeId: z.string().uuid(),
     leaveTypeId: z.string().uuid(),
@@ -110,11 +111,15 @@ export const leaveRequestSchema = z
     days: z.number().positive().max(365).optional(),
     reason: optText(500),
   })
-  .strict()
-  .refine((v) => v.endDate >= v.startDate, {
-    message: 'End date must be on or after start date',
-    path: ['endDate'],
-  });
+  .strict();
+export const endNotBeforeStart: [
+  (v: { startDate: string; endDate: string }) => boolean,
+  { message: string; path: string[] },
+] = [
+  (v) => v.endDate >= v.startDate,
+  { message: 'End date must be on or after start date', path: ['endDate'] },
+];
+export const leaveRequestSchema = leaveRequestBase.refine(...endNotBeforeStart);
 
 export const leaveDecisionSchema = z
   .object({

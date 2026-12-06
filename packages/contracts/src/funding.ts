@@ -379,14 +379,10 @@ export const updateFundingApplicationSchema = z
 export const submitFundingApplicationSchema = z
   .object({
     noticeAcknowledged: z.literal(true, {
-      errorMap: () => ({
-        message: 'You must acknowledge the mandatory financing disclosure notice.',
-      }),
+      error: 'You must acknowledge the mandatory financing disclosure notice.',
     }),
     consentGranted: z.literal(true, {
-      errorMap: () => ({
-        message: 'Explicit consent to share your financial profile is required.',
-      }),
+      error: 'Explicit consent to share your financial profile is required.',
     }),
   })
   .strict();
@@ -670,9 +666,7 @@ export const mudarabahAnswersSchema = z.object({
   businessProfileSummary: z.string().trim().min(5, 'Provide business profile summary').max(2000),
   businessActivity: z.string().trim().min(3, 'Describe primary business activity').max(1000),
   applicantManagesBusinessConfirmed: z.literal(true, {
-    errorMap: () => ({
-      message: 'Confirm that the applicant will manage the business or investment (Mudarib role).',
-    }),
+    error: 'Confirm that the applicant will manage the business or investment (Mudarib role).',
   }),
   financingPurpose: z.string().trim().min(3, 'Describe financing purpose').max(2000),
   capitalRequiredKobo: z.coerce.number().int().positive('Capital required must be greater than 0'),

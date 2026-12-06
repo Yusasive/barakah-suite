@@ -67,7 +67,8 @@ test.describe('the admin console shell', () => {
       .getByRole('link', { name: /^Plans and pricing/ })
       .click();
     await expect(page.getByRole('heading', { name: 'Plans and pricing' })).toBeVisible();
-    await expect(page.getByText('Growth Standard', { exact: true })).toBeVisible();
+    // the plan's own card; the summary above may also name it as the most popular plan
+    await expect(page.getByRole('heading', { name: 'Growth Standard', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'New plan' })).toBeVisible();
     await page.goto(`${ADMIN}/not-a-section`);
     await expect(page.getByText(/could not be found|404/i).first()).toBeVisible();
@@ -201,7 +202,7 @@ test.describe('the admin console shell', () => {
     const nav = page.getByRole('complementary', { name: 'Console navigation' });
 
     await nav.getByRole('link', { name: /^Requests/ }).click();
-    await page.getByLabel('Search').fill(who);
+    await page.getByLabel('Search', { exact: true }).fill(who);
     await expect(page.getByText('We would like to see invoicing and banking.')).toBeVisible();
     await expect(
       page.getByRole('link', { name: `${who.toLowerCase()}@example.test` }),
@@ -216,9 +217,9 @@ test.describe('the admin console shell', () => {
     await expect(page.getByText('No request matches')).toBeVisible();
 
     await nav.getByRole('link', { name: /^Companies/ }).click();
-    await page.getByLabel('Search').fill(`Findable Traders ${who}`);
+    await page.getByLabel('Search', { exact: true }).fill(`Findable Traders ${who}`);
     await expect(page.getByRole('link', { name: `Findable Traders ${who}` })).toBeVisible();
-    await page.getByLabel('Search').fill('no-such-business-anywhere');
+    await page.getByLabel('Search', { exact: true }).fill('no-such-business-anywhere');
     await expect(page.getByText('No business matches')).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectAccessible(page);
@@ -226,7 +227,180 @@ test.describe('the admin console shell', () => {
     await nav.getByRole('link', { name: /^Audit log/ }).click();
     await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
     await expect(page.getByText(/signed in/i).first()).toBeVisible();
-    await expect(page.getByText(/dealt with|reopened/i).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: /dealt with|reopened/i }).first()).toBeVisible();
     await expectAccessible(page);
   });
+});
+
+// FEAT-07: revenue trend, churn, trial conversion and module usage
+test('staff who may read finance open Analytics, which fits a phone and passes the accessibility scan [FEAT-07]', async ({
+  page,
+}) => {
+  await signUpAndLogIn(page); // at least one business on a trial
+  const s = createStaff(staffEmail(), 'Ada Analytics');
+  await signIn(page, s);
+  await page.goto(`${ADMIN}/analytics`);
+  await expect(
+    page.getByRole('heading', { name: 'Analytics', exact: true, level: 1 }),
+  ).toBeVisible();
+  for (const h of [
+    'Monthly recurring revenue',
+    'Trial to paid, by sign-up month',
+    'Churn',
+    'Module usage',
+  ])
+    await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Module usage' }).getByRole('cell', { name: 'Accounting' }),
+  ).toBeVisible();
+  await page.getByLabel('Period').selectOption('6');
+  await expect(page.getByRole('region', { name: 'Trial conversion' }).getByRole('row')).toHaveCount(
+    7,
+  );
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalScroll(page);
+});
+
+// OPS-02: an error reported from a browser is grouped, shown with what happened, and can be resolved
+test('staff see a reported error in System health, open it, and mark it resolved [OPS-02]', async ({
+  page,
+  request,
+}) => {
+  const message = `Cannot read properties of undefined (reading 'lines') ${Date.now()}`;
+  const sent = await request.post('http://localhost:3100/monitoring/client-errors', {
+    data: {
+      app: 'web',
+      name: 'TypeError',
+      message,
+      stack: `TypeError: ${message}\n    at InvoiceLines (http://localhost:3101/_next/static/chunks/app/page-abc.js:1:2)`,
+      url: 'http://localhost:3101/accounting/invoices/new',
+    },
+  });
+  expect(sent.status()).toBe(204);
+
+  const s = createStaff(staffEmail(), 'Ola Operations');
+  await signIn(page, s);
+  await page.goto(`${ADMIN}/monitoring`);
+  await expect(
+    page.getByRole('heading', { name: 'System health', exact: true, level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Errors by hour', exact: true })).toBeVisible();
+  await page.getByLabel('Search', { exact: true }).fill(message.slice(-13));
+  await page.getByLabel('Search', { exact: true }).press('Enter');
+  const row = page
+    .getByRole('region', { name: 'Errors' })
+    .getByRole('row', { name: new RegExp(message.slice(-13)) });
+  await expect(row).toBeVisible();
+  await expect(row.getByText('Business app')).toBeVisible();
+  await row.getByRole('button', { name: 'TypeError' }).click();
+
+  const drawer = page.getByRole('dialog', { name: 'TypeError' });
+  await expect(drawer.getByText('Latest occurrences')).toBeVisible();
+  await expect(drawer.getByText('/accounting/invoices/new').first()).toBeVisible();
+  await expectAccessible(page);
+  await drawer.getByRole('button', { name: 'Mark resolved' }).click();
+  await expect(page.getByText('Marked as resolved')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('tab', { name: /Resolved/ }).click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Errors' })
+      .getByRole('row', { name: new RegExp(message.slice(-13)) }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalScroll(page);
+});
+
+// ADM-07: the Funding page split into one component per tab; each tab loads and works on its own
+test('every Funding tab opens and its main action works after the split [ADM-07]', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const s = createStaff(staffEmail(), 'Fola Funding');
+  await signIn(page, s);
+  await page.goto(`${ADMIN}/funding`);
+  await expect(
+    page.getByRole('heading', { name: 'Funding & AFCR Compliance', exact: true }),
+  ).toBeVisible();
+  const tab = (name: string) => page.getByRole('tab', { name }).click();
+  const noError = () =>
+    expect(page.getByText('Your role cannot access the Funding console.')).toHaveCount(0);
+
+  await expect(page.getByRole('button', { name: '8-Product Review Queue' })).toBeVisible();
+
+  // partners: add one, then switch it off
+  const code = `P${Date.now().toString().slice(-6)}`;
+  await tab('Partners');
+  await expect(
+    page.getByRole('heading', { name: 'Partner Financial Institutions', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Add partner institution' }).click();
+  const add = page.getByRole('dialog', { name: 'Add Partner Institution' });
+  await add.getByLabel('Institution name').fill(`Test Bank ${code}`);
+  await add.getByLabel('Short code').fill(code);
+  await add.getByRole('button', { name: 'Add partner' }).click();
+  await expect(page.getByText(`Added partner Test Bank ${code}`)).toBeVisible();
+  const partnerRow = page.getByRole('row', { name: new RegExp(`Test Bank ${code}`) });
+  await expect(partnerRow).toBeVisible();
+
+  // facilities: the shared facility form opens with the partner to pick
+  await tab('Facilities & repayments');
+  await expect(
+    page.getByRole('heading', { name: 'Disbursed Facilities & Repayment Schedules', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Record partner facility' }).click();
+  const fac = page.getByRole('dialog', { name: 'Record Partner-Verified Facility' });
+  await expect(
+    fac.getByLabel('Partner institution').getByRole('option', { name: `Test Bank ${code}` }),
+  ).toHaveCount(1);
+  await expect(fac.getByLabel('Facility reference')).toHaveValue(/^FAC-/);
+  await fac.getByRole('button', { name: 'Cancel' }).click();
+  await noError();
+
+  await tab('AFCR disbursements');
+  await expect(
+    page.getByRole('heading', { name: 'Financing Applications', exact: true }),
+  ).toBeVisible();
+  await tab('Disputes');
+  await expect(
+    page.getByRole('heading', { name: 'Compliance & Repayment Disputes', exact: true }),
+  ).toBeVisible();
+  await tab('AFCR overrides');
+  await expect(
+    page.getByRole('heading', { name: 'Manual AFCR Overrides (Four-Eyes Control)', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Request manual adjustment' }).click();
+  await expect(page.getByRole('dialog', { name: 'Request Manual AFCR Adjustment' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await noError();
+
+  // investments: create a draft, sign it off, and it can be published
+  const title = `Test Sukuk ${code}`;
+  await tab('Investments');
+  await page.getByRole('button', { name: 'Create listing' }).click();
+  const inv = page.getByRole('dialog', { name: /Create Shari.ah Investment Listing/ });
+  await inv.getByLabel('Title').fill(title);
+  await inv.getByLabel('Issuer').fill('Test Issuer');
+  await inv.getByLabel('Description').fill('A test listing');
+  await inv.getByRole('button', { name: 'Create draft listing' }).click();
+  await expect(page.getByText('Investment listing created as draft')).toBeVisible();
+  const listing = page.getByRole('row', { name: new RegExp(title) });
+  await listing.getByRole('button', { name: 'Sign off' }).click();
+  await page.getByLabel('Securities / Shariah compliance sign-off reference').fill(`SEC-${code}`);
+  await page.getByRole('button', { name: 'Confirm compliance sign-off' }).click();
+  await expect(listing.getByRole('button', { name: 'Publish' })).toBeVisible();
+
+  await tab('Foundations & takaful');
+  await expect(
+    page.getByRole('heading', { name: 'Accredited Zakah Foundations', exact: true }),
+  ).toBeVisible();
+  await noError();
+
+  // back on Partners, switching it off reloads only that tab
+  await tab('Partners');
+  await partnerRow.getByRole('button', { name: 'Deactivate' }).click();
+  await expect(partnerRow.getByRole('button', { name: 'Activate' })).toBeVisible();
+  await expectAccessible(page);
 });

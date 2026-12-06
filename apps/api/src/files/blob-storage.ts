@@ -141,7 +141,7 @@ export class BlobStorage {
       env.ATTACHMENT_STORAGE === 's3'
         ? {
             bucket: env.S3_BUCKET!,
-            region: env.AWS_REGION,
+            region: env.S3_REGION ?? env.AWS_REGION,
             accessKeyId: env.S3_ACCESS_KEY_ID!,
             secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
             endpoint: env.S3_ENDPOINT,

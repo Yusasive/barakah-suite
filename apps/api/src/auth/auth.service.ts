@@ -13,13 +13,16 @@ import { decrypt, encrypt, randomToken, sha256Hex } from './crypto.js';
 import { MailService } from '../notifications/email.service.js';
 import { checkPasswordPolicy, DUMMY_HASH, hashPassword, verifyPassword } from './password.js';
 import { newTotpSecret, base32Decode, base32Encode, otpauthUrl, verifyTotp } from './totp.js';
-import { TokenService } from './token.service.js';
+import { type SignInMethod, TokenService } from './token.service.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
 const REFRESH_DAYS = 30;
-const REFRESH_RACE_SECONDS = 10;
+// How long a just-rotated refresh token is still accepted, to cover a reload racing an in-flight renewal.
+const REFRESH_RACE_SECONDS = 30;
+/** How long a request to delete an account waits, so it can be cancelled (SEC-10). */
+export const ACCOUNT_DELETION_DAYS = 14;
 const VERIFY_HOURS = 24;
 const RESET_MINUTES = 30;
 const addMs = (d: Date, ms: number) => new Date(d.getTime() + ms);
@@ -320,7 +323,7 @@ export class AuthService {
         tx.query('UPDATE users SET failed_login_count=0, locked_until=NULL WHERE id=$1', [u.id]),
       );
     if (u.totp_enabled_at) return { mfaRequired: true, mfaToken: await this.tokens.signMfa(u.id) };
-    const session = await this.startSession(u.id, meta);
+    const session = await this.startSession(u.id, meta, 'password');
     await this.auditSignIn(u.id, session, 'password');
     return session;
   }
@@ -393,7 +396,7 @@ export class AuthService {
     input: { code?: string; recoveryCode?: string },
     meta: RequestMeta,
   ): Promise<LoggedIn> {
-    const userId = await this.tokens.verifyMfa(mfaToken);
+    const { userId, signInMethod } = await this.tokens.verifyMfaMethod(mfaToken);
     const u = await this.db.forUser(
       userId,
       async (tx) => (await tx.query<UserRow>('SELECT * FROM users WHERE id=$1', [userId])).rows[0],
@@ -408,7 +411,7 @@ export class AuthService {
       await this.recordFailure(u.id, 'two-factor');
       throw fail('INVALID_MFA_CODE', 401, 'That code is not correct or was already used');
     }
-    const session = await this.startSession(u.id, meta);
+    const session = await this.startSession(u.id, meta, signInMethod);
     await this.auditSignIn(u.id, session, input.recoveryCode ? 'recovery-code' : 'two-factor');
     return session;
   }
@@ -521,6 +524,84 @@ export class AuthService {
     });
   }
 
+  // ------------------------------------------------------------ Account deletion (SEC-10)
+
+  /**
+   * Asks for the account to be deleted in 14 days. The person proves it is them (password, plus their code when
+   * two-step check is on), must not own a business (it would be left with no one in charge), and is signed out
+   * everywhere. Signing in again and cancelling keeps the account.
+   */
+  async requestAccountDeletion(
+    userId: string,
+    input: { password?: string; code?: string; confirm: string },
+  ): Promise<{ deletionDueAt: string }> {
+    if (input.confirm.trim().toUpperCase() !== 'DELETE')
+      throw fail('CONFIRMATION_REQUIRED', 422, 'Type DELETE to confirm');
+    const u = await this.db.forUser(
+      userId,
+      async (tx) => (await tx.query<UserRow>('SELECT * FROM users WHERE id=$1', [userId])).rows[0],
+    );
+    if (!u) throw fail('UNAUTHENTICATED', 401, 'Sign in to continue');
+    const passwordOk =
+      u.password_hash === null || (await verifyPassword(u.password_hash, input.password ?? ''));
+    const codeOk = !u.totp_enabled_at || (await this.checkTotp(u, input.code ?? ''));
+    if (!passwordOk || !codeOk) {
+      await this.recordFailure(userId);
+      throw fail('INVALID_CREDENTIALS', 401, 'Password or code is not correct');
+    }
+    const owned = (await this.memberships(userId)).filter((m) => m.role === 'owner');
+    if (owned.length)
+      throw fail(
+        'OWNS_A_BUSINESS',
+        409,
+        `You own ${owned.map((m) => m.name).join(', ')}. Hand ownership to someone else or close the business first`,
+      );
+    const due = new Date(this.clock.now().getTime() + ACCOUNT_DELETION_DAYS * 86_400_000);
+    await this.db.forUser(userId, async (tx) => {
+      await tx.query(`UPDATE users SET deletion_requested_at=$2, deletion_due_at=$3 WHERE id=$1`, [
+        userId,
+        this.clock.now().toISOString(),
+        due.toISOString(),
+      ]);
+      await tx.query(
+        `UPDATE refresh_tokens SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL`,
+        [userId, this.clock.now().toISOString()],
+      );
+    });
+    await this.audits.recordStandalone({
+      tenantId: null,
+      actorId: userId,
+      module: 'auth',
+      action: 'account_deletion_requested',
+      category: 'security',
+      entityType: 'user',
+      entityId: userId,
+      summary: `Asked for the account to be deleted on ${due.toISOString().slice(0, 10)}; signed out everywhere`,
+    });
+    return { deletionDueAt: due.toISOString() };
+  }
+
+  async cancelAccountDeletion(userId: string): Promise<void> {
+    const r = await this.db.forUser(userId, (tx) =>
+      tx.query(
+        `UPDATE users SET deletion_requested_at=NULL, deletion_due_at=NULL
+          WHERE id=$1 AND deletion_due_at IS NOT NULL AND deleted_at IS NULL RETURNING id`,
+        [userId],
+      ),
+    );
+    if (!r.rowCount) throw fail('INVALID_STATE', 409, 'This account is not waiting to be deleted');
+    await this.audits.recordStandalone({
+      tenantId: null,
+      actorId: userId,
+      module: 'auth',
+      action: 'account_deletion_cancelled',
+      category: 'security',
+      entityType: 'user',
+      entityId: userId,
+      summary: 'Cancelled the request to delete the account',
+    });
+  }
+
   // ----------------------------------------------------------------- Google
 
   async googleSignIn(profile: GoogleProfile, meta: RequestMeta): Promise<GoogleOutcome> {
@@ -529,8 +610,9 @@ export class AuthService {
     if (u.status !== 'active')
       throw fail('ACCOUNT_DISABLED', 403, 'This account is disabled. Contact support');
     await this.linkGoogle(u, profile);
-    if (u.totp_enabled_at) return { kind: 'mfa', mfaToken: await this.tokens.signMfa(u.id) };
-    const session = await this.startSession(u.id, meta);
+    if (u.totp_enabled_at)
+      return { kind: 'mfa', mfaToken: await this.tokens.signMfa(u.id, 'google') };
+    const session = await this.startSession(u.id, meta, 'google');
     await this.auditSignIn(u.id, session, 'google');
     return { kind: 'session', session };
   }
@@ -647,7 +729,7 @@ export class AuthService {
       if (c === 'users_email_lower_uq') return this.googleSignIn(profile, meta); // a concurrent tap won
       throw e;
     }
-    const session = await this.startSession(userId, meta);
+    const session = await this.startSession(userId, meta, 'google');
     await this.auditSignIn(userId, session, 'google');
     return { kind: 'session', session };
   }
@@ -671,15 +753,26 @@ export class AuthService {
     }));
   }
 
-  private async startSession(userId: string, meta: RequestMeta): Promise<LoggedIn> {
+  private async startSession(
+    userId: string,
+    meta: RequestMeta,
+    signInMethod: SignInMethod,
+  ): Promise<LoggedIn> {
     const tenants = await this.memberships(userId);
     const active = tenants[0] ?? null;
     const familyId = randomUUID();
-    const refreshToken = await this.issueRefresh(userId, familyId, active?.id ?? null, meta);
+    const refreshToken = await this.issueRefresh(
+      userId,
+      familyId,
+      active?.id ?? null,
+      meta,
+      signInMethod,
+    );
     const access = await this.tokens.signAccess({
       userId,
       tenantId: active?.id,
       sessionId: familyId,
+      signInMethod,
     });
     return {
       mfaRequired: false,
@@ -696,12 +789,13 @@ export class AuthService {
     familyId: string,
     tenantId: string | null,
     meta: RequestMeta,
+    signInMethod: SignInMethod | null,
   ): Promise<string> {
     const token = randomToken();
     const now = this.clock.now();
     await this.db.forUser(userId, (tx) =>
       tx.query(
-        `INSERT INTO refresh_tokens (id, user_id, family_id, token_hash, active_tenant_id, created_at, expires_at, user_agent, ip) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        `INSERT INTO refresh_tokens (id, user_id, family_id, token_hash, active_tenant_id, created_at, expires_at, user_agent, ip, sign_in_method) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [
           randomUUID(),
           userId,
@@ -712,6 +806,7 @@ export class AuthService {
           addMs(now, REFRESH_DAYS * 86_400_000).toISOString(),
           meta.userAgent?.slice(0, 300) ?? null,
           meta.ip ?? null,
+          signInMethod,
         ],
       ),
     );
@@ -727,6 +822,7 @@ export class AuthService {
     refreshToken: string;
     userId: string;
     tenantId?: string;
+    signInMethod: SignInMethod | null;
   }> {
     const found = await this.db.withoutTenant((tx) =>
       tx.query(`SELECT * FROM refresh_tokens WHERE token_hash=$1`, [sha256Hex(token)]),
@@ -736,9 +832,11 @@ export class AuthService {
     if (!row || row.revoked_at || row.expires_at <= now)
       throw fail('UNAUTHENTICATED', 401, 'Your session has ended. Please sign in again');
 
-    if (row.rotated_at) {
-      if (now.getTime() - row.rotated_at.getTime() <= REFRESH_RACE_SECONDS * 1000)
-        throw fail('REFRESH_RACE', 409, 'Session was just renewed. Retry');
+    // A token presented again moments after it was rotated is a browser that lost the answer (the page reloaded
+    // while the renewal was in flight, or two tabs renewed at once), not theft: renew the same session again.
+    const justRotated =
+      row.rotated_at && now.getTime() - row.rotated_at.getTime() <= REFRESH_RACE_SECONDS * 1000;
+    if (row.rotated_at && !justRotated) {
       await this.revokeFamily(row.user_id, row.family_id);
       this.log.warn({ userId: row.user_id }, 'refresh token reuse detected, session revoked');
       await this.audits.recordStandalone({
@@ -752,13 +850,17 @@ export class AuthService {
       });
       throw fail('TOKEN_REUSED', 401, 'Your session has ended. Please sign in again');
     }
-    const won = await this.db.forUser(row.user_id, (tx) =>
-      tx.query(
-        `UPDATE refresh_tokens SET rotated_at=$2 WHERE id=$1 AND rotated_at IS NULL AND revoked_at IS NULL RETURNING id`,
-        [row.id, now.toISOString()],
-      ),
-    );
-    if (!won.rowCount) throw fail('REFRESH_RACE', 409, 'Session was just renewed. Retry');
+    if (!justRotated) {
+      const won = await this.db.forUser(row.user_id, (tx) =>
+        tx.query(
+          `UPDATE refresh_tokens SET rotated_at=$2 WHERE id=$1 AND rotated_at IS NULL AND revoked_at IS NULL RETURNING id`,
+          [row.id, now.toISOString()],
+        ),
+      );
+      // lost a race with a renewal of the same token a moment ago: that is the same benign case
+      if (!won.rowCount && !(await this.stillLive(row.id)))
+        throw fail('UNAUTHENTICATED', 401, 'Your session has ended. Please sign in again');
+    }
 
     const user = await this.db.forUser(
       row.user_id,
@@ -768,11 +870,41 @@ export class AuthService {
       await this.revokeFamily(row.user_id, row.family_id);
       throw fail('UNAUTHENTICATED', 401, 'Your session has ended. Please sign in again');
     }
-    const next = await this.issueRefresh(row.user_id, row.family_id, row.active_tenant_id, meta);
+    // a business can cap how long a sign-in lasts, active or not (FEAT-08)
+    if (row.active_tenant_id) {
+      const capHours = await this.sessionCapHours(row.active_tenant_id as string);
+      if (capHours) {
+        const began = (
+          await this.db.forUser(row.user_id, (tx) =>
+            tx.query<{ began: Date }>(
+              `SELECT min(created_at) AS began FROM refresh_tokens WHERE user_id=$1 AND family_id=$2`,
+              [row.user_id, row.family_id],
+            ),
+          )
+        ).rows[0]?.began;
+        if (began && now.getTime() - new Date(began).getTime() > capHours * 3_600_000) {
+          await this.revokeFamily(row.user_id, row.family_id);
+          throw fail(
+            'SESSION_EXPIRED',
+            401,
+            `Your company signs everyone out after ${capHours} hour${capHours === 1 ? '' : 's'}. Please sign in again`,
+          );
+        }
+      }
+    }
+    const signInMethod = (row.sign_in_method as SignInMethod | null) ?? null;
+    const next = await this.issueRefresh(
+      row.user_id,
+      row.family_id,
+      row.active_tenant_id,
+      meta,
+      signInMethod,
+    );
     const access = await this.tokens.signAccess({
       userId: row.user_id,
       tenantId: row.active_tenant_id ?? undefined,
       sessionId: row.family_id,
+      signInMethod: signInMethod ?? undefined,
     });
     return {
       accessToken: access.token,
@@ -780,7 +912,28 @@ export class AuthService {
       refreshToken: next,
       userId: row.user_id as string,
       tenantId: (row.active_tenant_id as string | null) ?? undefined,
+      signInMethod,
     };
+  }
+
+  /** The business's maximum sign-in age in hours, or null when it has none (FEAT-08). */
+  private async sessionCapHours(tenantId: string): Promise<number | null> {
+    const r = await this.db.forTenant(
+      tenantId,
+      (tx) =>
+        tx.query<{ h: number | null }>(
+          `SELECT session_max_hours AS h FROM tenant_settings LIMIT 1`,
+        ),
+      { job: true },
+    );
+    return r.rows[0]?.h ?? null;
+  }
+
+  private async stillLive(tokenId: string): Promise<boolean> {
+    const r = await this.db.withoutTenant((tx) =>
+      tx.query(`SELECT 1 FROM refresh_tokens WHERE id=$1 AND revoked_at IS NULL`, [tokenId]),
+    );
+    return r.rowCount === 1;
   }
 
   private revokeFamily(userId: string, familyId: string) {
@@ -869,7 +1022,20 @@ export class AuthService {
         [userId, sessionId, tenantId],
       ),
     );
-    const access = await this.tokens.signAccess({ userId, tenantId, sessionId });
+    const method = (
+      await this.db.forUser(userId, (tx) =>
+        tx.query<{ m: SignInMethod | null }>(
+          `SELECT sign_in_method AS m FROM refresh_tokens WHERE user_id=$1 AND family_id=$2 ORDER BY created_at DESC LIMIT 1`,
+          [userId, sessionId],
+        ),
+      )
+    ).rows[0]?.m;
+    const access = await this.tokens.signAccess({
+      userId,
+      tenantId,
+      sessionId,
+      signInMethod: method ?? undefined,
+    });
     return {
       accessToken: access.token,
       expiresIn: access.expiresIn,
@@ -981,9 +1147,14 @@ export class AuthService {
       async (tx) =>
         (
           await tx.query<
-            UserRow & { phone: string | null; has_password: boolean; avatar_version: string | null }
+            UserRow & {
+              phone: string | null;
+              has_password: boolean;
+              avatar_version: string | null;
+              deletion_due_at: Date | null;
+            }
           >(
-            `SELECT id, email, name, phone, totp_enabled_at, email_verified_at, (password_hash IS NOT NULL) AS has_password,
+            `SELECT id, email, name, phone, totp_enabled_at, email_verified_at, deletion_due_at, (password_hash IS NOT NULL) AS has_password,
                     (SELECT (extract(epoch from a.updated_at) * 1000)::bigint FROM user_avatars a WHERE a.user_id = users.id) AS avatar_version
                FROM users WHERE id=$1`,
             [userId],
@@ -1004,6 +1175,8 @@ export class AuthService {
       twoFactorEnabled: !!u.totp_enabled_at,
 
       localLogin: u.has_password,
+      /** set while a request to delete the account is waiting (SEC-10) */
+      deletionDueAt: u.deletion_due_at ? new Date(u.deletion_due_at).toISOString() : null,
 
       hasAvatar: u.avatar_version !== null,
       avatarVersion: u.avatar_version === null ? null : Number(u.avatar_version),

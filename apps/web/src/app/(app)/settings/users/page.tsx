@@ -19,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm';
+import { TeamSessionsCard } from '@/components/team-sessions-card';
 import { api, ApiError } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { messageFor } from '@/lib/messages';
@@ -443,6 +444,8 @@ export default function UsersPage() {
           </div>
         ) : null}
       </Card>
+
+      <TeamSessionsCard canEnd={can('org:user:edit')} />
     </>
   );
 }

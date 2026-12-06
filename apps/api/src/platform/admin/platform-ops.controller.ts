@@ -20,6 +20,10 @@ import { ZodValidationPipe } from '../../common/zod.pipe.js';
 import { PlatformGuard, type StaffRequest } from './platform.guard.js';
 import { PlatformOpsService } from './platform-ops.service.js';
 import { need } from './staff-permissions.js';
+import { readPage } from './paging.js';
+import { TokenService } from '../../auth/token.service.js';
+import { type Env, ENV } from '../../config/env.js';
+import { RateLimit } from '../../security/rate-limit.decorator.js';
 
 const uuid = new ParseUUIDPipe();
 
@@ -203,7 +207,11 @@ const createNisabBody = z
 @UseGuards(PlatformGuard)
 @Controller('admin')
 export class PlatformOpsController {
-  constructor(@Inject(PlatformOpsService) private readonly ops: PlatformOpsService) {}
+  constructor(
+    @Inject(PlatformOpsService) private readonly ops: PlatformOpsService,
+    @Inject(TokenService) private readonly tokens: TokenService,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
 
   // ---- Finance & Settlements -----------------------------------------------
 
@@ -275,9 +283,14 @@ export class PlatformOpsController {
   }
 
   @Get('agents/commissions')
-  listCommissions(@Req() req: StaffRequest, @Query('agentId') agentId?: string) {
+  listCommissions(
+    @Req() req: StaffRequest,
+    @Query('agentId') agentId?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'agents:manage');
-    return this.ops.listCommissions(agentId);
+    return this.ops.listCommissions(agentId, readPage(limit, offset));
   }
 
   @Post('agents/commissions')
@@ -302,9 +315,14 @@ export class PlatformOpsController {
   }
 
   @Get('agents/payouts')
-  listPayouts(@Req() req: StaffRequest, @Query('agentId') agentId?: string) {
+  listPayouts(
+    @Req() req: StaffRequest,
+    @Query('agentId') agentId?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'agents:manage');
-    return this.ops.listPayouts(agentId);
+    return this.ops.listPayouts(agentId, readPage(limit, offset));
   }
 
   @Post('agents/payouts')
@@ -341,9 +359,11 @@ export class PlatformOpsController {
     @Query('status') status?: string,
     @Query('priority') priority?: string,
     @Query('search') search?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
   ) {
     need(req.staff!, 'support:tickets');
-    return this.ops.listSupportTickets({ status, priority, search });
+    return this.ops.listSupportTickets({ status, priority, search }, readPage(limit, offset));
   }
 
   @Get('support/tickets/:id')
@@ -373,9 +393,13 @@ export class PlatformOpsController {
   }
 
   @Get('support/access-grants')
-  listAccessGrants(@Req() req: StaffRequest) {
+  listAccessGrants(
+    @Req() req: StaffRequest,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'support:tickets');
-    return this.ops.listAccessGrants();
+    return this.ops.listAccessGrants(readPage(limit, offset));
   }
 
   @Post('support/access-grants')
@@ -385,6 +409,20 @@ export class PlatformOpsController {
   ) {
     need(req.staff!, 'support:tickets');
     return this.ops.createAccessGrant(req.staff!, body, req.ip);
+  }
+
+  @Post('support/access-grants/:id/session')
+  @HttpCode(200)
+  @RateLimit({ name: 'support-session', limit: 30, windowSeconds: 3600, by: 'ip' })
+  openSupportSession(@Req() req: StaffRequest, @Param('id', uuid) id: string) {
+    need(req.staff!, 'support:act');
+    return this.ops.openSupportSession(
+      req.staff!,
+      id,
+      ({ secondsLeft, ...c }) => this.tokens.signSupport(c, secondsLeft),
+      this.env.APP_BASE_URL,
+      req.ip,
+    );
   }
 
   @Post('support/access-grants/:id/revoke')
@@ -397,9 +435,13 @@ export class PlatformOpsController {
   // ---- Broadcasts ----------------------------------------------------------
 
   @Get('broadcasts')
-  listBroadcasts(@Req() req: StaffRequest) {
+  listBroadcasts(
+    @Req() req: StaffRequest,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
     need(req.staff!, 'broadcasts:send');
-    return this.ops.listBroadcasts();
+    return this.ops.listBroadcasts(readPage(limit, offset));
   }
 
   @Post('broadcasts')
@@ -409,6 +451,16 @@ export class PlatformOpsController {
   ) {
     need(req.staff!, 'broadcasts:send');
     return this.ops.createBroadcast(req.staff!, body, req.ip);
+  }
+
+  @Get('broadcasts/audience')
+  broadcastAudience(
+    @Req() req: StaffRequest,
+    @Query('status') status?: string,
+    @Query('planKey') planKey?: string,
+  ) {
+    need(req.staff!, 'broadcasts:send');
+    return this.ops.broadcastAudience({ status, planKey });
   }
 
   @Post('broadcasts/:id/send')

@@ -119,8 +119,13 @@ export default function CrmReportsPage() {
       />
 
       <div className="stats">
-        <Stat label="Active pipeline" value={<Money kobo={pipeQ.data?.totalValue ?? '0'} />} />
         <Stat
+          icon="trending-up"
+          label="Active pipeline"
+          value={<Money kobo={pipeQ.data?.totalValue ?? '0'} />}
+        />
+        <Stat
+          icon="trending-up"
           label="Weighted pipeline"
           value={<Money kobo={pipeQ.data?.totalWeightedValue ?? '0'} />}
         />
@@ -186,16 +191,19 @@ export default function CrmReportsPage() {
 
         {staffQ.data && (
           <div className="stats">
-            <Stat label="Leads" value={String(staffQ.data.totals.totalLeads)} />
+            <Stat icon="user-check" label="Leads" value={String(staffQ.data.totals.totalLeads)} />
             <Stat
+              icon="circle-check"
               label="Converted customers"
               value={String(staffQ.data.totals.convertedCustomers)}
             />
             <Stat
+              icon="trending-up"
               label="Invoiced income"
               value={<Money kobo={staffQ.data.totals.invoicedIncome} />}
             />
             <Stat
+              icon="trending-up"
               label="Collected income"
               value={<Money kobo={staffQ.data.totals.collectedIncome} />}
             />

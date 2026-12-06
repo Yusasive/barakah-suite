@@ -47,7 +47,9 @@ export default function CallbackPage() {
           }
           if (inv.status === 'void') return setPhase('void');
         }
-      } catch {}
+      } catch {
+        // a failed check while polling is retried below; after GIVE_UP_MS the page says it is taking longer
+      }
       if (Date.now() - started > GIVE_UP_MS) return setPhase('late');
       setTimeout(() => void tick(), POLL_MS);
     };

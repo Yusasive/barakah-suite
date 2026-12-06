@@ -3,6 +3,7 @@ import { AttachmentsService } from '../attachments/attachments.service.js';
 import type { Tx } from '../db/db.service.js';
 import { WORKFLOWS } from '../workflow/definitions.js';
 import { WorkflowService } from '../workflow/workflow.service.js';
+import { WebhookDispatcher } from '../developer/webhook-dispatcher.js';
 import { formatNaira } from './format.js';
 import { NotificationsService } from './notifications.service.js';
 import { membersWithPermission, type Recipient, userById } from './recipients.js';
@@ -21,9 +22,12 @@ export class NotificationHandlers {
     @Inject(NotificationsService) private readonly notify: NotificationsService,
     @Inject(WorkflowService) private readonly workflow: WorkflowService,
     @Optional() @Inject(AttachmentsService) private readonly attachments?: AttachmentsService,
+    @Optional() @Inject(WebhookDispatcher) private readonly webhooks?: WebhookDispatcher,
   ) {}
 
   async handle(tx: Tx, e: QueuedEvent): Promise<void> {
+    if (e.type === 'webhook.deliver')
+      return this.webhooks?.deliver(tx, e.tenantId, e.payload.deliveryId as string);
     if (e.type.startsWith('workflow.')) return this.onWorkflow(tx, e);
     if (e.type === 'org.member.role_changed') return this.onRoleChanged(tx, e);
     if (e.type === 'org.invitation.accepted') return this.onInvitationAccepted(tx, e);

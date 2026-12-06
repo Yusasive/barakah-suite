@@ -21,18 +21,25 @@ export interface Staff {
   email: string;
   name: string;
   role: string;
+  permissions?: string[];
+  /** When the profile picture last changed, or null when there is none. */
+  avatarVersion?: number | null;
 }
 export interface Session {
   accessToken: string;
   expiresIn: number;
   staff: Staff;
+  /** how long the console may sit idle before signing the person out, set on the API (SEC-12) */
+  idleSeconds?: number;
 }
 
 async function fail(res: Response): Promise<ApiError> {
   let body: Record<string, unknown> = {};
   try {
     body = (await res.json()) as Record<string, unknown>;
-  } catch {}
+  } catch {
+    // a gateway error page is not JSON: the error below falls back to a plain message
+  }
   return new ApiError(
     res.status,
     typeof body.code === 'string' ? body.code : `HTTP_${res.status}`,
@@ -48,24 +55,36 @@ export const setAccessToken = (t: string | null) => {
   accessToken = t;
 };
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Only a clear answer from the API (401/403) ends the session. A network blip, a 5xx or a rate-limit answer, such as
+// while a sleeping API wakes up, is retried rather than signing the person out on reload.
 export function renew(): Promise<Session | null> {
   if (inflight) return inflight;
   inflight = (async () => {
     try {
-      const res = await fetch(`${API_URL}/admin/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: '{}',
-      });
-      if (!res.ok) {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (attempt) await wait(attempt * 1500);
+        let res: Response;
+        try {
+          res = await fetch(`${API_URL}/admin/auth/refresh`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'content-type': 'application/json' },
+            body: '{}',
+          });
+        } catch {
+          continue;
+        }
+        if (res.ok) {
+          const s = (await res.json()) as Session;
+          accessToken = s.accessToken;
+          return s;
+        }
+        if (res.status >= 500 || res.status === 429) continue;
         accessToken = null;
         return null;
       }
-      const s = (await res.json()) as Session;
-      accessToken = s.accessToken;
-      return s;
-    } catch {
       return null;
     } finally {
       inflight = null;

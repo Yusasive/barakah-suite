@@ -106,6 +106,20 @@ describe('csv', () => {
     expect(csvCell({ a: 1 })).toBe('"{""a"":1}"');
     expect(csvRow(['a', null, 3])).toBe('a,,3\r\n');
   });
+
+  it('leaves plain numbers alone, so amounts stay numbers in a spreadsheet [SEC-02]', () => {
+    for (const n of ['-500', '+12', '-1,250.00', '-0.5']) expect(csvCell(n)).not.toMatch(/^'/);
+    expect(csvCell('-2+3')).toMatch(/^'/);
+    expect(csvCell('=HYPERLINK("http://x","y")')).toBe('"\'=HYPERLINK(""http://x"",""y"")"');
+  });
+
+  it('every export uses the one shared encoder [SEC-02]', async () => {
+    const shared = (await import('../src/common/csv.js')).csvCell;
+    expect((await import('../src/crm/crm.logic.js')).csvCell).toBe(shared);
+    expect((await import('../src/platform/admin/platform-companies.service.js')).csvCell).toBe(
+      shared,
+    );
+  });
 });
 
 // ------------------------------------------------------------------ against the database

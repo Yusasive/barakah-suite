@@ -33,6 +33,8 @@ import {
   kpiProgressSchema,
   kpiSchema,
   leaveDecisionSchema,
+  endNotBeforeStart,
+  leaveRequestBase,
   leaveRequestSchema,
   managerAppraisalSchema,
   publicApplicationSchema,
@@ -64,7 +66,10 @@ const v = <T extends z.ZodTypeAny>(s: T) => new ZodValidationPipe(s);
 
 // ======================================================================================================== My HR
 
-const selfLeave = leaveRequestSchema.innerType().omit({ employeeId: true }).strict();
+const selfLeave = leaveRequestBase
+  .omit({ employeeId: true })
+  .strict()
+  .refine(...endNotBeforeStart);
 const rangeQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
 
 @Controller('hr/me')

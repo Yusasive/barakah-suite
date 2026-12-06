@@ -49,9 +49,14 @@ export class MeController {
     @Inject(AvatarService) private readonly avatars: AvatarService,
   ) {}
 
-  @Get() me() {
+  @Get() async me() {
     const w = who();
-    return this.auth.me(w.userId, w.tenantId);
+    const me = await this.auth.me(w.userId, w.tenantId);
+    const support = currentContext()?.support;
+    // a support session sees only the business that approved it, never the owner's other companies (SEC-06)
+    return support
+      ? { ...me, tenants: me.tenants.filter((t) => t.id === w.tenantId), support }
+      : { ...me, support: null };
   }
 
   @Patch()
@@ -64,12 +69,12 @@ export class MeController {
 
   @Get('tenants')
   async tenants() {
+    const w = who();
+    const support = currentContext()?.support;
     return {
-      tenants: (await this.auth.memberships(who().userId)).map(({ id, name, role }) => ({
-        id,
-        name,
-        role,
-      })),
+      tenants: (await this.auth.memberships(w.userId))
+        .filter((t) => !support || t.id === w.tenantId)
+        .map(({ id, name, role }) => ({ id, name, role })),
     };
   }
 
@@ -83,6 +88,8 @@ export class MeController {
   @Get('sessions')
   async sessions() {
     const w = who();
+    if (currentContext()?.support)
+      throw new DomainError('FORBIDDEN', 403, 'Sign-in sessions are private to the account owner');
     return { sessions: await this.auth.listSessions(w.userId, w.sessionId) };
   }
 

@@ -64,11 +64,16 @@ export default function StockEntryDetailPage() {
 
       <div className="stats">
         <Stat
+          icon="building"
           label={d.toWarehouseName ? 'From / To warehouse' : 'Warehouse'}
           value={d.toWarehouseName ? `${d.warehouseName} to ${d.toWarehouseName}` : d.warehouseName}
         />
-        <Stat label="Total value" value={<Money kobo={totalVal.toString()} />} />
-        <Stat label="Ledger account" value={d.contraAccount ?? 'No ledger posting'} />
+        <Stat icon="coins" label="Total value" value={<Money kobo={totalVal.toString()} />} />
+        <Stat
+          icon="book-open-text"
+          label="Ledger account"
+          value={d.contraAccount ?? 'No ledger posting'}
+        />
       </div>
 
       {d.note && (

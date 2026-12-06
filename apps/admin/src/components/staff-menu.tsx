@@ -3,23 +3,12 @@ import { Badge, Icon, ThemePicker } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { roleLabel, StaffAvatar } from '@/components/console';
 import type { Staff } from '@/lib/api';
-
-const ROLE: Record<string, string> = {
-  super_admin: 'Super admin',
-  support: 'Support',
-  kyc_reviewer: 'KYC reviewer',
-  finance: 'Finance',
-};
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
+import { idleWords, useSession } from '@/lib/session';
 
 export function StaffMenu({ staff, onSignOut }: { staff: Staff; onSignOut: () => void }) {
+  const { idleSeconds } = useSession();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const path = usePathname();
@@ -53,31 +42,33 @@ export function StaffMenu({ staff, onSignOut }: { staff: Staff; onSignOut: () =>
         onClick={() => setOpen((o) => !o)}
       >
         <span className="visually-hidden">Account menu: </span>
-        <span className="avatar" aria-hidden="true">
-          {initials(staff.name)}
-        </span>
+        <StaffAvatar staff={staff} size={36} />
         <span className="who-name">
           {staff.name}
-          <small>{ROLE[staff.role] ?? staff.role}</small>
+          <small>{roleLabel(staff.role)}</small>
         </span>
         <Icon name="chevron-down" />
       </button>
       {open && (
         <div className="user-panel" id="staff-panel">
-          <div className="user-panel-head">
-            <strong>{staff.name}</strong>
-            <span className="muted small">{staff.email}</span>
-            <span style={{ marginBlockStart: 6 }}>
-              <Badge tone="info">{ROLE[staff.role] ?? staff.role}</Badge>
+          <div className="user-panel-head staff-panel-head">
+            <StaffAvatar staff={staff} size={44} />
+            <span className="staff-panel-who">
+              <strong>{staff.name}</strong>
+              <span className="muted small">{staff.email}</span>
+              <span style={{ marginBlockStart: 6 }}>
+                <Badge tone="info">{roleLabel(staff.role)}</Badge>
+              </span>
             </span>
           </div>
           <p className="staff-note">
-            <Icon name="clock" size="sm" /> Your session ends after 15 minutes without activity.
+            <Icon name="clock" size="sm" /> Your session ends after {idleWords(idleSeconds)} without
+            activity.
           </p>
           <ThemePicker />
           <Link href="/profile" className="user-item" onClick={() => setOpen(false)}>
             <Icon name="user" />
-            Profile &amp; password
+            My profile
           </Link>
           <button type="button" className="user-item" onClick={onSignOut}>
             <Icon name="log-out" />

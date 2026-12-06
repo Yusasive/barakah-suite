@@ -13,6 +13,9 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
 import { AccountingMethodCard } from '@/components/accounting-method-card';
+import { SessionRulesCard } from '@/components/session-rules-card';
+import { TwoFactorPolicyCard } from '@/components/two-factor-policy-card';
+import { BusinessExportCard } from '@/components/business-export-card';
 import { ApprovalSwitchCard } from '@/components/approval-switch-card';
 import { LogoCard } from '@/components/logo-card';
 import { OnlinePaymentsCard } from '@/components/online-payments-card';
@@ -39,7 +42,7 @@ const MONTHS = [
 ];
 
 export default function CompanyPage() {
-  const { can, reload } = useSession();
+  const { can, reload, state } = useSession();
   const toast = useToast();
   const qc = useQueryClient();
   const q = useApi<CompanyProfile>('/org/profile', undefined, {
@@ -187,6 +190,11 @@ export default function CompanyPage() {
               Books and controls
             </h2>
             <AccountingMethodCard canEdit={edit} />
+            <TwoFactorPolicyCard canEdit={edit} />
+            <SessionRulesCard canEdit={edit} />
+            {state.status === 'ready' && state.access?.role?.key === 'owner' && (
+              <BusinessExportCard />
+            )}
             {(can('accounting:invoice:approve') || can('accounting:bill:approve')) && (
               <div className="cols-2">
                 {can('accounting:invoice:approve') && (

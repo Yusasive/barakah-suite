@@ -6,11 +6,13 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { DomainError } from './domain-error.js';
 import { currentContext } from './request-context.js';
 import { Logger } from '../logger/logger.js';
+import { ErrorReporter } from '../monitoring/error-reporter.js';
 
 export { DomainError };
 
@@ -25,7 +27,10 @@ const slug = (code: string) => code.toLowerCase().replace(/_/g, '-');
 @Catch()
 @Injectable()
 export class ProblemFilter implements ExceptionFilter {
-  constructor(@Inject(Logger) private readonly log: Logger) {}
+  constructor(
+    @Inject(Logger) private readonly log: Logger,
+    @Optional() @Inject(ErrorReporter) private readonly reporter?: ErrorReporter,
+  ) {}
 
   catch(err: unknown, host: ArgumentsHost): void {
     const res = host.switchToHttp().getResponse<Response>();
@@ -59,7 +64,24 @@ export class ProblemFilter implements ExceptionFilter {
       detail = err.message;
     }
 
-    if (status >= 500) this.log.error({ err, requestId }, 'unhandled error');
+    if (status >= 500) {
+      this.log.error({ err, requestId }, 'unhandled error');
+      // OPS-02: every server error is recorded, grouped and, when new, announced to staff
+      const req = host
+        .switchToHttp()
+        .getRequest<{ method?: string; originalUrl?: string; route?: { path?: string } }>();
+      const rc = currentContext();
+      this.reporter?.capture({
+        source: 'api',
+        error: err,
+        method: req?.method,
+        path: req?.route?.path ?? req?.originalUrl,
+        httpStatus: status,
+        requestId,
+        companyId: rc?.tenantId,
+        userId: rc?.userId,
+      });
+    }
 
     res
       .status(status)

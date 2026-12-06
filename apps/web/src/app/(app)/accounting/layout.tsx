@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { BackLink } from '@/components/back-link';
+import { UPCOMING } from '@/components/integration-placeholder';
 import { SectionSelect } from '@/components/list-kit';
 import { useSession } from '@/lib/session';
 
@@ -145,6 +146,7 @@ export default function AccountingLayout({ children }: { children: ReactNode }) 
                     }
                   >
                     {t.label}
+                    {UPCOMING.has(t.href) && <span className="soon-pill">Soon</span>}
                   </Link>
                 ))}
               </div>

@@ -1,3 +1,4 @@
+import { csvCell } from '../common/csv.js';
 export const looksScientific = (p: string): boolean => /^\s*\d+(\.\d+)?e[+-]?\d+\s*$/i.test(p);
 
 export function normalizePhoneE164(raw: string | null | undefined): string | null {
@@ -40,11 +41,7 @@ export const winRateBps = (won: number, lost: number): number | null =>
 
 // --------------------------------------------------------------------------- CSV
 
-export function csvCell(v: string | number | bigint | null | undefined): string {
-  const s = v === null || v === undefined ? '' : String(v);
-  const safe = /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d[\d.,]*$/.test(s) ? `'${s}` : s;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
+export { csvCell };
 
 export function toCsv(
   headers: string[],

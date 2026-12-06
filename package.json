@@ -26,5 +26,11 @@
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs,json,css,md,yml,yaml}": "prettier --write"
+  },
+  "pnpm": {
+    "overrides": {
+      "multer": "^2.5.0",
+      "postcss": "^8.5.34"
+    }
   }
 }

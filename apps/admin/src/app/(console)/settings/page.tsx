@@ -17,6 +17,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 
 interface PlatformSettings {
@@ -204,24 +205,23 @@ export default function AdminSettingsPage() {
 
       {error && <Alert tone="danger">{error}</Alert>}
 
-      <div className="panel-tabs">
-        <button type="button" aria-selected={tab === 'platform'} onClick={() => setTab('platform')}>
-          Platform Defaults
-        </button>
-        <button type="button" aria-selected={tab === 'staff'} onClick={() => setTab('staff')}>
-          Staff &amp; Roles
-        </button>
-        <button type="button" aria-selected={tab === 'nisab'} onClick={() => setTab('nisab')}>
-          Zakah Nisab Benchmarks
-        </button>
-      </div>
+      <SectionTabs
+        label="Settings sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'platform', label: 'Platform defaults', icon: 'settings' },
+          { key: 'staff', label: 'Staff & roles', icon: 'user-cog', count: staffRows?.length },
+          { key: 'nisab', label: 'Zakah nisab benchmarks', icon: 'scale' },
+        ]}
+      />
 
       {tab === 'platform' && (
         <Card title="Global Platform Defaults">
           {!settings ? (
             <Skeleton lines={5} />
           ) : (
-            <form onSubmit={saveSettings} className="stack" style={{ maxWidth: 520 }}>
+            <form onSubmit={saveSettings} className="stack-form" style={{ maxWidth: 680 }}>
               <TextField
                 label="Platform display name"
                 value={platformName}
@@ -230,36 +230,52 @@ export default function AdminSettingsPage() {
               />
               <TextField
                 label="Support email"
+                type="email"
                 value={supportEmail}
                 onChange={(e) => setSupportEmail(e.target.value)}
                 required
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+              <div className="form-grid">
                 <TextField
                   label="Default trial days"
+                  type="number"
+                  min={0}
+                  hint="New businesses start with this trial"
                   value={trialDays}
                   onChange={(e) => setTrialDays(e.target.value)}
                 />
                 <TextField
                   label="Grace days"
+                  type="number"
+                  min={0}
+                  hint="Days allowed after a missed payment"
                   value={graceDays}
                   onChange={(e) => setGraceDays(e.target.value)}
                 />
                 <TextField
                   label="Partner share (bps)"
+                  type="number"
+                  min={0}
+                  max={10000}
+                  hint="2000 bps = 20% of each payment"
                   value={partnerBps}
                   onChange={(e) => setPartnerBps(e.target.value)}
                 />
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={maintenanceMode}
                   onChange={(e) => setMaintenanceMode(e.target.checked)}
                 />
-                <span className="small">Maintenance mode banner active</span>
+                <span>
+                  Show the maintenance banner
+                  <span className="cell-sub">
+                    Every business sees a notice that work is under way.
+                  </span>
+                </span>
               </label>
-              <div>
+              <div className="actions" style={{ justifyContent: 'flex-end' }}>
                 <Button type="submit" loading={busy}>
                   Save defaults
                 </Button>
@@ -329,10 +345,7 @@ export default function AdminSettingsPage() {
       {tab === 'nisab' && (
         <div style={{ display: 'grid', gap: 16 }}>
           <Card title="Publish New Nisab Rate (85g Gold / 595g Silver)">
-            <form
-              onSubmit={publishNisab}
-              style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}
-            >
+            <form onSubmit={publishNisab} className="form-row">
               <SelectField
                 label="Standard"
                 value={nStd}
@@ -411,7 +424,7 @@ export default function AdminSettingsPage() {
         title="Invite platform staff member"
         onClose={() => setStaffOpen(false)}
       >
-        <form onSubmit={createStaff} className="stack">
+        <form onSubmit={createStaff} className="stack-form">
           <TextField
             label="Full name"
             value={sName}
@@ -451,7 +464,7 @@ export default function AdminSettingsPage() {
         onClose={() => setCredentials(null)}
       >
         {credentials && (
-          <div className="stack">
+          <div className="stack-form">
             <Alert tone="warning">
               This temporary password and TOTP authenticator secret are shown once only. Deliver
               them securely to {credentials.email}.

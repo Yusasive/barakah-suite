@@ -177,10 +177,10 @@ export default function AssetsRegisterPage() {
       {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <div className="stats">
-        <Stat label="Active assets" value={String(activeAssets.length)} />
-        <Stat label="Total cost" value={<Money kobo={totalCost} />} />
-        <Stat label="Accum. depreciation" value={<Money kobo={totalAccum} />} />
-        <Stat label="Net book value" value={<Money kobo={totalNbv} />} />
+        <Stat icon="package" label="Active assets" value={String(activeAssets.length)} />
+        <Stat icon="arrow-down-right" label="Total cost" value={<Money kobo={totalCost} />} />
+        <Stat icon="coins" label="Accum. depreciation" value={<Money kobo={totalAccum} />} />
+        <Stat icon="coins" label="Net book value" value={<Money kobo={totalNbv} />} />
       </div>
 
       <Card>

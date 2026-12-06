@@ -105,5 +105,10 @@ export const companySettingsSchema = z
   .object({
     negativeStockPolicy: z.enum(['block', 'warn', 'allow']).optional(),
     accountingMethod: z.enum(['accrual', 'cash']).optional(),
+    requireTwoFactor: z.boolean().optional(),
+    // FEAT-08: null clears a limit
+    sessionIdleMinutes: z.number().int().min(5).max(1440).nullable().optional(),
+    sessionMaxHours: z.number().int().min(1).max(720).nullable().optional(),
+    allowedSignIn: z.enum(['any', 'password', 'google']).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'Nothing to change');

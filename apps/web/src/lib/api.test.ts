@@ -138,6 +138,45 @@ describe('api', () => {
     expect(getAccessToken()).toBeNull();
   });
 
+  it('a server error during renewal is retried, not treated as signed out [SEC-03]', async () => {
+    vi.useFakeTimers();
+    try {
+      let n = 0;
+      fetchMock.mockImplementation(async () =>
+        ++n === 1
+          ? new Response('down', { status: 503 })
+          : json({ accessToken: 'ok', expiresIn: 900 }),
+      );
+      const p = refreshSession();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await p).toBe('ok');
+      expect(calls('/auth/refresh')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a renewal that keeps failing with server errors does not sign the person out [SEC-03]', async () => {
+    vi.useFakeTimers();
+    try {
+      setAccessToken('old');
+      const lost = vi.fn();
+      setSessionLostHandler(lost);
+      fetchMock.mockImplementation(async (u: string) =>
+        String(u).includes('/auth/refresh')
+          ? new Response('down', { status: 502 })
+          : problem(401, 'UNAUTHENTICATED', 'Sign in'),
+      );
+      const p = api('/me').catch((e) => e);
+      await vi.advanceTimersByTimeAsync(5000);
+      await p;
+      expect(calls('/auth/refresh')).toHaveLength(4);
+      expect(lost).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('anonymous calls (sign-in) never try to refresh and send no token', async () => {
     setAccessToken('tok');
     fetchMock.mockResolvedValue(problem(401, 'INVALID_CREDENTIALS', 'Not correct'));

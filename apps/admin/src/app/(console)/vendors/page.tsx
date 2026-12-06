@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   Modal,
   PageHead,
   SelectField,
@@ -16,11 +17,22 @@ import {
   TextField,
   useToast,
 } from '@barakah/ui';
+import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  Drawer,
+  eachOf,
+  PAGE_SIZE,
+  Pager,
+  SectionTabs,
+  SelectionBar,
+  useSelection,
+} from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 
 interface AdminVendorRow {
   id: string;
+  tenant_id: string;
   company_name: string;
   vendor_code: string;
   trading_name: string;
@@ -87,6 +99,11 @@ export default function AdminVendorsPage() {
   const [rows, setRows] = useState<AdminVendorRow[] | null>(null);
   const [complaints, setComplaints] = useState<AdminComplaintRow[] | null>(null);
   const [reviews, setReviews] = useState<AdminReviewRow[] | null>(null);
+  // one page of each queue, and how many there are in all (OPS-04)
+  const [vOff, setVOff] = useState(0);
+  const [cOff, setCOff] = useState(0);
+  const [rOff, setROff] = useState(0);
+  const [totals, setTotals] = useState<{ v?: number; c?: number; r?: number }>({});
   const [analytics, setAnalytics] = useState<VendorAnalytics | null>(null);
   const [cfg, setCfg] = useState<RankingConfig>({
     relevance_weight: 40,
@@ -102,6 +119,12 @@ export default function AdminVendorsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [suspending, setSuspending] = useState<AdminVendorRow | null>(null);
   const [reason, setReason] = useState('');
+  // the vendor open in the review panel (ADM-03)
+  const [viewing, setViewing] = useState<AdminVendorRow | null>(null);
+  // ticked vendors and the shared reason for suspending them together (ADM-04)
+  const sel = useSelection();
+  const [bulkSuspend, setBulkSuspend] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Complaint modal
   const [compTarget, setCompTarget] = useState<AdminComplaintRow | null>(null);
@@ -119,22 +142,30 @@ export default function AdminVendorsPage() {
   const load = useCallback(async () => {
     try {
       const [vR, cR, rR, cfgR, anR] = await Promise.all([
-        get<{ vendors: AdminVendorRow[] }>(`/admin/vendors?status=${status}`),
-        get<{ complaints: AdminComplaintRow[] }>(`/admin/vendors/complaints`),
-        get<{ reviews: AdminReviewRow[] }>(`/admin/vendors/reviews`),
+        get<{ vendors: AdminVendorRow[]; total: number }>(
+          `/admin/vendors?status=${status}&limit=${PAGE_SIZE}&offset=${vOff}`,
+        ),
+        get<{ complaints: AdminComplaintRow[]; total: number }>(
+          `/admin/vendors/complaints?limit=${PAGE_SIZE}&offset=${cOff}`,
+        ),
+        get<{ reviews: AdminReviewRow[]; total: number }>(
+          `/admin/vendors/reviews?limit=${PAGE_SIZE}&offset=${rOff}`,
+        ),
         get<{ config: RankingConfig | null }>(`/admin/vendors/ranking-config`),
         get<{ analytics: VendorAnalytics }>(`/admin/vendors/analytics`),
       ]);
       setRows(vR.vendors);
+      sel.clear();
       setComplaints(cR.complaints);
       setReviews(rR.reviews);
+      setTotals({ v: vR.total, c: cR.total, r: rR.total });
       if (cfgR.config) setCfg(cfgR.config);
       setAnalytics(anR.analytics);
       setError(null);
     } catch (e) {
       setError((e as ApiError).message);
     }
-  }, [status]);
+  }, [status, vOff, cOff, rOff]);
 
   useEffect(() => {
     void load();
@@ -154,6 +185,30 @@ export default function AdminVendorsPage() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const tickedVendors = (rows ?? []).filter((v) => sel.has(v.id));
+  const actOnTicked = async (kind: 'approve' | 'suspend') => {
+    const targets = tickedVendors.filter((v) =>
+      kind === 'approve' ? v.verification_status !== 'approved' : !v.compliance_restricted,
+    );
+    setBulkBusy(true);
+    const { done, failed } = await eachOf(
+      targets.map((v) => v.id),
+      (id) =>
+        act('POST', `/admin/vendors/${id}/review`, {
+          action: kind,
+          ...(kind === 'suspend' ? { reason } : {}),
+        }),
+    );
+    setBulkBusy(false);
+    setBulkSuspend(false);
+    setReason('');
+    toast(
+      `${kind === 'approve' ? 'Approved' : 'Suspended'} ${done}${failed ? `, ${failed} could not be changed` : ''}`,
+      failed ? 'danger' : 'success',
+    );
+    await load();
   };
 
   const suspend = async (e: FormEvent) => {
@@ -241,22 +296,18 @@ export default function AdminVendorsPage() {
       <PageHead
         title="Vendor Management"
         sub="Approve, feature, investigate complaints, moderate reviews, and tune Barakah Vendor Network ranking."
-        actions={
-          <div className="segmented">
-            {(
-              [
-                ['vendors', 'Vendors'],
-                ['complaints', `Complaints (${complaints?.length ?? 0})`],
-                ['reviews', `Reviews (${reviews?.length ?? 0})`],
-                ['ranking', 'Ranking & Analytics'],
-              ] as const
-            ).map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        }
+      />
+
+      <SectionTabs
+        label="Vendor sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'vendors', label: 'Vendors', icon: 'store' },
+          { key: 'complaints', label: 'Complaints', icon: 'flag', count: totals.c },
+          { key: 'reviews', label: 'Reviews', icon: 'sparkles', count: totals.r },
+          { key: 'ranking', label: 'Ranking & analytics', icon: 'trending-up' },
+        ]}
       />
       {error && <Alert tone="danger">{error}</Alert>}
 
@@ -268,7 +319,10 @@ export default function AdminVendorsPage() {
                 key={s}
                 type="button"
                 aria-pressed={status === s}
-                onClick={() => setStatus(s)}
+                onClick={() => {
+                  setStatus(s);
+                  setVOff(0);
+                }}
               >
                 {s[0]!.toUpperCase() + s.slice(1)}
               </button>
@@ -287,10 +341,32 @@ export default function AdminVendorsPage() {
             </Card>
           ) : (
             <Card>
+              <SelectionBar count={tickedVendors.length} noun="vendors" onClear={sel.clear}>
+                <Button small loading={bulkBusy} onClick={() => void actOnTicked('approve')}>
+                  <Icon name="check" size="sm" />
+                  Approve ticked
+                </Button>
+                <Button small variant="secondary" onClick={() => setBulkSuspend(true)}>
+                  Suspend ticked
+                </Button>
+              </SelectionBar>
               <div className="table-wrap stack">
                 <table className="table">
                   <thead>
                     <tr>
+                      <th className="check-cell">
+                        <input
+                          type="checkbox"
+                          aria-label="Tick every vendor on this page"
+                          checked={rows.length > 0 && tickedVendors.length === rows.length}
+                          onChange={(e) =>
+                            sel.setAll(
+                              rows.map((v) => v.id),
+                              e.target.checked,
+                            )
+                          }
+                        />
+                      </th>
                       <th>Vendor / Org</th>
                       <th>Category &amp; Location</th>
                       <th>Tier</th>
@@ -302,6 +378,14 @@ export default function AdminVendorsPage() {
                   <tbody>
                     {rows.map((v) => (
                       <tr key={v.id}>
+                        <td className="check-cell">
+                          <input
+                            type="checkbox"
+                            aria-label={`Tick ${v.trading_name}`}
+                            checked={sel.has(v.id)}
+                            onChange={() => sel.toggle(v.id)}
+                          />
+                        </td>
                         <td>
                           <strong>{v.trading_name}</strong>
                           <div className="small muted">
@@ -330,6 +414,10 @@ export default function AdminVendorsPage() {
                         </td>
                         <td className="num-col">
                           <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                            <Button small variant="secondary" onClick={() => setViewing(v)}>
+                              <Icon name="eye" size="sm" />
+                              Review
+                            </Button>
                             {v.verification_status !== 'approved' && (
                               <Button
                                 small
@@ -375,6 +463,7 @@ export default function AdminVendorsPage() {
                   </tbody>
                 </table>
               </div>
+              <Pager total={totals.v} offset={vOff} onChange={setVOff} noun="vendors" />
             </Card>
           )}
         </>
@@ -435,6 +524,7 @@ export default function AdminVendorsPage() {
               </table>
             </div>
           )}
+          <Pager total={totals.c} offset={cOff} onChange={setCOff} noun="complaints" />
         </Card>
       )}
 
@@ -494,6 +584,7 @@ export default function AdminVendorsPage() {
               </table>
             </div>
           )}
+          <Pager total={totals.r} offset={rOff} onChange={setROff} noun="reviews" />
         </Card>
       )}
 
@@ -577,6 +668,151 @@ export default function AdminVendorsPage() {
           </Card>
         </div>
       )}
+
+      <Modal
+        open={bulkSuspend}
+        onClose={() => setBulkSuspend(false)}
+        title={`Suspend ${tickedVendors.length} vendor${tickedVendors.length === 1 ? '' : 's'}?`}
+        sub="They leave the Vendor Network until reactivated. Each vendor sees this reason."
+      >
+        <form
+          className="stack-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void actOnTicked('suspend');
+          }}
+        >
+          <TextField
+            label="Reason"
+            required
+            minLength={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setBulkSuspend(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={bulkBusy}>
+              Suspend all
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Drawer
+        open={Boolean(viewing)}
+        onClose={() => setViewing(null)}
+        title={viewing?.trading_name ?? ''}
+        sub={viewing ? `${viewing.vendor_code} · ${viewing.company_name}` : undefined}
+        footer={
+          viewing && (
+            <>
+              {viewing.compliance_restricted ? (
+                <Button
+                  variant="secondary"
+                  loading={busyId === viewing.id}
+                  onClick={() => void runAction(viewing, 'reactivate').then(() => setViewing(null))}
+                >
+                  Reactivate
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSuspending(viewing);
+                    setReason('');
+                    setViewing(null);
+                  }}
+                >
+                  Suspend
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                loading={busyId === viewing.id}
+                onClick={() =>
+                  void runAction(viewing, viewing.featured ? 'unfeature' : 'feature').then(() =>
+                    setViewing(null),
+                  )
+                }
+              >
+                {viewing.featured ? 'Unfeature' : 'Feature'}
+              </Button>
+              {viewing.verification_status !== 'approved' && (
+                <Button
+                  loading={busyId === viewing.id}
+                  onClick={() => void runAction(viewing, 'approve').then(() => setViewing(null))}
+                >
+                  <Icon name="check" size="sm" />
+                  Approve
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
+        {viewing && (
+          <>
+            {viewing.compliance_restricted && (
+              <Alert tone="danger">
+                Suspended{viewing.restriction_reason ? `: ${viewing.restriction_reason}` : '.'}
+              </Alert>
+            )}
+            <section className="drawer-section">
+              <h3>Profile</h3>
+              <dl className="kv">
+                <dt>Business</dt>
+                <dd>
+                  <Link className="link" href={`/companies/${viewing.tenant_id}`}>
+                    {viewing.company_name}
+                  </Link>
+                </dd>
+                <dt>Category</dt>
+                <dd>
+                  {viewing.category}
+                  {viewing.state ? ` · ${viewing.state}` : ''}
+                </dd>
+                <dt>Tier</dt>
+                <dd>
+                  {viewing.tier.toUpperCase()}
+                  {viewing.featured ? ' · Featured' : ''}
+                </dd>
+                <dt>Subscription</dt>
+                <dd>{viewing.subscription_status.replace(/_/g, ' ')}</dd>
+                <dt>Verification</dt>
+                <dd>
+                  <Badge tone={viewing.verification_status === 'approved' ? 'success' : 'warning'}>
+                    {viewing.verification_status}
+                  </Badge>
+                </dd>
+              </dl>
+            </section>
+            <section className="drawer-section">
+              <h3>Standing</h3>
+              <dl className="kv">
+                <dt>Rating</dt>
+                <dd>
+                  {Number(viewing.rating_avg).toFixed(1)} from {viewing.review_count} review
+                  {viewing.review_count === 1 ? '' : 's'}
+                </dd>
+                <dt>Products listed</dt>
+                <dd>{viewing.product_count}</dd>
+                <dt>Open complaints</dt>
+                <dd>
+                  {
+                    (complaints ?? []).filter(
+                      (c) =>
+                        c.vendor_name === viewing.trading_name &&
+                        !['resolved', 'dismissed'].includes(c.status),
+                    ).length
+                  }
+                </dd>
+              </dl>
+            </section>
+          </>
+        )}
+      </Drawer>
 
       <Modal open={Boolean(suspending)} onClose={() => setSuspending(null)} title="Suspend vendor">
         <form onSubmit={suspend} style={{ display: 'grid', gap: 14 }}>

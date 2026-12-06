@@ -61,9 +61,7 @@ export const createInvestmentApplicationSchema = z
     listingId: z.string().uuid(),
     amountKobo: kobo.refine((v) => BigInt(v) > 0n, 'Investment amount must be positive'),
     riskDisclosureAcknowledged: z.literal(true, {
-      errorMap: () => ({
-        message: 'You must acknowledge the risk disclosure before investing.',
-      }),
+      error: 'You must acknowledge the risk disclosure before investing.',
     }),
   })
   .strict();

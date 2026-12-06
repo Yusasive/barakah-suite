@@ -31,6 +31,7 @@ import {
 } from '@barakah/contracts';
 import { z } from 'zod';
 import {
+  AllowWhenReadOnly,
   AuthenticatedOnly,
   RequirePermission,
   TenantMember,
@@ -293,5 +294,20 @@ export class OrgController {
     @Body(new ZodValidationPipe(companySettingsSchema)) b: z.infer<typeof companySettingsSchema>,
   ) {
     await this.org.updateSettings(b);
+  }
+
+  // FEAT-08: where members are signed in, and ending a sign-in
+  @Get('sessions')
+  @RequirePermission('org:user:read')
+  teamSessions() {
+    return this.org.teamSessions();
+  }
+
+  @Post('sessions/:id/end')
+  @HttpCode(200)
+  @RequirePermission('org:user:edit')
+  @AllowWhenReadOnly()
+  endTeamSession(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.org.endTeamSession(id);
   }
 }

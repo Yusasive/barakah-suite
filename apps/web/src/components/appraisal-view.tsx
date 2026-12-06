@@ -256,13 +256,20 @@ export function AppraisalView({ id }: { id: string }) {
 
       {a.score !== null && (
         <div className="stats">
-          <Stat label="Overall score" value={`${a.score}%`} hint={a.rating ?? undefined} />
           <Stat
+            icon="gauge"
+            label="Overall score"
+            value={`${a.score}%`}
+            hint={a.rating ?? undefined}
+          />
+          <Stat
+            icon="gauge"
             label="KPIs"
             value={a.breakdown?.kpi === null || !a.breakdown ? '—' : `${a.breakdown.kpi}%`}
             hint={`${a.kpiWeight}% of the score`}
           />
           <Stat
+            icon="gauge"
             label="Assessment"
             value={
               a.breakdown?.criteria === null || !a.breakdown ? '—' : `${a.breakdown.criteria}%`

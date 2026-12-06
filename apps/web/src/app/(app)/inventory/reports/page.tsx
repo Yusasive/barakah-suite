@@ -307,12 +307,18 @@ function InventoryReportsView() {
                 </Alert>
               )}
               <div className="stats">
-                <Stat label="Total stock valuation" value={<Money kobo={balQ.data.totalValue} />} />
                 <Stat
+                  icon="coins"
+                  label="Total stock valuation"
+                  value={<Money kobo={balQ.data.totalValue} />}
+                />
+                <Stat
+                  icon="book-open-text"
                   label="Ledger Inventory (1400)"
                   value={<Money kobo={balQ.data.ledgerInventoryBalance} />}
                 />
                 <Stat
+                  icon="book-open-text"
                   label="Ledger reconciliation"
                   value={
                     balQ.data.variance === '0' ? (
@@ -381,10 +387,18 @@ function InventoryReportsView() {
           ) : (
             <>
               <div className="stats">
-                <Stat label="Opening qty" value={fmtQty(ledgerQ.data.openingQtyMilli)} />
-                <Stat label="Total in" value={fmtQty(ledgerQ.data.totalInMilli)} />
-                <Stat label="Total out" value={fmtQty(ledgerQ.data.totalOutMilli)} />
-                <Stat label="Closing qty" value={fmtQty(ledgerQ.data.closingQtyMilli)} />
+                <Stat
+                  icon="package"
+                  label="Opening qty"
+                  value={fmtQty(ledgerQ.data.openingQtyMilli)}
+                />
+                <Stat icon="package" label="Total in" value={fmtQty(ledgerQ.data.totalInMilli)} />
+                <Stat icon="package" label="Total out" value={fmtQty(ledgerQ.data.totalOutMilli)} />
+                <Stat
+                  icon="package"
+                  label="Closing qty"
+                  value={fmtQty(ledgerQ.data.closingQtyMilli)}
+                />
               </div>
               {ledgerQ.data.rows.length === 0 ? (
                 <EmptyState icon="book-open-text" title="No stock movements in this period">
@@ -486,9 +500,21 @@ function InventoryReportsView() {
           ) : (
             <>
               <div className="stats">
-                <Stat label="Item revenue" value={<Money kobo={profQ.data.totalRevenue} />} />
-                <Stat label="Cost of goods sold" value={<Money kobo={profQ.data.totalCogs} />} />
-                <Stat label="Gross profit" value={<Money kobo={profQ.data.totalGrossProfit} />} />
+                <Stat
+                  icon="trending-up"
+                  label="Item revenue"
+                  value={<Money kobo={profQ.data.totalRevenue} />}
+                />
+                <Stat
+                  icon="arrow-down-right"
+                  label="Cost of goods sold"
+                  value={<Money kobo={profQ.data.totalCogs} />}
+                />
+                <Stat
+                  icon="trending-up"
+                  label="Gross profit"
+                  value={<Money kobo={profQ.data.totalGrossProfit} />}
+                />
               </div>
               <div className="table-wrap stack">
                 <table className="table">

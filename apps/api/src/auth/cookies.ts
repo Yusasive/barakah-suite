@@ -17,17 +17,25 @@ export function readCookie(req: Request, name: string): string | undefined {
 export const readRefreshCookie = (req: Request): string | undefined =>
   readCookie(req, REFRESH_COOKIE);
 
-export function setRefreshCookie(res: Response, token: string, env: Env): void {
-  res.cookie(REFRESH_COOKIE, token, {
+// The browser only replaces (or clears) a cookie sent with the same attributes it was set with, so both use these.
+function refreshCookieOptions(env: Env) {
+  return {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
+    secure: env.NODE_ENV === 'production' || env.COOKIE_SAMESITE === 'none',
     sameSite: env.COOKIE_SAMESITE, // 'none' only when the web app and API sit on different sites (e.g. both on .onrender.com)
     path: '/auth',
+  } as const;
+}
+
+export function setRefreshCookie(res: Response, token: string, env: Env): void {
+  res.cookie(REFRESH_COOKIE, token, {
+    ...refreshCookieOptions(env),
     maxAge: 30 * 24 * 3600 * 1000,
   });
 }
-export const clearRefreshCookie = (res: Response): void =>
-  void res.clearCookie(REFRESH_COOKIE, { path: '/auth' });
+/** Signing out must clear the cookie with its own attributes, or a cross-site browser keeps it (SEC-11). */
+export const clearRefreshCookie = (res: Response, env: Env): void =>
+  void res.clearCookie(REFRESH_COOKIE, refreshCookieOptions(env));
 
 export function assertAllowedOrigin(req: Request, env: Env): void {
   const origin = req.header('origin');

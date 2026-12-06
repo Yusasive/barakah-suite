@@ -11,6 +11,8 @@ import { PlatformAuditService } from './platform-audit.service.js';
 import { type PTx, PlatformDbService } from './platform-db.service.js';
 import type { StaffProfile } from './platform-auth.service.js';
 import { permissionsOf, need, staffCan } from './staff-permissions.js';
+import { csvCell } from '../../common/csv.js';
+export { csvCell };
 
 export interface ActivityQuery {
   limit: number;
@@ -96,12 +98,6 @@ const toRow = (x: Record<string, unknown>): CompanyListRow => ({
     inactive: x.sig_inactive === true,
   },
 });
-
-export function csvCell(v: unknown): string {
-  let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 const EXPORT_MAX = 10_000;
 

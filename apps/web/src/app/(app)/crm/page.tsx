@@ -329,10 +329,22 @@ export default function CrmPipelinePage() {
       {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <div className="stats">
-        <Stat label="Open leads" value={String(sumQ.data?.openLeads ?? 0)} />
-        <Stat label="Open pipeline" value={<Money kobo={sumQ.data?.openValue ?? '0'} />} />
-        <Stat label="Won this month" value={String(sumQ.data?.wonThisMonth ?? 0)} />
-        <Stat label="Overdue activities" value={String(sumQ.data?.overdueActivities ?? 0)} />
+        <Stat icon="user-check" label="Open leads" value={String(sumQ.data?.openLeads ?? 0)} />
+        <Stat
+          icon="trending-up"
+          label="Open pipeline"
+          value={<Money kobo={sumQ.data?.openValue ?? '0'} />}
+        />
+        <Stat
+          icon="circle-check"
+          label="Won this month"
+          value={String(sumQ.data?.wonThisMonth ?? 0)}
+        />
+        <Stat
+          icon="triangle-alert"
+          label="Overdue activities"
+          value={String(sumQ.data?.overdueActivities ?? 0)}
+        />
       </div>
 
       <Card>

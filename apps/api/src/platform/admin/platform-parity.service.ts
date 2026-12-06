@@ -6,13 +6,12 @@ import { PlatformAuditService } from './platform-audit.service.js';
 import type { StaffProfile } from './platform-auth.service.js';
 import { PlatformDbService } from './platform-db.service.js';
 import { PERMISSIONS } from './staff-permissions.js';
+import { csvCell } from '../../common/csv.js';
+import { pageSql, type Page } from './paging.js';
+
+const CUSTOMER_EXPORT_MAX = 10_000;
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
-
-function csvCell(v: unknown): string {
-  const s = v === null || v === undefined ? '' : String(v);
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 function maskAccountNumber(num: string | null): string | null {
   if (!num) return null;
@@ -213,7 +212,11 @@ export class PlatformParityService {
     return out;
   }
 
-  async listLinkedAccounts(tenantId?: string, reveal = false) {
+  async listLinkedAccounts(
+    tenantId?: string,
+    reveal = false,
+    page: Page = { limit: 50, offset: 0 },
+  ) {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -227,13 +230,13 @@ export class PlatformParityService {
         is_active: boolean;
         created_at: string;
       }>(
-        `SELECT b.id, b.tenant_id, t.name AS company_name, b.name, b.bank_name,
+        `SELECT count(*) OVER()::int AS total_count, b.id, b.tenant_id, t.name AS company_name, b.name, b.bank_name,
                 b.account_number, b.currency, b.is_default, b.is_active, b.created_at::text
            FROM bank_accounts b
            JOIN tenants t ON t.id = b.tenant_id
           WHERE ($1::uuid IS NULL OR b.tenant_id = $1)
           ORDER BY b.created_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [tenantId ?? null],
       );
       return {
@@ -249,6 +252,8 @@ export class PlatformParityService {
           isActive: r.is_active,
           createdAt: r.created_at,
         })),
+        total: rows.length ? Number((rows[0] as { total_count?: unknown }).total_count) : 0,
+        ...page,
       };
     });
   }
@@ -283,6 +288,7 @@ export class PlatformParityService {
   private async queryCustomers(
     tx: Parameters<Parameters<PlatformDbService['tx']>[0]>[0],
     filters: { tenantId?: string; status?: string; search?: string },
+    page: Page,
   ) {
     const tenantId = filters.tenantId || null;
     const active =
@@ -304,7 +310,7 @@ export class PlatformParityService {
       total_invoiced_kobo: string;
       total_paid_kobo: string;
     }>(
-      `SELECT c.id, c.tenant_id, t.name AS company_name, c.name, c.contact_person,
+      `SELECT count(*) OVER()::int AS total_count, c.id, c.tenant_id, t.name AS company_name, c.name, c.contact_person,
               c.email, c.phone, c.tax_id, c.credit_limit::text, c.is_active,
               COALESCE((SELECT COUNT(*)::int FROM sales_invoices si WHERE si.contact_id = c.id AND si.status <> 'cancelled'), 0) AS invoice_count,
               COALESCE((SELECT SUM(si.total) FROM sales_invoices si WHERE si.contact_id = c.id AND si.status = 'issued'), 0)::text AS total_invoiced_kobo,
@@ -316,11 +322,12 @@ export class PlatformParityService {
           AND ($2::boolean IS NULL OR c.is_active = $2)
           AND ($3::text IS NULL OR c.name ILIKE $3 OR c.email ILIKE $3 OR t.name ILIKE $3)
         ORDER BY c.created_at DESC
-        LIMIT 250`,
+        ${pageSql(page)}`,
       [tenantId, active, search],
     );
 
-    return rows.map((r) => {
+    const total = rows.length ? Number((rows[0] as { total_count?: unknown }).total_count) : 0;
+    const list = rows.map((r) => {
       const inv = BigInt(r.total_invoiced_kobo);
       const paid = BigInt(r.total_paid_kobo);
       const outstanding = inv > paid ? inv - paid : 0n;
@@ -340,12 +347,17 @@ export class PlatformParityService {
         outstandingKobo: outstanding.toString(),
       };
     });
+    return { list, total };
   }
 
-  async listCustomers(filters: { tenantId?: string; status?: string; search?: string }) {
-    return this.db.tx(async (tx) => ({
-      customers: await this.queryCustomers(tx, filters),
-    }));
+  async listCustomers(
+    filters: { tenantId?: string; status?: string; search?: string },
+    page: Page = { limit: 50, offset: 0 },
+  ) {
+    return this.db.tx(async (tx) => {
+      const r = await this.queryCustomers(tx, filters, page);
+      return { customers: r.list, total: r.total, ...page };
+    });
   }
 
   async exportCustomersCsv(
@@ -354,7 +366,11 @@ export class PlatformParityService {
     ip?: string,
   ) {
     return this.db.tx(async (tx) => {
-      const list = await this.queryCustomers(tx, filters);
+      // the export takes everything (up to the export cap), not one screen's worth
+      const { list } = await this.queryCustomers(tx, filters, {
+        limit: CUSTOMER_EXPORT_MAX,
+        offset: 0,
+      });
       await this.audit.record(tx, staff, {
         action: 'customers.exported',
         entityType: 'customer_directory',
@@ -582,7 +598,10 @@ export class PlatformParityService {
     });
   }
 
-  async listZakahRemittances(filters: { status?: string; method?: string; search?: string }) {
+  async listZakahRemittances(
+    filters: { status?: string; method?: string; search?: string },
+    page: Page = { limit: 50, offset: 0 },
+  ) {
     const status = filters.status && filters.status !== 'all' ? filters.status : null;
     const method = filters.method && filters.method !== 'all' ? filters.method : null;
     const search = filters.search?.trim() ? `%${filters.search.trim()}%` : null;
@@ -605,7 +624,7 @@ export class PlatformParityService {
         decision_note: string | null;
         created_at: string;
       }>(
-        `SELECT r.id, r.tenant_id, t.name AS company_name, r.assessment_no,
+        `SELECT count(*) OVER()::int AS total_count, r.id, r.tenant_id, t.name AS company_name, r.assessment_no,
                 r.foundation_id, f.name AS foundation_name, r.amount_kobo::text,
                 r.zakah_due_kobo::text, r.method, r.payment_date::text, r.hijri_year,
                 r.evidence_reference, r.status, r.decision_note, r.created_at::text
@@ -616,28 +635,39 @@ export class PlatformParityService {
             AND ($2::text IS NULL OR r.method = $2)
             AND ($3::text IS NULL OR t.name ILIKE $3 OR r.assessment_no ILIKE $3 OR f.name ILIKE $3)
           ORDER BY r.created_at DESC
-          LIMIT 200`,
+          ${pageSql(page)}`,
         [status, method, search],
       );
 
-      let totalAmount = 0n;
-      let approvedAmount = 0n;
-      let pendingCount = 0;
-      for (const r of rows) {
-        const amt = BigInt(r.amount_kobo);
-        totalAmount += amt;
-        if (r.status === 'approved') approvedAmount += amt;
-        if (r.status === 'pending' || r.status === 'paid_awaiting_approval') pendingCount += 1;
-      }
+      // the summary covers every remittance that matches, not just the page on screen
+      const sum = (
+        await tx.query<{ n: number; total: string; approved: string; pending: number }>(
+          `SELECT count(*)::int AS n, COALESCE(sum(r.amount_kobo), 0)::text AS total,
+                  COALESCE(sum(r.amount_kobo) FILTER (WHERE r.status = 'approved'), 0)::text AS approved,
+                  count(*) FILTER (WHERE r.status IN ('pending', 'paid_awaiting_approval'))::int AS pending
+             FROM zakah_remittances r
+             JOIN tenants t ON t.id = r.tenant_id
+             JOIN zakah_foundations f ON f.id = r.foundation_id
+            WHERE ($1::text IS NULL OR r.status = $1)
+              AND ($2::text IS NULL OR r.method = $2)
+              AND ($3::text IS NULL OR t.name ILIKE $3 OR r.assessment_no ILIKE $3 OR f.name ILIKE $3)`,
+          [status, method, search],
+        )
+      ).rows[0]!;
 
       return {
         summary: {
-          totalRecords: rows.length,
-          totalAmountKobo: totalAmount.toString(),
-          approvedAmountKobo: approvedAmount.toString(),
-          pendingCount,
+          totalRecords: sum.n,
+          totalAmountKobo: sum.total,
+          approvedAmountKobo: sum.approved,
+          pendingCount: sum.pending,
         },
-        remittances: rows,
+        remittances: rows.map((r) => {
+          const { total_count: _t, ...rest } = r as typeof r & { total_count?: number };
+          return rest;
+        }),
+        total: sum.n,
+        ...page,
       };
     });
   }

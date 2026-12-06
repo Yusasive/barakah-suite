@@ -27,6 +27,8 @@ export const PERMISSIONS = [
 
   'kyc:review',
 
+  'vendors:manage',
+
   'partners:read',
 
   'funding:review',
@@ -46,6 +48,12 @@ export const PERMISSIONS = [
   'broadcasts:send',
 
   'settings:manage',
+
+  'audit:read',
+
+  'system:read',
+
+  'system:manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -81,6 +89,7 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
   kyc_reviewer: new Set<Permission>([
     'companies:read',
     'kyc:review',
+    'vendors:manage',
     'funding:review',
     'notes:write',
   ]),

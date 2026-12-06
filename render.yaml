@@ -15,6 +15,16 @@ services:
     maxmemoryPolicy: noeviction # rate-limit counters must never be evicted
     ipAllowList: []
 
+  # ---- virus scanning for uploaded documents (SEC-04). ClamAV needs about 1.5-2 GB of memory for its signatures,
+  # so it cannot run on the smaller plans. Private: only the API and worker can reach it.
+  - type: pserv
+    name: barakah-clamav
+    runtime: image
+    image:
+      url: docker.io/clamav/clamav:stable # clamd listens on 3310 and freshclam keeps the signatures up to date
+    plan: standard
+    region: frankfurt
+
   - type: web
     name: barakah-api
     runtime: docker
@@ -37,6 +47,28 @@ services:
         value: none # demo on *.onrender.com only (web and API are different sites). Remove once all services share your own domain
       - key: TRUST_PROXY_HOPS
         value: '1' # Render's proxy is one hop in front of the app
+      # ---- uploads: files go to Cloudflare R2 (S3-compatible) and are virus-scanned before anyone can download them (SEC-04)
+      - key: ATTACHMENT_STORAGE
+        value: s3
+      - key: S3_BUCKET
+        sync: false # the R2 bucket name
+      - key: S3_ENDPOINT
+        sync: false # https://<account-id>.r2.cloudflarestorage.com
+      - key: S3_REGION
+        value: auto # R2 always uses "auto"
+      - key: S3_ACCESS_KEY_ID
+        sync: false # an R2 API token with Object Read & Write on that bucket only
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: MALWARE_SCANNER
+        value: clamav
+      - key: CLAMAV_HOST
+        fromService:
+          type: pserv
+          name: barakah-clamav
+          property: host
+      - key: CLAMAV_PORT
+        value: '3310'
       - key: REDIS_URL
         fromService:
           type: keyvalue

@@ -54,6 +54,8 @@ export default defineConfig({
         // The staff (admin console) realm: its own signing key, and the one browser origin allowed to use its cookie.
         PLATFORM_JWT_SECRET: 'e2e-platform-secret-e2e-platform-secret-0123',
         ADMIN_BASE_URL: ADMIN,
+        // the console's idle sign-out, shortened so a test can watch it happen (the console reads it from the API)
+        ADMIN_IDLE_SECONDS: '14',
       },
     },
     {
@@ -78,14 +80,13 @@ export default defineConfig({
       },
     },
     {
-      // The admin console. Its idle sign-out is shortened so a test can watch it happen.
+      // The admin console. Its idle sign-out comes from the API's ADMIN_IDLE_SECONDS above.
       command: 'pnpm --filter @barakah/admin build && pnpm --filter @barakah/admin start -p 3103',
       url: `${ADMIN}/login`,
       reuseExistingServer: false,
       timeout: 420_000,
       env: {
         NEXT_PUBLIC_API_URL: API,
-        NEXT_PUBLIC_ADMIN_IDLE_SECONDS: '14',
         NEXT_PUBLIC_ADMIN_SHOW_UPCOMING: 'true',
         NEXT_DIST_DIR: '.next-e2e',
       },

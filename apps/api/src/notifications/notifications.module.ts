@@ -6,6 +6,7 @@ import { EmailLogController, NotificationsController } from './notifications.con
 import { NotificationsService } from './notifications.service.js';
 import { OutboxPublisher } from './outbox.publisher.js';
 import { WorkerDbService } from './worker-db.service.js';
+import { HealthCheck } from './health-check.js';
 
 @Global()
 @Module({
@@ -19,8 +20,10 @@ import { WorkerDbService } from './worker-db.service.js';
     NotificationHandlers,
     OutboxPublisher,
     JobsRunner,
+    HealthCheck,
   ],
   exports: [
+    HealthCheck,
     MailService,
     NotificationsService,
     OutboxPublisher,

@@ -279,11 +279,17 @@ export default function InventoryItemsPage() {
 
       <div className="stats">
         <Stat
+          icon="coins"
           label="Total stock valuation"
           value={balQ.data ? <Money kobo={balQ.data.totalValue} /> : '—'}
         />
-        <Stat label="Stocked lines" value={balQ.data ? String(balQ.data.rows.length) : '—'} />
         <Stat
+          icon="package"
+          label="Stocked lines"
+          value={balQ.data ? String(balQ.data.rows.length) : '—'}
+        />
+        <Stat
+          icon="triangle-alert"
           label="Low stock alerts"
           value={
             lowCount > 0 ? (
@@ -575,14 +581,17 @@ export default function InventoryItemsPage() {
           <>
             <div className="stats">
               <Stat
+                icon="package"
                 label="Total on hand"
                 value={`${fmtQty(inspectQ.data.stockMilli)}${inspectQ.data.unit ? ` ${inspectQ.data.unit}` : ''}`}
               />
               <Stat
+                icon="coins"
                 label="Total valuation"
                 value={<Money kobo={inspectQ.data.totalValue ?? '0'} />}
               />
               <Stat
+                icon="package"
                 label="Reorder level"
                 value={`${fmtQty(inspectQ.data.reorderLevelMilli)}${inspectQ.data.unit ? ` ${inspectQ.data.unit}` : ''}`}
               />

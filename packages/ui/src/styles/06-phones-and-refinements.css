@@ -412,19 +412,31 @@ input[type='date'].input {
   min-inline-size: 0;
 }
 
+/* Phones: two compact figures per row, so a module's list is not two screens below its summary (WEB-04) */
 @media (max-width: 480px) {
   .stats {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-2);
   }
   .stats .stat.card {
-    padding: var(--s-4) var(--s-5);
+    padding: var(--s-3);
     gap: 0;
   }
-  .stats .stat .label {
-    font-size: var(--text-sm);
+  .stats .stat .chip {
+    display: none;
   }
-  .stats .stat .value {
-    margin-block: var(--s-1);
+  .stats .stat .label {
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+  }
+  .stats .stat .value,
+  .stats .stat .value.money {
+    margin-block: var(--s-1) 0;
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+  .stats .stat .muted.small {
+    font-size: 0.7rem;
   }
 }
 
@@ -633,8 +645,56 @@ body {
   }
 }
 
-@media (max-width: 390px) {
+/* only the very narrowest screens fall back to one figure per row (WEB-04) */
+@media (max-width: 340px) {
   .stats {
     grid-template-columns: 1fr;
   }
+}
+
+/* Read-only support view (SEC-06): staff see, at all times, that they are in someone else's account */
+.support-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  position: sticky;
+  inset-block-start: 64px;
+  z-index: 20;
+  box-shadow: var(--shadow-hover);
+}
+.support-banner > span {
+  flex: 1 1 280px;
+}
+
+/* Company requires two-step sign-in and this person has not set it up (SEC-09) */
+.two-factor-gate,
+.error-screen {
+  max-inline-size: 560px;
+  margin: var(--s-7) auto;
+  text-align: center;
+  justify-items: center;
+}
+.two-factor-gate .list-icon,
+.error-screen .list-icon {
+  inline-size: 52px;
+  block-size: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--green-50);
+  color: var(--accent-text);
+}
+.two-factor-gate h1,
+.error-screen h1 {
+  font-size: var(--text-xl);
+}
+
+/* A crashed screen (OPS-02) */
+.error-screen .list-icon {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+.error-screen .actions {
+  justify-content: center;
 }

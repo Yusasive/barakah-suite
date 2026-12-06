@@ -71,7 +71,9 @@ export default async function PublicInvoicePage({
       if (l.ok && /^image\/(png|jpeg)$/.test(type))
         logo = `data:${type};base64,${Buffer.from(await l.arrayBuffer()).toString('base64')}`;
     }
-  } catch {}
+  } catch {
+    // the API could not be reached: the page below shows its 'invoice not available' message
+  }
   if (!inv)
     return (
       <main id="main" className="main public-invoice">

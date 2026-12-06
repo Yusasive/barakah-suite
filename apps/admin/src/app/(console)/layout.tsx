@@ -3,15 +3,34 @@ import { Button, Icon, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { get } from '@/lib/api';
+import { CommandPalette } from '@/components/command-palette';
 import { StaffMenu } from '@/components/staff-menu';
 import { visibleSections } from '@/lib/nav';
-import { useSession } from '@/lib/session';
+import { idleWords, useSession } from '@/lib/session';
 
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
-  const { state, logout, idleWarning, stay } = useSession();
+  const { state, logout, idleWarning, stay, idleSeconds } = useSession();
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // what is waiting in each queue this person can open, refreshed every minute (ADM-01)
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const ready = state.status === 'ready';
+  useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    const fetchCounts = () =>
+      get<{ counts: Record<string, number> }>('/admin/queue-counts')
+        .then((r) => alive && setCounts(r.counts))
+        .catch(() => {}); // badges are a hint: if counting fails they are simply not shown
+    void fetchCounts();
+    const t = setInterval(fetchCounts, 60_000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [ready, path]);
   useEffect(() => setOpen(false), [path]);
   // On a phone, tables become cards (.stack): each cell is given its column's name, and table roles are restated for screen readers.
   useEffect(() => {
@@ -49,7 +68,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
       </div>
     );
   const { staff } = state;
-  const sections = visibleSections();
+  const sections = visibleSections(undefined, staff.permissions);
   // a business's own page (/companies/<id>) still belongs to its section
   const inSection = (key: string) => path === `/${key}` || path.startsWith(`/${key}/`);
   const here = sections.find((s) => inSection(s.key));
@@ -88,6 +107,11 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             >
               <Icon name={s.icon} />
               <span>{s.short ?? s.label}</span>
+              {(counts[s.key] ?? 0) > 0 && (
+                <span className="nav-count" aria-label={`${counts[s.key]} waiting`}>
+                  {counts[s.key]! > 99 ? '99+' : counts[s.key]}
+                </span>
+              )}
               {!s.built && (
                 <>
                   <span className="soon-tag" aria-hidden="true">
@@ -101,7 +125,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
         ))}
         <div className="side-card">
           <b>Staff session</b>
-          <span>Ends after 15 minutes of inactivity.</span>
+          <span>Ends after {idleWords(idleSeconds)} of inactivity.</span>
         </div>
       </aside>
       {open && (
@@ -126,10 +150,11 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             <nav className="crumbs-bar" aria-label="You are here">
               <span className="crumb-root">Console</span>
               <Icon name="chevron-right" size="sm" />
-              <strong>{here?.label ?? 'Not found'}</strong>
+              <strong>{here?.label ?? (inSection('profile') ? 'My profile' : 'Not found')}</strong>
             </nav>
           </div>
           <div className="topbar-right">
+            <CommandPalette permissions={staff.permissions} />
             <span className="env-tag">Staff only</span>
             <ThemeToggle />
             <StaffMenu
