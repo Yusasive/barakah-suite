@@ -16,6 +16,7 @@ export function ActionForm({
   onDone,
   run,
   done,
+  doneFrom,
   children,
 }: {
   title: string;
@@ -33,6 +34,8 @@ export function ActionForm({
   run: (reason: string) => Promise<unknown>;
 
   done: string;
+  /** Builds the message shown afterwards from what `run` returned, in place of `done`. */
+  doneFrom?: (result: unknown) => string;
   children?: ReactNode;
 }) {
   const toast = useToast();
@@ -50,8 +53,8 @@ export function ActionForm({
     setBusy(true);
     setError(null);
     try {
-      await run(r);
-      toast(done);
+      const result = await run(r);
+      toast(doneFrom ? doneFrom(result) : done);
       onClose();
       onDone();
     } catch (x) {

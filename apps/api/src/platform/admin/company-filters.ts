@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { likePattern } from '../../accounting/shared.js';
 
-export const SORTS = ['newest', 'oldest', 'name', 'trial_ending', 'people', 'last_active'] as const;
+export const SORTS = [
+  'newest',
+  'oldest',
+  'name',
+  'trial_ending',
+  'plan_ending',
+  'people',
+  'last_active',
+] as const;
 
 export const LIFECYCLES = [
   'trialing',
@@ -14,7 +22,13 @@ export const LIFECYCLES = [
   'closed',
 ] as const;
 
-export const ATTENTION = ['trial_ending', 'stalled', 'unverified', 'inactive'] as const;
+export const ATTENTION = [
+  'trial_ending',
+  'plan_ending',
+  'stalled',
+  'unverified',
+  'inactive',
+] as const;
 export type Lifecycle = (typeof LIFECYCLES)[number];
 
 export const companyFilters = z
@@ -76,6 +90,8 @@ export const BASE_CTE = `WITH base AS (
 
 const ATTENTION_SQL: Record<(typeof ATTENTION)[number], string> = {
   trial_ending: `lifecycle = 'trialing' AND trial_ends_at <= now() + interval '7 days'`,
+  // a paid plan whose period runs out within the week: renew it, or it goes view-only
+  plan_ending: `lifecycle = 'active' AND current_period_end <= now() + interval '7 days'`,
   // signed up a few days ago and has not issued a single invoice: stuck in onboarding
   stalled: `invoices = 0 AND created_at < now() - interval '3 days' AND lifecycle IN ('trialing', 'active')`,
   unverified: `COALESCE(owner_verified, false) = false`,
@@ -87,6 +103,7 @@ const ORDER_SQL: Record<(typeof SORTS)[number], string> = {
   oldest: 'created_at ASC, id',
   name: 'lower(name) ASC, id',
   trial_ending: `(lifecycle = 'trialing') DESC, trial_ends_at ASC NULLS LAST, created_at DESC, id`,
+  plan_ending: `(lifecycle = 'active') DESC, current_period_end ASC NULLS LAST, created_at DESC, id`,
   people: 'people DESC, created_at DESC, id',
   last_active: 'last_active DESC NULLS LAST, created_at DESC, id',
 };

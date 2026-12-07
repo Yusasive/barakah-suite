@@ -51,6 +51,12 @@ const TABS: Array<{ key: string; label: string; count: keyof Counts; set: Filter
     count: 'trialEnding',
     set: { attention: 'trial_ending' },
   },
+  {
+    key: 'plan',
+    label: 'Plans ending soon',
+    count: 'planEnding',
+    set: { attention: 'plan_ending', sort: 'plan_ending' },
+  },
   { key: 'overdue', label: 'Payment overdue', count: 'overdue', set: { status: 'past_due' } },
   { key: 'expired', label: 'Expired', count: 'expired', set: { status: 'expired' } },
   { key: 'suspended', label: 'Suspended', count: 'suspended', set: { status: 'suspended' } },
@@ -61,6 +67,7 @@ function activeTab(f: Filters): string {
   if (f.status === 'expired') return 'expired';
   if (f.status === 'suspended') return 'suspended';
   if (f.attention === 'trial_ending' && !f.status) return 'trial';
+  if (f.attention === 'plan_ending' && !f.status) return 'plan';
   return !f.status && !f.attention ? 'all' : '';
 }
 
@@ -206,7 +213,9 @@ function CompaniesList() {
             type="button"
             className="tab"
             aria-current={tab === t.key ? 'page' : undefined}
-            onClick={() => go({ ...filters, status: undefined, attention: undefined, ...t.set })}
+            onClick={() =>
+              go({ ...filters, status: undefined, attention: undefined, sort: undefined, ...t.set })
+            }
           >
             {t.label}
             {data && <span className="tab-count">{data.counts[t.count]}</span>}
@@ -401,6 +410,7 @@ function CompaniesList() {
           <option value="oldest">Oldest first</option>
           <option value="name">Name, A to Z</option>
           <option value="trial_ending">Trial ending soonest</option>
+          <option value="plan_ending">Plan ending soonest</option>
           <option value="people">Most people</option>
           <option value="last_active">Most recently active</option>
         </SelectField>
@@ -527,6 +537,15 @@ function CompaniesList() {
                           <span className="muted small">
                             ends {day(c.trialEndsAt)}
                             {c.signals.trialEnding ? ', soon' : ''}
+                          </span>
+                        </>
+                      )}
+                      {c.lifecycle !== 'trialing' && c.planEndsAt && (
+                        <>
+                          <br />
+                          <span className="muted small">
+                            {c.lifecycle === 'active' ? 'ends' : 'ended'} {day(c.planEndsAt)}
+                            {c.signals.planEnding ? ', soon' : ''}
                           </span>
                         </>
                       )}

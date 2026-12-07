@@ -43,6 +43,14 @@ const loginBody = z
 const mfaBody = z
   .object({ mfaToken: z.string().min(10).max(2000), code: z.string().trim().min(6).max(12) })
   .strict();
+const inviteToken = z.string().trim().min(20).max(200);
+const inviteBody = z.object({ token: inviteToken }).strict();
+const invitePasswordBody = z
+  .object({ token: inviteToken, password: z.string().min(1).max(200) })
+  .strict();
+const inviteConfirmBody = z
+  .object({ token: inviteToken, code: z.string().trim().min(6).max(12) })
+  .strict();
 
 const paging = {
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -162,6 +170,42 @@ export class PlatformController {
   ) {
     this.origin(req);
     const out = await this.auth.verifyCode(b.mfaToken, b.code, meta(req));
+    this.setCookie(res, out.refresh);
+    return {
+      accessToken: out.accessToken,
+      expiresIn: out.expiresIn,
+      staff: out.staff,
+      idleSeconds: this.env.ADMIN_IDLE_SECONDS,
+    };
+  }
+
+  // An invited staff member accepts with the link from their e-mail: no sign-in yet, so these are rate-limited instead.
+  @RateLimit({ name: 'admin-invite', limit: 30, windowSeconds: 600, by: 'ip' })
+  @Post('auth/invite')
+  @HttpCode(200)
+  invite(@Body(new ZodValidationPipe(inviteBody)) b: z.infer<typeof inviteBody>) {
+    return this.auth.inviteDetails(b.token);
+  }
+
+  @RateLimit({ name: 'admin-invite', limit: 30, windowSeconds: 600, by: 'ip' })
+  @Post('auth/invite/password')
+  @HttpCode(200)
+  invitePassword(
+    @Body(new ZodValidationPipe(invitePasswordBody)) b: z.infer<typeof invitePasswordBody>,
+  ) {
+    return this.auth.invitePassword(b.token, b.password);
+  }
+
+  @RateLimit({ name: 'admin-invite-code', limit: 10, windowSeconds: 600, by: 'ip' })
+  @Post('auth/invite/confirm')
+  @HttpCode(200)
+  async inviteConfirm(
+    @Body(new ZodValidationPipe(inviteConfirmBody)) b: z.infer<typeof inviteConfirmBody>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    this.origin(req);
+    const out = await this.auth.inviteConfirm(b.token, b.code, meta(req));
     this.setCookie(res, out.refresh);
     return {
       accessToken: out.accessToken,

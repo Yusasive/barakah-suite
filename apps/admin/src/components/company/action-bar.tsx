@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { act, get } from '@/lib/api';
 import type { CompanyDetail } from '@/lib/company-detail';
 import { ActionForm } from './action-form';
+import { RenewalReminderForm } from './renewal-reminder';
 
 type Key =
   | 'suspend'
@@ -14,7 +15,8 @@ type Key =
   | 'plan'
   | 'cancel'
   | 'reactivate'
-  | 'bank';
+  | 'bank'
+  | 'remind';
 
 const can = (d: CompanyDetail, p: string) => d.permissions.includes(p);
 
@@ -28,6 +30,15 @@ export function ActionBar({ detail: d, reload }: { detail: CompanyDetail; reload
 
   const buttons: Array<{ key: Key; label: string; icon: string; show: boolean; danger?: boolean }> =
     [
+      {
+        key: 'remind',
+        label: 'Send renewal reminder',
+        icon: 'bell',
+        show:
+          can(d, 'bulk:email') &&
+          c.status === 'active' &&
+          ['trialing', 'active', 'past_due', 'expired'].includes(c.lifecycle),
+      },
       {
         key: 'suspend',
         label: 'Suspend',
@@ -118,6 +129,14 @@ export function ActionBar({ detail: d, reload }: { detail: CompanyDetail; reload
         ))}
       </div>
 
+      {open === 'remind' && (
+        <RenewalReminderForm
+          ids={[c.id]}
+          title={`Remind ${c.name} to renew`}
+          onClose={close}
+          onDone={reload}
+        />
+      )}
       {open === 'suspend' && (
         <ActionForm
           title={`Suspend ${c.name}`}

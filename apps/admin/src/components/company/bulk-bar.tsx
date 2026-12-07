@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { act } from '@/lib/api';
 import type { Facets } from '@/lib/companies';
 import { ActionForm } from './action-form';
+import { RenewalReminderForm } from './renewal-reminder';
 
-type Mode = 'tag' | 'untag' | 'assign' | 'email';
+type Mode = 'tag' | 'untag' | 'assign' | 'email' | 'remind';
 
 export function BulkBar({
   ids,
@@ -49,6 +50,11 @@ export function BulkBar({
       {canMail && (
         <Button type="button" small variant="secondary" onClick={() => setMode('email')}>
           <Icon name="mail" size="sm" /> E-mail owners
+        </Button>
+      )}
+      {canMail && (
+        <Button type="button" small variant="secondary" onClick={() => setMode('remind')}>
+          <Icon name="bell" size="sm" /> Send renewal reminder
         </Button>
       )}
       <Button type="button" small variant="ghost" onClick={clear}>
@@ -104,6 +110,17 @@ export function BulkBar({
             ))}
           </SelectField>
         </ActionForm>
+      )}
+      {mode === 'remind' && (
+        <RenewalReminderForm
+          ids={ids}
+          title={`Remind the owners of ${n} to renew`}
+          onClose={close}
+          onDone={() => {
+            clear();
+            onDone();
+          }}
+        />
       )}
       {mode === 'email' && (
         <ActionForm

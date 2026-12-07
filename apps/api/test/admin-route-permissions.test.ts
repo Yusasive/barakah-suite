@@ -7,6 +7,11 @@ import { describe, expect, it } from 'vitest';
 const NO_PERMISSION_NEEDED: Record<string, string> = {
   'POST /admin/auth/login': 'signing in',
   'POST /admin/auth/mfa': 'signing in',
+  'POST /admin/auth/invite':
+    'accepting an invitation: the link itself is the proof, before any sign-in exists',
+  'POST /admin/auth/invite/password': 'accepting an invitation: choosing the first password',
+  'POST /admin/auth/invite/confirm':
+    'accepting an invitation: confirming the authenticator, which signs them in',
   'POST /admin/auth/refresh': "renewing one's own session",
   'POST /admin/auth/logout': 'signing out',
   'GET /admin/me': "one's own profile",

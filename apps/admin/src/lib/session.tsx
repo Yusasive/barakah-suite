@@ -39,6 +39,8 @@ interface Ctx {
   login(email: string, password: string): Promise<string>;
 
   verify(mfaToken: string, code: string): Promise<void>;
+  /** Finishes accepting a staff invitation with a code from the newly set-up app, and signs the person in. */
+  acceptInvite(token: string, code: string): Promise<void>;
   logout(): Promise<void>;
   stay(): void;
   /** Reflect a change to the signed-in staff member (name, picture) without signing in again. */
@@ -130,6 +132,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         (await post<{ mfaToken: string }>('/admin/auth/login', { email, password })).mfaToken,
       verify: async (mfaToken, code) =>
         adopt(await post<Session>('/admin/auth/mfa', { mfaToken, code }, true)),
+      acceptInvite: async (token, code) =>
+        adopt(await post<Session>('/admin/auth/invite/confirm', { token, code }, true)),
       logout: () => logout('ended'),
       stay: () => {
         lastActive.current = Date.now();
