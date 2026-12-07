@@ -107,8 +107,6 @@ export default function HrLeavePage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="toolbar">
           <div className="actions">
@@ -316,7 +314,7 @@ export default function HrLeavePage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Request leave" error={s.message}>
+      <Modal open={open} onClose={() => setOpen(false)} title="Request leave">
         <form onSubmit={submitRequest}>
           <div className="form-grid">
             <SelectField
@@ -387,7 +385,6 @@ export default function HrLeavePage() {
             ? `${deciding.action === 'approve' ? 'Approve' : 'Reject'} leave for ${deciding.req.employeeName}`
             : ''
         }
-        error={s.message}
       >
         <form onSubmit={confirmDecision}>
           {deciding?.req.managerStatus === 'pending' && (

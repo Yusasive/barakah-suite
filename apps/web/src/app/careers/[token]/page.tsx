@@ -7,6 +7,7 @@ import {
   Skeleton,
   TextAreaField,
   TextField,
+  useToastWhen,
 } from '@barakah/ui';
 import { useParams } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -110,6 +111,10 @@ export default function CareersPage() {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.value }));
   const tooBig = [cv, ...docs].find((x) => x && x.size > MAX);
+  useToastWhen(
+    tooBig && `${tooBig.name} is larger than 5 MB. Please choose a smaller file.`,
+    'danger',
+  );
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -344,11 +349,6 @@ export default function CareersPage() {
               name="website"
             />
           </div>
-          {tooBig && (
-            <Alert tone="warning">
-              {tooBig.name} is larger than 5 MB. Please choose a smaller file.
-            </Alert>
-          )}
           <p className="muted small">
             Your details go only to {job.company.name}, to consider your application.
           </p>

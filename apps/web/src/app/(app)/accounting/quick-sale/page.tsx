@@ -258,7 +258,6 @@ export default function QuickSalePage() {
   return (
     <>
       <PageHead title="Quick sale" sub="Add what was sold, take payment, give a receipt." />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {offline.waiting.length > 0 && (
         <Card title="Saved on this device">
           <ul className="list" aria-label="Sales saved on this device">

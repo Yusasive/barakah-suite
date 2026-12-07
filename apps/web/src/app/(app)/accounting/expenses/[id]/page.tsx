@@ -105,7 +105,6 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
           </>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {!posted && <ApprovalBanner kind="expense" approval={e.state} />}
       {e.awaitingReimbursement && (
         <Alert tone="info">

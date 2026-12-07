@@ -233,7 +233,6 @@ function Reports() {
             </div>
           )}
         </div>
-        {exp.message && <Alert tone="danger">{exp.message}</Alert>}
         {q.isPending ? (
           <Skeleton lines={6} />
         ) : q.isError ? (

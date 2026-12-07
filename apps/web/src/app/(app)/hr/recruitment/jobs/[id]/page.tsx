@@ -119,7 +119,6 @@ export default function JobPage() {
           </div>
         }
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <Card>
         <div className="card-head">

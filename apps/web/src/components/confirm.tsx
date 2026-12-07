@@ -57,7 +57,6 @@ export function DeleteDraft({ noun, onDelete }: { noun: string; onDelete: () => 
         title={`Delete this ${noun} draft?`}
         confirmLabel="Delete draft"
         pending={s.pending}
-        error={s.message}
         onClose={() => setOpen(false)}
         onConfirm={() => void s.run(onDelete)}
       >

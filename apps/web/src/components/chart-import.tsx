@@ -1,9 +1,8 @@
 'use client';
-import { Alert, Badge, Button, Modal, useToast } from '@barakah/ui';
+import { Badge, Button, Modal, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { messageFor } from '@/lib/messages';
 import { useSubmit } from '@/lib/use-submit';
 import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
@@ -53,8 +52,6 @@ export function ChartImport({ open, onClose }: { open: boolean; onClose: () => v
       title="Import accounts"
       sub="Add many accounts at once. Nothing is saved until you confirm."
     >
-      {Boolean(check.error) && <Alert tone="danger">{messageFor(check.error)}</Alert>}
-      {Boolean(save.error) && <Alert tone="danger">{messageFor(save.error)}</Alert>}
       <CsvTemplate {...TEMPLATES.chart} />
       <p className="muted small">Codes already in your chart are skipped.</p>
       <input

@@ -118,8 +118,6 @@ export default function PayrollStatutoryPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       {q.isPending ? (
         <Skeleton lines={6} />
       ) : q.isError ? (
@@ -229,13 +227,7 @@ export default function PayrollStatutoryPage() {
         ))
       )}
 
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="New statutory table"
-        wide
-        error={s.message}
-      >
+      <Modal open={open} onClose={() => setOpen(false)} title="New statutory table" wide>
         <form onSubmit={saveTable}>
           <div className="form-grid">
             <TextField

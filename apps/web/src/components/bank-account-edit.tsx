@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Modal, TextField, useToast } from '@barakah/ui';
+import { Button, Modal, TextField, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BankDetailsFields, type BankCheck } from '@/components/bank-details-fields';
@@ -38,7 +38,6 @@ function EditAccountForm({ b, onClose }: { b: BankAccount; onClose: () => void }
     (changingBank && !/^\d{10}$/.test(bank.accountNumber));
   return (
     <>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <form
         noValidate
         onSubmit={(e) => {

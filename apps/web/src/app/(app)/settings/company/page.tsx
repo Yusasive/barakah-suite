@@ -114,7 +114,6 @@ export default function CompanyPage() {
       ) : (
         <>
           <Card title="Business details">
-            {s.message && <Alert tone="danger">{s.message}</Alert>}
             <form onSubmit={save} noValidate>
               <div className="form-grid">
                 <TextField

@@ -71,7 +71,6 @@ export default function ItemsPage() {
       {stocking && (
         <StockModal item={stocking} canAdjust={edit} onClose={() => setStocking(null)} />
       )}
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="toolbar">
         <SearchBox
           value={search}

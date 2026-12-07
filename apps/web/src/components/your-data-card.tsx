@@ -27,7 +27,6 @@ export function YourDataCard() {
         Under Nigeria&rsquo;s data protection law you can take a copy of what we hold about you, or
         ask us to delete your account.
       </p>
-      {download.message && <Alert tone="danger">{download.message}</Alert>}
       <div className="actions">
         <Button
           variant="secondary"
@@ -53,7 +52,6 @@ export function YourDataCard() {
         onClose={() => setOpen(false)}
         title="Delete your account?"
         sub="Your account is deleted 14 days after you ask. Until then, sign in and cancel if you change your mind. After that your name, e-mail and phone are removed; records you created stay with the businesses they belong to."
-        error={del.message}
       >
         {ownsBusiness ? (
           <Alert tone="warning">

@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 import { api } from '@/lib/api';
-import { messageFor } from '@/lib/messages';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
 
@@ -165,8 +164,6 @@ function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void
   return (
     <Modal open onClose={onClose} wide title={k.title} sub="Nothing is saved until you confirm.">
       {readError && <Alert tone="danger">{readError}</Alert>}
-      {Boolean(check.error) && <Alert tone="danger">{messageFor(check.error)}</Alert>}
-      {Boolean(save.error) && <Alert tone="danger">{messageFor(save.error)}</Alert>}
       {done ? (
         <>
           <Alert tone={done.results.some((r) => r.error) ? 'warning' : 'success'}>

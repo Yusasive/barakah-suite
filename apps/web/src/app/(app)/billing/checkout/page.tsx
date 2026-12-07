@@ -61,7 +61,6 @@ function Checkout() {
         title={`Subscribe to ${plan.name}`}
         sub="You pay on Paystack’s secure page. Your plan activates when Paystack confirms the payment."
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="cols-3-1">
         <Card title="Order summary">
           <table className="table" style={{ marginBlock: 16 }}>

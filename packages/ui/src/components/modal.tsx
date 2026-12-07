@@ -1,7 +1,8 @@
 'use client';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Alert } from './basics';
 import { Icon } from './icon';
+import { useToastLayer } from './toast';
 
 export function Modal({
   open,
@@ -20,7 +21,14 @@ export function Modal({
   error?: string | null;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement | null>(null);
+  const [el, setEl] = useState<HTMLDialogElement | null>(null);
+  const setRef = useCallback((d: HTMLDialogElement | null) => {
+    ref.current = d;
+    setEl(d);
+  }, []);
+  // toasts raised while this is open show inside it, above its backdrop
+  useToastLayer(el, open);
   const id = useId();
   useEffect(() => {
     const d = ref.current;
@@ -30,7 +38,7 @@ export function Modal({
   }, [open]);
   return (
     <dialog
-      ref={ref}
+      ref={setRef}
       className={`modal${wide ? ' wide' : ''}`}
       aria-labelledby={id}
       onCancel={(e) => {

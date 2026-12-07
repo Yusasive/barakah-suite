@@ -142,7 +142,6 @@ export default function NewStockEntryPage() {
         title="New stock entry"
         sub="Record stock receipts, issues, warehouse transfers, adjustments or opening balances."
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {badDates && (
         <Alert tone="danger">An expiry date cannot be before the manufacturing date.</Alert>
       )}

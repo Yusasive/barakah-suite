@@ -188,7 +188,6 @@ export function BillForm({ bill, initialContactId }: { bill?: Bill; initialConta
 
   return (
     <form onSubmit={submit(true)} noValidate aria-label={bill ? 'Edit draft bill' : 'New bill'}>
-      {save.message && <Alert tone="danger">{save.message}</Alert>}
       {noAccountAccess && (
         <Alert tone="warning">
           You cannot see the list of accounts, so a cost account cannot be chosen. Ask the owner.

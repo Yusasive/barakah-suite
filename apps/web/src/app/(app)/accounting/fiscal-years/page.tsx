@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -27,7 +26,6 @@ export default function FiscalYearsPage() {
   const toast = useToast();
   const [periods, setPeriods] = useState<FiscalPeriod[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -36,13 +34,12 @@ export default function FiscalYearsPage() {
   const [endDate, setEndDate] = useState('');
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const res = await api<{ periods: FiscalPeriod[] }>('/accounting/fiscal-years');
       setPeriods(res.periods);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -93,7 +90,6 @@ export default function FiscalYearsPage() {
         actions={<Button onClick={() => setOpen(true)}>New fiscal period</Button>}
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && periods.length === 0 && (

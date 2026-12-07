@@ -156,8 +156,6 @@ export default function HrAttendancePage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       {canCreate && (
         <Card>
           <div className="card-head">
@@ -254,7 +252,7 @@ export default function HrAttendancePage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Record attendance" error={s.message}>
+      <Modal open={open} onClose={() => setOpen(false)} title="Record attendance">
         <form onSubmit={recordManual}>
           <div className="form-grid">
             <SelectField
@@ -311,7 +309,6 @@ export default function HrAttendancePage() {
         }}
         title="Bulk attendance upload (CSV)"
         wide
-        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.attendance} />
         <div className="field">

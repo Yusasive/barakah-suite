@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -73,7 +72,6 @@ export default function BudgetingPage() {
   const [periodId, setPeriodId] = useState('');
   const [data, setData] = useState<SummaryPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -93,7 +91,6 @@ export default function BudgetingPage() {
 
   const load = useCallback(
     async (selectedPeriod?: string) => {
-      setError(null);
       setLoading(true);
       try {
         const qs = selectedPeriod ? `?periodId=${encodeURIComponent(selectedPeriod)}` : '';
@@ -103,7 +100,7 @@ export default function BudgetingPage() {
         if (res.departments.length > 0 && !bDept) setBDept(res.departments[0]!.id);
         if (res.accounts.length > 0 && !bAcc) setBAcc(res.accounts[0]!.id);
       } catch (err) {
-        setError((err as Error).message);
+        toast((err as Error).message, 'danger');
       } finally {
         setLoading(false);
       }
@@ -234,7 +231,6 @@ export default function BudgetingPage() {
         }
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && data && (

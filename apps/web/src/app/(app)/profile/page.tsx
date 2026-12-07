@@ -162,7 +162,6 @@ export default function ProfilePage() {
         <>
           <AvatarCard />
           <Card title="Your details">
-            {profile.message && <Alert tone="danger">{profile.message}</Alert>}
             <form onSubmit={saveProfile} noValidate>
               <div className="form-grid">
                 <TextField
@@ -268,7 +267,6 @@ export default function ProfilePage() {
           >
             {setup && (
               <form onSubmit={confirm} noValidate>
-                {mfa.message && <Alert tone="danger">{mfa.message}</Alert>}
                 <div className="mfa-qr">
                   {}
                   <img
@@ -357,7 +355,6 @@ export default function ProfilePage() {
             }
           >
             <form onSubmit={turnOff} noValidate>
-              {mfa.message && <Alert tone="danger">{mfa.message}</Alert>}
               <div className="form-grid">
                 {me.localLogin && (
                   <TextField

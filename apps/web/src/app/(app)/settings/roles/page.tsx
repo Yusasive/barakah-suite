@@ -100,16 +100,9 @@ export default function RolesPage() {
         </div>
       )}
 
-      <Modal
-        open={creating !== null}
-        onClose={() => setCreating(null)}
-        title="New role"
-        wide
-        error={s.message}
-      >
+      <Modal open={creating !== null} onClose={() => setCreating(null)} title="New role" wide>
         {creating && (
           <form onSubmit={create} noValidate>
-            {s.message && <Alert tone="danger">{s.message}</Alert>}
             <div className="form-grid">
               <TextField
                 label="Name"
@@ -154,11 +147,9 @@ export default function RolesPage() {
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         title={`Delete ${deleting?.name ?? 'role'}?`}
-        error={s.message}
       >
         {deleting && (
           <>
-            {del.message && <Alert tone="danger">{del.message}</Alert>}
             <p className="muted">
               The role is removed for good. People are never deleted with it: a role that still has
               people assigned cannot be deleted until they are moved to another role.

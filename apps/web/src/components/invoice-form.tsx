@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Button,
   formatNaira,
   Icon,
@@ -269,7 +268,6 @@ export function InvoiceForm({
       noValidate
       aria-label={invoice ? 'Edit draft invoice' : 'New invoice'}
     >
-      {save.message && <Alert tone="danger">{save.message}</Alert>}
       <div className="card">
         <h2 className="step-title">
           <span className="step-num" aria-hidden="true">

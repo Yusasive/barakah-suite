@@ -186,7 +186,6 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
           </>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {gated && <ApprovalBanner kind="invoice" approval={inv.approval ?? null} />}
       {inv.status === 'cancelled' && (
         <Alert tone="warning">
@@ -550,7 +549,6 @@ function PaymentPanel({
   };
   return (
     <>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <TextField
@@ -617,7 +615,6 @@ function CancelPanel({
         The invoice is reversed in the books and stays on record. This cannot be done once a payment
         has been recorded; issue a credit note instead.
       </p>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <TextField
         label="Reason"
         value={reason}

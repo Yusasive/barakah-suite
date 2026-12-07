@@ -63,7 +63,6 @@ export function SessionRulesCard({ canEdit }: { canEdit: boolean }) {
         in the company, owners included.
       </p>
       {q.isError && <Alert tone="danger">{q.error.message}</Alert>}
-      {save.message && <Alert tone="danger">{save.message}</Alert>}
       <div className="cols-2">
         <SelectField
           label="Sign out when inactive"

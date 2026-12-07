@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import {
   Alert,
   Button,
+  Modal,
   Money,
   READ_ONLY_REASON,
   ReadOnlyProvider,
@@ -80,7 +81,60 @@ describe('components', () => {
     );
     fireEvent.click(screen.getByText('go'));
     expect(screen.getByText('Saved')).toBeInTheDocument();
-    expect(screen.getByText('Saved').parentElement).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByText('Saved').closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('a confirmation fades on its own; an error stays until dismissed, and is shown once', () => {
+    vi.useFakeTimers();
+    function Demo() {
+      const toast = useToast();
+      return (
+        <>
+          <button onClick={() => toast('Saved')}>ok</button>
+          <button onClick={() => toast('That did not work', 'danger')}>bad</button>
+        </>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Demo />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('ok'));
+    fireEvent.click(screen.getByText('bad'));
+    fireEvent.click(screen.getByText('bad'));
+    expect(screen.getAllByText('That did not work')).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('That did not work');
+    fireEvent.click(screen.getByLabelText('Dismiss notification'));
+    expect(screen.queryByText('That did not work')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('a toast raised while a modal is open is shown inside it, above its backdrop', () => {
+    // jsdom has no modal dialogs: open it as a browser would
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+    function Demo() {
+      const toast = useToast();
+      return (
+        <Modal open onClose={() => undefined} title="Edit">
+          <button onClick={() => toast('That did not work', 'danger')}>bad</button>
+        </Modal>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Demo />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByText('bad'));
+    expect(screen.getByText('That did not work').closest('dialog')).not.toBeNull();
   });
 });
 

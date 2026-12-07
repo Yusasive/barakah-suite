@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, TextField } from '@barakah/ui';
+import { Button, TextField, useToast } from '@barakah/ui';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
@@ -15,6 +15,7 @@ function Reset() {
   const [password, setPassword] = useState('');
   const [done, setDone] = useState(false);
   const s = useSubmit();
+  const toast = useToast();
   const hydrated = useHydrated();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -24,6 +25,7 @@ function Reset() {
         body: { token, password },
         anonymous: true,
       });
+      toast('Your password is changed. Log in with the new one.');
       setDone(true);
     });
   };
@@ -35,7 +37,7 @@ function Reset() {
         title="This link is incomplete"
         foot={<Link href="/forgot-password">Ask for a new link</Link>}
       >
-        <Alert tone="danger">Open the link from your e-mail again.</Alert>
+        <p className="muted">Open the link from your e-mail again.</p>
       </AuthLayout>
     );
   return (
@@ -46,20 +48,19 @@ function Reset() {
     >
       {done ? (
         <>
-          <Alert tone="success">Your password is changed. Log in with the new one.</Alert>
           <Link className="btn btn-primary" href="/login">
             Log in
           </Link>
         </>
       ) : (
         <>
+          {/* the reason is in the error toast; the way out stays on the page */}
           {expired && (
-            <Alert tone="danger">
-              {s.message}{' '}
+            <p>
               <Link className="link" href="/forgot-password">
                 Ask for a new link
               </Link>
-            </Alert>
+            </p>
           )}
           <form method="post" onSubmit={submit} noValidate>
             <TextField

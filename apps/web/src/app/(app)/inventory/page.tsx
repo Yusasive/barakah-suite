@@ -301,8 +301,6 @@ export default function InventoryItemsPage() {
         />
       </div>
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="toolbar">
           <SearchBox
@@ -546,7 +544,6 @@ export default function InventoryItemsPage() {
         onClose={() => setLabels(null)}
         title={labels ? `Barcode labels: ${labels.name}` : 'Barcode labels'}
         wide
-        error={s.message}
       >
         {labels && (
           <BarcodeLabels
@@ -571,7 +568,6 @@ export default function InventoryItemsPage() {
         onClose={() => setInspectId(null)}
         title={inspectQ.data ? `${inspectQ.data.name} — Warehouse stock` : 'Warehouse stock'}
         wide
-        error={s.message}
       >
         {inspectQ.isPending ? (
           <Skeleton lines={4} />
@@ -642,7 +638,6 @@ export default function InventoryItemsPage() {
         onClose={() => setModalOpen(false)}
         title={editing ? `Edit ${editing.name}` : 'Add inventory item'}
         wide
-        error={s.message}
       >
         <form onSubmit={saveItem}>
           <div className="form-grid">
@@ -760,7 +755,6 @@ export default function InventoryItemsPage() {
         }}
         title="Import items and opening stock (CSV)"
         wide
-        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.inventory} />
         <div className="field">

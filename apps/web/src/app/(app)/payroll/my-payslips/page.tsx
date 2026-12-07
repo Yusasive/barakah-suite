@@ -65,8 +65,6 @@ export default function MyPayslipsPage() {
         sub="View and download PDF payslips for your approved and paid salary runs."
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         {q.isPending ? (
           <Skeleton lines={5} />

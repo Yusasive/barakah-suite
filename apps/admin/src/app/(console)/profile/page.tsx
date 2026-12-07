@@ -158,18 +158,15 @@ export default function AdminProfilePage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [busyProfile, setBusyProfile] = useState(false);
-  const [profileError, setProfileError] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busyPwd, setBusyPwd] = useState(false);
-  const [pwdError, setPwdError] = useState<string | null>(null);
 
   const fileInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busyPhoto, setBusyPhoto] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
   const [confirmEndAll, setConfirmEndAll] = useState(false);
   const [busyEndAll, setBusyEndAll] = useState(false);
   const [allSessions, setAllSessions] = useState(false);
@@ -224,7 +221,6 @@ export default function AdminProfilePage() {
     e.preventDefault();
     if (!form) return;
     setBusyProfile(true);
-    setProfileError(null);
     try {
       await act('PATCH', '/admin/auth/profile', {
         name: form.name.trim(),
@@ -240,18 +236,17 @@ export default function AdminProfilePage() {
       toast('Profile saved', 'success');
       await load();
     } catch (err) {
-      setProfileError(err instanceof ApiError ? err.message : 'Your profile could not be saved.');
+      toast(err instanceof ApiError ? err.message : 'Your profile could not be saved.', 'danger');
     } finally {
       setBusyProfile(false);
     }
   }
 
   async function choosePhoto(file: File | undefined) {
-    setPhotoError(null);
     if (!file) return;
     const bad = problemWith(file);
     if (bad) {
-      setPhotoError(bad);
+      toast(bad, 'danger');
       return;
     }
     setBusyPhoto(true);
@@ -265,7 +260,7 @@ export default function AdminProfilePage() {
       await load();
     } catch (err) {
       setPreview(null);
-      setPhotoError(err instanceof Error ? err.message : 'That picture could not be used.');
+      toast(err instanceof Error ? err.message : 'That picture could not be used.', 'danger');
     } finally {
       setBusyPhoto(false);
       if (fileInput.current) fileInput.current.value = '';
@@ -274,7 +269,6 @@ export default function AdminProfilePage() {
 
   async function removePhoto() {
     setBusyPhoto(true);
-    setPhotoError(null);
     try {
       await act('DELETE', '/admin/auth/avatar');
       setPreview(null);
@@ -282,7 +276,7 @@ export default function AdminProfilePage() {
       toast('Profile picture removed', 'success');
       await load();
     } catch (err) {
-      setPhotoError(err instanceof ApiError ? err.message : 'The picture could not be removed.');
+      toast(err instanceof ApiError ? err.message : 'The picture could not be removed.', 'danger');
     } finally {
       setBusyPhoto(false);
     }
@@ -290,13 +284,12 @@ export default function AdminProfilePage() {
 
   async function changePassword(e: FormEvent) {
     e.preventDefault();
-    setPwdError(null);
     if (newPassword.length < 12) {
-      setPwdError('The new password needs at least 12 characters.');
+      toast('The new password needs at least 12 characters.', 'danger');
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPwdError('The new password and its confirmation do not match.');
+      toast('The new password and its confirmation do not match.', 'danger');
       return;
     }
     setBusyPwd(true);
@@ -305,7 +298,10 @@ export default function AdminProfilePage() {
       toast('Password changed. Please sign in again.', 'success');
       await logout();
     } catch (err) {
-      setPwdError(err instanceof ApiError ? err.message : 'Your password could not be changed.');
+      toast(
+        err instanceof ApiError ? err.message : 'Your password could not be changed.',
+        'danger',
+      );
     } finally {
       setBusyPwd(false);
     }
@@ -406,7 +402,6 @@ export default function AdminProfilePage() {
             ) : null}
             <span className="muted small">JPEG or PNG. It is cropped to a square.</span>
           </div>
-          {photoError && <Alert tone="danger">{photoError}</Alert>}
         </div>
       </Card>
 
@@ -425,7 +420,6 @@ export default function AdminProfilePage() {
               <Skeleton lines={6} />
             ) : (
               <form onSubmit={saveProfile} className="stack-form">
-                {profileError && <Alert tone="danger">{profileError}</Alert>}
                 <div className="form-grid">
                   <TextField
                     label="Full name"
@@ -530,7 +524,6 @@ export default function AdminProfilePage() {
               <Icon name="key-round" />
             </div>
             <form onSubmit={changePassword} className="stack-form">
-              {pwdError && <Alert tone="danger">{pwdError}</Alert>}
               <TextField
                 label="Current password"
                 type="password"

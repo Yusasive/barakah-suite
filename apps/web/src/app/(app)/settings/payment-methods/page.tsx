@@ -90,7 +90,6 @@ export default function PaymentMethodsPage() {
           ) : undefined
         }
       />
-      {act.message && !form && !removing && <Alert tone="danger">{act.message}</Alert>}
       <Card>
         {q.isPending ? (
           <Skeleton lines={5} />
@@ -214,7 +213,6 @@ export default function PaymentMethodsPage() {
       >
         {form && (
           <form onSubmit={save} className="stack">
-            {act.message && <Alert tone="danger">{act.message}</Alert>}
             <TextField
               label="Name"
               placeholder="For example, OPay or Moniepoint POS"
@@ -258,7 +256,6 @@ export default function PaymentMethodsPage() {
         title={`Delete "${removing?.name ?? ''}"?`}
         confirmLabel="Delete method"
         pending={act.pending}
-        error={act.message}
         onClose={() => setRemoving(null)}
         onConfirm={() =>
           void act.run(async () => {

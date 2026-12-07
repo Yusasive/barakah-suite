@@ -117,7 +117,6 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
           )
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       <section className="approval-summary" aria-label="Summary">
         <div>
           <span className="muted small">Amount received</span>

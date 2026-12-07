@@ -280,8 +280,6 @@ export default function HrEmployeesPage() {
         />
       </div>
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="toolbar">
           <SearchBox
@@ -432,7 +430,6 @@ export default function HrEmployeesPage() {
         onClose={() => setInspectEmp(null)}
         title={inspectEmp ? `${inspectEmp.fullName} (${inspectEmp.staffNo})` : 'Employee'}
         wide
-        error={s.message}
       >
         {inspectEmp && (
           <div className="stack">
@@ -506,7 +503,6 @@ export default function HrEmployeesPage() {
         onClose={() => setModalOpen(false)}
         title={editing ? `Edit ${editing.fullName}` : 'Add employee'}
         wide
-        error={s.message}
       >
         <form onSubmit={saveEmployee}>
           <div className="form-grid">
@@ -651,7 +647,6 @@ export default function HrEmployeesPage() {
         }}
         title="Import employees (CSV)"
         wide
-        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.employees} />
         <div className="field">

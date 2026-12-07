@@ -47,7 +47,6 @@ export function ApprovalSwitchCard({
         </Alert>
       ) : (
         <>
-          {save.message && <Alert tone="danger">{save.message}</Alert>}
           <p>
             <Badge tone={on ? 'success' : 'neutral'}>{on ? 'On' : 'Off'}</Badge>
           </p>

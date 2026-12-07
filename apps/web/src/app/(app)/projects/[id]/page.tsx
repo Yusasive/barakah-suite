@@ -513,7 +513,6 @@ export default function ProjectDetailPage() {
           ).
         </Alert>
       )}
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <div className="stats">
         <Stat icon="calculator" label="Budget" value={<Money kobo={p.budget} />} />
@@ -856,12 +855,7 @@ export default function ProjectDetailPage() {
 
       <Attachments type="project" id={p.id} canAdd={canEdit} title="Project files & contracts" />
 
-      <Modal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title="Edit project"
-        error={s.message}
-      >
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit project">
         <form onSubmit={saveEditProject}>
           <div className="form-grid">
             <div className="full">
@@ -934,12 +928,7 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={blOpen}
-        onClose={() => setBlOpen(false)}
-        title="Add budget line"
-        error={s.message}
-      >
+      <Modal open={blOpen} onClose={() => setBlOpen(false)} title="Add budget line">
         <form onSubmit={addBudgetLine}>
           <div className="form-grid">
             <TextField
@@ -982,12 +971,7 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={taskOpen}
-        onClose={() => setTaskOpen(false)}
-        title="Add task or milestone"
-        error={s.message}
-      >
+      <Modal open={taskOpen} onClose={() => setTaskOpen(false)} title="Add task or milestone">
         <form onSubmit={addTask}>
           <div className="form-grid">
             <div className="full">
@@ -1036,7 +1020,7 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      <Modal open={tsOpen} onClose={() => setTsOpen(false)} title="Log timesheet" error={s.message}>
+      <Modal open={tsOpen} onClose={() => setTsOpen(false)} title="Log timesheet">
         <form onSubmit={addTimesheet}>
           <div className="form-grid">
             <SelectField
@@ -1092,12 +1076,7 @@ export default function ProjectDetailPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={linkOpen}
-        onClose={() => setLinkOpen(false)}
-        title="Link document to project"
-        error={s.message}
-      >
+      <Modal open={linkOpen} onClose={() => setLinkOpen(false)} title="Link document to project">
         <form onSubmit={linkDoc}>
           <div className="form-grid">
             <SelectField

@@ -57,7 +57,6 @@ export default function JournalEntryPage({ params }: { params: Promise<{ id: str
         title={`Entry ${e.number}`}
         sub={`${sourceLabel(e.source)} · ${showDate(e.date)}${e.postedBy ? ` · posted by ${e.postedBy}` : ''}`}
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {e.reversedBy && (
         <Alert tone="info">
           This entry has been reversed.{' '}
@@ -89,7 +88,6 @@ export default function JournalEntryPage({ params }: { params: Promise<{ id: str
         keepLabel="Not now"
         danger={false}
         pending={s.pending}
-        error={s.message}
         onClose={() => setReversing(false)}
         onConfirm={() =>
           void s.run(async () => {

@@ -113,8 +113,6 @@ export default function AssetCategoriesPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         {q.isPending ? (
           <Skeleton lines={5} />
@@ -166,7 +164,6 @@ export default function AssetCategoriesPage() {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? 'Edit asset category' : 'New asset category'}
-        error={s.message}
       >
         <form onSubmit={save}>
           <div className="form-grid">

@@ -171,8 +171,6 @@ export default function ProjectsPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <div className="stats">
         <Stat icon="calculator" label="Total budget" value={<Money kobo={totalBudget} />} />
         <Stat icon="trending-up" label="Linked revenue" value={<Money kobo={totalRevenue} />} />
@@ -284,7 +282,6 @@ export default function ProjectsPage() {
           s.clear();
         }}
         title="New project"
-        error={s.message}
       >
         <form onSubmit={createProject}>
           <div className="form-grid">
@@ -383,7 +380,6 @@ export default function ProjectsPage() {
           s.clear();
         }}
         title="Project budget ceiling"
-        error={s.message}
       >
         <form onSubmit={saveCeiling}>
           <p className="muted">

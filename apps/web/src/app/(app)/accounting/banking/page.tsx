@@ -151,7 +151,6 @@ export default function BankingPage() {
       {editingBank && <EditBankAccount b={editingBank} open onClose={() => setEditingBank(null)} />}
       <Modal open={adding} onClose={() => setAdding(false)} title="New bank account" wide>
         <>
-          {addS.message && <Alert tone="danger">{addS.message}</Alert>}
           <form onSubmit={addBank} noValidate>
             <div className="form-grid">
               <TextField
@@ -370,7 +369,6 @@ export default function BankingPage() {
           title="Move money between accounts"
           wide
         >
-          {trS.message && <Alert tone="danger">{trS.message}</Alert>}
           <form onSubmit={transfer} noValidate>
             <div className="form-grid">
               <SelectField

@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -38,7 +37,6 @@ export default function SuppliersBankPage() {
   const [accounts, setAccounts] = useState<SupplierBankAccount[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierContact[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -50,7 +48,6 @@ export default function SuppliersBankPage() {
   const [isPreferred, setIsPreferred] = useState(true);
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const [bankRes, supRes] = await Promise.all([
@@ -64,7 +61,7 @@ export default function SuppliersBankPage() {
       setSuppliers(supList);
       if (supList.length > 0 && !contactId) setContactId(supList[0]!.id);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -124,7 +121,6 @@ export default function SuppliersBankPage() {
         actions={<Button onClick={() => setOpen(true)}>Add supplier bank</Button>}
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && accounts.length === 0 && (

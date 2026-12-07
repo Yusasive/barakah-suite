@@ -238,7 +238,6 @@ export default function MyHrPage() {
           .filter(Boolean)
           .join(' · ')}
       />
-      {clock.message && <Alert tone="danger">{clock.message}</Alert>}
 
       <div className="cols-3-1">
         <Card>
@@ -774,9 +773,8 @@ function LeaveModal({
     });
   };
   return (
-    <Modal open={open} onClose={onClose} title="Request leave" error={s.message}>
+    <Modal open={open} onClose={onClose} title="Request leave">
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <div className="full">
             <SelectField
@@ -863,15 +861,9 @@ function ProgressModal({ kpi, onClose }: { kpi: Kpi | null; onClose: () => void 
     });
   };
   return (
-    <Modal
-      open={kpi !== null}
-      onClose={onClose}
-      title={kpi ? `Progress: ${kpi.name}` : 'Progress'}
-      error={s.message}
-    >
+    <Modal open={kpi !== null} onClose={onClose} title={kpi ? `Progress: ${kpi.name}` : 'Progress'}>
       {kpi && (
         <form onSubmit={submit}>
-          {s.message && <Alert tone="danger">{s.message}</Alert>}
           <p className="muted small">
             Target: {kpi.kind === 'milestone' ? 'done' : kpiFigure(kpi.target, kpi.unit)}
             {!kpi.higherIsBetter && ' (lower is better)'}
@@ -960,10 +952,8 @@ function FeedbackModal({
       onClose={onClose}
       title={interview ? `Feedback: ${interview.applicantName}` : 'Feedback'}
       sub={interview ? interview.jobTitle : undefined}
-      error={s.message}
     >
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <SelectField
             label="Overall rating"
@@ -1052,10 +1042,8 @@ function TeamLeaveModal({
           ? `${deciding.req.leaveType}, ${showDate(deciding.req.startDate)} to ${showDate(deciding.req.endDate)}`
           : undefined
       }
-      error={s.message}
     >
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <TextAreaField
           label={approve ? 'Note for HR (optional)' : 'Why it is declined'}
           rows={3}

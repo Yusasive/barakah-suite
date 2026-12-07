@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -209,7 +208,6 @@ export default function HrSetupPage() {
         title="Departments, designations, leave types and shifts"
         sub="Configure your organisation structure, leave policies and working hours."
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <Card>
         <div className="card-head">
@@ -422,7 +420,6 @@ export default function HrSetupPage() {
         open={deptOpen}
         onClose={() => setDeptOpen(false)}
         title={editingDept ? 'Edit department' : 'Add department'}
-        error={s.message}
       >
         <form onSubmit={saveDept}>
           <div className="form-grid">
@@ -455,7 +452,6 @@ export default function HrSetupPage() {
         open={desigOpen}
         onClose={() => setDesigOpen(false)}
         title={editingDesig ? 'Edit designation' : 'Add designation'}
-        error={s.message}
       >
         <form onSubmit={saveDesig}>
           <TextField
@@ -480,7 +476,6 @@ export default function HrSetupPage() {
         open={ltOpen}
         onClose={() => setLtOpen(false)}
         title={editingLt ? 'Edit leave type' : 'Add leave type'}
-        error={s.message}
       >
         <form onSubmit={saveLeaveType}>
           <div className="form-grid">
@@ -518,7 +513,6 @@ export default function HrSetupPage() {
         open={shiftOpen}
         onClose={() => setShiftOpen(false)}
         title={editingShift ? 'Edit work shift' : 'Add work shift'}
-        error={s.message}
       >
         <form onSubmit={saveShift}>
           <div className="form-grid">

@@ -187,8 +187,6 @@ export default function AssetDetailPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="card-head">
           <div>
@@ -448,12 +446,7 @@ export default function AssetDetailPage() {
         <AssetLabels asset={a} onClose={() => setLabelOpen(false)} />
       </Modal>
 
-      <Modal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title="Edit asset details"
-        error={s.message}
-      >
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit asset details">
         <form onSubmit={submitEdit}>
           <div className="form-grid">
             <TextField
@@ -506,12 +499,7 @@ export default function AssetDetailPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={transferOpen}
-        onClose={() => setTransferOpen(false)}
-        title="Transfer asset"
-        error={s.message}
-      >
+      <Modal open={transferOpen} onClose={() => setTransferOpen(false)} title="Transfer asset">
         <form onSubmit={submitTransfer}>
           <div className="form-grid">
             <TextField
@@ -574,12 +562,7 @@ export default function AssetDetailPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={maintOpen}
-        onClose={() => setMaintOpen(false)}
-        title="Log maintenance"
-        error={s.message}
-      >
+      <Modal open={maintOpen} onClose={() => setMaintOpen(false)} title="Log maintenance">
         <form onSubmit={submitMaint}>
           <div className="form-grid">
             <TextField
@@ -649,7 +632,6 @@ export default function AssetDetailPage() {
         open={disposeOpen}
         onClose={() => setDisposeOpen(false)}
         title="Dispose or write off asset"
-        error={s.message}
       >
         <form onSubmit={submitDispose}>
           <p className="muted">

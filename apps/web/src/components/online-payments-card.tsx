@@ -43,11 +43,20 @@ export function OnlinePaymentsCard({ canEdit }: { canEdit: boolean }) {
     e.preventDefault();
     if (!bankCode || !numberOk || found) return; // Enter while a name is shown must not look it up again
     void check.run(async () => {
-      const r = await api<{ accountName: string }>('/accounting/online-payments/lookup', {
-        method: 'POST',
-        body: { bankCode, accountNumber: number },
-      });
-      setFound(r.accountName);
+      try {
+        const r = await api<{ accountName: string }>('/accounting/online-payments/lookup', {
+          method: 'POST',
+          body: { bankCode, accountNumber: number },
+        });
+        setFound(r.accountName);
+      } catch (err) {
+        // said in the bank's terms here; elsewhere the same code means a ledger account
+        if (err instanceof ApiError && err.code === 'ACCOUNT_NOT_FOUND')
+          return check.fail(
+            'The bank could not find that account. Check the bank and the 10-digit number.',
+          );
+        throw err;
+      }
     });
   };
   const connect = () =>
@@ -88,7 +97,6 @@ export function OnlinePaymentsCard({ canEdit }: { canEdit: boolean }) {
               <Badge tone={s.enabled ? 'success' : 'neutral'}>{s.enabled ? 'On' : 'Off'}</Badge>
               {canEdit && (
                 <div className="row-actions">
-                  {toggle.message && <Alert tone="danger">{toggle.message}</Alert>}
                   <Button
                     variant="secondary"
                     loading={toggle.pending}
@@ -115,14 +123,6 @@ export function OnlinePaymentsCard({ canEdit }: { canEdit: boolean }) {
           {form &&
             (canEdit ? (
               <form onSubmit={lookup} noValidate>
-                {check.message && !found && (
-                  <Alert tone="warning">
-                    {check.error instanceof ApiError && check.error.code === 'ACCOUNT_NOT_FOUND'
-                      ? 'The bank could not find that account. Check the bank and the 10-digit number.'
-                      : check.message}
-                  </Alert>
-                )}
-                {save.message && <Alert tone="danger">{save.message}</Alert>}
                 <div className="form-grid">
                   <SelectField
                     label="Bank"

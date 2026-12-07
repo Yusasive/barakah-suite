@@ -142,7 +142,6 @@ export default function InventoryWaybillDetailPage({
         }
       />
 
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {w.status === 'cancelled' && (
         <Alert tone="warning">
           This waybill was cancelled{w.cancelReason ? `: ${w.cancelReason}` : ''}.

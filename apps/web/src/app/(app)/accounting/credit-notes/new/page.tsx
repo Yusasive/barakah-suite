@@ -95,7 +95,6 @@ function NewCreditNote() {
         sub={`Against invoice ${invoice.number} for ${invoice.contact.name}. Choose how much of each item to credit.`}
       />
       <Card>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="table-wrap" tabIndex={0} role="region" aria-label="Items to credit">
             <table className="table">

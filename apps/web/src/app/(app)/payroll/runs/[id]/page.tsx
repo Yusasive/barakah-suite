@@ -219,7 +219,6 @@ export default function PayrollRunDetailPage() {
           )}
         </Alert>
       )}
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <div className="stats">
         <Stat icon="users" label="Employees" value={String(run.employeeCount)} />
@@ -489,7 +488,6 @@ export default function PayrollRunDetailPage() {
           s.clear();
         }}
         title="Add one-off adjustment"
-        error={s.message}
       >
         <form onSubmit={addAdj}>
           <div className="form-grid">
@@ -554,7 +552,6 @@ export default function PayrollRunDetailPage() {
           s.clear();
         }}
         title="Mark payroll as paid"
-        error={s.message}
       >
         <form
           onSubmit={(e) => {
@@ -607,7 +604,6 @@ export default function PayrollRunDetailPage() {
           s.clear();
         }}
         title="Reject payroll run"
-        error={s.message}
       >
         <form
           onSubmit={(e) => {
@@ -658,7 +654,6 @@ export default function PayrollRunDetailPage() {
         onClose={() => setInspectSlip(null)}
         title={inspectSlip ? `Payslip — ${inspectSlip.employeeName}` : 'Payslip'}
         wide
-        error={s.message}
       >
         {inspectSlip && (
           <div className="stack">

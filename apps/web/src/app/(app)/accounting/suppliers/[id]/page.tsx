@@ -93,7 +93,6 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
         }
       />
       <ContactModal kind="supplier" contact={k} open={editing} onClose={() => setEditing(false)} />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       <div className="cols-3-1">
         <div className="stats">
           <Stat

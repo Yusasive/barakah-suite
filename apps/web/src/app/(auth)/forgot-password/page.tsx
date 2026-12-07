@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, TextField } from '@barakah/ui';
+import { Button, TextField, useToast } from '@barakah/ui';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { AuthLayout } from '@/components/auth-layout';
@@ -11,6 +11,7 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const s = useSubmit();
+  const toast = useToast();
   const hydrated = useHydrated();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -20,6 +21,10 @@ export default function ForgotPasswordPage() {
         body: { email: email.trim() },
         anonymous: true,
       });
+      // the same words whether or not the address has an account, so this cannot be used to find out who is registered
+      toast(
+        'If that address has an account, a reset link is on its way. It works once and expires in one hour.',
+      );
       setSent(true);
     });
   };
@@ -30,29 +35,20 @@ export default function ForgotPasswordPage() {
       sub="Enter your e-mail and we will send a link."
       foot={<Link href="/login">Back to log in</Link>}
     >
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-      {sent ? (
-        // The same words whether or not the address has an account, so this page cannot be used to find out who is registered.
-        <Alert tone="success">
-          If that address has an account, a reset link is on its way. It works once and expires in
-          one hour.
-        </Alert>
-      ) : (
-        <form method="post" onSubmit={submit} noValidate>
-          <TextField
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <Button type="submit" loading={s.pending} disabled={!hydrated}>
-            Send reset link
-          </Button>
-        </form>
-      )}
+      <form method="post" onSubmit={submit} noValidate>
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <Button type="submit" loading={s.pending} disabled={!hydrated}>
+          Send reset link
+        </Button>
+      </form>
     </AuthLayout>
   );
 }

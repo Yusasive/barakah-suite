@@ -128,8 +128,6 @@ function HrReportsView() {
         </div>
       </nav>
 
-      {exp.message && <Alert tone="danger">{exp.message}</Alert>}
-
       <Card>
         <p className="report-blurb">{rep.blurb}</p>
 

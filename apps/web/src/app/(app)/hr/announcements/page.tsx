@@ -211,8 +211,6 @@ export default function HrAnnouncementsPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="toolbar">
           <SearchBox value={search} onChange={setSearch} placeholder="Search title or message..." />
@@ -295,7 +293,6 @@ export default function HrAnnouncementsPage() {
           s.clear();
         }}
         title="Post announcement or memo"
-        error={s.message}
       >
         <form onSubmit={post}>
           <div className="form-grid">

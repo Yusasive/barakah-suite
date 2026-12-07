@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Card, useToast } from '@barakah/ui';
+import { Button, Card, useToast } from '@barakah/ui';
 import { apiFile, saveFile } from '@/lib/api';
 import { useSubmit } from '@/lib/use-submit';
 
@@ -14,7 +14,6 @@ export function BusinessExportCard() {
         journals, stock, staff, payroll and more. Passwords, sign-in links and the files attached to
         records are left out. Each download is noted in your audit log.
       </p>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="actions" style={{ justifyContent: 'flex-end' }}>
         <Button
           variant="secondary"

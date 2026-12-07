@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -82,7 +81,6 @@ export default function TenantSupportPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [grants, setGrants] = useState<AccessGrant[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [newOpen, setNewOpen] = useState(false);
   const [subject, setSubject] = useState('');
@@ -96,14 +94,13 @@ export default function TenantSupportPage() {
   const [replyBody, setReplyBody] = useState('');
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const res = await api<{ tickets: Ticket[]; accessGrants: AccessGrant[] }>('/support/tickets');
       setTickets(res.tickets);
       setGrants(res.accessGrants);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -195,7 +192,6 @@ export default function TenantSupportPage() {
         actions={<Button onClick={() => setNewOpen(true)}>New support ticket</Button>}
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && (
