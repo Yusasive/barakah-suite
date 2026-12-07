@@ -67,7 +67,6 @@ export function Attachments({
   return (
     <Card title={title}>
       {problem && <Alert tone="warning">{problem}</Alert>}
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {list.isPending ? null : list.isError ? (
         <Alert tone="danger">{list.error.message}</Alert>
       ) : list.data.attachments.length === 0 ? (

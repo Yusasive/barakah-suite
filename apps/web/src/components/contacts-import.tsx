@@ -3,7 +3,6 @@ import { Alert, Badge, Button, Modal, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { messageFor } from '@/lib/messages';
 import { useSubmit } from '@/lib/use-submit';
 import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
 
@@ -83,8 +82,6 @@ export function ContactsImport({
       sub="Add many at once from a spreadsheet. Nothing is saved until you confirm."
     >
       {readError && <Alert tone="danger">{readError}</Alert>}
-      {Boolean(check.error) && <Alert tone="danger">{messageFor(check.error)}</Alert>}
-      {Boolean(save.error) && <Alert tone="danger">{messageFor(save.error)}</Alert>}
       <div className="import-pick">
         <CsvTemplate {...TEMPLATES.contacts(noun)} />
         <input

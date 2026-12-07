@@ -57,7 +57,7 @@ function EditRequisition({
   const kobo = parseNairaToKobo(amount);
   const ok = title.trim().length >= 3 && kobo !== null && kobo > 0n;
   return (
-    <Modal open={open} onClose={onClose} title="Edit requisition" wide error={s.message}>
+    <Modal open={open} onClose={onClose} title="Edit requisition" wide>
       {open && (
         <form
           noValidate
@@ -81,7 +81,6 @@ function EditRequisition({
             });
           }}
         >
-          {s.message && <Alert tone="danger">{s.message}</Alert>}
           <div className="form-grid">
             <TextField
               label="What is it for?"
@@ -184,7 +183,6 @@ export default function RequisitionPage({ params }: { params: Promise<{ id: stri
         }
       />
       <EditRequisition r={r} open={editing} onClose={() => setEditing(false)} />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <section className="approval-summary" aria-label="Summary">
         <div>
           <span className="muted small">Amount</span>

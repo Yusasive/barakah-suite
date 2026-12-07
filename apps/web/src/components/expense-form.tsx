@@ -1,7 +1,6 @@
 'use client';
 import { PaymentMethodSelect, type PickedMethod } from '@/components/payment-method-select';
 import {
-  Alert,
   Button,
   Card,
   formatNaira,
@@ -87,7 +86,6 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
   };
   return (
     <Card>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <form onSubmit={submit} noValidate aria-label={expense ? 'Edit expense' : 'New expense'}>
         <div className="form-grid">
           <SelectField

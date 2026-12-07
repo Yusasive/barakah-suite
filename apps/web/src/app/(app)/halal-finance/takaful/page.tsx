@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -49,7 +48,6 @@ export default function TakafulPage() {
   const [providers, setProviders] = useState<TakafulProvider[]>([]);
   const [policies, setPolicies] = useState<TakafulPolicy[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -63,7 +61,6 @@ export default function TakafulPage() {
   const [notes, setNotes] = useState('');
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const res = await api<{ providers: TakafulProvider[]; policies: TakafulPolicy[] }>(
@@ -73,7 +70,7 @@ export default function TakafulPage() {
       setPolicies(res.policies);
       if (res.providers.length > 0 && !providerId) setProviderId(res.providers[0]!.id);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -141,7 +138,6 @@ export default function TakafulPage() {
         actions={<Button onClick={() => setOpen(true)}>Enroll Takaful policy</Button>}
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && (

@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Card, Modal, TextAreaField, useToast } from '@barakah/ui';
+import { Button, Card, Modal, TextAreaField, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -116,7 +116,6 @@ export function ApprovalDecisionCard({ workflowId }: { workflowId: string | null
   return (
     <>
       <Card title="Approval decision">
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <p className="muted small">
           Review the document details on this page, then record your decision below.
         </p>

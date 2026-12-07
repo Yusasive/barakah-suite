@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -28,7 +27,6 @@ export default function TaxSettingsPage() {
   const toast = useToast();
   const [rates, setRates] = useState<TaxRate[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -39,13 +37,12 @@ export default function TaxSettingsPage() {
   const [isDefault, setIsDefault] = useState(false);
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const res = await api<{ taxRates: TaxRate[] }>('/accounting/tax-rates');
       setRates(res.taxRates);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -100,7 +97,6 @@ export default function TaxSettingsPage() {
         actions={<Button onClick={() => setOpen(true)}>Add tax rate</Button>}
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && (

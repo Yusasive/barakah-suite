@@ -162,7 +162,7 @@ export default function AdminSettingsPage() {
         email: sEmail.trim(),
         role: sRole,
       });
-      setInvite(res);
+      showInvite(res);
       setStaffOpen(false);
       setSName('');
       setSEmail('');
@@ -174,6 +174,15 @@ export default function AdminSettingsPage() {
     }
   }
 
+  function showInvite(r: InviteResult) {
+    if (r.inviteSent)
+      toast(
+        `Invitation sent to ${r.email}. The link works once, until ${whenExpires(r.inviteExpiresAt)}.`,
+        'success',
+      );
+    else setInvite(r);
+  }
+
   async function resendInvite(row: StaffRow) {
     setBusy(true);
     try {
@@ -181,7 +190,7 @@ export default function AdminSettingsPage() {
         'POST',
         `/admin/staff/${row.id}/resend-invite`,
       );
-      setInvite({ ...res, email: row.email });
+      showInvite({ ...res, email: row.email });
       setResetting(null);
       await load();
     } catch (err) {
@@ -552,29 +561,20 @@ export default function AdminSettingsPage() {
 
       <Modal
         open={Boolean(invite)}
-        title={invite?.inviteSent ? 'Invitation sent' : 'Invitation created, but not e-mailed'}
+        title="Invitation created, but not e-mailed"
         onClose={() => setInvite(null)}
       >
         {invite && (
           <div className="stack-form">
-            {invite.inviteSent ? (
-              <Alert tone="success">
-                We e-mailed {invite.email} a link to choose a password and set up their
-                authenticator app. It works once, until {whenExpires(invite.inviteExpiresAt)}.
-              </Alert>
-            ) : (
-              <>
-                <Alert tone="warning">
-                  The e-mail to {invite.email} could not be sent. Pass them this link yourself,
-                  privately. It works once, until {whenExpires(invite.inviteExpiresAt)}.
-                </Alert>
-                <div className="small" style={{ wordBreak: 'break-all' }}>
-                  <code>{invite.inviteUrl}</code>
-                </div>
-              </>
-            )}
+            <p>
+              The e-mail to {invite.email} could not be sent. Pass them this link yourself,
+              privately. It works once, until {whenExpires(invite.inviteExpiresAt)}.
+            </p>
+            <div className="small" style={{ wordBreak: 'break-all' }}>
+              <code>{invite.inviteUrl}</code>
+            </div>
             <div className="actions" style={{ justifyContent: 'flex-end' }}>
-              {!invite.inviteSent && invite.inviteUrl && (
+              {invite.inviteUrl && (
                 <Button
                   variant="secondary"
                   onClick={() =>

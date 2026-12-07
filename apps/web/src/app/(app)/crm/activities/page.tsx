@@ -99,8 +99,6 @@ export default function CrmActivitiesPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="toolbar">
           <SelectField
@@ -172,7 +170,7 @@ export default function CrmActivitiesPage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Schedule activity" error={s.message}>
+      <Modal open={open} onClose={() => setOpen(false)} title="Schedule activity">
         <form onSubmit={create}>
           <div className="form-grid">
             <SelectField

@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -40,7 +39,6 @@ export default function HalalContractsPage() {
   const toast = useToast();
   const [contracts, setContracts] = useState<HalalContract[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -53,13 +51,12 @@ export default function HalalContractsPage() {
   const [termsSummary, setTermsSummary] = useState('');
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const res = await api<{ contracts: HalalContract[] }>('/islamic/contracts');
       setContracts(res.contracts);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -129,7 +126,6 @@ export default function HalalContractsPage() {
         actions={<Button onClick={() => setOpen(true)}>New Halal contract</Button>}
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && contracts.length === 0 && (

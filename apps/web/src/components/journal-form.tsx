@@ -101,7 +101,6 @@ export function JournalForm({ draft }: { draft?: JournalDraft }) {
   return (
     <>
       <Card>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
             <TextField

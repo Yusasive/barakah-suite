@@ -46,7 +46,6 @@ export default function CashBookPage({ params }: { params: Promise<{ accountId: 
           </Link>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       <div className="toolbar">
         <TextField
           label="From"

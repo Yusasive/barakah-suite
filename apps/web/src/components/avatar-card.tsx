@@ -46,7 +46,6 @@ export function AvatarCard() {
   return (
     <Card title="Your photo">
       {problem && <Alert tone="warning">{problem}</Alert>}
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="avatar-card">
         <MyAvatar className="avatar-xl" />
         <div className="avatar-card-body">

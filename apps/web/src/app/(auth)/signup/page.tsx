@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, TextField } from '@barakah/ui';
+import { Button, TextField } from '@barakah/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useRef, useState } from 'react';
@@ -60,9 +60,6 @@ function SignupForm() {
         </>
       }
     >
-      {s.message && !problems.length && !err?.errors.length && (
-        <Alert tone="danger">{s.message}</Alert>
-      )}
       <GoogleSignIn label="Sign up with Google" next="/dashboard" />
       <form method="post" onSubmit={submit} noValidate>
         <TextField

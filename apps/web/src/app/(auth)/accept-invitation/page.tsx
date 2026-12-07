@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, TextField } from '@barakah/ui';
+import { Button, TextField } from '@barakah/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
@@ -56,7 +56,6 @@ function Accept() {
       sub="You were invited to a business on Barakah Suite. New here? Choose a password. Already have an account? Enter your existing password."
       foot={<Link href="/login">Log in instead</Link>}
     >
-      {s.message && !problems.length && <Alert tone="danger">{s.message}</Alert>}
       {signedInAs ? (
         <>
           <p>

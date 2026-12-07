@@ -326,8 +326,6 @@ export default function CrmPipelinePage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <div className="stats">
         <Stat icon="user-check" label="Open leads" value={String(sumQ.data?.openLeads ?? 0)} />
         <Stat
@@ -609,7 +607,6 @@ export default function CrmPipelinePage() {
         open={leadOpen}
         onClose={() => setLeadOpen(false)}
         title={editing ? 'Edit lead' : 'New lead'}
-        error={s.message}
       >
         <form onSubmit={saveLead}>
           <div className="form-grid">
@@ -719,7 +716,6 @@ export default function CrmPipelinePage() {
         }}
         title={emailing ? `Email ${emailing.name}` : 'Email lead'}
         sub={emailing?.email ? `To: ${emailing.email}` : undefined}
-        error={s.message}
       >
         <form onSubmit={sendLeadEmail}>
           <div className="form-grid">
@@ -762,12 +758,7 @@ export default function CrmPipelinePage() {
         </form>
       </Modal>
 
-      <Modal
-        open={losing !== null}
-        onClose={() => setLosing(null)}
-        title="Mark lead as lost"
-        error={s.message}
-      >
+      <Modal open={losing !== null} onClose={() => setLosing(null)} title="Mark lead as lost">
         <form onSubmit={confirmLost}>
           <TextField
             label="Why was this lead lost?"
@@ -791,7 +782,6 @@ export default function CrmPipelinePage() {
         open={converting !== null}
         onClose={() => setConverting(null)}
         title="Convert won lead"
-        error={s.message}
       >
         {converting && (
           <form onSubmit={confirmConvert}>
@@ -843,12 +833,7 @@ export default function CrmPipelinePage() {
         )}
       </Modal>
 
-      <Modal
-        open={sourcesOpen}
-        onClose={() => setSourcesOpen(false)}
-        title="Lead sources"
-        error={s.message}
-      >
+      <Modal open={sourcesOpen} onClose={() => setSourcesOpen(false)} title="Lead sources">
         <div className="stack">
           <div className="tag-list">
             {sources.map((src) => (
@@ -880,7 +865,6 @@ export default function CrmPipelinePage() {
         }}
         title="Import leads (CSV)"
         wide
-        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.leads} />
         <div className="field">

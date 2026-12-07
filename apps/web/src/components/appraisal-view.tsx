@@ -251,8 +251,6 @@ export function AppraisalView({ id }: { id: string }) {
           This appraisal is past its deadline of {showDate(a.cycle.deadline)}.
         </Alert>
       )}
-      {save.message && <Alert tone="danger">{save.message}</Alert>}
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
 
       {a.score !== null && (
         <div className="stats">
@@ -683,7 +681,6 @@ function ReviewerCard({ appraisal }: { appraisal: Appraisal }) {
   return (
     <Card>
       <h2>Reviewer</h2>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="toolbar">
         <SelectField
           label="Line manager reviewing this appraisal"
@@ -753,7 +750,6 @@ function VerifyModal({ kpi, onClose }: { kpi: Kpi | null; onClose: () => void })
     <Modal open={kpi !== null} onClose={onClose} title={kpi ? `Verify: ${kpi.name}` : 'Verify'}>
       {kpi && (
         <form onSubmit={submit}>
-          {s.message && <Alert tone="danger">{s.message}</Alert>}
           <p className="muted small">
             The employee reported {kpiFigure(kpi.actual, kpi.unit)} against{' '}
             {kpiFigure(kpi.target, kpi.unit)}. Enter the figure you confirm, or leave it blank to
@@ -840,7 +836,6 @@ export function PlanModal({
   return (
     <Modal open={open} onClose={onClose} title="New plan" wide>
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <SelectField
             label="Kind of plan"
@@ -946,7 +941,6 @@ function RecommendModal({
   return (
     <Modal open={open} onClose={onClose} title="Recommend">
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <div className="full">
             <SelectField

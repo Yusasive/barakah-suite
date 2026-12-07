@@ -151,7 +151,6 @@ export default function ApplicationPage() {
           </div>
         }
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {at >= 0 ? (
         <StepTrail steps={PIPELINE.map((p) => STAGE_LABEL[p])} at={at} label="Recruitment stage" />
       ) : (
@@ -443,9 +442,8 @@ function ScheduleModal({
     });
   };
   return (
-    <Modal open={open} onClose={onClose} title="Schedule an interview" wide error={s.message}>
+    <Modal open={open} onClose={onClose} title="Schedule an interview" wide>
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <TextField
             label="Date"
@@ -575,9 +573,8 @@ function HireModal({ application: a, onClose }: { application: Application; onCl
     });
   };
   return (
-    <Modal open onClose={onClose} title={`Make ${a.fullName} an employee`} wide error={s.message}>
+    <Modal open onClose={onClose} title={`Make ${a.fullName} an employee`} wide>
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <p className="muted small">
           Their name, e-mail, phone and address are carried over. The profile starts as{' '}
           <b>Onboarding</b>: add the shift, bank and next of kin, then set it to Active.

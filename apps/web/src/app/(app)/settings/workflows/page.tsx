@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -34,7 +33,6 @@ export default function WorkflowSettingsPage() {
   const [settings, setSettings] = useState<WorkflowSetting[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<
     Record<
@@ -50,7 +48,6 @@ export default function WorkflowSettingsPage() {
   >({});
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const [wfRes, rolesRes] = await Promise.all([
@@ -72,7 +69,7 @@ export default function WorkflowSettingsPage() {
       }
       setDrafts(nextDrafts);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -111,7 +108,6 @@ export default function WorkflowSettingsPage() {
         sub="Configure single or two-step approval rules, amount thresholds (in kobo), approver roles, and maker-checker separation."
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={6} />}
 
       {!loading && (

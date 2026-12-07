@@ -92,7 +92,6 @@ function NewReceipt() {
         sub="Record money received. It settles the oldest unpaid invoices first."
       />
       <Card>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
             <SelectField

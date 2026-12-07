@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { api } from '@/lib/api';
 import { lagosToday, showDate } from '@/lib/invoice-form';
-import { messageFor } from '@/lib/messages';
 import { useApi } from '@/lib/queries';
 import type { Item, StockHistory } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
@@ -86,7 +85,6 @@ export function StockModal({
           </p>
           {canAdjust && item.trackStock && (
             <form onSubmit={save} noValidate>
-              {Boolean(s.error) && <Alert tone="danger">{messageFor(s.error)}</Alert>}
               <div className="form-grid">
                 <TextField
                   label={`Add or remove${item.unit ? ` (${item.unit})` : ''}`}

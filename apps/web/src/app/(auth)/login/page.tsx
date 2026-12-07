@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, TextField } from '@barakah/ui';
+import { Button, TextField, useToastWhen } from '@barakah/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useState } from 'react';
@@ -43,6 +43,13 @@ function LoginForm() {
   }, []);
   // Back from Google with a session that did not arrive (cookies blocked, say): say so instead of showing a blank form.
   const googleLost = cameBackFromGoogle && state.status === 'anonymous' && !mfaToken;
+  useToastWhen(
+    params.get('reason') === 'idle' &&
+      'You were signed out because there was no activity for a while. Sign in again to continue.',
+    'info',
+  );
+  useToastWhen(googleError ?? (googleLost && googleErrorMessage('GOOGLE_SESSION')), 'danger');
+  useToastWhen(resent && 'If that address has an account, a new link is on its way.');
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -72,16 +79,6 @@ function LoginForm() {
         </>
       }
     >
-      {params.get('reason') === 'idle' && !mfaToken && (
-        <Alert tone="info">
-          You were signed out because there was no activity for a while. Sign in again to continue.
-        </Alert>
-      )}
-      {googleError && <Alert tone="danger">{googleError}</Alert>}
-      {googleLost && !googleError && (
-        <Alert tone="danger">{googleErrorMessage('GOOGLE_SESSION')}</Alert>
-      )}
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {unverified && (
         <Button
           variant="secondary"
@@ -96,9 +93,6 @@ function LoginForm() {
         >
           Send the link again
         </Button>
-      )}
-      {resent && (
-        <Alert tone="success">If that address has an account, a new link is on its way.</Alert>
       )}
       {!mfaToken && <GoogleSignIn label="Continue with Google" next={next} />}
       <form method="post" onSubmit={submit} noValidate>

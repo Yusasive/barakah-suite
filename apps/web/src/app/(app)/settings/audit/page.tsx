@@ -217,7 +217,6 @@ export default function AuditPage() {
           </div>
         )}
       </div>
-      {exp.message && <Alert tone="danger">{exp.message}</Alert>}
       {first.isPending ? (
         <Skeleton lines={6} />
       ) : first.isError ? (
@@ -301,7 +300,6 @@ export default function AuditPage() {
               </Button>
             )}
           </div>
-          {more.message && <Alert tone="danger">{more.message}</Alert>}
         </>
       )}
       <Modal

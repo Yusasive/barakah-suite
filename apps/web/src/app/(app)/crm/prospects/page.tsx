@@ -216,8 +216,6 @@ export default function CrmProspectsPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <div className="stats">
         <Stat
           icon="hourglass"
@@ -347,7 +345,6 @@ export default function CrmProspectsPage() {
           s.clear();
         }}
         title={editing ? 'Edit prospect' : 'Add potential customer'}
-        error={s.message}
       >
         <form onSubmit={saveProspect}>
           <div className="form-grid">
@@ -438,7 +435,6 @@ export default function CrmProspectsPage() {
           s.clear();
         }}
         title={converting ? `Convert ${converting.name} to a lead` : 'Convert to lead'}
-        error={s.message}
       >
         <form onSubmit={confirmConvert}>
           <div className="form-grid">

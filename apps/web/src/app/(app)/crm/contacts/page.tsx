@@ -200,8 +200,6 @@ export default function CrmContactsPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="toolbar">
           <SearchBox value={search} onChange={setSearch} placeholder="Name, phone or email..." />
@@ -286,7 +284,6 @@ export default function CrmContactsPage() {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? 'Edit contact' : 'New contact'}
-        error={s.message}
       >
         <form onSubmit={save}>
           <div className="form-grid">
@@ -387,7 +384,6 @@ export default function CrmContactsPage() {
         }}
         title="Import contacts (CSV)"
         wide
-        error={s.message}
       >
         <CsvTemplate {...TEMPLATES.crmContacts} />
         <div className="field">

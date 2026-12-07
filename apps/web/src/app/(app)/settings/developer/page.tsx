@@ -193,7 +193,6 @@ export default function DeveloperSettingsPage() {
           </Link>
         </Alert>
       )}
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
 
       <Card>
         <div className="card-head">
@@ -498,7 +497,6 @@ export default function DeveloperSettingsPage() {
         confirmLabel="Revoke key"
         keepLabel="Keep it"
         pending={act.pending}
-        error={act.message}
         onClose={() => setRevoke(null)}
         onConfirm={() =>
           void act.run(async () => {
@@ -517,7 +515,6 @@ export default function DeveloperSettingsPage() {
         confirmLabel="Remove endpoint"
         keepLabel="Keep it"
         pending={act.pending}
-        error={act.message}
         onClose={() => setRemove(null)}
         onConfirm={() =>
           void act.run(async () => {

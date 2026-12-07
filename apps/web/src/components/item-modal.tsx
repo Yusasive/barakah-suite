@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Button,
   formatNaira,
   Modal,
@@ -11,7 +10,7 @@ import {
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { bpToPercent } from '@/lib/invoice-form';
 import type { Item } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
@@ -55,7 +54,6 @@ function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
   const vat = f.vat.trim() === '' ? 0 : Number(f.vat);
   const vatOk = Number.isFinite(vat) && vat >= 0 && vat <= 100;
   const nameOk = f.name.trim().length >= 2;
-  const clash = s.error instanceof ApiError && s.error.code === 'DUPLICATE_ITEM';
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -82,7 +80,6 @@ function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
 
   return (
     <>
-      {s.message && <Alert tone={clash ? 'warning' : 'danger'}>{s.message}</Alert>}
       <form onSubmit={save} noValidate>
         <div className="form-grid">
           <TextField

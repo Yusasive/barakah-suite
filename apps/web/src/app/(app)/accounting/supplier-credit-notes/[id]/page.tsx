@@ -72,7 +72,6 @@ export default function SupplierCreditNotePage({ params }: { params: Promise<{ i
           </>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {draft && (
         <Alert tone="info">
           A draft changes nothing in the books. Recording it lowers what you owe {c.contact.name} on

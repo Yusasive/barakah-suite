@@ -3,7 +3,6 @@ import { Alert, Button, formatNaira, TextField } from '@barakah/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { messageFor } from '@/lib/messages';
 import { useSubmit } from '@/lib/use-submit';
 
 type Note = { tone: 'success' | 'info' | 'warning'; text: string } | null;
@@ -106,7 +105,6 @@ export function PayOnline({
       )}
       {canPay && (
         <form onSubmit={start} noValidate>
-          {s.message && <Alert tone="danger">{messageFor(s.error)}</Alert>}
           <h2>Pay by card</h2>
           <p className="muted small">
             Pay the full balance of {formatNaira(balance)} securely. A receipt is sent to this

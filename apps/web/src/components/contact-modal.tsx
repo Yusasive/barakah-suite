@@ -136,7 +136,6 @@ function ContactForm({
 
   return (
     <>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {matches.length > 0 && (
         <Alert tone="warning">
           A similar {noun} already exists: <strong>{matches.join(', ')}</strong>. Check before

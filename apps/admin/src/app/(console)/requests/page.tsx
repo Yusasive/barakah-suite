@@ -1,5 +1,14 @@
 'use client';
-import { Alert, Badge, Button, EmptyState, PageHead, Skeleton, TextField } from '@barakah/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  EmptyState,
+  PageHead,
+  Skeleton,
+  TextField,
+  useToast,
+} from '@barakah/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, get, patch, qs } from '@/lib/api';
 import { useDebounced } from '@/lib/use-debounced';
@@ -52,13 +61,14 @@ export default function RequestsPage() {
     void load();
   }, [load]);
 
+  const toast = useToast();
   const set = async (e: Enquiry, handled: boolean) => {
     setBusy(e.id);
     try {
       await patch(`/admin/enquiries/${e.id}`, { handled });
       await load();
     } catch (err) {
-      setError((err as ApiError).message);
+      toast((err as ApiError).message, 'danger');
     } finally {
       setBusy(null);
     }

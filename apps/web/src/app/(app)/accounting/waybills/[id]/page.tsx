@@ -88,7 +88,6 @@ export default function WaybillPage({ params }: { params: Promise<{ id: string }
           </>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {(w.status === 'draft' || w.status === 'packed' || w.status === 'dispatched') && (
         <Alert tone="info">
           Packing, dispatch, and delivery confirmation are handled by warehouse staff in Inventory

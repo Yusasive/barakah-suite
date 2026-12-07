@@ -121,7 +121,6 @@ export default function InvoiceSettingsPage() {
           You can see these settings, but only the owner can change them.
         </Alert>
       )}
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <form onSubmit={save}>
         <fieldset disabled={!editable} className="plain-fieldset">

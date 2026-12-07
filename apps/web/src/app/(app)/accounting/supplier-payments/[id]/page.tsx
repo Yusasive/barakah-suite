@@ -74,7 +74,6 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           </>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {waiting && <ApprovalBanner approval={p.approval} />}
       <section className="approval-summary" aria-label="Summary">
         <div>

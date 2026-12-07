@@ -101,7 +101,6 @@ function NewSupplierCreditNote() {
         sub={`Against bill ${b.number ?? 'draft'} from ${b.contact.name}. Choose how much of each item the supplier is crediting you.`}
       />
       <Card>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="table-wrap" tabIndex={0} role="region" aria-label="Items to credit">
             <table className="table">

@@ -112,7 +112,6 @@ export default function ApprovalPage({ params }: { params: Promise<{ id: string 
           </>
         }
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <section className="approval-summary" aria-label="Summary">
         <div>
           <span className="muted small">Amount</span>

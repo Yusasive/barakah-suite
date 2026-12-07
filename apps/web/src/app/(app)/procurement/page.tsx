@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -145,7 +144,6 @@ export default function ProcurementPage() {
   const [evals, setEvals] = useState<EvaluationRow[]>([]);
   const [biddings, setBiddings] = useState<BiddingRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // RFQ modals
@@ -197,7 +195,6 @@ export default function ProcurementPage() {
   const [subProposal, setSubProposal] = useState('');
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const [sRes, rRes, pRes, gRes, cRes, eRes, bRes] = await Promise.all([
@@ -228,7 +225,7 @@ export default function ProcurementPage() {
         setGrnWarehouseId((v) => v || sRes.warehouses[0]!.id);
       }
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -553,7 +550,6 @@ export default function ProcurementPage() {
         ))}
       </div>
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && tab === 'rfqs' && (

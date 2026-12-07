@@ -95,8 +95,6 @@ export default function AssetsDepreciationPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         {q.isPending ? (
           <Skeleton lines={5} />
@@ -163,12 +161,7 @@ export default function AssetsDepreciationPage() {
         )}
       </Card>
 
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Run monthly depreciation"
-        error={s.message}
-      >
+      <Modal open={open} onClose={() => setOpen(false)} title="Run monthly depreciation">
         <form onSubmit={executeRun}>
           <p className="muted">
             Posts one month of depreciation for all active assets capitalised on or before the end
@@ -210,7 +203,6 @@ export default function AssetsDepreciationPage() {
             ? `Depreciation breakdown — ${MONTHS[detailQ.data.periodMonth - 1]} ${detailQ.data.periodYear}`
             : 'Depreciation breakdown'
         }
-        error={s.message}
       >
         {detailQ.isPending ? (
           <Skeleton lines={4} />

@@ -36,7 +36,6 @@ export function TwoFactorPolicyCard({ canEdit }: { canEdit: boolean }) {
         do.
       </p>
       {q.isError && <Alert tone="danger">{q.error.message}</Alert>}
-      {save.message && <Alert tone="danger">{save.message}</Alert>}
       {canEdit && !on && !meHasIt && (
         <Alert tone="info">
           Set up two-step check for your own account first, so you are never locked out.{' '}

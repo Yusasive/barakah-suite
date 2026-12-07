@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Icon, TextField } from '@barakah/ui';
+import { Alert, Button, Icon, TextField, useToast } from '@barakah/ui';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -38,7 +38,7 @@ export default function AcceptInvitePage() {
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -63,9 +63,8 @@ export default function AcceptInvitePage() {
   async function choosePassword(e: FormEvent) {
     e.preventDefault();
     if (step.at !== 'password') return;
-    setError(null);
     if (password !== again) {
-      setError('The two passwords are not the same.');
+      toast('The two passwords are not the same.', 'danger');
       return;
     }
     setBusy(true);
@@ -79,7 +78,7 @@ export default function AcceptInvitePage() {
       setPassword('');
       setAgain('');
     } catch (x) {
-      setError(x instanceof ApiError ? x.message : 'That did not work. Please try again.');
+      toast(x instanceof ApiError ? x.message : 'That did not work. Please try again.', 'danger');
     } finally {
       setBusy(false);
     }
@@ -87,14 +86,16 @@ export default function AcceptInvitePage() {
 
   async function confirm(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     setBusy(true);
     try {
       await acceptInvite(token, code.trim());
       router.replace('/overview');
     } catch (x) {
       const err = x as ApiError;
-      setError(err instanceof ApiError ? err.message : 'That did not work. Please try again.');
+      toast(
+        err instanceof ApiError ? err.message : 'That did not work. Please try again.',
+        'danger',
+      );
       if (err.code === 'INVITE_INVALID') setStep({ at: 'gone', message: err.message });
       setCode('');
     } finally {
@@ -133,7 +134,6 @@ export default function AcceptInvitePage() {
             </ol>
           )}
           {step.at === 'gone' && <Alert tone="danger">{step.message}</Alert>}
-          {error && <Alert tone="danger">{error}</Alert>}
 
           {step.at === 'password' && (
             <form method="post" onSubmit={choosePassword} noValidate>
@@ -221,7 +221,6 @@ export default function AcceptInvitePage() {
                 className="link small"
                 onClick={() => {
                   setStep({ at: 'password', invite: step.invite });
-                  setError(null);
                   setCode('');
                 }}
               >

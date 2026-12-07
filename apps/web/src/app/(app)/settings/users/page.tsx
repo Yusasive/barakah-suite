@@ -118,7 +118,6 @@ export default function UsersPage() {
           )}
         </div>
       )}
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       <div className="toolbar">
         <TextField
           grow

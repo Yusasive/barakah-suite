@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -53,7 +52,6 @@ export default function QhsePage() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [audits, setAudits] = useState<Audit[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [incOpen, setIncOpen] = useState(false);
@@ -78,7 +76,6 @@ export default function QhsePage() {
   const [audDate, setAudDate] = useState(today());
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const [iRes, aRes] = await Promise.all([
@@ -88,7 +85,7 @@ export default function QhsePage() {
       setIncidents(iRes.incidents);
       setAudits(aRes.audits);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -226,7 +223,6 @@ export default function QhsePage() {
         }
       />
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && tab === 'incidents' && (

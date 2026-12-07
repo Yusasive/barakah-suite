@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Button,
   formatNaira,
   Icon,
@@ -87,7 +86,6 @@ export function JobForm({ job, open, onClose }: { job?: Job; open: boolean; onCl
       wide
     >
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <div className="full">
             <TextField

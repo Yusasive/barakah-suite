@@ -81,7 +81,6 @@ export default function CreditNotePage({ params }: { params: Promise<{ id: strin
           </>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {c.status === 'draft' && (
         <Alert tone="info">
           A draft changes nothing in the books. Issuing it lowers what {c.contact.name} owes on

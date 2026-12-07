@@ -35,7 +35,6 @@ function FakePay() {
           <p>
             Amount: <strong data-testid="fake-amount">{formatNaira(info.amount)}</strong>
           </p>
-          {s.message && <Alert tone="danger">{s.message}</Alert>}
           <Button
             loading={s.pending}
             onClick={() =>

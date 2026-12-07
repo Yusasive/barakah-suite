@@ -65,7 +65,6 @@ export default function BillingPage() {
           </Link>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       <Card>
         <div className="card-head">
           <h2>Current subscription</h2>

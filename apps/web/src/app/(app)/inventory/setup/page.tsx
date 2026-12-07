@@ -125,7 +125,6 @@ export default function InventorySetupPage() {
         title="Item groups and units"
         sub="Organise items into categories and define unit conversions (such as 1 carton = 12 pieces)."
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
 
       <Card>
         <div className="card-head">
@@ -300,7 +299,6 @@ export default function InventorySetupPage() {
         open={grpOpen}
         onClose={() => setGrpOpen(false)}
         title={editingGroup ? `Edit ${editingGroup.name}` : 'Add item group'}
-        error={s.message}
       >
         <form onSubmit={saveGroup}>
           <div className="form-grid">
@@ -327,12 +325,7 @@ export default function InventorySetupPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={uomOpen}
-        onClose={() => setUomOpen(false)}
-        title="Add unit of measure"
-        error={s.message}
-      >
+      <Modal open={uomOpen} onClose={() => setUomOpen(false)} title="Add unit of measure">
         <form onSubmit={createUom}>
           <div className="form-grid">
             <TextField
@@ -361,12 +354,7 @@ export default function InventorySetupPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={convOpen}
-        onClose={() => setConvOpen(false)}
-        title="Add unit conversion"
-        error={s.message}
-      >
+      <Modal open={convOpen} onClose={() => setConvOpen(false)} title="Add unit conversion">
         <form onSubmit={createConversion}>
           <div className="form-grid">
             <SelectField

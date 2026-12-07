@@ -174,8 +174,6 @@ export default function AssetsRegisterPage() {
         }
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <div className="stats">
         <Stat icon="package" label="Active assets" value={String(activeAssets.length)} />
         <Stat icon="arrow-down-right" label="Total cost" value={<Money kobo={totalCost} />} />
@@ -305,7 +303,6 @@ export default function AssetsRegisterPage() {
         onClose={() => setOpen(false)}
         title="Register fixed asset"
         sub="One physical item, one record, one tag: five identical laptops are five assets, each with its own tag code."
-        error={s.message}
       >
         <form onSubmit={registerAsset}>
           <div className="form-grid">

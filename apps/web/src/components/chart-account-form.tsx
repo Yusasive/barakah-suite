@@ -1,9 +1,8 @@
 'use client';
-import { Alert, Button, Modal, SelectField, TextField, useToast } from '@barakah/ui';
+import { Button, Modal, SelectField, TextField, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { api } from '@/lib/api';
-import { messageFor } from '@/lib/messages';
 import type { ChartAccount } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
 
@@ -83,7 +82,6 @@ export function ChartAccountForm({
   return (
     <Modal open={open} onClose={onClose} title={editing ? `Edit ${account!.code}` : 'New account'}>
       <form onSubmit={submit} noValidate>
-        {Boolean(s.error) && <Alert tone="danger">{messageFor(s.error)}</Alert>}
         <div className="form-grid">
           <TextField
             label="Account code"

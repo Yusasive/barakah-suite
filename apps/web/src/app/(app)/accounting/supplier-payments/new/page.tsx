@@ -98,7 +98,6 @@ function NewPayment() {
         sub="It is drafted first, approved by someone else, then paid. The oldest bills are settled first."
       />
       <Card>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
             <SelectField

@@ -105,7 +105,6 @@ export default function EmployeeProfilePage() {
           </div>
         }
       />
-      {exp.message && <Alert tone="danger">{exp.message}</Alert>}
       {x.status === 'onboarding' && (
         <Alert tone="info">
           Hired through recruitment and still onboarding. Complete their shift, bank and next of kin

@@ -157,7 +157,7 @@ function CompaniesList() {
       await download(`/admin/companies/export${qs(filters)}`, 'companies.csv');
       toast('Spreadsheet saved');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'The spreadsheet could not be made');
+      toast(e instanceof ApiError ? e.message : 'The spreadsheet could not be made', 'danger');
     } finally {
       setExporting(false);
     }

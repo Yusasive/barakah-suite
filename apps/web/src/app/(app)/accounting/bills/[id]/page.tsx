@@ -132,7 +132,6 @@ export default function BillPage({ params }: { params: Promise<{ id: string }> }
           </>
         }
       />
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {gated && <ApprovalBanner kind="bill" approval={b.approval ?? null} />}
       {b.status === 'cancelled' && (
         <Alert tone="warning">

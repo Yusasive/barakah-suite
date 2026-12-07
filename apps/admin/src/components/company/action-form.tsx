@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Modal, TextAreaField, useToast } from '@barakah/ui';
+import { Button, Modal, TextAreaField, useToast } from '@barakah/ui';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { ApiError } from '@/lib/api';
 
@@ -41,24 +41,22 @@ export function ActionForm({
   const toast = useToast();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function send(e: FormEvent) {
     e.preventDefault();
     const r = reason.trim();
     if (!noReason && r.length < 3) {
-      setError('Please give a reason of at least 3 characters.');
+      toast('Please give a reason of at least 3 characters.', 'danger');
       return;
     }
     setBusy(true);
-    setError(null);
     try {
       const result = await run(r);
       toast(doneFrom ? doneFrom(result) : done);
       onClose();
       onDone();
     } catch (x) {
-      setError(x instanceof ApiError ? x.message : 'That did not work. Please try again.');
+      toast(x instanceof ApiError ? x.message : 'That did not work. Please try again.', 'danger');
     } finally {
       setBusy(false);
     }
@@ -80,7 +78,6 @@ export function ActionForm({
           />
         )}
         {consequence && <p className="muted small">{consequence}</p>}
-        {error && <Alert tone="danger">{error}</Alert>}
         <div className="modal-actions">
           <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             Cancel

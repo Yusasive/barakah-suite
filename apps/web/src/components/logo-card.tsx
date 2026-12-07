@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ConfirmDialog } from './confirm';
 import { api, apiFile } from '@/lib/api';
-import { messageFor } from '@/lib/messages';
 import { useBlobUrl } from '@/lib/use-blob-url';
 import { useSubmit } from '@/lib/use-submit';
 
@@ -51,7 +50,6 @@ export function LogoCard({ hasLogo, canEdit }: { hasLogo: boolean; canEdit: bool
   return (
     <Card title="Logo">
       {problem && <Alert tone="warning">{problem}</Alert>}
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="logo-row">
         <div className="logo-preview" aria-live="polite">
           {url ? (

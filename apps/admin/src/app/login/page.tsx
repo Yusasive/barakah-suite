@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Icon, TextField } from '@barakah/ui';
+import { Button, Icon, TextField, useToast } from '@barakah/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
 import { AuthAside } from '@/components/auth-aside';
@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [pass, setPass] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
@@ -23,14 +23,13 @@ export default function LoginPage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
     setBusy(true);
     try {
       if (pass) await verify(pass, code);
       else setPass(await login(email.trim(), password));
     } catch (err) {
       const e2 = err as ApiError;
-      setError(e2.message);
+      toast(e2.message, 'danger');
       // a pass that has expired or been refused sends the person back to the first step
       if (pass && (e2.code === 'UNAUTHENTICATED' || e2.code === 'ACCOUNT_LOCKED')) {
         setPass(null);
@@ -64,7 +63,6 @@ export default function LoginPage() {
               <span aria-hidden="true">2</span> Code
             </li>
           </ol>
-          {error && <Alert tone="danger">{error}</Alert>}
           <form method="post" onSubmit={submit} noValidate>
             {pass ? (
               <>
@@ -77,7 +75,6 @@ export default function LoginPage() {
                       setPass(null);
                       setCode('');
                       setPassword('');
-                      setError(null);
                     }}
                   >
                     Not you?

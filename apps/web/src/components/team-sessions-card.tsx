@@ -125,7 +125,6 @@ export function TeamSessionsCard({ canEnd }: { canEnd: boolean }) {
         confirmLabel="Sign out"
         keepLabel="Keep signed in"
         pending={end.pending}
-        error={end.message}
         onClose={() => setTarget(null)}
         onConfirm={() =>
           void end.run(async () => {

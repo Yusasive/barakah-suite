@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Badge, Button, Card, Icon, TextField, useToast } from '@barakah/ui';
+import { Badge, Button, Card, Icon, TextField, useToast } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { api } from '@/lib/api';
@@ -100,7 +100,6 @@ export function ContactLocations({
           </Button>
         )}
       </div>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {editing !== null && (
         <form className="location-form" onSubmit={save}>
           <div className="form-grid">

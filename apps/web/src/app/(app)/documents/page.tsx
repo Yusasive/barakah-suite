@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -52,7 +51,6 @@ export default function DocumentsPage() {
   const [folderFilter, setFolderFilter] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [folderOpen, setFolderOpen] = useState(false);
@@ -68,7 +66,6 @@ export default function DocumentsPage() {
   const [versionFile, setVersionFile] = useState<File | null>(null);
 
   const load = useCallback(async () => {
-    setError(null);
     setLoading(true);
     try {
       const qs = new URLSearchParams();
@@ -80,7 +77,7 @@ export default function DocumentsPage() {
       setFolders(res.folders);
       setDocuments(res.documents);
     } catch (err) {
-      setError((err as Error).message);
+      toast((err as Error).message, 'danger');
     } finally {
       setLoading(false);
     }
@@ -218,7 +215,6 @@ export default function DocumentsPage() {
         </form>
       </Card>
 
-      {error && <Alert tone="danger">{error}</Alert>}
       {loading && <Skeleton lines={5} />}
 
       {!loading && documents.length === 0 && (

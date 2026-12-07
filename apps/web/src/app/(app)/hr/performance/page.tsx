@@ -411,7 +411,6 @@ function Appraisals() {
           </div>
         )}
       </div>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {f.employeeId && (
         <p className="muted small">
           Showing this employee’s appraisal history across every cycle. The export is their
@@ -492,7 +491,6 @@ function Cycles() {
     });
   return (
     <>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <Card>
         <div className="card-head">
           <h2>Appraisal cycles</h2>
@@ -634,9 +632,8 @@ function CycleModal({ onClose }: { onClose: () => void }) {
     (x) => !depts.length || (x.departmentId && depts.includes(x.departmentId)),
   );
   return (
-    <Modal open onClose={onClose} title="New appraisal cycle" wide error={s.message}>
+    <Modal open onClose={onClose} title="New appraisal cycle" wide>
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <TextField
             label="Name"
@@ -898,10 +895,8 @@ function TemplateModal({ template, onClose }: { template?: Template; onClose: ()
       onClose={onClose}
       title={template ? `Edit: ${template.name}` : 'New appraisal template'}
       wide
-      error={s.message}
     >
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <TextField label="Name" value={f.name} onChange={set('name')} required />
           <TextField
@@ -1033,7 +1028,6 @@ function Kpis() {
         }
         extra
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <Card>
         <div className="card-head">
           <h2>KPIs</h2>
@@ -1170,9 +1164,8 @@ function KpiModal({ onClose }: { onClose: () => void }) {
     });
   };
   return (
-    <Modal open onClose={onClose} title="Set a KPI" wide error={s.message}>
+    <Modal open onClose={onClose} title="Set a KPI" wide>
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <div className="form-grid">
           <SelectField
             label="For"
@@ -1404,9 +1397,8 @@ function PlanUpdate({ plan, onClose }: { plan: Plan; onClose: () => void }) {
     });
   };
   return (
-    <Modal open onClose={onClose} title={`Progress: ${plan.employeeName}`} error={s.message}>
+    <Modal open onClose={onClose} title={`Progress: ${plan.employeeName}`}>
       <form onSubmit={submit}>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <SelectField
           label="Status"
           value={status}
@@ -1472,7 +1464,6 @@ function Recommendations() {
           <option value="">All</option>
         </SelectField>
       </div>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <Card>
         {(q.data?.recommendations.length ?? 0) === 0 ? (
           <p className="muted">Nothing here.</p>
@@ -1568,7 +1559,6 @@ function Bands() {
         The rating an overall score earns. Each rating starts at its score and runs up to the next
         one.
       </p>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {shown.map((b, i) => (
         <div className="question-row" key={i}>
           <TextField

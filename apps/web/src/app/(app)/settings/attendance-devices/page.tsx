@@ -104,7 +104,6 @@ export default function AttendanceDevicesPage() {
           ) : undefined
         }
       />
-      {act.message && !adding && !removing && <Alert tone="danger">{act.message}</Alert>}
 
       <Card>
         {q.isPending ? (
@@ -282,7 +281,6 @@ export default function AttendanceDevicesPage() {
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Add an attendance device">
         <form onSubmit={add} className="stack">
-          {act.message && <Alert tone="danger">{act.message}</Alert>}
           <TextField
             label="Name"
             placeholder="For example, Main entrance"
@@ -332,7 +330,6 @@ export default function AttendanceDevicesPage() {
         title={`Remove "${removing?.name ?? ''}"?`}
         confirmLabel="Remove device"
         pending={act.pending}
-        error={act.message}
         onClose={() => setRemoving(null)}
         onConfirm={() =>
           void act.run(async () => {

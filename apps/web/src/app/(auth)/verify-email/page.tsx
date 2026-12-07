@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button } from '@barakah/ui';
+import { Button, useToastWhen } from '@barakah/ui';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -17,6 +17,13 @@ function Verify() {
   const [msg, setMsg] = useState('');
   const [resent, setResent] = useState(false);
   const once = useRef(false);
+  useToastWhen(state === 'done' && 'Your e-mail is confirmed. You can log in now.');
+  useToastWhen(
+    state === 'failed' &&
+      `${msg || 'This link is not valid or has expired.'} Log in to ask for a new one.`,
+    'danger',
+  );
+  useToastWhen(resent && 'If that address has an account, a new link is on its way.');
 
   useEffect(() => {
     if (!token || once.current) return; // the link works once: never send it twice
@@ -32,19 +39,17 @@ function Verify() {
   if (token) {
     return (
       <AuthLayout
-        title="Confirming your e-mail"
+        title={
+          state === 'done'
+            ? 'E-mail confirmed'
+            : state === 'failed'
+              ? 'That link did not work'
+              : 'Confirming your e-mail'
+        }
         icon={state === 'done' ? 'circle-check' : state === 'failed' ? 'circle-alert' : 'clock'}
         foot={<Link href="/login">Go to log in</Link>}
       >
         {state === 'working' && <p aria-busy="true">One moment…</p>}
-        {state === 'done' && (
-          <Alert tone="success">Your e-mail is confirmed. You can log in now.</Alert>
-        )}
-        {state === 'failed' && (
-          <Alert tone="danger">
-            {msg || 'This link is not valid or has expired.'} Log in to ask for a new one.
-          </Alert>
-        )}
         {state === 'done' && (
           <Link className="btn btn-primary" href="/login">
             Log in
@@ -64,9 +69,6 @@ function Verify() {
       }
       foot={<Link href="/login">Back to log in</Link>}
     >
-      {resent && (
-        <Alert tone="success">If that address has an account, a new link is on its way.</Alert>
-      )}
       {email && (
         <Button
           variant="secondary"

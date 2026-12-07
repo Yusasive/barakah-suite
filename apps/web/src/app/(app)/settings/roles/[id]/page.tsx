@@ -147,7 +147,6 @@ export default function RolePage({ params }: { params: Promise<{ id: string }> }
           </>
         }
       />
-      {save.message && <Alert tone="danger">{save.message}</Alert>}
       <div className="stats">
         <Stat
           label="Permissions"
@@ -367,7 +366,6 @@ export default function RolePage({ params }: { params: Promise<{ id: string }> }
 
       <Modal open={confirming} onClose={() => setConfirming(false)} title={`Delete ${r.name}?`}>
         <>
-          {remove.message && <Alert tone="danger">{remove.message}</Alert>}
           <p className="muted">
             {people.length > 0
               ? `${people.length} ${people.length === 1 ? 'person has' : 'people have'} this role, so it cannot be deleted yet. Move them to another role from Users first.`

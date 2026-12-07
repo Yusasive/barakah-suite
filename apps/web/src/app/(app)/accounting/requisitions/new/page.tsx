@@ -42,7 +42,6 @@ export default function NewRequisitionPage() {
   const employee = picked ?? me;
   const setEmployee = (id: string) => setPicked(id);
   const [files, setFiles] = useState<File[]>([]);
-  const [fileProblem, setFileProblem] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [purpose, setPurpose] = useState('');
@@ -106,7 +105,6 @@ export default function NewRequisitionPage() {
         sub="Say what the money is for. You then send it for approval."
       />
       <Card>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
             {can('org:user:approve') ? (
@@ -187,13 +185,12 @@ export default function NewRequisitionPage() {
               onChange={(e) => {
                 const chosen = Array.from(e.target.files ?? []);
                 const big = chosen.find((f) => f.size > MAX_ATTACHMENT_BYTES);
-                setFileProblem(
-                  big
-                    ? `${big.name} is too large. Keep each file under 5 MB.`
-                    : files.length + chosen.length > 10
-                      ? 'Up to 10 documents at a time.'
-                      : null,
-                );
+                const problem = big
+                  ? `${big.name} is too large. Keep each file under 5 MB.`
+                  : files.length + chosen.length > 10
+                    ? 'Up to 10 documents at a time.'
+                    : null;
+                if (problem) toast(problem, 'danger');
                 if (!big && files.length + chosen.length <= 10) setFiles([...files, ...chosen]);
                 if (fileInput.current) fileInput.current.value = '';
               }}
@@ -202,7 +199,6 @@ export default function NewRequisitionPage() {
               Optional: a quote, invoice or anything that backs the request. PDF, images, Word,
               Excel or CSV, up to 5 MB each.
             </p>
-            {fileProblem && <Alert tone="warning">{fileProblem}</Alert>}
             {files.length > 0 && (
               <ul className="list" aria-label="Documents to attach">
                 {files.map((f, i) => (

@@ -1,6 +1,5 @@
 'use client';
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -191,8 +190,6 @@ export default function PayrollStructuresPage() {
         sub="Define earnings and deductions (fixed, percentage, or formula), group them into salary structures, and assign them to employees with effective dates."
       />
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="card-head">
           <div>
@@ -381,7 +378,6 @@ export default function PayrollStructuresPage() {
           setEditingComp(null);
         }}
         title={editingComp ? 'Edit salary component' : 'New salary component'}
-        error={s.message}
       >
         <form onSubmit={saveComp}>
           <div className="form-grid">
@@ -479,7 +475,6 @@ export default function PayrollStructuresPage() {
           setEditingStruct(null);
         }}
         title={editingStruct ? 'Edit salary structure' : 'New salary structure'}
-        error={s.message}
       >
         <form onSubmit={saveStruct}>
           <div className="form-grid">
@@ -529,12 +524,7 @@ export default function PayrollStructuresPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={assignOpen}
-        onClose={() => setAssignOpen(false)}
-        title="Assign salary"
-        error={s.message}
-      >
+      <Modal open={assignOpen} onClose={() => setAssignOpen(false)} title="Assign salary">
         <form onSubmit={saveAssign}>
           <div className="form-grid">
             <SelectField

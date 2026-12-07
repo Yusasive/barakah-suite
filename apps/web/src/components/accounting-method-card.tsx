@@ -26,7 +26,6 @@ export function AccountingMethodCard({ canEdit }: { canEdit: boolean }) {
         tracking.
       </p>
       {q.isError && <Alert tone="danger">{q.error.message}</Alert>}
-      {save.message && <Alert tone="danger">{save.message}</Alert>}
       <SelectField
         label="Method"
         value={value}

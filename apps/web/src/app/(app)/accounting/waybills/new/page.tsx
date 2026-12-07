@@ -98,7 +98,6 @@ function NewWaybill() {
         sub="Link an approved invoice and select the available items to be packed. The inventory officer assigns the driver and vehicle at dispatch."
       />
       <Card>
-        {s.message && <Alert tone="danger">{s.message}</Alert>}
         <form onSubmit={submit} noValidate>
           <div className="form-grid">
             <SelectField

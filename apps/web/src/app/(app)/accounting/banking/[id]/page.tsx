@@ -93,7 +93,6 @@ export default function BankAccountPage({ params }: { params: Promise<{ id: stri
         }
       />
       <EditBankAccount b={b} open={editing} onClose={() => setEditing(false)} />
-      {toggle.message && <Alert tone="danger">{toggle.message}</Alert>}
       {!b.isActive && (
         <Alert tone="warning">
           This account is deactivated. It stays in your books and history.
@@ -201,7 +200,6 @@ function StatementSection({
 
   return (
     <>
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {canWrite && (
         <Card>
           <div className="card-head">
@@ -417,7 +415,6 @@ function LineRow({
                   {showDate(l.date)} · {l.description} · {formatNaira(l.amount)}
                 </span>
               </div>
-              {s.message && <Alert tone="danger">{s.message}</Alert>}
               {open && !booking && <p className="match-title">Possible matches in your books</p>}
               {open &&
                 (sugg.isPending ? (
@@ -527,7 +524,6 @@ function ReconcileSection({ id }: { id: string }) {
   const kobo = parseNairaToKobo(balance, { allowNegative: true });
   return (
     <>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {can('accounting:bank_reconciliation:create') && (
         <Card title="Start a reconciliation">
           <ol className="how">
@@ -680,7 +676,6 @@ function ReconView({ id, onClose }: { id: string; onClose: () => void }) {
           {finished ? 'Finished' : 'In progress'}
         </Badge>
       </div>
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="recon-cols">
         <section className="recon-side" aria-label="Bank side">
           <h3>The bank says</h3>

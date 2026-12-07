@@ -137,7 +137,6 @@ export default function BranchesPage() {
           )}
         </Alert>
       )}
-      {act.message && <Alert tone="danger">{act.message}</Alert>}
       {q.isPending ? (
         <Skeleton lines={4} />
       ) : q.isError ? (
@@ -215,10 +214,8 @@ export default function BranchesPage() {
         onClose={() => setEditing(null)}
         title={editing === 'new' ? 'Add branch' : 'Edit branch'}
         wide
-        error={s.message}
       >
         <form onSubmit={save}>
-          {s.message && <Alert tone="danger">{s.message}</Alert>}
           <div className="form-grid">
             {editing === 'new' && (
               <TextField

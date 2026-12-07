@@ -60,7 +60,6 @@ export default function NotificationsPage() {
           </Button>
         }
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="segmented" role="group" aria-label="Show">
         <button type="button" aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>
           All

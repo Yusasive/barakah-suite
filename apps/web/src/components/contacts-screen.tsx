@@ -80,7 +80,6 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
         open={editing !== null}
         onClose={() => setEditing(null)}
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       <div className="toolbar">
         <TextField
           grow

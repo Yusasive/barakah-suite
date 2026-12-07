@@ -128,8 +128,6 @@ export default function WarehousesPage() {
         <Stat icon="building" label="Default warehouse" value={defaultWh ? defaultWh.name : '—'} />
       </div>
 
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
-
       <Card>
         <div className="toolbar">
           <label className="check">
@@ -239,7 +237,6 @@ export default function WarehousesPage() {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? `Edit ${editing.name}` : 'Add warehouse'}
-        error={s.message}
       >
         <form onSubmit={save}>
           <div className="form-grid">

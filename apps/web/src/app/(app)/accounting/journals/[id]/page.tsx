@@ -83,7 +83,6 @@ export default function JournalPage({ params }: { params: Promise<{ id: string }
           </>
         }
       />
-      {s.message && <Alert tone="danger">{s.message}</Alert>}
       {j.reverses && (
         <Alert tone="info">
           This reverses entry{' '}
