@@ -42,7 +42,10 @@ test('the owner connects a bank account; a customer pays the invoice by card and
   await card.getByLabel('Bank').selectOption({ label: 'GTBank' });
   await card.getByLabel('Account number').fill('0123450000'); // the fake bank does not know this one
   await card.getByRole('button', { name: 'Check account' }).click();
-  await expect(card.getByText('The bank could not find that account')).toBeVisible();
+  // said in an error toast, not inside the card
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'The bank could not find that account' }),
+  ).toBeVisible();
   await card.getByLabel('Account number').fill('0123456789');
   await card.getByRole('button', { name: 'Check account' }).click();
   await expect(card.getByText('TEST ACCOUNT HOLDER')).toBeVisible();

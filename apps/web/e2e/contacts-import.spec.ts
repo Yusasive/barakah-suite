@@ -20,8 +20,9 @@ test('customers are imported from a file: preview first, bad rows named, then sa
   await dialog
     .getByLabel('CSV file of customers')
     .setInputFiles({ name: 'people.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-  await expect(dialog.getByRole('status')).toContainText('2 will be added');
-  await expect(dialog.getByRole('status')).toContainText('1 skipped');
+  const summary = dialog.getByRole('status').filter({ hasText: 'will be added' });
+  await expect(summary).toContainText('2 will be added');
+  await expect(summary).toContainText('1 skipped');
   await expect(dialog.getByRole('row', { name: /Chi Foods/ })).toContainText(
     'e-mail address is not valid',
   );
@@ -39,6 +40,9 @@ test('customers are imported from a file: preview first, bad rows named, then sa
     .getByRole('dialog')
     .getByLabel('CSV file of customers')
     .setInputFiles({ name: 'people.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-  await expect(page.getByRole('dialog').getByRole('status')).toContainText('0 will be added');
+  // the preview's own summary (the toast from the import before is a status message too)
+  await expect(
+    page.getByRole('dialog').getByRole('status').filter({ hasText: 'will be added' }),
+  ).toContainText('0 will be added');
   await expect(page.getByRole('dialog').getByRole('button', { name: /^Add/ })).toBeDisabled();
 });
