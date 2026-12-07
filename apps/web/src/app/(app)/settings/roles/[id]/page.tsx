@@ -17,7 +17,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
-import { AVAILABLE_MODULES, expandGrants, groupPermissions } from '@/lib/permissions';
+import { expandGrants, groupPermissions } from '@/lib/permissions';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Member, RoleDetail } from '@/lib/types';
@@ -28,7 +28,7 @@ const sameSet = (a: Set<string>, b: Set<string>) =>
 
 export default function RolePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { can, state } = useSession();
+  const { can, hasModule, state } = useSession();
   const router = useRouter();
   const toast = useToast();
   const qc = useQueryClient();
@@ -50,8 +50,9 @@ export default function RolePage({ params }: { params: Promise<{ id: string }> }
   );
 
   // load the form once from the server, and again after each save so "unsaved" is measured against what is stored
-  const shown = useMemo(() => groups.filter((g) => AVAILABLE_MODULES.has(g.key)), [groups]);
-  const unavailable = useMemo(() => groups.filter((g) => !AVAILABLE_MODULES.has(g.key)), [groups]);
+  // an area shows when the business's plan has its module, the same rule as the sidebar
+  const shown = useMemo(() => groups.filter((g) => hasModule(g.key)), [groups, hasModule]);
+  const unavailable = useMemo(() => groups.filter((g) => !hasModule(g.key)), [groups, hasModule]);
 
   useEffect(() => {
     if (role.data && !saved) {
@@ -83,7 +84,7 @@ export default function RolePage({ params }: { params: Promise<{ id: string }> }
   );
   const total = (catalogue.data?.permissions ?? []).length;
   // permissions the role holds in modules that have no screens yet: kept as they are, just not shown
-  const hiddenHeld = [...picked].filter((p) => !AVAILABLE_MODULES.has(p.split(':')[0]!)).length;
+  const hiddenHeld = [...picked].filter((p) => !hasModule(p.split(':')[0]!)).length;
 
   const toggle = (p: string) =>
     setPicked((s) => {
@@ -156,7 +157,7 @@ export default function RolePage({ params }: { params: Promise<{ id: string }> }
             owner
               ? 'Including ones added later'
               : hiddenHeld > 0
-                ? `${hiddenHeld} are in modules not available yet`
+                ? `${hiddenHeld} are in modules not in your plan`
                 : `of ${total} that exist`
           }
         />
@@ -297,9 +298,9 @@ export default function RolePage({ params }: { params: Promise<{ id: string }> }
 
           {unavailable.length > 0 && (
             <p className="muted small modules-note">
-              Areas for modules that are not available yet are hidden:{' '}
+              Areas for modules that are not in your plan are hidden:{' '}
               {unavailable.map((g) => g.module).join(', ')}. A role keeps any permission it already
-              has in them.
+              has in them, and they show here once your plan includes them.
             </p>
           )}
 

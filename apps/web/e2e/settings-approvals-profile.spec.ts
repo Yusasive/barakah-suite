@@ -94,12 +94,11 @@ test.describe('users and roles', () => {
     await page.getByRole('button', { name: 'Create role' }).click();
     await expect(page.getByRole('heading', { name: 'Temp role' })).toBeVisible();
 
-    // only areas that have screens are listed; the rest are explained, not shown as empty choices
+    // every module in the plan has its area (the trial plan has them all), so nothing is hidden
     await expect(page.getByRole('heading', { name: 'Accounting' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Payroll' })).toHaveCount(0);
-    await expect(
-      page.getByText(/Areas for modules that are not available yet are hidden/),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payroll' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'HR', exact: true })).toBeVisible();
+    await expect(page.getByText(/Areas for modules that are not in your plan/)).toHaveCount(0);
 
     // rename it on its own page; the save button waits for a change
     await expect(page.getByRole('button', { name: 'Save role' })).toBeDisabled();
@@ -157,17 +156,12 @@ test.describe('users and roles', () => {
     await page.getByLabel('Name').fill('HR copy');
     await page.getByRole('button', { name: 'Create role' }).click();
     await expect(page.getByRole('heading', { name: 'HR copy' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'HR', exact: true })).toHaveCount(0); // the HR area itself is not listed
-    await expect(
-      page.getByText(
-        /permissions? are in modules not available yet|are in modules not available yet/,
-      ),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'HR', exact: true })).toBeVisible(); // in the plan, so it can be edited
     await page.getByLabel('Description').fill('Copied from the HR officer');
     await page.getByRole('button', { name: 'Save role' }).click();
     await expect(page.getByText('Role saved')).toBeVisible();
 
-    // the hidden permissions were not dropped
+    // the copied HR permissions came across untouched
     const copy = await roleOf('HR copy');
     expect(copy.permissions.filter((p) => p.startsWith('hr:')).sort()).toEqual(
       [...hrBefore].sort(),
