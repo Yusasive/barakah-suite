@@ -19,6 +19,7 @@ import { useApi } from '@/lib/queries';
 import { lagosToday, monthStart, showDate } from '@/lib/invoice-form';
 import { useSession } from '@/lib/session';
 import type { Ageing, InvoiceRow } from '@/lib/types';
+import { FoundationDashboard } from '@/components/foundation/dashboard';
 
 const greeting = (): string => {
   const h = Number(
@@ -146,6 +147,30 @@ interface DashboardSummary {
 }
 
 export default function DashboardPage() {
+  const { hasModule } = useSession();
+  // NGOs, foundations and Islamic charities on the Zakah & Waqf plan get their own dashboard
+  return hasModule('foundation') ? <CharityDashboard /> : <BusinessDashboard />;
+}
+
+function CharityDashboard() {
+  const { state, can } = useSession();
+  if (state.status !== 'ready') return null;
+  const sub = state.access?.subscription;
+  return (
+    <FoundationDashboard
+      name={state.me.name.split(' ')[0] ?? ''}
+      org={state.access?.company.name ?? 'your organisation'}
+      banner={
+        sub?.status === 'trialing' &&
+        sub.daysLeft !== null && (
+          <TrialBanner daysLeft={sub.daysLeft} canChoose={can('billing:subscription:create')} />
+        )
+      }
+    />
+  );
+}
+
+function BusinessDashboard() {
   const { state, can, hasModule } = useSession();
   const today = lagosToday();
   const reports = can('reports:report:read') && can('accounting:invoice:read');

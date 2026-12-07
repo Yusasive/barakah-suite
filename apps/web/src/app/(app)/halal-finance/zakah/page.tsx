@@ -134,7 +134,7 @@ export default function ZakahPage() {
       if (mode === 'manual' || liab.trim())
         body.deductibleLiabilitiesKobo = (parseNairaToKobo(liab || '0') ?? 0n).toString();
       await api('/islamic/zakah/assessments', { method: 'POST', body });
-      await qc.invalidateQueries({ queryKey: ['/islamic/zakah'] });
+      await qc.invalidateQueries();
       toast('Zakah assessment created', 'success');
       setCalcOpen(false);
     } catch (err) {
@@ -148,7 +148,7 @@ export default function ZakahPage() {
     setBusy(true);
     try {
       await api(`/islamic/zakah/assessments/${id}/approve`, { method: 'POST' });
-      await qc.invalidateQueries({ queryKey: ['/islamic/zakah'] });
+      await qc.invalidateQueries();
       toast('Zakah assessment approved', 'success');
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -186,7 +186,7 @@ export default function ZakahPage() {
           evidenceReference: remRef.trim() || undefined,
         },
       });
-      await qc.invalidateQueries({ queryKey: ['/islamic/zakah/remittances'] });
+      await qc.invalidateQueries();
       toast('Zakah remittance submitted for verification', 'success');
       setRemOpen(false);
       setRemAmount('');
@@ -217,7 +217,7 @@ export default function ZakahPage() {
           recipientName: payRecipient,
         },
       });
-      await qc.invalidateQueries({ queryKey: ['/islamic/zakah'] });
+      await qc.invalidateQueries();
       toast('Zakah payment recorded and posted to ledger', 'success');
       setPayTarget(null);
     } catch (err) {

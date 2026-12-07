@@ -83,10 +83,7 @@ export default function HalalInvestmentsPage() {
           riskDisclosureAcknowledged: ack,
         },
       });
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['/investments/listings'] }),
-        qc.invalidateQueries({ queryKey: ['/investments/applications'] }),
-      ]);
+      await qc.invalidateQueries();
       toast('Investment application submitted', 'success');
       setApplyTarget(null);
       setAmount('');

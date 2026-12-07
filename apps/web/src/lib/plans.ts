@@ -13,6 +13,7 @@ const MODULE_LABEL: Record<string, string> = {
   funding: 'Readiness and funding',
   budgeting: 'Budgeting',
   qhse: 'QHSE',
+  foundation: 'Donor, beneficiary, Zakah and Waqf fund management',
 };
 
 const CORE = new Set(['dashboard', 'reports', 'org', 'billing']);
@@ -37,7 +38,7 @@ export function planPoints(p: Pick<Plan, 'userLimit' | 'modules' | 'features'>):
   return points;
 }
 
-export type Direction = 'current' | 'upgrade' | 'downgrade' | 'period' | 'choose';
+export type Direction = 'current' | 'upgrade' | 'downgrade' | 'period' | 'switch' | 'choose';
 
 export function directionFor(
   current: {
@@ -52,12 +53,14 @@ export function directionFor(
   if (!current || !current.paying) return 'choose';
   if (current.key === target.key) return current.period === period ? 'current' : 'period';
   const t = BigInt(target.monthlyPrice);
-  return t > current.monthlyPrice ? 'upgrade' : t < current.monthlyPrice ? 'downgrade' : 'period';
+  // another plan at the same price (e.g. Growth Standard and Zakah & Waqf) changes straight away, like an upgrade
+  return t > current.monthlyPrice ? 'upgrade' : t < current.monthlyPrice ? 'downgrade' : 'switch';
 }
 export const directionLabel: Record<Direction, string> = {
   current: 'Current plan',
   upgrade: 'Upgrade',
   downgrade: 'Downgrade at renewal',
   period: 'Switch billing period',
+  switch: 'Switch plan',
   choose: 'Choose plan',
 };

@@ -14,9 +14,82 @@ interface CommandItem {
   keywords?: string;
   module?: string;
   permission?: string;
+  /** hidden when the plan has this module (trading shortcuts in the charity workspace) */
+  hideWith?: string;
 }
 
 const COMMANDS: CommandItem[] = [
+  // Zakah & Waqf workspace (charities)
+  ...(
+    [
+      [
+        'f-donations',
+        'Donations received',
+        '/foundation/donations',
+        'hand-coins',
+        'gift receipt sadaqah',
+        'islamic:donation:read',
+      ],
+      [
+        'f-donors',
+        'Donors',
+        '/foundation/donors',
+        'users',
+        'giver supporter',
+        'islamic:donation:read',
+      ],
+      [
+        'f-beneficiaries',
+        'Beneficiaries',
+        '/foundation/beneficiaries',
+        'heart-handshake',
+        'asnaf recipient needy household',
+        'islamic:disbursement:read',
+      ],
+      [
+        'f-disbursements',
+        'Disbursements',
+        '/foundation/disbursements',
+        'send',
+        'pay out approve distribution',
+        'islamic:disbursement:read',
+      ],
+      ['f-zakah', 'Zakah fund', '/foundation/zakah', 'moon', 'asnaf zakat', 'islamic:fund:read'],
+      [
+        'f-waqf',
+        'Waqf fund',
+        '/foundation/waqf',
+        'landmark',
+        'endowment awqaf',
+        'islamic:fund:read',
+      ],
+      [
+        'f-allocation',
+        'Allocation and distribution',
+        '/foundation/allocation',
+        'scale',
+        'programme earmark budget',
+        'islamic:fund:read',
+      ],
+      [
+        'f-reports',
+        'Charity reports',
+        '/foundation/reports',
+        'file-check',
+        'trustees donors statement',
+        'islamic:fund:read',
+      ],
+    ] as const
+  ).map(([id, label, href, icon, keywords, permission]) => ({
+    id,
+    label,
+    group: 'Zakah & Waqf',
+    href,
+    icon,
+    keywords,
+    module: 'foundation',
+    permission,
+  })),
   // Quick actions
   {
     id: 'new-invoice',
@@ -37,6 +110,7 @@ const COMMANDS: CommandItem[] = [
     keywords: 'pos cash sale receipt',
     module: 'accounting',
     permission: 'accounting:quick_sale:create',
+    hideWith: 'foundation',
   },
   {
     id: 'new-receipt',
@@ -533,7 +607,10 @@ export function CommandPalette() {
   const permitted = useMemo(
     () =>
       COMMANDS.filter(
-        (c) => (!c.module || hasModule(c.module)) && (!c.permission || can(c.permission)),
+        (c) =>
+          (!c.module || hasModule(c.module)) &&
+          (!c.hideWith || !hasModule(c.hideWith)) &&
+          (!c.permission || can(c.permission)),
       ),
     [can, hasModule],
   );

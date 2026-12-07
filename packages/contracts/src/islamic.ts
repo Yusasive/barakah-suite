@@ -28,6 +28,44 @@ export const ISLAMIC_PAYMENT_METHODS = [
 export const WAQF_ASSET_TYPES = ['land', 'building', 'equipment', 'cash_waqf', 'other'] as const;
 export type WaqfAssetType = (typeof WAQF_ASSET_TYPES)[number];
 
+/** The eight recipients of Zakah (asnaf, Qur'an 9:60). */
+export const ZAKAH_ASNAF = [
+  'faqir',
+  'miskin',
+  'amil',
+  'muallaf',
+  'riqab',
+  'gharimin',
+  'fisabilillah',
+  'ibn_sabil',
+] as const;
+export type ZakahAsnaf = (typeof ZAKAH_ASNAF)[number];
+
+/** Beneficiary categories: the asnaf, plus general welfare for those helped from Sadaqah, Waqf and other funds. */
+export const BENEFICIARY_CATEGORIES = [...ZAKAH_ASNAF, 'general_welfare'] as const;
+export type BeneficiaryCategory = (typeof BENEFICIARY_CATEGORIES)[number];
+
+export const BENEFICIARY_CATEGORY_LABEL: Record<BeneficiaryCategory, string> = {
+  faqir: 'Al-Fuqara (the poor)',
+  miskin: 'Al-Masakin (the needy)',
+  amil: 'Al-Amilin (Zakah administrators)',
+  muallaf: "Al-Mu'allafah (new Muslims, hearts to be reconciled)",
+  riqab: 'Ar-Riqab (freeing captives)',
+  gharimin: 'Al-Gharimin (people in debt)',
+  fisabilillah: 'Fi Sabilillah (in the cause of Allah)',
+  ibn_sabil: 'Ibn as-Sabil (stranded travellers)',
+  general_welfare: 'General welfare (not a Zakah category)',
+};
+
+export const FUND_TYPE_LABEL: Record<IslamicFundType, string> = {
+  zakah: 'Zakah',
+  sadaqah: 'Sadaqah',
+  waqf: 'Waqf',
+  qard_hasan: 'Qard Hasan',
+  general_donation: 'General donation',
+  grant: 'Grant',
+};
+
 export const updateZakahSettingsSchema = z
   .object({
     nisabStandard: z.enum(NISAB_STANDARDS).optional(),
@@ -118,17 +156,7 @@ export const recordDonationSchema = z
 export const createBeneficiarySchema = z
   .object({
     name: z.string().trim().min(2).max(180),
-    category: z.enum([
-      'faqir',
-      'miskin',
-      'amil',
-      'muallaf',
-      'riqab',
-      'gharimin',
-      'fisabilillah',
-      'ibn_sabil',
-      'general_welfare',
-    ]),
+    category: z.enum(BENEFICIARY_CATEGORIES),
     phone: z.string().trim().max(40).optional(),
     householdSize: z.coerce.number().int().min(1).max(50).optional(),
     address: z.string().trim().max(300).optional(),
@@ -144,6 +172,8 @@ export const createDisbursementSchema = z
     purpose: z.string().trim().min(3).max(500),
     disbursementDate: isoDate,
     method: z.enum(ISLAMIC_PAYMENT_METHODS),
+    /** the programme (project) this disbursement serves */
+    projectId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -204,5 +234,46 @@ export const recordPurificationEntrySchema = z
     sourceOrRecipient: z.string().trim().min(2).max(200),
     notes: z.string().trim().min(3).max(500),
     method: z.enum(ISLAMIC_PAYMENT_METHODS).default('bank_transfer'),
+  })
+  .strict();
+
+// ---------------------------------------------------------------- Zakah & Waqf workspace (foundation plan)
+
+export const updateIslamicDonorSchema = z
+  .object({
+    donorType: z.enum(['individual', 'organisation']).optional(),
+    name: z.string().trim().min(2).max(180).optional(),
+    email: z.string().trim().email().max(200).nullable().optional(),
+    phone: z.string().trim().max(40).nullable().optional(),
+    anonymous: z.boolean().optional(),
+  })
+  .strict();
+
+export const updateBeneficiarySchema = z
+  .object({
+    name: z.string().trim().min(2).max(180).optional(),
+    category: z.enum(BENEFICIARY_CATEGORIES).optional(),
+    phone: z.string().trim().max(40).nullable().optional(),
+    householdSize: z.coerce.number().int().min(1).max(50).nullable().optional(),
+    address: z.string().trim().max(300).nullable().optional(),
+    notes: z.string().trim().max(500).nullable().optional(),
+    status: z.enum(['active', 'inactive']).optional(),
+  })
+  .strict();
+
+export const createFundAllocationSchema = z
+  .object({
+    fundId: z.string().uuid(),
+    projectId: z.string().uuid(),
+    amountKobo: kobo.refine((v) => BigInt(v) > 0n, 'Allocation amount must be positive'),
+    allocationDate: isoDate,
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const foundationPeriodSchema = z
+  .object({
+    from: isoDate.optional(),
+    to: isoDate.optional(),
   })
   .strict();

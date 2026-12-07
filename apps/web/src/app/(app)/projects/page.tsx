@@ -37,7 +37,8 @@ import { useDebounced } from '@/lib/use-debounced';
 import { useSubmit } from '@/lib/use-submit';
 
 export default function ProjectsPage() {
-  const { can } = useSession();
+  const { can, hasModule } = useSession();
+  const charity = hasModule('foundation');
   const toast = useToast();
   const router = useRouter();
   const qc = useQueryClient();
@@ -135,8 +136,12 @@ export default function ProjectsPage() {
   return (
     <>
       <PageHead
-        title="Projects"
-        sub="Manage client projects, budgets by category, tasks, timesheets, and live profitability rolled up from linked ledger documents."
+        title={charity ? 'Projects and programmes' : 'Projects'}
+        sub={
+          charity
+            ? 'Run your programmes and projects: budgets by category, tasks, timesheets, and spend rolled up from the books. Allocate fund money to a programme under Allocation and distribution.'
+            : 'Manage client projects, budgets by category, tasks, timesheets, and live profitability rolled up from linked ledger documents.'
+        }
         actions={
           <div className="actions">
             <ExportCsv

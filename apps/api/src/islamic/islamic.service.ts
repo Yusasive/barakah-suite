@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import {
+  ZAKAH_ASNAF,
   type createBeneficiarySchema,
   type createDisbursementSchema,
   type createIslamicCampaignSchema,
@@ -23,6 +24,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { spendableFor } from './foundation-logic.js';
+import { loadFundAvailability } from './fund-availability.js';
 import {
   calculateZakah,
   computeFundMovement,
@@ -910,10 +913,12 @@ export class IslamicService {
         await tx.query(
           `SELECT d.id, d.disbursement_no, d.fund_id, f.name AS fund_name, d.beneficiary_id,
                   b.name AS beneficiary_name, d.amount_kobo::text, d.purpose,
-                  d.disbursement_date::text, d.method, d.status, d.decision_note, d.requested_by
+                  d.disbursement_date::text, d.method, d.status, d.decision_note, d.requested_by,
+                  f.fund_type, b.category AS beneficiary_category, d.project_id, p.name AS project_name
              FROM islamic_disbursements d
              JOIN islamic_funds f ON f.id = d.fund_id
              JOIN islamic_beneficiaries b ON b.id = d.beneficiary_id
+             LEFT JOIN projects p ON p.id = d.project_id
             ORDER BY d.created_at DESC`,
         )
       ).rows;
@@ -948,12 +953,49 @@ export class IslamicService {
     input: z.infer<typeof createDisbursementSchema>,
   ) {
     return this.db.forTenant(tenantId, async (tx) => {
-      const fQ = await tx.query<{ current_balance_kobo: string; name: string }>(
-        `SELECT current_balance_kobo::text, name FROM islamic_funds WHERE id = $1`,
+      const fQ = await tx.query<{ current_balance_kobo: string; name: string; fund_type: string }>(
+        `SELECT current_balance_kobo::text, name, fund_type FROM islamic_funds WHERE id = $1`,
         [input.fundId],
       );
       const fund = fQ.rows[0];
       if (!fund) throw fail('NOT_FOUND', 404, 'Fund not found.');
+      const bQ = await tx.query<{ category: string; status: string }>(
+        `SELECT category, status FROM islamic_beneficiaries WHERE id = $1`,
+        [input.beneficiaryId],
+      );
+      const beneficiary = bQ.rows[0];
+      if (!beneficiary) throw fail('NOT_FOUND', 404, 'Beneficiary not found.');
+      if (beneficiary.status !== 'active') {
+        throw fail(
+          'BENEFICIARY_INACTIVE',
+          409,
+          'This beneficiary is inactive. Reactivate them first.',
+        );
+      }
+      // A cash Waqf fund's balance is the endowment itself; only its returns may be distributed, and those go
+      // through the Waqf asset register, which caps distributions at net income.
+      if (fund.fund_type === 'waqf') {
+        throw fail(
+          'WAQF_CAPITAL_PROTECTED',
+          409,
+          'Waqf capital cannot be paid out. Record its returns against the Waqf asset and distribute them from the Waqf register.',
+        );
+      }
+      // Zakah may only go to the eight asnaf (Qur'an 9:60); general welfare is paid from Sadaqah or other funds.
+      if (
+        fund.fund_type === 'zakah' &&
+        !(ZAKAH_ASNAF as readonly string[]).includes(beneficiary.category)
+      ) {
+        throw fail(
+          'ZAKAH_ASNAF_ONLY',
+          422,
+          'Zakah can only be paid to the eight eligible categories (asnaf). Pay general welfare from a Sadaqah or general fund.',
+        );
+      }
+      if (input.projectId) {
+        const pQ = await tx.query(`SELECT 1 FROM projects WHERE id = $1`, [input.projectId]);
+        if (!pQ.rowCount) throw fail('NOT_FOUND', 404, 'Programme not found.');
+      }
       if (BigInt(input.amountKobo) > BigInt(fund.current_balance_kobo)) {
         throw fail(
           'INSUFFICIENT_FUND_BALANCE',
@@ -961,12 +1003,21 @@ export class IslamicService {
           `Requested disbursement exceeds available balance in ${fund.name}.`,
         );
       }
+      // money allocated to programmes is reserved for them
+      const avail = await loadFundAvailability(tx, input.fundId);
+      if (BigInt(input.amountKobo) > spendableFor(avail, input.projectId)) {
+        throw fail(
+          'INSUFFICIENT_FUND_BALANCE',
+          409,
+          `Part of ${fund.name} is allocated to programmes. Choose the programme this payment serves, or request no more than ${formatKoboLabel(spendableFor(avail, input.projectId))}.`,
+        );
+      }
       const id = randomUUID();
       const no = refNo('DSB');
       await tx.query(
         `INSERT INTO islamic_disbursements (
-           id, tenant_id, disbursement_no, fund_id, beneficiary_id, amount_kobo, purpose, disbursement_date, method, requested_by
-         ) VALUES ($1, $2, $3, $4, $5, $6::bigint, $7, $8::date, $9, $10)`,
+           id, tenant_id, disbursement_no, fund_id, beneficiary_id, amount_kobo, purpose, disbursement_date, method, requested_by, project_id
+         ) VALUES ($1, $2, $3, $4, $5, $6::bigint, $7, $8::date, $9, $10, $11)`,
         [
           id,
           tenantId,
@@ -978,6 +1029,7 @@ export class IslamicService {
           input.disbursementDate,
           input.method,
           userId,
+          input.projectId ?? null,
         ],
       );
       return { id, disbursementNo: no, status: 'pending_approval' };

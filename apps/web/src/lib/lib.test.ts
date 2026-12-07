@@ -32,10 +32,9 @@ describe('safeNext: where login may send you afterwards', () => {
 });
 
 describe('the sidebar shows only what a person may use', () => {
-  const full = visibleNav(
-    () => true,
-    () => true,
-  ).filter((e): e is NavItem => !('group' in e));
+  // a business with every module; 'foundation' is the charity workspace, tested in nav.test.ts
+  const business = (m: string) => m !== 'foundation';
+  const full = visibleNav(() => true, business).filter((e): e is NavItem => !('group' in e));
   it('shows everything to someone who has everything', () => {
     expect(full.map((e) => e.label)).toEqual([
       'Dashboard',
@@ -61,7 +60,7 @@ describe('the sidebar shows only what a person may use', () => {
   it('hides a module the plan does not include, even from the owner', () => {
     const items = visibleNav(
       () => true,
-      (m) => m !== 'accounting',
+      (m) => business(m) && m !== 'accounting',
     ).filter((e): e is NavItem => !('group' in e));
     expect(items.map((e) => e.label)).toEqual([
       'Dashboard',
@@ -84,10 +83,9 @@ describe('the sidebar shows only what a person may use', () => {
     ]);
   });
   it('hides a screen the person has no permission for', () => {
-    const items = visibleNav(
-      (p) => p !== 'accounting:invoice:read',
-      () => true,
-    ).filter((e): e is NavItem => !('group' in e));
+    const items = visibleNav((p) => p !== 'accounting:invoice:read', business).filter(
+      (e): e is NavItem => !('group' in e),
+    );
     expect(items.map((e) => e.label)).toEqual([
       'Dashboard',
       'Inventory',
@@ -250,6 +248,10 @@ describe('plan cards', () => {
     expect(directionFor(cur(), target('growth-standard', '2500000'), 'yearly')).toBe('period');
     expect(directionFor(cur(), target('growth-premium', '4000000'), 'monthly')).toBe('upgrade');
     expect(directionFor(cur(), target('growth-basic', '1500000'), 'monthly')).toBe('downgrade');
+    // another plan at the same price: the API applies it at once, so it is not a billing-period change
+    expect(directionFor(cur(), target('zakah-waqf-foundation', '2500000'), 'monthly')).toBe(
+      'switch',
+    );
     expect(
       directionFor(cur({ paying: false }), target('growth-standard', '2500000'), 'monthly'),
     ).toBe('choose'); // a trial has nothing to compare with

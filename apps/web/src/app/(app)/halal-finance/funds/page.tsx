@@ -82,7 +82,7 @@ export default function FundsAndDonationsPage() {
 
   const [busy, setBusy] = useState(false);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ['/islamic/funds'] });
+  const refresh = () => qc.invalidateQueries();
 
   const createFund = async (e: FormEvent) => {
     e.preventDefault();

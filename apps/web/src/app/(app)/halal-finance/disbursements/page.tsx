@@ -71,11 +71,7 @@ export default function DisbursementsPage() {
   const [dDate, setDDate] = useState(today());
   const [busy, setBusy] = useState(false);
 
-  const refresh = () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: ['/islamic/disbursements'] }),
-      qc.invalidateQueries({ queryKey: ['/islamic/funds'] }),
-    ]);
+  const refresh = () => qc.invalidateQueries();
 
   const addBeneficiary = async (e: FormEvent) => {
     e.preventDefault();
