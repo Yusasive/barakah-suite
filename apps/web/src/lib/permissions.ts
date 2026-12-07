@@ -29,12 +29,4 @@ export function groupPermissions(all: readonly string[]): PermGroup[] {
   }));
 }
 
-export const AVAILABLE_MODULES: ReadonlySet<string> = new Set([
-  'accounting',
-  'billing',
-  'dashboard',
-  'org',
-  'reports',
-]);
-
 export const expandGrants = (grants: string[]): Set<string> => expandPermissions(grants);
