@@ -75,7 +75,6 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'bulk:email',
     'support:tickets',
     'broadcasts:send',
-    'partners:read',
   ]),
   finance: new Set<Permission>([
     'companies:read',
@@ -95,7 +94,6 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'kyc:review',
     'vendors:manage',
     'funding:review',
-    'partners:read',
     'notes:write',
   ]),
 };
