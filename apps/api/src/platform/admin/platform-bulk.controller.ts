@@ -44,6 +44,13 @@ const emailBody = z
   })
   .strict();
 
+const reminderBody = z
+  .object({
+    ids: ids.refine((x) => x.length <= 50, 'At most 50 businesses can be reminded at once'),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
 @Public()
 @UseGuards(PlatformGuard)
 @Controller('admin')
@@ -98,6 +105,17 @@ export class PlatformBulkController {
   ) {
     need(req.staff!, 'bulk:email');
     return this.bulk.bulkEmail(req.staff!, b.ids, b.subject, b.text, req.ip);
+  }
+
+  @Post('companies-bulk/renewal-reminder')
+  @HttpCode(200)
+  @RateLimit({ name: 'admin-renewal-reminder', limit: 20, windowSeconds: 3600, by: 'ip' })
+  renewalReminder(
+    @Body(new ZodValidationPipe(reminderBody)) b: z.infer<typeof reminderBody>,
+    @Req() req: StaffRequest,
+  ) {
+    need(req.staff!, 'bulk:email');
+    return this.bulk.renewalReminders(req.staff!, b.ids, b.note, req.ip);
   }
 
   @Get('partners')

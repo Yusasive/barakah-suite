@@ -39,11 +39,14 @@ export function PaymentMethodSelect({
   kind,
   onChange,
   label = 'Paid by',
+  startFrom = 'default',
 }: {
   value: string;
   kind: string;
   onChange: (m: PickedMethod) => void;
   label?: string;
+  /** Where a new payment starts: the business's default method, or its method of the `kind` passed (the till starts on cash). */
+  startFrom?: 'default' | 'kind';
 }) {
   const q = usePaymentMethods();
   const methods = q.data?.methods ?? [];
@@ -52,7 +55,7 @@ export function PaymentMethodSelect({
   useEffect(() => {
     if (!methods.length) return;
     // a new payment starts from the business's default method
-    if (!started.current && !value) {
+    if (startFrom === 'default' && !started.current && !value) {
       started.current = true;
       const d = methods.find((m) => m.isDefault) ?? methods[0]!;
       onChange({ id: d.id, kind: d.kind });
@@ -73,7 +76,7 @@ export function PaymentMethodSelect({
       // the business has no method of this kind: record the kind as it is
       onChange({ id: '', kind });
     }
-  }, [methods, value, kind, onChange]);
+  }, [methods, value, kind, onChange, startFrom]);
 
   if (!methods.length)
     return (

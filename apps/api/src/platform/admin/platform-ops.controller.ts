@@ -182,7 +182,6 @@ const createStaffBody = z
     email: z.string().trim().email().max(254),
     name: z.string().trim().min(2).max(120),
     role: roleKey,
-    password: z.string().min(12).max(128).optional(),
   })
   .strict();
 
@@ -500,6 +499,13 @@ export class PlatformOpsController {
   ) {
     need(req.staff!, 'settings:manage');
     return this.ops.createStaffAccount(req.staff!, body, req.ip);
+  }
+
+  @Post('staff/:id/resend-invite')
+  @HttpCode(200)
+  resendStaffInvite(@Req() req: StaffRequest, @Param('id', uuid) id: string) {
+    need(req.staff!, 'settings:manage');
+    return this.ops.resendStaffInvite(req.staff!, id, req.ip);
   }
 
   @Patch('staff/:id')

@@ -22,6 +22,7 @@ export interface CompanyRow {
   plan: string | null;
   planKey: string | null;
   trialEndsAt: string | null;
+  planEndsAt: string | null;
   people: number;
   ownerEmail: string | null;
   ownerPhone: string | null;
@@ -30,12 +31,19 @@ export interface CompanyRow {
   referralCode: string | null;
   tags: string[];
   assignee: { id: string; name: string } | null;
-  signals: { trialEnding: boolean; stalled: boolean; unverified: boolean; inactive: boolean };
+  signals: {
+    trialEnding: boolean;
+    planEnding: boolean;
+    stalled: boolean;
+    unverified: boolean;
+    inactive: boolean;
+  };
 }
 
 export interface Counts {
   all: number;
   trialEnding: number;
+  planEnding: number;
   overdue: number;
   expired: number;
   suspended: number;
@@ -91,6 +99,7 @@ export const LIFECYCLE: Record<
 
 export const ATTENTION_LABEL: Record<string, string> = {
   trial_ending: 'Trial ending within 7 days',
+  plan_ending: 'Paid plan ending within 7 days',
   stalled: 'No invoice issued yet',
   unverified: 'Owner has not confirmed their e-mail',
   inactive: 'Nobody has signed in for 30 days',

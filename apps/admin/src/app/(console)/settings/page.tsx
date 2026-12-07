@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   formatNaira,
+  Icon,
   Modal,
   MoneyField,
   PageHead,
@@ -19,6 +20,7 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
+import { useSession } from '@/lib/session';
 
 interface PlatformSettings {
   platform_name: string;
@@ -34,9 +36,27 @@ interface StaffRow {
   email: string;
   name: string;
   role: 'super_admin' | 'support' | 'kyc_reviewer' | 'finance';
-  status: 'active' | 'disabled';
+  status: 'active' | 'disabled' | 'invited';
   last_login_at: string | null;
+  invite_expires_at: string | null;
 }
+
+/** What the API says after inviting someone or sending them a new link. */
+interface InviteResult {
+  email: string;
+  inviteExpiresAt: string;
+  inviteSent: boolean;
+  /** Only when the e-mail could not be sent, so the link can be passed on another way. */
+  inviteUrl?: string;
+}
+
+const whenExpires = (iso: string) =>
+  new Date(iso).toLocaleString('en-NG', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
 interface NisabRow {
   id: string;
@@ -65,17 +85,16 @@ export default function AdminSettingsPage() {
   const [partnerBps, setPartnerBps] = useState('2000');
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
-  // Create staff modal + one-time credentials reveal
+  // Invite staff modal, and what happened to the invitation
   const [staffOpen, setStaffOpen] = useState(false);
   const [sName, setSName] = useState('');
   const [sEmail, setSEmail] = useState('');
   const [sRole, setSRole] = useState<StaffRow['role']>('support');
-  const [credentials, setCredentials] = useState<{
-    email: string;
-    password?: string;
-    secret?: string;
-    otpauthUrl?: string;
-  } | null>(null);
+  const [invite, setInvite] = useState<InviteResult | null>(null);
+  // someone already set up, about to have their sign-in reset by a new link
+  const [resetting, setResetting] = useState<StaffRow | null>(null);
+  const { state: session } = useSession();
+  const myId = session.status === 'ready' ? session.staff.id : null;
 
   // Nisab form
   const [nStd, setNStd] = useState<'gold' | 'silver'>('gold');
@@ -138,21 +157,32 @@ export default function AdminSettingsPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      const res = await act<{
-        email: string;
-        password?: string;
-        secret?: string;
-        otpauthUrl?: string;
-      }>('POST', '/admin/staff', {
+      const res = await act<InviteResult>('POST', '/admin/staff', {
         name: sName.trim(),
         email: sEmail.trim(),
         role: sRole,
       });
-      setCredentials(res);
+      setInvite(res);
       setStaffOpen(false);
       setSName('');
       setSEmail('');
-      toast('Staff account created', 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendInvite(row: StaffRow) {
+    setBusy(true);
+    try {
+      const res = await act<Omit<InviteResult, 'email'>>(
+        'POST',
+        `/admin/staff/${row.id}/resend-invite`,
+      );
+      setInvite({ ...res, email: row.email });
+      setResetting(null);
       await load();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -165,7 +195,8 @@ export default function AdminSettingsPage() {
     setBusy(true);
     try {
       await act('PATCH', `/admin/staff/${row.id}`, {
-        status: row.status === 'active' ? 'disabled' : 'active',
+        // an invited person is switched off (cancelling the link); only a disabled account is switched back on
+        status: row.status === 'disabled' ? 'active' : 'disabled',
       });
       toast(`Updated ${row.email}`, 'success');
       await load();
@@ -320,18 +351,49 @@ export default function AdminSettingsPage() {
                         <Badge tone="info">{s.role}</Badge>
                       </td>
                       <td>
-                        <StatusBadge status={s.status} />
+                        {s.status === 'invited' ? (
+                          <>
+                            <Badge tone="warning">Invited</Badge>
+                            {s.invite_expires_at && (
+                              <div className="small muted">
+                                {new Date(s.invite_expires_at) > new Date()
+                                  ? `link works until ${whenExpires(s.invite_expires_at)}`
+                                  : 'link has expired'}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <StatusBadge status={s.status} />
+                        )}
                       </td>
                       <td className="small">{s.last_login_at?.slice(0, 10) ?? 'Never'}</td>
                       <td className="num-col">
-                        <Button
-                          small
-                          variant="secondary"
-                          loading={busy}
-                          onClick={() => toggleStaff(s)}
-                        >
-                          {s.status === 'active' ? 'Disable' : 'Enable'}
-                        </Button>
+                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                          {s.id !== myId && (
+                            <Button
+                              small
+                              variant="secondary"
+                              loading={busy}
+                              onClick={() =>
+                                s.status === 'invited' ? resendInvite(s) : setResetting(s)
+                              }
+                            >
+                              <Icon name="send" size="sm" /> Resend invitation
+                            </Button>
+                          )}
+                          <Button
+                            small
+                            variant="secondary"
+                            loading={busy}
+                            onClick={() => toggleStaff(s)}
+                          >
+                            {s.status === 'invited'
+                              ? 'Cancel invitation'
+                              : s.status === 'active'
+                                ? 'Disable'
+                                : 'Enable'}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -431,8 +493,13 @@ export default function AdminSettingsPage() {
             onChange={(e) => setSName(e.target.value)}
             required
           />
+          <p className="small muted">
+            They get an e-mail with a link to choose their own password and set up two-step sign-in
+            by scanning a QR code with an authenticator app. You never see their password.
+          </p>
           <TextField
             label="Work email"
+            type="email"
             value={sEmail}
             onChange={(e) => setSEmail(e.target.value)}
             required
@@ -452,34 +519,74 @@ export default function AdminSettingsPage() {
               Cancel
             </Button>
             <Button type="submit" loading={busy}>
-              Create account &amp; generate TOTP
+              <Icon name="send" size="sm" /> Send invitation
             </Button>
           </div>
         </form>
       </Modal>
 
       <Modal
-        open={Boolean(credentials)}
-        title="One-time staff credentials (copy now)"
-        onClose={() => setCredentials(null)}
+        open={Boolean(resetting)}
+        title={`Send ${resetting?.name ?? ''} a new set-up link?`}
+        onClose={() => setResetting(null)}
       >
-        {credentials && (
+        {resetting && (
           <div className="stack-form">
             <Alert tone="warning">
-              This temporary password and TOTP authenticator secret are shown once only. Deliver
-              them securely to {credentials.email}.
+              {resetting.name} already has a password and authenticator. Sending a new link clears
+              both and signs them out straight away. They then choose a new password and scan a new
+              QR code from the e-mail. Use this when they joined before invitations, or have lost
+              their phone or password.
             </Alert>
-            <div className="small">
-              <strong>Password:</strong> <code>{credentials.password}</code>
-            </div>
-            <div className="small">
-              <strong>TOTP Secret:</strong> <code>{credentials.secret}</code>
-            </div>
-            <div className="small" style={{ wordBreak: 'break-all' }}>
-              <strong>Authenticator URI:</strong> <code>{credentials.otpauthUrl}</code>
-            </div>
             <div className="actions" style={{ justifyContent: 'flex-end' }}>
-              <Button onClick={() => setCredentials(null)}>Done</Button>
+              <Button variant="secondary" onClick={() => setResetting(null)} disabled={busy}>
+                Cancel
+              </Button>
+              <Button variant="danger" loading={busy} onClick={() => resendInvite(resetting)}>
+                <Icon name="send" size="sm" /> Reset and send link
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(invite)}
+        title={invite?.inviteSent ? 'Invitation sent' : 'Invitation created, but not e-mailed'}
+        onClose={() => setInvite(null)}
+      >
+        {invite && (
+          <div className="stack-form">
+            {invite.inviteSent ? (
+              <Alert tone="success">
+                We e-mailed {invite.email} a link to choose a password and set up their
+                authenticator app. It works once, until {whenExpires(invite.inviteExpiresAt)}.
+              </Alert>
+            ) : (
+              <>
+                <Alert tone="warning">
+                  The e-mail to {invite.email} could not be sent. Pass them this link yourself,
+                  privately. It works once, until {whenExpires(invite.inviteExpiresAt)}.
+                </Alert>
+                <div className="small" style={{ wordBreak: 'break-all' }}>
+                  <code>{invite.inviteUrl}</code>
+                </div>
+              </>
+            )}
+            <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              {!invite.inviteSent && invite.inviteUrl && (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(invite.inviteUrl!)
+                      .then(() => toast('Link copied', 'success'))
+                  }
+                >
+                  <Icon name="copy" size="sm" /> Copy link
+                </Button>
+              )}
+              <Button onClick={() => setInvite(null)}>Done</Button>
             </div>
           </div>
         )}

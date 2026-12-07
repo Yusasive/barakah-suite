@@ -1,13 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { decrypt, randomToken, sha256Hex } from '../../auth/crypto.js';
+import { decrypt, encrypt, randomToken, sha256Hex } from '../../auth/crypto.js';
 import {
   checkPasswordPolicy,
   DUMMY_HASH,
   hashPassword,
+  type PasswordIssue,
   verifyPassword,
 } from '../../auth/password.js';
-import { base32Decode, verifyTotp } from '../../auth/totp.js';
+import {
+  base32Decode,
+  base32Encode,
+  newTotpSecret,
+  otpauthUrl,
+  verifyTotp,
+} from '../../auth/totp.js';
 import { Clock } from '../../common/clock.js';
 import { DomainError } from '../../common/domain-error.js';
 import { checkAvatar } from '../../files/avatar.js';
@@ -71,6 +78,23 @@ interface Meta {
 const fail = (code: string, status: number, message: string) =>
   new DomainError(code, status, message);
 const BAD = () => fail('INVALID_CREDENTIALS', 401, 'That e-mail and password do not match');
+const INVITE_GONE = () =>
+  fail(
+    'INVITE_INVALID',
+    410,
+    'This invitation link has expired or has already been used. Ask an administrator to send a new one',
+  );
+const ISSUE_WORDS: Record<PasswordIssue, string> = {
+  TOO_SHORT: 'use at least 10 characters',
+  TOO_COMMON: 'choose a less common password',
+  NEEDS_LETTER_AND_DIGIT: 'use both letters and numbers',
+  REPEATED: 'avoid repeating the same character',
+  CONTAINS_EMAIL: 'do not include your e-mail address',
+};
+export const passwordAdvice = (issues: PasswordIssue[]) =>
+  `Please ${issues.map((i) => ISSUE_WORDS[i] ?? i).join(', and ')}`;
+/** The name shown in the authenticator app, the same for every staff member. */
+export const STAFF_TOTP_ISSUER = 'Barakah Suite Admin';
 
 @Injectable()
 export class PlatformAuthService {
@@ -196,6 +220,108 @@ export class PlatformAuthService {
       return { ok: true as const, user: this.profile(await this.withRole(tx, u)), refresh: next };
     });
     if (!out.ok) throw fail('UNAUTHENTICATED', 401, 'Your session has ended. Please sign in again');
+    const access = await this.tokens.signAccess(out.user.id);
+    return {
+      staff: out.user,
+      accessToken: access.token,
+      expiresIn: access.expiresIn,
+      refresh: out.refresh,
+    };
+  }
+
+  // ------------------------------------------------------------------ accepting a staff invitation
+
+  /** The invited account the link belongs to, held for update; a used, expired or unknown link is refused. */
+  private async invited(tx: import('./platform-db.service.js').PTx, token: string) {
+    const u = (
+      await tx.query(`SELECT * FROM platform_users WHERE invite_token_hash = $1 FOR UPDATE`, [
+        sha256Hex(token),
+      ])
+    ).rows[0];
+    if (
+      !u ||
+      u.status !== 'invited' ||
+      !u.invite_expires_at ||
+      new Date(u.invite_expires_at) <= this.clock.now()
+    )
+      throw INVITE_GONE();
+    return u;
+  }
+
+  /** Who the invitation is for, so the page can greet them before they choose a password. */
+  async inviteDetails(token: string) {
+    this.enabled();
+    return this.db.tx(async (tx) => {
+      const u = await this.invited(tx, token);
+      return { email: u.email as string, name: u.name as string, role: u.role as string };
+    });
+  }
+
+  /**
+   * Step one: the person chooses their password, and is given a new authenticator secret to scan. The secret only
+   * becomes theirs once a code from it is confirmed, so going back and starting again is safe.
+   */
+  async invitePassword(token: string, password: string) {
+    this.enabled();
+    return this.db.tx(async (tx) => {
+      const u = await this.invited(tx, token);
+      const issues = checkPasswordPolicy(password, u.email);
+      if (issues.length) throw fail('WEAK_PASSWORD', 422, passwordAdvice(issues));
+      const secret = newTotpSecret();
+      await tx.query(
+        `UPDATE platform_users SET password_hash = $2, pending_totp_enc = $3 WHERE id = $1`,
+        [u.id, await hashPassword(password), encrypt(base32Encode(secret), this.totpKey)],
+      );
+      return {
+        secret: base32Encode(secret),
+        otpauthUrl: otpauthUrl(secret, u.email, STAFF_TOTP_ISSUER),
+      };
+    });
+  }
+
+  /** Step two: a code from the app proves it is set up; the account becomes active and the person is signed in. */
+  async inviteConfirm(token: string, code: string, meta: Meta) {
+    this.enabled();
+    const now = this.clock.now();
+    const out = await this.db.tx(async (tx) => {
+      const u = await this.invited(tx, token);
+      if (!u.password_hash || !u.pending_totp_enc)
+        throw fail('INVITE_STEP', 409, 'Choose your password first');
+      const step = verifyTotp(
+        base32Decode(decrypt(u.pending_totp_enc, this.totpKey)),
+        code.trim(),
+        Math.floor(now.getTime() / 1000),
+      );
+      if (step === null) return { bad: true as const };
+      await tx.query(
+        `UPDATE platform_users
+            SET status = 'active', totp_secret_enc = pending_totp_enc, pending_totp_enc = NULL,
+                invite_token_hash = NULL, invite_expires_at = NULL, totp_last_step = $2,
+                failed_attempts = 0, locked_until = NULL, last_login_at = $3
+          WHERE id = $1`,
+        [u.id, step, now.toISOString()],
+      );
+      const active = (await tx.query(`SELECT * FROM platform_users WHERE id = $1`, [u.id])).rows[0];
+      const session = await this.openSession(tx, u.id, randomUUID(), now, now, meta);
+      await this.audit.record(tx, active, {
+        action: 'staff.invitation_accepted',
+        entityType: 'platform_user',
+        entityId: u.id,
+        summary: 'Accepted the invitation: chose a password and set up the authenticator app',
+        ip: meta.ip,
+      });
+      return {
+        bad: false as const,
+        user: this.profile(await this.withRole(tx, active)),
+        refresh: session,
+      };
+    });
+    if (out.bad)
+      throw fail(
+        'INVALID_CODE',
+        401,
+        'That code is not right. Check the time on your phone is set automatically, and try the newest code',
+      );
     const access = await this.tokens.signAccess(out.user.id);
     return {
       staff: out.user,

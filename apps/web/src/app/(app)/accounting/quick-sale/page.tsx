@@ -427,7 +427,12 @@ export default function QuickSalePage() {
                 {formatNaira(totals.total)}
               </strong>
             </div>
-            <PaymentMethodSelect value={methodId} kind={method} onChange={pickMethod} />
+            <PaymentMethodSelect
+              value={methodId}
+              kind={method}
+              onChange={pickMethod}
+              startFrom="kind"
+            />
             <BankSelect
               label="Into account"
               method={method}

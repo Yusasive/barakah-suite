@@ -1,17 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../common/domain-error.js';
+import { type Env, ENV } from '../../config/env.js';
 import { Logger } from '../../logger/logger.js';
 import { MailService } from '../../notifications/email.service.js';
 import { CompanyOperations } from './company-operations.js';
 import type { StaffProfile } from './platform-auth.service.js';
+import { EFFECTIVE_SQL, type Lifecycle } from './company-filters.js';
 import { PlatformAuditService } from './platform-audit.service.js';
+import { renewalReminder } from './renewal-reminder.js';
 import { PlatformDbService } from './platform-db.service.js';
 import { pageSql, type Page } from './paging.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 export const MAX_BULK = 100;
 export const MAX_VIEWS = 20;
+/** A business is sent at most one renewal reminder by staff in this many hours. */
+export const REMINDER_COOLDOWN_HOURS = 24;
 const TAG = /^[a-z0-9][a-z0-9 _-]{0,29}$/;
 
 @Injectable()
@@ -22,6 +27,7 @@ export class PlatformBulkService {
     @Inject(CompanyOperations) private readonly ops: CompanyOperations,
     @Inject(MailService) private readonly mail: MailService,
     @Inject(Logger) private readonly log: Logger,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   // ---------------------------------------------------------------- saved views: private to the person who made them
@@ -211,6 +217,108 @@ export class PlatformBulkService {
       }
     }
     return { selected: ids.length, sent, failed, withoutOwner: ids.length - targets.length };
+  }
+
+  /**
+   * Reminds each owner, by hand, that the plan or trial is ending or has ended, worded for where the business stands.
+   * The automatic reminders still go out on their own schedule; this is for staff following a business up. Businesses
+   * with nothing to renew, or reminded by staff in the last day, are skipped and named in the result.
+   */
+  async renewalReminders(staff: StaffProfile, ids: string[], note?: string, ip?: string) {
+    const now = new Date();
+    const billingUrl = `${this.env.APP_BASE_URL.replace(/\/$/, '')}/billing`;
+    const plan = await this.db.tx(async (tx) => {
+      await this.existing(tx, ids);
+      const r = await tx.query(
+        `SELECT t.id, t.name, p.name AS plan_name, s.status AS sub_status, s.trial_ends_at, s.current_period_end,
+                COALESCE(s.grace_days, 0) AS grace_days,
+                CASE WHEN t.status <> 'active' THEN t.status ELSE ${EFFECTIVE_SQL} END AS lifecycle,
+                EXISTS (SELECT 1 FROM platform_audit a
+                         WHERE a.action = 'renewal_reminder_sent' AND a.entity_id = t.id::text
+                           AND a.at > now() - make_interval(hours => $2)) AS recent
+           FROM tenants t
+           LEFT JOIN subscriptions s ON s.tenant_id = t.id
+           LEFT JOIN plan_versions pv ON pv.id = s.plan_version_id
+           LEFT JOIN plans p ON p.id = pv.plan_id
+          WHERE t.id = ANY($1::uuid[])
+          ORDER BY lower(t.name)`,
+        [[...new Set(ids)], REMINDER_COOLDOWN_HOURS],
+      );
+      const send: Array<{
+        tenantId: string;
+        name: string;
+        to: string;
+        subject: string;
+        text: string;
+      }> = [];
+      const skipped: Array<{ id: string; name: string; reason: string }> = [];
+      for (const c of r.rows) {
+        if (c.recent) {
+          skipped.push({ id: c.id, name: c.name, reason: 'already reminded in the last day' });
+          continue;
+        }
+        const owner = await this.ops.ownerOf(tx, c.id);
+        if (!owner) {
+          skipped.push({ id: c.id, name: c.name, reason: 'has no owner to e-mail' });
+          continue;
+        }
+        const endsAt = c.sub_status === 'trialing' ? c.trial_ends_at : c.current_period_end;
+        const m = renewalReminder(
+          {
+            company: c.name,
+            owner: owner.name,
+            lifecycle: c.lifecycle as Lifecycle,
+            plan: c.plan_name ?? null,
+            endsAt: endsAt ? new Date(endsAt) : null,
+            graceDays: Number(c.grace_days),
+            billingUrl,
+            note,
+          },
+          now,
+        );
+        if ('skip' in m) {
+          skipped.push({ id: c.id, name: c.name, reason: m.skip });
+          continue;
+        }
+        send.push({
+          tenantId: c.id,
+          name: c.name,
+          to: owner.email,
+          subject: m.subject,
+          text: m.text,
+        });
+      }
+      return { send, skipped };
+    });
+
+    const delivered: typeof plan.send = [];
+    const failed: Array<{ id: string; name: string }> = [];
+    for (const m of plan.send) {
+      const ok = await this.mail.send(
+        { to: m.to, kind: 'notification', token: '', subject: m.subject, text: m.text },
+        { tenantId: m.tenantId },
+      );
+      if (ok) delivered.push(m);
+      else failed.push({ id: m.tenantId, name: m.name });
+    }
+    // only what really went out is recorded, so a failed send can be tried again straight away
+    if (delivered.length)
+      await this.db.tx(async (tx) => {
+        for (const m of delivered)
+          await this.audit.record(tx, staff, {
+            action: 'renewal_reminder_sent',
+            entityType: 'company',
+            entityId: m.tenantId,
+            summary: `Sent ${m.name} a renewal reminder: ${m.subject}`,
+            ip,
+          });
+      });
+    return {
+      selected: new Set(ids).size,
+      sent: delivered.length,
+      failed,
+      skipped: plan.skipped,
+    };
   }
 
   // ---------------------------------------------------------------- partners and referrals

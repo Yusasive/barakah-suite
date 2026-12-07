@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { randomToken, sha256Hex } from '../../auth/crypto.js';
 import { DomainError } from '../../common/domain-error.js';
 import { type Env, ENV } from '../../config/env.js';
 import { Logger } from '../../logger/logger.js';
 import { MailService } from '../../notifications/email.service.js';
 import { CompanyOperations } from './company-operations.js';
-import { createStaff, type StaffRole } from './create-staff.js';
+import type { StaffRole } from './create-staff.js';
 import type { StaffProfile } from './platform-auth.service.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import { PlatformDbService } from './platform-db.service.js';
@@ -22,6 +23,8 @@ const BROADCAST_AUDIENCE = `FROM tenants t
             AND ($2::text IS NULL OR p.key = $2)`;
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
+/** How long a staff invitation link works. */
+export const STAFF_INVITE_HOURS = 72;
 
 function monthRangeUtc(year: number, month: number): { fromIso: string; toIso: string } {
   const from = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
@@ -31,7 +34,7 @@ function monthRangeUtc(year: number, month: number): { fromIso: string; toIso: s
 
 @Injectable()
 export class PlatformOpsService {
-  private readonly totpKey: Buffer;
+  private readonly adminUrl: string;
 
   constructor(
     @Inject(PlatformDbService) private readonly db: PlatformDbService,
@@ -41,7 +44,7 @@ export class PlatformOpsService {
     @Inject(Logger) private readonly log: Logger,
     @Inject(ENV) env: Env,
   ) {
-    this.totpKey = Buffer.from(env.TOTP_ENC_KEY, 'base64');
+    this.adminUrl = env.ADMIN_BASE_URL.replace(/\/$/, '');
   }
 
   async listPlans() {
@@ -1794,8 +1797,10 @@ export class PlatformOpsService {
         failed_attempts: number;
         last_login_at: string | null;
         created_at: string;
+        invite_expires_at: string | null;
       }>(
-        `SELECT id, email, name, role, status, failed_attempts, last_login_at::text, created_at::text
+        `SELECT id, email, name, role, status, failed_attempts, last_login_at::text, created_at::text,
+                invite_expires_at::text
            FROM platform_users
           ORDER BY created_at ASC`,
       );
@@ -1803,44 +1808,148 @@ export class PlatformOpsService {
     });
   }
 
+  /**
+   * Invites a staff member: the account waits as 'invited', with no password or authenticator yet, and the person is
+   * e-mailed a link to choose their own password and set up their authenticator app from a QR code. Nobody else ever
+   * sees their credentials.
+   */
   async createStaffAccount(
     staff: StaffProfile,
-    input: { email: string; name: string; role: StaffRole; password?: string },
+    input: { email: string; name: string; role: StaffRole },
     ip?: string,
   ) {
-    return this.db.tx(async (tx) => {
-      const out = await createStaff(tx, this.totpKey, {
-        email: input.email,
-        name: input.name,
-        role: input.role,
-        password: input.password,
-      });
-      if (!out.created) {
+    const email = input.email.trim().toLowerCase();
+    const name = input.name.trim();
+    const token = randomToken();
+    const out = await this.db.tx(async (tx) => {
+      const taken = await tx.query(`SELECT 1 FROM platform_users WHERE lower(email) = $1`, [email]);
+      if (taken.rowCount)
         throw fail('CONFLICT', 409, 'A staff account with that email already exists.');
-      }
-
-      const row = await tx.query<{ id: string }>(
-        `SELECT id FROM platform_users WHERE lower(email) = lower($1)`,
-        [input.email.trim()],
+      const id = randomUUID();
+      const r = await tx.query<{ expires: Date }>(
+        `INSERT INTO platform_users (id, email, name, role, status, invite_token_hash, invite_expires_at)
+         VALUES ($1, $2, $3, $4, 'invited', $5, now() + make_interval(hours => $6))
+         RETURNING invite_expires_at AS expires`,
+        [id, email, name, input.role, sha256Hex(token), STAFF_INVITE_HOURS],
       );
-
       await this.audit.record(tx, staff, {
-        action: 'staff.created',
+        action: 'staff.invited',
         entityType: 'platform_user',
-        entityId: row.rows[0]?.id,
-        summary: `Created staff account for ${input.email.trim().toLowerCase()} with role ${input.role}.`,
+        entityId: id,
+        summary: `Invited ${email} to join as ${input.role}.`,
         ip,
       });
+      return { id, expiresAt: r.rows[0]!.expires };
+    });
+    const sent = await this.sendStaffInvite(email, name, token, staff.name, out.expiresAt);
+    return {
+      id: out.id,
+      email,
+      name,
+      role: input.role,
+      status: 'invited' as const,
+      inviteExpiresAt: new Date(out.expiresAt).toISOString(),
+      inviteSent: sent,
+      // only when the e-mail could not go out, so the person can still be sent the link another way
+      ...(sent ? {} : { inviteUrl: this.inviteUrl(token) }),
+    };
+  }
 
-      return {
-        id: row.rows[0]?.id,
-        email: input.email.trim().toLowerCase(),
-        name: input.name.trim(),
-        role: input.role,
-        password: out.password,
-        secret: out.secret,
-        otpauthUrl: out.otpauthUrl,
-      };
+  /**
+   * A fresh set-up link; any earlier link stops working. For someone still invited it is simply a new invitation. For
+   * an account already in use (made before invitations, or whose password or phone is lost or exposed) it also clears
+   * the password and authenticator and signs them out everywhere, so they choose new ones from the link.
+   */
+  async resendStaffInvite(staff: StaffProfile, targetId: string, ip?: string) {
+    const token = randomToken();
+    const out = await this.db.tx(async (tx) => {
+      const row = (
+        await tx.query<{ email: string; name: string; status: string }>(
+          `SELECT email, name, status FROM platform_users WHERE id = $1 FOR UPDATE`,
+          [targetId],
+        )
+      ).rows[0];
+      if (!row) throw fail('NOT_FOUND', 404, 'Staff member not found.');
+      const reset = row.status !== 'invited';
+      if (reset && targetId === staff.id)
+        throw fail(
+          'FORBIDDEN_SELF_CHANGE',
+          409,
+          'You cannot reset your own sign-in here. Change your password from your profile.',
+        );
+      const r = await tx.query<{ expires: Date }>(
+        `UPDATE platform_users
+            SET status = 'invited', invite_token_hash = $2,
+                invite_expires_at = now() + make_interval(hours => $3),
+                password_hash = NULL, pending_totp_enc = NULL, totp_secret_enc = NULL,
+                totp_last_step = NULL, failed_attempts = 0, locked_until = NULL
+          WHERE id = $1
+          RETURNING invite_expires_at AS expires`,
+        [targetId, sha256Hex(token), STAFF_INVITE_HOURS],
+      );
+      if (reset)
+        await tx.query(
+          `UPDATE platform_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+          [targetId],
+        );
+      await this.audit.record(tx, staff, {
+        action: reset ? 'staff.signin_reset' : 'staff.invite_resent',
+        entityType: 'platform_user',
+        entityId: targetId,
+        summary: reset
+          ? `Reset the sign-in of ${row.email}: cleared their password and authenticator, signed them out, and sent a new set-up link.`
+          : `Sent ${row.email} a new invitation link.`,
+        ip,
+      });
+      return { ...row, reset, expiresAt: r.rows[0]!.expires };
+    });
+    const sent = await this.sendStaffInvite(
+      out.email,
+      out.name,
+      token,
+      staff.name,
+      out.expiresAt,
+      out.reset,
+    );
+    return {
+      id: targetId,
+      inviteExpiresAt: new Date(out.expiresAt).toISOString(),
+      inviteSent: sent,
+      ...(sent ? {} : { inviteUrl: this.inviteUrl(token) }),
+    };
+  }
+
+  private inviteUrl(token: string) {
+    return `${this.adminUrl}/accept-invite#${token}`;
+  }
+
+  private sendStaffInvite(
+    email: string,
+    name: string,
+    token: string,
+    by: string,
+    expires: Date,
+    reset = false,
+  ) {
+    const until = new Date(expires).toLocaleString('en-NG', {
+      day: 'numeric',
+      month: 'long',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'Africa/Lagos',
+    });
+    return this.mail.send({
+      to: email,
+      kind: 'notification',
+      token: '',
+      subject: reset
+        ? 'Set up your Barakah Suite admin sign-in again'
+        : 'You have been invited to the Barakah Suite admin console',
+      text: `Hello ${name},\n\n${
+        reset
+          ? `${by} has reset your sign-in to the Barakah Suite admin console. Your old password and authenticator code no longer work.`
+          : `${by} has invited you to the Barakah Suite admin console.`
+      }\n\nOpen this link to choose your password and set up two-step sign-in with an authenticator app (such as Google Authenticator or Microsoft Authenticator):\n\n${this.inviteUrl(token)}\n\nThe link works once, until ${until} (Lagos time). If you were not expecting this, you can ignore this e-mail.\n\nThe Barakah Suite team`,
     });
   }
 
@@ -1851,12 +1960,26 @@ export class PlatformOpsService {
     ip?: string,
   ) {
     return this.db.tx(async (tx) => {
-      const existing = await tx.query<{ id: string; email: string; role: string; status: string }>(
-        `SELECT id, email, role, status FROM platform_users WHERE id = $1 FOR UPDATE`,
+      const existing = await tx.query<{
+        id: string;
+        email: string;
+        role: string;
+        status: string;
+        set_up: boolean;
+      }>(
+        `SELECT id, email, role, status, (password_hash IS NOT NULL AND totp_secret_enc IS NOT NULL) AS set_up
+           FROM platform_users WHERE id = $1 FOR UPDATE`,
         [targetId],
       );
       const row = existing.rows[0];
       if (!row) throw fail('NOT_FOUND', 404, 'Staff member not found.');
+      // an account only becomes active by its owner accepting the invitation
+      if (input.status === 'active' && !row.set_up)
+        throw fail(
+          'INVITE_PENDING',
+          409,
+          'This person has not accepted their invitation yet. Send them a new link instead.',
+        );
 
       if (
         targetId === staff.id &&
@@ -1873,7 +1996,10 @@ export class PlatformOpsService {
         `UPDATE platform_users
             SET name = COALESCE($2, name),
                 role = COALESCE($3, role),
-                status = COALESCE($4, status)
+                status = COALESCE($4, status),
+                -- switching off an invited account also ends its link
+                invite_token_hash = CASE WHEN $4 = 'disabled' THEN NULL ELSE invite_token_hash END,
+                invite_expires_at = CASE WHEN $4 = 'disabled' THEN NULL ELSE invite_expires_at END
           WHERE id = $1`,
         [targetId, input.name?.trim() ?? null, input.role ?? null, input.status ?? null],
       );

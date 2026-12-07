@@ -31,6 +31,7 @@ const clip = (s: unknown, n: number): string | null =>
 
 const SIGNALS = `
   (lifecycle = 'trialing' AND trial_ends_at <= now() + interval '7 days') AS sig_trial_ending,
+  (lifecycle = 'active' AND current_period_end <= now() + interval '7 days') AS sig_plan_ending,
   (invoices = 0 AND created_at < now() - interval '3 days' AND lifecycle IN ('trialing', 'active')) AS sig_stalled,
   (COALESCE(owner_verified, false) = false) AS sig_unverified,
   (lifecycle IN ('trialing', 'active', 'past_due') AND ((last_active IS NULL AND created_at < now() - interval '7 days') OR last_active < now() - interval '30 days')) AS sig_inactive`;
@@ -50,6 +51,8 @@ export interface CompanyListRow {
   plan: string | null;
   planKey: string | null;
   trialEndsAt: string | null;
+  /** When the paid period runs out (null on a trial or with no plan). */
+  planEndsAt: string | null;
   people: number;
   ownerEmail: string | null;
   ownerPhone: string | null;
@@ -58,12 +61,19 @@ export interface CompanyListRow {
   referralCode: string | null;
   tags: string[];
   assignee: { id: string; name: string } | null;
-  signals: { trialEnding: boolean; stalled: boolean; unverified: boolean; inactive: boolean };
+  signals: {
+    trialEnding: boolean;
+    planEnding: boolean;
+    stalled: boolean;
+    unverified: boolean;
+    inactive: boolean;
+  };
 }
 
 export interface CompanyCounts {
   all: number;
   trialEnding: number;
+  planEnding: number;
   overdue: number;
   expired: number;
   suspended: number;
@@ -81,6 +91,7 @@ const toRow = (x: Record<string, unknown>): CompanyListRow => ({
   plan: (x.plan_name as string | null) ?? null,
   planKey: (x.plan_key as string | null) ?? null,
   trialEndsAt: iso(x.trial_ends_at),
+  planEndsAt: x.sub_status === 'trialing' ? null : iso(x.current_period_end),
   people: x.people as number,
   ownerEmail: (x.owner_email as string | null) ?? null,
   ownerPhone: (x.owner_phone as string | null) ?? null,
@@ -93,6 +104,7 @@ const toRow = (x: Record<string, unknown>): CompanyListRow => ({
     : null,
   signals: {
     trialEnding: x.sig_trial_ending === true,
+    planEnding: x.sig_plan_ending === true,
     stalled: x.sig_stalled === true,
     unverified: x.sig_unverified === true,
     inactive: x.sig_inactive === true,
@@ -136,6 +148,7 @@ export class PlatformCompaniesService {
       await tx.query(
         `${BASE_CTE} SELECT count(*)::int AS "all",
            count(*) FILTER (WHERE lifecycle = 'trialing' AND trial_ends_at <= now() + interval '7 days')::int AS trial_ending,
+           count(*) FILTER (WHERE lifecycle = 'active' AND current_period_end <= now() + interval '7 days')::int AS plan_ending,
            count(*) FILTER (WHERE lifecycle = 'past_due')::int AS overdue,
            count(*) FILTER (WHERE lifecycle = 'expired')::int AS expired,
            count(*) FILTER (WHERE lifecycle = 'suspended')::int AS suspended
@@ -145,6 +158,7 @@ export class PlatformCompaniesService {
     return {
       all: r.all,
       trialEnding: r.trial_ending,
+      planEnding: r.plan_ending,
       overdue: r.overdue,
       expired: r.expired,
       suspended: r.suspended,

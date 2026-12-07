@@ -230,8 +230,10 @@ describe('PRD Module 15: Admin Console Operations (Plans, Finance, Agents, Suppo
       name: 'New KYC Reviewer',
       role: 'kyc_reviewer',
     }).expect(201);
-    expect(newStaffRes.body.password).toBeTruthy();
-    expect(newStaffRes.body.secret).toBeTruthy();
+    // invited, not handed credentials: nothing secret comes back to the person who invited them
+    expect(newStaffRes.body).toMatchObject({ status: 'invited', inviteSent: true });
+    expect(newStaffRes.body.password).toBeUndefined();
+    expect(newStaffRes.body.secret).toBeUndefined();
 
     // Super admin cannot disable their own account
     await P.http

@@ -14,11 +14,13 @@
   "dependencies": {
     "@barakah/ui": "workspace:^",
     "next": "^15",
+    "qrcode": "1",
     "react": "^19",
     "react-dom": "^19"
   },
   "devDependencies": {
     "@types/node": "22",
+    "@types/qrcode": "1",
     "@types/react": "19",
     "@types/react-dom": "19",
     "typescript": "5.9.3",

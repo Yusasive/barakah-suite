@@ -87,6 +87,50 @@ describe('several businesses at once', () => {
     expect(audit.rows[0].n).toBeGreaterThanOrEqual(4);
   });
 
+  it('lists paid plans ending this week, and reminds owners to renew once a day at most', async () => {
+    const a = await P.business(`RenewA ${P.stamp}`, { confirm: true });
+    const b = await P.business(`RenewB ${P.stamp}`, { confirm: true });
+    // a: a paid plan that runs out in two days; b: suspended, so there is nothing to renew
+    await P.pool.query(
+      `UPDATE subscriptions SET status = 'active', current_period_end = now() + interval '2 days' WHERE tenant_id = $1`,
+      [a.id],
+    );
+    await P.pool.query(`UPDATE tenants SET status = 'suspended' WHERE id = $1`, [b.id]);
+
+    const list = (
+      await P.get(su.token, `/admin/companies?attention=plan_ending&search=Renew&sort=plan_ending`)
+    ).body;
+    expect(list.companies.map((c: { id: string }) => c.id)).toContain(a.id);
+    expect(list.companies.find((c: { id: string }) => c.id === a.id).signals.planEnding).toBe(true);
+    expect(list.counts.planEnding).toBeGreaterThanOrEqual(1);
+
+    const r = (
+      await P.post(su.token, '/admin/companies-bulk/renewal-reminder', {
+        ids: [a.id, b.id],
+        note: 'Call us any time.',
+      }).expect(200)
+    ).body;
+    expect(r).toMatchObject({ selected: 2, sent: 1, failed: [] });
+    expect(r.skipped).toEqual([
+      expect.objectContaining({ id: b.id, reason: 'the business is suspended' }),
+    ]);
+    const mail = P.mail.last('notification', a.email)!;
+    expect(mail.subject).toBe('Your Barakah Suite plan ends in 2 days');
+    expect(mail.text).toContain('Call us any time.');
+
+    // a second reminder the same day is held back
+    const again = (
+      await P.post(su.token, '/admin/companies-bulk/renewal-reminder', { ids: [a.id] }).expect(200)
+    ).body;
+    expect(again).toMatchObject({ sent: 0 });
+    expect(again.skipped[0].reason).toBe('already reminded in the last day');
+    const audit = await P.pool.query(
+      `SELECT count(*)::int AS n FROM platform_audit WHERE action = 'renewal_reminder_sent' AND entity_id = $1`,
+      [a.id],
+    );
+    expect(audit.rows[0].n).toBe(1);
+  });
+
   it('refuses too many, an unknown business, a missing right, and no sign-in', async () => {
     const support = await P.staff('support');
     const finance = await P.staff('finance');

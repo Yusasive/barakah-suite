@@ -98,6 +98,8 @@ test.describe('quick sale and reports', () => {
     await expect(page.getByText('Change to give:')).toContainText('₦2,850.00');
     await expectAccessible(page);
 
+    // the till starts on cash, even though the business's default method is a bank transfer
+    await expect(page.getByLabel('Paid by').locator('option:checked')).toHaveText('Cash');
     await page.getByLabel('Sales person').selectOption({ label: 'Kabiru Kano' }); // optional: named on the receipt
     await page.getByRole('button', { name: /^Take payment/ }).click();
     await expect(page.getByRole('heading', { name: 'Sale recorded' })).toBeVisible();
