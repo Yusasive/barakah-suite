@@ -8,7 +8,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
 
   // 1. Inventory: add stock item
   await page.goto('/inventory');
-  await expect(page.getByRole('heading', { name: 'Inventory items' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inventory items', exact: true })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Add item' }).click();
   const invDialog = page.getByRole('dialog');
@@ -21,7 +21,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
 
   // 2. HR: add employee
   await page.goto('/hr');
-  await expect(page.getByRole('heading', { name: 'Employees' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Employees', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add employee' }).click();
   const hrDialog = page.getByRole('dialog');
   await hrDialog.getByLabel('Staff number').fill('EMP-001');
@@ -31,13 +31,13 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
 
   // 3. Payroll: verify runs & statutory tables pages load cleanly
   await page.goto('/payroll');
-  await expect(page.getByRole('heading', { name: 'Payroll runs' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payroll runs', exact: true })).toBeVisible();
   await page.goto('/payroll/statutory');
-  await expect(page.getByRole('heading', { name: 'Statutory tables' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Statutory tables', exact: true })).toBeVisible();
 
   // 4. CRM: create a lead in the pipeline
   await page.goto('/crm');
-  await expect(page.getByRole('heading', { name: 'Sales pipeline' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sales pipeline', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'New lead' }).click();
   const crmDialog = page.getByRole('dialog');
   await crmDialog.getByLabel('Lead title').fill('Kano Solar Retrofit');
@@ -48,7 +48,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
 
   // 5. Fixed Assets: register asset & view detail
   await page.goto('/assets');
-  await expect(page.getByRole('heading', { name: 'Asset register' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Asset register', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Register asset' }).click();
   const faDialog = page.getByRole('dialog');
   await faDialog.getByLabel('Asset code').fill('FA-VAN-01');
@@ -60,7 +60,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
 
   // 6. Projects: create project, add task & verify profitability view
   await page.goto('/projects');
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'New project' }).click();
   const prjDialog = page.getByRole('dialog');
   await prjDialog.getByLabel('Code').fill('PRJ-SOLAR-01');
