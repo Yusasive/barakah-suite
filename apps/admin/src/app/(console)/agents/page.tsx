@@ -17,6 +17,7 @@ import {
   TextField,
   useToast,
 } from '@barakah/ui';
+import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { PAGE_SIZE, Pager, SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
@@ -274,6 +275,15 @@ export default function AdminAgentsPage() {
           </div>
         }
       />
+
+      <Alert tone="info">
+        Partner onboarding, KYC review, versioned L1/L2 rates, monthly settlements, attribution
+        disputes, and partner support tickets now live in{' '}
+        <Link className="link" href="/partners">
+          <strong>Partner Hub Management</strong>
+        </Link>
+        .
+      </Alert>
 
       {error && <Alert tone="danger">{error}</Alert>}
 

@@ -21,6 +21,7 @@ const base = z.object({
     .max(4 * 3600)
     .default(900),
   ADMIN_BASE_URL: z.string().url().default('http://localhost:3003'),
+  PARTNER_BASE_URL: z.string().url().default('http://localhost:3004'),
 
   DATABASE_WORKER_URL: z.string().url().optional(),
 
