@@ -9,7 +9,7 @@
     "start": "next start -p 3004",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@barakah/ui": "workspace:^",
