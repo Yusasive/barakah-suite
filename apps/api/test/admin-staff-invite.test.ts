@@ -54,7 +54,7 @@ describe('a staff member joins by invitation', () => {
       .post('/admin/auth/invite/password')
       .send({ token, password: 'short' });
     expect(weak.status).toBe(422);
-    expect(weak.body.message).toMatch(/at least 10 characters/);
+    expect(weak.body.detail).toMatch(/at least 10 characters/);
 
     const setup = (
       await P.http

@@ -91,9 +91,11 @@ describe('several businesses at once', () => {
     const a = await P.business(`RenewA ${P.stamp}`, { confirm: true });
     const b = await P.business(`RenewB ${P.stamp}`, { confirm: true });
     // a: a paid plan that runs out in two days; b: suspended, so there is nothing to renew
-    await P.pool.query(
-      `UPDATE subscriptions SET status = 'active', current_period_end = now() + interval '2 days' WHERE tenant_id = $1`,
-      [a.id],
+    await P.asBusiness(a.id, (db) =>
+      db.query(
+        `UPDATE subscriptions SET status = 'active', current_period_end = now() + interval '2 days' WHERE tenant_id = $1`,
+        [a.id],
+      ),
     );
     await P.pool.query(`UPDATE tenants SET status = 'suspended' WHERE id = $1`, [b.id]);
 

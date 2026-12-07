@@ -120,6 +120,7 @@ describe('filters, sorting and counts', () => {
       'all',
       'expired',
       'overdue',
+      'planEnding',
       'suspended',
       'trialEnding',
     ]);
@@ -159,6 +160,7 @@ describe('filters, sorting and counts', () => {
     const rows = new Map((await find(tag)).companies.map((c) => [c.name, c.signals]));
     expect(rows.get(`${tag} Fresh`)).toEqual({
       trialEnding: false,
+      planEnding: false,
       stalled: false,
       unverified: false,
       inactive: false,
