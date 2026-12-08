@@ -6,7 +6,9 @@ const SAY: Record<string, string> = {
   ACCOUNT_LOCKED: 'Too many attempts. Try again in 15 minutes, or reset your password.',
   EMAIL_NOT_VERIFIED: 'Confirm your e-mail first. We can send the link again.',
   SUBSCRIPTION_READ_ONLY:
-    'Your subscription has lapsed, so you can view and export but not change records. Choose a plan to carry on.',
+    'Your subscription payment is overdue, so you can view and export but not change records. Choose a plan to carry on.',
+  SUBSCRIPTION_PAUSED:
+    'Your subscription has ended, so access is paused. Renew, or choose another plan, in Plan and billing.',
   USER_LIMIT_REACHED: 'Your plan has no free seats. Upgrade to add more people.',
   MODULE_NOT_IN_PLAN: 'This part of Barakah Suite is not in your plan.',
   FORBIDDEN: 'You do not have permission to do that.',

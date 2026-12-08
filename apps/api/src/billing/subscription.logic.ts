@@ -33,6 +33,8 @@ export interface SubState {
   currentPeriodEnd: Date | null;
   graceDays: number;
   cancelAtPeriodEnd: boolean;
+  /** On the free plan, which has no end. */
+  free?: boolean;
 }
 
 export interface Effective {
@@ -66,6 +68,9 @@ export function effectiveState(s: SubState, now: Date): Effective {
     }
     case 'active':
     case 'past_due': {
+      // The free plan never runs out. Only a plan marked free: a missing date on a paid plan still fails safe.
+      if (s.free && s.status === 'active')
+        return { status: 'active', readOnly: false, graceEndsAt: null, daysLeft: null };
       if (!s.currentPeriodEnd) return ended('expired', null);
       const end = s.currentPeriodEnd.getTime();
       if (t <= end)

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Inject,
   Param,
   ParseUUIDPipe,
@@ -85,6 +86,23 @@ export class AccountingExtrasController {
   ) {
     const a = actor();
     return this.svc.createSupplierBankAccount(a.tenantId, a.userId, body);
+  }
+
+  @Post('suppliers-bank/import')
+  @HttpCode(200)
+  importSupplierBanks(
+    @Body(
+      new ZodValidationPipe(
+        z.object({ csv: z.string().min(1).max(500_000), commit: z.boolean() }).strict(),
+      ),
+    )
+    body: {
+      csv: string;
+      commit: boolean;
+    },
+  ) {
+    const a = actor();
+    return this.svc.importSupplierBankAccounts(a.tenantId, a.userId, body.csv, body.commit);
   }
 
   @Patch('suppliers-bank/:id')

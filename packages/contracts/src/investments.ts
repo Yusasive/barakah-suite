@@ -72,3 +72,71 @@ export const reviewInvestmentApplicationSchema = z
     reviewerNote: z.string().trim().max(1000).optional(),
   })
   .strict();
+
+// ------------------------------------------------------------------------ ethical investment providers
+
+export const INVESTMENT_PROVIDER_KINDS = [
+  'fund_manager',
+  'bank',
+  'sukuk_issuer',
+  'takaful',
+  'other',
+] as const;
+export const PROVIDER_INTEGRATION = ['directory', 'referral', 'connected'] as const;
+export const REFERRAL_STATUSES = ['sent', 'passed_on', 'in_touch', 'invested', 'closed'] as const;
+
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v : null));
+
+export const investmentProviderSchema = z
+  .object({
+    name: z.string().trim().min(2).max(160),
+    kind: z.enum(INVESTMENT_PROVIDER_KINDS),
+    regulator: optText(120),
+    licenceNo: optText(80),
+    shariahBoard: optText(300),
+    description: optText(2000),
+    website: z.string().trim().url().max(300).optional().nullable(),
+    contactEmail: z.string().trim().email().max(200).optional().nullable(),
+    products: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(2).max(160),
+            type: z.string().trim().max(60).optional(),
+            minimumKobo: kobo.optional().nullable(),
+            note: z.string().trim().max(500).optional().nullable(),
+          })
+          .strict(),
+      )
+      .max(30)
+      .optional(),
+    integrationStatus: z.enum(PROVIDER_INTEGRATION).optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(10000).optional(),
+  })
+  .strict();
+
+export const updateInvestmentProviderSchema = investmentProviderSchema.partial();
+
+export const createInvestmentReferralSchema = z
+  .object({
+    providerId: z.string().uuid(),
+    product: optText(160),
+    amountKobo: kobo.optional().nullable(),
+    contactName: z.string().trim().min(2).max(120),
+    contactPhone: optText(40),
+    contactEmail: z.string().trim().email().max(200).optional().nullable(),
+    message: optText(1000),
+  })
+  .strict();
+
+export const updateInvestmentReferralSchema = z
+  .object({ status: z.enum(REFERRAL_STATUSES), staffNote: optText(1000) })
+  .strict();

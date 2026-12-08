@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -12,148 +13,88 @@ import {
   parseNairaToKobo,
   SelectField,
   Skeleton,
+  StatusBadge,
   TextField,
   useToast,
 } from '@barakah/ui';
-import { ISLAMIC_FUND_TYPES, type IslamicFundType } from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { api, apiFile, saveFile } from '@/lib/api';
+import { type FormEvent, useState } from 'react';
+import { ExportRows, nairaCell } from '@/components/list-export';
+import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
-interface FundsOverview {
-  funds: Array<{
-    id: string;
-    code: string;
-    name: string;
-    fund_type: string;
-    purpose: string;
-    restricted: boolean;
-    opening_balance_kobo: string;
-    current_balance_kobo: string;
-  }>;
-  donors: Array<{ id: string; donor_type: string; name: string; anonymous: boolean }>;
-  campaigns: Array<{
-    id: string;
-    fund_name: string;
-    name: string;
-    target_amount_kobo: string;
-    raised_kobo: string;
-    start_date: string;
-    status: string;
-  }>;
-  donations: Array<{
-    id: string;
-    receipt_no: string;
-    fund_name: string;
-    donor_name: string;
-    amount_kobo: string;
-    donation_date: string;
-    method: string;
-  }>;
+interface ZakahFoundation {
+  id: string;
+  name: string;
+  registration_no: string | null;
+  email: string | null;
+  phone: string | null;
+  bank_name: string;
+  bank_account_no: string;
+  bank_account_name: string;
+  status: string;
+}
+
+interface ZakahRemittance {
+  id: string;
+  assessment_no: string | null;
+  foundation_id: string;
+  foundation_name: string;
+  amount_kobo: string;
+  method: string;
+  payment_date: string;
+  hijri_year: number;
+  evidence_reference: string | null;
+  status: string;
+  decision_note: string | null;
+  created_at: string;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function FundsAndDonationsPage() {
+export default function ChooseFoundationPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const { can } = useSession();
-  const q = useApi<FundsOverview>('/islamic/funds');
 
-  const [fundOpen, setFundOpen] = useState(false);
-  const [fCode, setFCode] = useState('');
-  const [fName, setFName] = useState('');
-  const [fType, setFType] = useState<IslamicFundType>('sadaqah');
-  const [fPurpose, setFPurpose] = useState('');
-  const [fRestricted, setFRestricted] = useState(true);
+  const fq = useApi<{ foundations: ZakahFoundation[] }>('/islamic/zakah/foundations');
+  const rq = useApi<{ remittances: ZakahRemittance[] }>('/islamic/zakah/remittances');
 
-  const [donorOpen, setDonorOpen] = useState(false);
-  const [dName, setDName] = useState('');
-  const [dType, setDType] = useState<'individual' | 'organisation'>('individual');
-  const [dAnon, setDAnon] = useState(false);
-
-  const [donOpen, setDonOpen] = useState(false);
-  const [donFundId, setDonFundId] = useState('');
-  const [donDonorId, setDonDonorId] = useState('');
-  const [donAmt, setDonAmt] = useState('');
-  const [donDate, setDonDate] = useState(today());
-
+  const [selected, setSelected] = useState<ZakahFoundation | null>(null);
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<'bank_transfer' | 'cash' | 'cheque'>('bank_transfer');
+  const [paymentDate, setPaymentDate] = useState(today());
+  const [hijriYear, setHijriYear] = useState('1448');
+  const [evidenceRef, setEvidenceRef] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const refresh = () => qc.invalidateQueries();
-
-  const createFund = async (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    try {
-      await api('/islamic/funds', {
-        method: 'POST',
-        body: {
-          code: fCode.toUpperCase(),
-          name: fName,
-          fundType: fType,
-          purpose: fPurpose,
-          restricted: fRestricted,
-          openingBalanceKobo: '0',
-        },
-      });
-      await refresh();
-      toast('Fund created', 'success');
-      setFundOpen(false);
-      setFCode('');
-      setFName('');
-      setFPurpose('');
-    } catch (err) {
-      toast((err as Error).message, 'danger');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const createDonor = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await api('/islamic/donors', {
-        method: 'POST',
-        body: { donorType: dType, name: dName, anonymous: dAnon },
-      });
-      await refresh();
-      toast('Donor saved', 'success');
-      setDonorOpen(false);
-      setDName('');
-    } catch (err) {
-      toast((err as Error).message, 'danger');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const recordDonation = async (e: FormEvent) => {
-    e.preventDefault();
-    const kobo = parseNairaToKobo(donAmt);
+    if (!selected) return;
+    const kobo = parseNairaToKobo(amount);
     if (!kobo || kobo <= 0n) {
       toast('Enter a valid amount.', 'danger');
       return;
     }
     setBusy(true);
     try {
-      await api('/islamic/donations', {
+      await api('/islamic/zakah/remittances', {
         method: 'POST',
         body: {
-          fundId: donFundId || q.data?.funds[0]?.id,
-          donorId: donDonorId || undefined,
+          foundationId: selected.id,
           amountKobo: kobo.toString(),
-          donationDate: donDate,
-          method: 'bank_transfer',
+          method,
+          paymentDate,
+          hijriYear: Number(hijriYear) || 1448,
+          evidenceReference: evidenceRef.trim() || undefined,
         },
       });
-      await refresh();
-      toast('Donation recorded & receipt generated', 'success');
-      setDonOpen(false);
-      setDonAmt('');
+      await qc.invalidateQueries();
+      toast(`Remittance recorded for ${selected.name}`, 'success');
+      setSelected(null);
+      setAmount('');
+      setEvidenceRef('');
     } catch (err) {
       toast((err as Error).message, 'danger');
     } finally {
@@ -161,277 +102,209 @@ export default function FundsAndDonationsPage() {
     }
   };
 
-  const downloadReceipt = async (id: string, no: string) => {
-    try {
-      const f = await apiFile(`/islamic/donations/${id}/receipt.pdf`);
-      saveFile(f.blob, `${no}.pdf`);
-    } catch (err) {
-      toast((err as Error).message, 'danger');
-    }
-  };
-
-  const d = q.data;
+  const foundations = fq.data?.foundations ?? [];
+  const remittances = rq.data?.remittances ?? [];
 
   return (
     <>
       <PageHead
-        title="Funds, Donors & Donations"
-        sub="Manage restricted and unrestricted Islamic funds, donors, campaigns, and digital PDF receipts."
+        title="Choose Zakah & Waqf Foundation"
+        sub="Select an accredited Zakah and Waqf foundation to remit your company's Zakah or charitable contributions, and track verification status."
         actions={
-          <div className="actions">
-            {can('islamic:fund:create') && (
-              <Button variant="secondary" onClick={() => setFundOpen(true)}>
-                New Fund
-              </Button>
-            )}
-            {can('islamic:donation:create') && (
-              <>
-                <Button variant="secondary" onClick={() => setDonorOpen(true)}>
-                  New Donor
-                </Button>
-                <Button
-                  onClick={() => {
-                    setDonFundId(d?.funds[0]?.id ?? '');
-                    setDonOpen(true);
-                  }}
-                >
-                  Record Donation
-                </Button>
-              </>
-            )}
-          </div>
+          <ExportRows
+            label="Export remittances"
+            fileName="zakah-waqf-remittances"
+            rows={remittances}
+            columns={[
+              { title: 'Reference', value: (r) => r.assessment_no ?? '' },
+              { title: 'Date', value: (r) => r.payment_date },
+              { title: 'Foundation', value: (r) => r.foundation_name },
+              { title: 'Method', value: (r) => r.method },
+              { title: 'Amount', value: (r) => nairaCell(r.amount_kobo) },
+              { title: 'Evidence Ref', value: (r) => r.evidence_reference ?? '' },
+              { title: 'Status', value: (r) => r.status },
+            ]}
+          />
         }
       />
 
-      {q.isLoading && (
-        <Card>
-          <Skeleton />
-        </Card>
-      )}
-
-      {d && (
-        <>
-          <Card title="Funds Register">
-            {d.funds.length === 0 ? (
-              <EmptyState icon="hand-coins" title="No funds configured">
-                Create Sadaqah, Zakah, Waqf, or Qard Hasan funds to track restricted balances.
-              </EmptyState>
-            ) : (
-              <div className="table-wrap stack">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Name &amp; Purpose</th>
-                      <th>Type</th>
-                      <th>Restriction</th>
-                      <th className="num-col">Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.funds.map((f) => (
-                      <tr key={f.id}>
-                        <td className="num">
-                          <strong>{f.code}</strong>
-                        </td>
-                        <td>
-                          <div>{f.name}</div>
-                          <div className="small muted">{f.purpose}</div>
-                        </td>
-                        <td>{f.fund_type.replace(/_/g, ' ')}</td>
-                        <td>
-                          <Badge tone={f.restricted ? 'warning' : 'success'}>
-                            {f.restricted ? 'Restricted' : 'Unrestricted'}
-                          </Badge>
-                        </td>
-                        <td className="num num-col">{formatNaira(f.current_balance_kobo)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-
-          <Card title="Recent Donations & Receipts">
-            {d.donations.length === 0 ? (
-              <p className="small muted">No donations recorded yet.</p>
-            ) : (
-              <div className="table-wrap stack">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Receipt</th>
-                      <th>Date</th>
-                      <th>Donor</th>
-                      <th>Fund</th>
-                      <th className="num-col">Amount</th>
-                      <th className="num-col">PDF</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.donations.map((dn) => (
-                      <tr key={dn.id}>
-                        <td className="num">
-                          <strong>{dn.receipt_no}</strong>
-                        </td>
-                        <td className="num">{dn.donation_date}</td>
-                        <td>{dn.donor_name}</td>
-                        <td>{dn.fund_name}</td>
-                        <td className="num num-col">{formatNaira(dn.amount_kobo)}</td>
-                        <td className="num-col">
-                          <Button
-                            small
-                            variant="secondary"
-                            onClick={() => downloadReceipt(dn.id, dn.receipt_no)}
-                          >
-                            Receipt PDF
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-        </>
-      )}
-
-      <Modal open={fundOpen} onClose={() => setFundOpen(false)} title="Create Fund">
-        <form onSubmit={createFund} style={{ display: 'grid', gap: 12 }}>
-          <div className="form-row">
-            <TextField
-              label="Code"
-              required
-              value={fCode}
-              onChange={(e) => setFCode(e.target.value)}
-              placeholder="SAD-01"
-            />
-            <SelectField
-              label="Fund type"
-              value={fType}
-              onChange={(e) => setFType(e.target.value as IslamicFundType)}
+      <div style={{ display: 'grid', gap: 16 }}>
+        <Card title="Accredited Zakah & Waqf Foundations">
+          {fq.isLoading ? (
+            <Skeleton lines={4} />
+          ) : foundations.length === 0 ? (
+            <EmptyState icon="heart-handshake" title="No accredited foundations listed yet">
+              Accredited Zakah and Waqf foundations added by the Barakah Admin Console will appear
+              here.
+            </EmptyState>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+                gap: 14,
+              }}
             >
-              {ISLAMIC_FUND_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t.replace(/_/g, ' ')}
-                </option>
+              {foundations.map((f) => (
+                <div
+                  key={f.id}
+                  style={{
+                    border: '1px solid var(--border)',
+                    borderRadius: 10,
+                    padding: 14,
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      gap: 8,
+                    }}
+                  >
+                    <strong>{f.name}</strong>
+                    <Badge tone="success">Accredited</Badge>
+                  </div>
+                  {f.registration_no && (
+                    <div className="small muted">CAC / Reg: {f.registration_no}</div>
+                  )}
+                  <div className="small">
+                    <strong>{f.bank_name}</strong> · <code>{f.bank_account_no}</code>
+                    <div className="muted">{f.bank_account_name}</div>
+                  </div>
+                  {(f.email || f.phone) && (
+                    <div className="small muted">
+                      {[f.email, f.phone].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                  {can('islamic:zakah:create') && (
+                    <div style={{ marginTop: 4 }}>
+                      <Button small onClick={() => setSelected(f)}>
+                        Select &amp; remit
+                      </Button>
+                    </div>
+                  )}
+                </div>
               ))}
-            </SelectField>
-          </div>
-          <TextField
-            label="Fund name"
-            required
-            value={fName}
-            onChange={(e) => setFName(e.target.value)}
-          />
-          <TextField
-            label="Purpose"
-            required
-            value={fPurpose}
-            onChange={(e) => setFPurpose(e.target.value)}
-          />
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={fRestricted}
-              onChange={(e) => setFRestricted(e.target.checked)}
-            />
-            <span>Restricted fund (may only be spent on its stated purpose)</span>
-          </label>
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
-            <Button type="button" variant="secondary" onClick={() => setFundOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={busy}>
-              Create fund
-            </Button>
-          </div>
-        </form>
-      </Modal>
+            </div>
+          )}
+        </Card>
 
-      <Modal open={donorOpen} onClose={() => setDonorOpen(false)} title="Add Donor">
-        <form onSubmit={createDonor} style={{ display: 'grid', gap: 12 }}>
-          <SelectField
-            label="Donor type"
-            value={dType}
-            onChange={(e) => setDType(e.target.value as 'individual' | 'organisation')}
-          >
-            <option value="individual">Individual</option>
-            <option value="organisation">Organisation</option>
-          </SelectField>
-          <TextField
-            label="Name"
-            required
-            value={dName}
-            onChange={(e) => setDName(e.target.value)}
-          />
-          <label className="check">
-            <input type="checkbox" checked={dAnon} onChange={(e) => setDAnon(e.target.checked)} />
-            <span>Keep donor anonymous in restricted lists</span>
-          </label>
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
-            <Button type="button" variant="secondary" onClick={() => setDonorOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={busy}>
-              Save donor
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        <Card title="Your Remittances to Foundations">
+          {rq.isLoading ? (
+            <Skeleton lines={4} />
+          ) : remittances.length === 0 ? (
+            <EmptyState icon="hand-coins" title="No remittances recorded yet">
+              Choose an accredited Zakah &amp; Waqf foundation above to record a remittance.
+            </EmptyState>
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Foundation</th>
+                    <th>Method &amp; Ref</th>
+                    <th className="num-col">Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {remittances.map((r) => (
+                    <tr key={r.id}>
+                      <td className="small">{r.payment_date}</td>
+                      <td>
+                        <strong>{r.foundation_name}</strong>
+                        {r.assessment_no && (
+                          <div className="small muted">
+                            <code>{r.assessment_no}</code>
+                          </div>
+                        )}
+                      </td>
+                      <td className="small">
+                        <span style={{ textTransform: 'capitalize' }}>
+                          {r.method.replace('_', ' ')}
+                        </span>
+                        {r.evidence_reference && (
+                          <div className="muted">Ref: {r.evidence_reference}</div>
+                        )}
+                      </td>
+                      <td className="num num-col">{formatNaira(r.amount_kobo)}</td>
+                      <td>
+                        <StatusBadge status={r.status} />
+                        {r.decision_note && <div className="small muted">{r.decision_note}</div>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </div>
 
-      <Modal open={donOpen} onClose={() => setDonOpen(false)} title="Record Donation">
-        <form onSubmit={recordDonation} style={{ display: 'grid', gap: 12 }}>
-          <SelectField
-            label="Fund"
-            required
-            value={donFundId}
-            onChange={(e) => setDonFundId(e.target.value)}
-          >
-            {(d?.funds ?? []).map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name} ({f.code})
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Donor (optional)"
-            value={donDonorId}
-            onChange={(e) => setDonDonorId(e.target.value)}
-          >
-            <option value="">General / Walk-in</option>
-            {(d?.donors ?? []).map((dn) => (
-              <option key={dn.id} value={dn.id}>
-                {dn.name}
-              </option>
-            ))}
-          </SelectField>
-          <div className="form-row">
+      <Modal
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={`Remit to ${selected?.name ?? ''}`}
+      >
+        {selected && (
+          <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
+            <Alert tone="info">
+              Transfer to <strong>{selected.bank_name}</strong> ·{' '}
+              <code>{selected.bank_account_no}</code> ({selected.bank_account_name}), then record
+              your transfer reference below for verification.
+            </Alert>
             <MoneyField
-              label="Amount"
+              label="Amount (₦)"
               required
-              value={donAmt}
-              onChange={(e) => setDonAmt(e.target.value)}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
             />
-            <TextField
-              label="Date"
-              type="date"
-              required
-              value={donDate}
-              onChange={(e) => setDonDate(e.target.value)}
-            />
-          </div>
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
-            <Button type="button" variant="secondary" onClick={() => setDonOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={busy}>
-              Record donation
-            </Button>
-          </div>
-        </form>
+            <div className="form-row">
+              <SelectField
+                label="Payment method"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as 'bank_transfer' | 'cash' | 'cheque')}
+              >
+                <option value="bank_transfer">Bank transfer</option>
+                <option value="cheque">Cheque</option>
+                <option value="cash">Cash</option>
+              </SelectField>
+              <TextField
+                label="Payment date"
+                type="date"
+                required
+                value={paymentDate}
+                onChange={(e) => setPaymentDate(e.target.value)}
+              />
+            </div>
+            <div className="form-row">
+              <TextField
+                label="Hijri year"
+                type="number"
+                value={hijriYear}
+                onChange={(e) => setHijriYear(e.target.value)}
+              />
+              <TextField
+                label="Bank transfer / receipt reference"
+                value={evidenceRef}
+                onChange={(e) => setEvidenceRef(e.target.value)}
+                placeholder="e.g. FT2612080012"
+              />
+            </div>
+            <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <Button type="button" variant="secondary" onClick={() => setSelected(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={busy}>
+                Record remittance
+              </Button>
+            </div>
+          </form>
+        )}
       </Modal>
     </>
   );

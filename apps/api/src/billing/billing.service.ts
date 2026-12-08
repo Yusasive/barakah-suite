@@ -1,3 +1,4 @@
+import { FREE_PLAN_KEY } from './plans.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
@@ -120,16 +121,28 @@ export class BillingService {
 
   async getSubscription(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
-      const s = (await tx.query(`SELECT * FROM subscriptions`)).rows[0];
+      const s = (
+        await tx.query(
+          `SELECT s.*, (SELECT p.tier FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id WHERE pv.id = s.plan_version_id) AS plan_tier FROM subscriptions s`,
+        )
+      ).rows[0];
       if (!s) throw fail('NO_SUBSCRIPTION', 404, 'This company has no subscription');
-      const v = await this.versionById(tx, s.plan_version_id);
-      const eff = effectiveState(this.subState(s), this.clock.now());
+      let eff = effectiveState(this.subState(s), this.clock.now());
+      // A trial that has ended is on Free Bookkeeping, even before the billing job records the move.
+      const trialOver = s.status === 'trialing' && eff.status === 'expired';
+      const v = trialOver
+        ? await this.currentVersion(tx, FREE_PLAN_KEY)
+        : await this.versionById(tx, s.plan_version_id);
+      if (trialOver) eff = { status: 'active', readOnly: false, graceEndsAt: null, daysLeft: null };
       const pending = s.pending_plan_version_id
         ? await this.versionById(tx, s.pending_plan_version_id)
         : null;
       return {
         status: eff.status,
         readOnly: eff.readOnly,
+        // a lapsed paid plan: everything but billing is paused until it is renewed or changed
+        paused: v.tier !== 'free' && (eff.status === 'expired' || eff.status === 'cancelled'),
+        trialEnded: trialOver,
         daysLeft: eff.daysLeft,
         graceEndsAt: eff.graceEndsAt,
         plan: {
@@ -162,6 +175,7 @@ export class BillingService {
     currentPeriodEnd: s.current_period_end,
     graceDays: s.grace_days,
     cancelAtPeriodEnd: s.cancel_at_period_end,
+    free: s.plan_tier === 'free',
   });
 
   // ============================================================== checkout
@@ -180,7 +194,11 @@ export class BillingService {
         ).rows[0];
         if (again) return { kind: 'replay' as const, invoice: again };
       }
-      const sub = (await tx.query(`SELECT * FROM subscriptions FOR UPDATE`)).rows[0];
+      const sub = (
+        await tx.query(
+          `SELECT s.*, (SELECT p.tier FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id WHERE pv.id = s.plan_version_id) AS plan_tier FROM subscriptions s FOR UPDATE`,
+        )
+      ).rows[0];
       if (!sub) throw fail('NO_SUBSCRIPTION', 404, 'This company has no subscription');
       const target = await this.currentVersion(tx, input.planKey);
       const now = this.clock.now();
@@ -285,7 +303,8 @@ export class BillingService {
             target.version_id,
             input.period,
             now.toISOString(),
-            periodEnd(now, input.period).toISOString(),
+            // the free plan never runs out, so it has no end
+            target.tier === 'free' ? null : periodEnd(now, input.period).toISOString(),
           ],
         );
         await this.audit.record(tx, {
@@ -530,7 +549,10 @@ export class BillingService {
     const now = this.clock.now();
     const paidAt = v.paidAt ?? now;
     const sub = (
-      await tx.query(`SELECT * FROM subscriptions WHERE id=$1 FOR UPDATE`, [inv.subscription_id])
+      await tx.query(
+        `SELECT s.*, (SELECT p.tier FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id WHERE pv.id = s.plan_version_id) AS plan_tier FROM subscriptions s WHERE id=$1 FOR UPDATE`,
+        [inv.subscription_id],
+      )
     ).rows[0];
     const eff = effectiveState(this.subState(sub), now);
 
@@ -580,22 +602,14 @@ export class BillingService {
       );
     }
 
-    // Frozen now, so later price changes never alter what the partner and agents are owed.
+    // Partner commissions are tracked per partner profile in agent_commissions / partner_commission_ledger
+    // (no flat 1/3 deduction on subscription settlements).
     const referral =
       (await tx.query(`SELECT referral_code FROM tenants WHERE id=$1`, [tenantId])).rows[0]
         ?.referral_code ?? null;
     await tx.query(
       `INSERT INTO settlements (id, tenant_id, payment_id, plan_version_id, amount_paid, partner_amount, net_amount, referral_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [
-        randomUUID(),
-        tenantId,
-        payment,
-        inv.plan_version_id,
-        inv.total,
-        inv.partner_amount,
-        (BigInt(inv.total) - BigInt(inv.partner_amount)).toString(),
-        referral,
-      ],
+      [randomUUID(), tenantId, payment, inv.plan_version_id, inv.total, '0', inv.total, referral],
     );
 
     const plan = await this.versionById(tx, inv.plan_version_id);
@@ -703,7 +717,11 @@ export class BillingService {
 
   async cancel(a: BillingActor) {
     await this.db.forTenant(a.tenantId, async (tx) => {
-      const sub = (await tx.query(`SELECT * FROM subscriptions FOR UPDATE`)).rows[0];
+      const sub = (
+        await tx.query(
+          `SELECT s.*, (SELECT p.tier FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id WHERE pv.id = s.plan_version_id) AS plan_tier FROM subscriptions s FOR UPDATE`,
+        )
+      ).rows[0];
       const eff = effectiveState(this.subState(sub), this.clock.now());
       if (eff.status !== 'active' || sub.status === 'trialing')
         throw fail(
@@ -730,7 +748,11 @@ export class BillingService {
 
   async resume(a: BillingActor) {
     await this.db.forTenant(a.tenantId, async (tx) => {
-      const sub = (await tx.query(`SELECT * FROM subscriptions FOR UPDATE`)).rows[0];
+      const sub = (
+        await tx.query(
+          `SELECT s.*, (SELECT p.tier FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id WHERE pv.id = s.plan_version_id) AS plan_tier FROM subscriptions s FOR UPDATE`,
+        )
+      ).rows[0];
       const eff = effectiveState(this.subState(sub), this.clock.now());
       if (!sub.cancel_at_period_end) return;
       if (eff.status !== 'active')
@@ -779,7 +801,11 @@ export class BillingService {
   }
 
   private async lockSubscription(tx: Tx) {
-    const sub = (await tx.query(`SELECT * FROM subscriptions FOR UPDATE`)).rows[0];
+    const sub = (
+      await tx.query(
+        `SELECT s.*, (SELECT p.tier FROM plan_versions pv JOIN plans p ON p.id = pv.plan_id WHERE pv.id = s.plan_version_id) AS plan_tier FROM subscriptions s FOR UPDATE`,
+      )
+    ).rows[0];
     if (!sub) throw fail('NO_SUBSCRIPTION', 404, 'This company has no subscription');
     return sub;
   }

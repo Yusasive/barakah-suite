@@ -27,6 +27,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
+import { ExportRows } from '@/components/list-export';
 
 interface DirectoryVendor {
   id: string;
@@ -47,6 +48,28 @@ interface DirectoryVendor {
   available_product_count: number;
   already_supplier: boolean;
 }
+
+interface CatalogueProduct {
+  id: string;
+  sku: string;
+  name: string;
+  category: string;
+  description: string | null;
+  pricingMode: 'fixed' | 'range' | 'quote';
+  unitPrice: string | null;
+  priceMax: string | null;
+  minOrderQty: number;
+  unitLabel: string;
+  availableQty: number;
+  isService: boolean;
+}
+
+const priceText = (p: CatalogueProduct) =>
+  p.pricingMode === 'quote' || p.unitPrice === null
+    ? 'Price on request'
+    : p.pricingMode === 'range' && p.priceMax
+      ? `${formatNaira(p.unitPrice)} – ${formatNaira(p.priceMax)}`
+      : formatNaira(p.unitPrice);
 
 interface OutgoingEnquiry {
   id: string;
@@ -74,6 +97,26 @@ export default function VendorDatabasePage() {
 
   // Quotation request modal
   const [quoteVendor, setQuoteVendor] = useState<DirectoryVendor | null>(null);
+  // a product picked from the catalogue: the quotation request is about it
+  const [quoteProduct, setQuoteProduct] = useState<CatalogueProduct | null>(null);
+  const [catalogueVendor, setCatalogueVendor] = useState<DirectoryVendor | null>(null);
+  const [catalogueSearch, setCatalogueSearch] = useState('');
+  const catalogue = useApi<{ products: CatalogueProduct[] }>(
+    `/vendor/directory/${catalogueVendor?.id ?? 'none'}/catalogue`,
+    undefined,
+    { enabled: Boolean(catalogueVendor) },
+  );
+  const openCatalogue = (v: DirectoryVendor) => {
+    setCatalogueSearch('');
+    setCatalogueVendor(v);
+  };
+  const quoteFor = (v: DirectoryVendor, p: CatalogueProduct) => {
+    setCatalogueVendor(null);
+    setQuoteProduct(p);
+    setQty(String(Math.max(p.minOrderQty, 1)));
+    setMessage(`${p.name} (${p.sku}): please quote for the quantity above.`);
+    setQuoteVendor(v);
+  };
   const [qty, setQty] = useState('10');
   const [location, setLocation] = useState('');
   const [message, setMessage] = useState('');
@@ -139,12 +182,14 @@ export default function VendorDatabasePage() {
         body: {
           quantity: Number(qty) || 1,
           deliveryLocation: location.trim() || undefined,
+          ...(quoteProduct ? { productId: quoteProduct.id } : {}),
           message,
         },
       });
       await qc.invalidateQueries({ queryKey: ['/vendor/enquiries'] });
       toast(`Quotation request sent to ${quoteVendor.trading_name}`, 'success');
       setQuoteVendor(null);
+      setQuoteProduct(null);
       setMessage('');
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -234,21 +279,39 @@ export default function VendorDatabasePage() {
         title="Vendor Database"
         sub="Discover verified B2B suppliers across the Barakah Vendor Network, request quotations, and add trusted vendors directly to your Suppliers list."
         actions={
-          <div className="segmented">
-            <button
-              type="button"
-              aria-pressed={tab === 'directory'}
-              onClick={() => setTab('directory')}
-            >
-              Vendor Directory
-            </button>
-            <button
-              type="button"
-              aria-pressed={tab === 'quotations'}
-              onClick={() => setTab('quotations')}
-            >
-              My Quotations ({outgoing.length})
-            </button>
+          <div className="actions">
+            <ExportRows
+              fileName="vendor-directory"
+              rows={vendors}
+              columns={[
+                { title: 'Vendor', value: (r) => r.trading_name },
+                { title: 'Code', value: (r) => r.vendor_code },
+                { title: 'Category', value: (r) => r.category },
+                { title: 'State', value: (r) => r.state },
+                { title: 'Products', value: (r) => r.available_product_count },
+                { title: 'Rating', value: (r) => Number(r.rating_avg) || '' },
+                { title: 'Reviews', value: (r) => r.review_count },
+                { title: 'Phone', value: (r) => r.contact_phone },
+                { title: 'E-mail', value: (r) => r.contact_email },
+                { title: 'In my suppliers', value: (r) => (r.already_supplier ? 'Yes' : 'No') },
+              ]}
+            />
+            <div className="segmented">
+              <button
+                type="button"
+                aria-pressed={tab === 'directory'}
+                onClick={() => setTab('directory')}
+              >
+                Vendor Directory
+              </button>
+              <button
+                type="button"
+                aria-pressed={tab === 'quotations'}
+                onClick={() => setTab('quotations')}
+              >
+                My Quotations ({outgoing.length})
+              </button>
+            </div>
           </div>
         }
       />
@@ -384,7 +447,17 @@ export default function VendorDatabasePage() {
                       <Icon name={v.already_supplier ? 'check' : 'plus'} size="sm" />
                       {v.already_supplier ? 'In Suppliers' : 'Add to Suppliers'}
                     </Button>
-                    <Button small variant="secondary" onClick={() => setQuoteVendor(v)}>
+                    <Button small variant="secondary" onClick={() => openCatalogue(v)}>
+                      View catalogue
+                    </Button>
+                    <Button
+                      small
+                      variant="secondary"
+                      onClick={() => {
+                        setQuoteProduct(null);
+                        setQuoteVendor(v);
+                      }}
+                    >
                       Request Quotation
                     </Button>
                     <Button small variant="secondary" onClick={() => setComplaintVendor(v)}>
@@ -488,10 +561,114 @@ export default function VendorDatabasePage() {
       )}
 
       <Modal
+        open={Boolean(catalogueVendor)}
+        onClose={() => setCatalogueVendor(null)}
+        title={catalogueVendor ? `${catalogueVendor.trading_name}: catalogue` : 'Catalogue'}
+        wide
+      >
+        <div style={{ display: 'grid', gap: 14 }}>
+          <TextField
+            label="Search this catalogue"
+            value={catalogueSearch}
+            onChange={(e) => setCatalogueSearch(e.target.value)}
+            placeholder="Product name, code or category"
+          />
+          {catalogue.isPending ? (
+            <Skeleton lines={4} />
+          ) : catalogue.isError ? (
+            <p className="muted small">{catalogue.error.message}</p>
+          ) : (
+            (() => {
+              const term = catalogueSearch.trim().toLowerCase();
+              const shown = catalogue.data.products.filter(
+                (p) =>
+                  !term || [p.name, p.sku, p.category].some((x) => x.toLowerCase().includes(term)),
+              );
+              if (shown.length === 0)
+                return (
+                  <p className="muted small">
+                    {term ? 'No product matches.' : 'This vendor has no products listed yet.'}
+                  </p>
+                );
+              return (
+                <div
+                  className="table-wrap"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Vendor catalogue"
+                >
+                  <table className="table">
+                    <caption className="visually-hidden">Vendor catalogue</caption>
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th className="num-col">Price</th>
+                        <th>Availability</th>
+                        <th>
+                          <span className="visually-hidden">Actions</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown.map((p) => (
+                        <tr key={p.id}>
+                          <td>
+                            <strong>{p.name}</strong>
+                            <span className="cell-sub muted small">
+                              {p.sku}
+                              {p.description ? ` · ${p.description}` : ''}
+                            </span>
+                          </td>
+                          <td>{p.category}</td>
+                          <td className="num-col">
+                            {priceText(p)}
+                            {p.pricingMode !== 'quote' && p.unitPrice !== null && (
+                              <span className="cell-sub muted small">per {p.unitLabel}</span>
+                            )}
+                          </td>
+                          <td>
+                            {p.isService
+                              ? 'Service'
+                              : p.availableQty > 0
+                                ? `${p.availableQty} ${p.unitLabel} in stock`
+                                : 'Out of stock'}
+                            {p.minOrderQty > 1 && (
+                              <span className="cell-sub muted small">
+                                Minimum order {p.minOrderQty}
+                              </span>
+                            )}
+                          </td>
+                          <td className="row-actions">
+                            <Button
+                              small
+                              variant="secondary"
+                              onClick={() => catalogueVendor && quoteFor(catalogueVendor, p)}
+                            >
+                              Request quote
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()
+          )}
+        </div>
+      </Modal>
+
+      <Modal
         open={Boolean(quoteVendor)}
-        onClose={() => setQuoteVendor(null)}
+        onClose={() => {
+          setQuoteVendor(null);
+          setQuoteProduct(null);
+        }}
         title={
-          quoteVendor ? `Request quotation — ${quoteVendor.trading_name}` : 'Request quotation'
+          quoteVendor
+            ? `Request quotation — ${quoteVendor.trading_name}${quoteProduct ? `: ${quoteProduct.name}` : ''}`
+            : 'Request quotation'
         }
       >
         <form onSubmit={sendEnquiry} style={{ display: 'grid', gap: 14 }}>

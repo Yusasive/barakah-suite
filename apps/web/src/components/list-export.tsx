@@ -1,10 +1,11 @@
 'use client';
-import { Button, Icon, useToast } from '@barakah/ui';
-import { useState } from 'react';
+import { Icon, useToast } from '@barakah/ui';
+import { useRef, useState } from 'react';
 import { templateCsv } from '@/components/csv-template';
 import { api } from '@/lib/api';
 import { lagosToday } from '@/lib/invoice-form';
 import { useSession } from '@/lib/session';
+import { buildXlsx } from '@/lib/xlsx';
 
 type Row = Record<string, any>;
 interface Column {
@@ -321,10 +322,14 @@ export const EXPORTS = {
 const PAGE = 200;
 const MAX_ROWS = 20_000;
 
+/**
+ * Downloads every row of a list, in the filters on screen, as CSV or as an Excel workbook. The two are the same
+ * rows and columns; Excel keeps amounts as numbers.
+ */
 export function ExportCsv({
   preset,
   query = {},
-  label = 'Export CSV',
+  label = 'Export',
 }: {
   preset: keyof typeof EXPORTS;
   query?: Record<string, string | number | undefined>;
@@ -334,8 +339,10 @@ export function ExportCsv({
   const { can } = useSession();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const menu = useRef<HTMLDetailsElement>(null);
   if (!can(p.permission)) return null;
-  const run = async () => {
+  const run = async (format: 'csv' | 'xlsx') => {
+    if (menu.current) menu.current.open = false;
     setBusy(true);
     try {
       const rows: Row[] = [];
@@ -350,15 +357,24 @@ export function ExportCsv({
         rows.push(...page);
         if (page.length < PAGE) break;
       }
-      const csv = templateCsv(
-        p.columns.map((c) => ({ title: c.title })),
-        rows.map((r) => p.columns.map((c) => String(c.value(r) ?? ''))),
-      );
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const header = p.columns.map((c) => c.title);
+      const body = rows.map((r) => p.columns.map((c) => String(c.value(r) ?? '')));
+      const blob =
+        format === 'xlsx'
+          ? buildXlsx(p.fileName.replace(/-/g, ' '), header, body)
+          : new Blob(
+              [
+                templateCsv(
+                  header.map((title) => ({ title })),
+                  body,
+                ),
+              ],
+              { type: 'text/csv;charset=utf-8' },
+            );
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${p.fileName}-${lagosToday()}.csv`;
+      a.download = `${p.fileName}-${lagosToday()}.${format}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast(`${rows.length} row${rows.length === 1 ? '' : 's'} exported`);
@@ -369,8 +385,89 @@ export function ExportCsv({
     }
   };
   return (
-    <Button allowReadOnly variant="secondary" loading={busy} onClick={() => void run()}>
-      <Icon name="download" size="sm" /> {label}
-    </Button>
+    <details className="export-menu" ref={menu}>
+      <summary className="btn btn-secondary" aria-busy={busy || undefined}>
+        <Icon name="download" size="sm" /> {busy ? 'Exporting…' : label}
+      </summary>
+      <div className="export-menu-list" role="menu">
+        <button type="button" role="menuitem" disabled={busy} onClick={() => void run('xlsx')}>
+          Excel (.xlsx)
+        </button>
+        <button type="button" role="menuitem" disabled={busy} onClick={() => void run('csv')}>
+          CSV (.csv)
+        </button>
+      </div>
+    </details>
   );
 }
+
+/**
+ * Export for a list the page has already loaded in full (no paging): the same CSV / Excel choice, from the rows on
+ * screen.
+ */
+export function ExportRows<T>({
+  fileName,
+  columns,
+  rows,
+  permission,
+  label = 'Export',
+}: {
+  fileName: string;
+  columns: Array<{ title: string; value: (r: T) => string | number | boolean | null | undefined }>;
+  rows: T[] | undefined;
+  /** shown only to people with this permission; leave out to follow the page's own access */
+  permission?: string;
+  label?: string;
+}) {
+  const { can } = useSession();
+  const toast = useToast();
+  const menu = useRef<HTMLDetailsElement>(null);
+  if (permission && !can(permission)) return null;
+  const run = (format: 'csv' | 'xlsx') => {
+    if (menu.current) menu.current.open = false;
+    const list = rows ?? [];
+    const header = columns.map((c) => c.title);
+    const body = list.map((r) => columns.map((c) => String(c.value(r) ?? '')));
+    const blob =
+      format === 'xlsx'
+        ? buildXlsx(fileName.replace(/-/g, ' '), header, body)
+        : new Blob(
+            [
+              templateCsv(
+                header.map((title) => ({ title })),
+                body,
+              ),
+            ],
+            {
+              type: 'text/csv;charset=utf-8',
+            },
+          );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${fileName}-${lagosToday()}.${format}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`${list.length} row${list.length === 1 ? '' : 's'} exported`);
+  };
+  return (
+    <details className="export-menu" ref={menu}>
+      <summary className="btn btn-secondary">
+        <Icon name="download" size="sm" /> {label}
+      </summary>
+      <div className="export-menu-list" role="menu">
+        <button type="button" role="menuitem" disabled={!rows} onClick={() => run('xlsx')}>
+          Excel (.xlsx)
+        </button>
+        <button type="button" role="menuitem" disabled={!rows} onClick={() => run('csv')}>
+          CSV (.csv)
+        </button>
+      </div>
+    </details>
+  );
+}
+
+/** Kobo as plain naira for a spreadsheet: 123456 becomes 1234.56 */
+export const nairaCell = naira;
+/** Thousandths as a plain quantity: 2500 becomes 2.5 */
+export const qtyCell = milli;

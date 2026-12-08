@@ -20,6 +20,10 @@ export const TenantMember = () => SetMetadata(TENANT_MEMBER, true);
 
 export const AllowWhenReadOnly = () => SetMetadata(ALLOW_READ_ONLY, true);
 
+export const ALLOW_WHEN_PAUSED = 'allowWhenPaused';
+/** Reachable while a lapsed paid plan has access paused: billing, the session, support and the data export. */
+export const AllowWhenPaused = () => SetMetadata(ALLOW_WHEN_PAUSED, true);
+
 export const API_KEY_SCOPE = 'apiKeyScope';
 /** Reachable with a business's API key holding this scope (FEAT-05). Routes without it refuse API keys. */
 export const ApiKeyScope = (scope: string) => SetMetadata(API_KEY_SCOPE, scope);

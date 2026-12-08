@@ -20,6 +20,7 @@ import {
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 type Tab = 'rfqs' | 'pos' | 'grns' | 'contracts' | 'evaluations' | 'biddings';
 
@@ -500,6 +501,28 @@ export default function ProcurementPage() {
         sub="End-to-end RFQs, supplier quotes, purchase orders, goods receipts, contracts, vendor evaluations, and sealed bidding."
         actions={
           <div className="actions">
+            <ExportRows
+              label="Export POs"
+              fileName="purchase-orders"
+              rows={pos}
+              columns={[
+                { title: 'PO', value: (r) => r.po_no },
+                { title: 'Supplier', value: (r) => r.supplier_name },
+                { title: 'Ordered', value: (r) => r.order_date },
+                { title: 'Expected', value: (r) => r.expected_date },
+                { title: 'Lines', value: (r) => r.items.length },
+                {
+                  title: 'Ordered qty',
+                  value: (r) => r.items.reduce((s, i) => s + i.orderedQty, 0),
+                },
+                {
+                  title: 'Received qty',
+                  value: (r) => r.items.reduce((s, i) => s + i.receivedQty, 0),
+                },
+                { title: 'Total', value: (r) => nairaCell(r.total_kobo) },
+                { title: 'Status', value: (r) => r.status },
+              ]}
+            />
             <Link className="btn btn-secondary" href="/accounting/requisitions">
               Requisitions
             </Link>

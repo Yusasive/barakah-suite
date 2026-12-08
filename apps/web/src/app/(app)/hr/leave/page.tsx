@@ -21,6 +21,7 @@ import type { Employee, LeaveRequest, LeaveType } from '@/lib/hr-types';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
+import { ExportRows } from '@/components/list-export';
 
 const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
   approved: 'success',
@@ -99,11 +100,30 @@ export default function HrLeavePage() {
         title="Leave management"
         sub="Submit leave requests, check balances, spot overlapping team absences and approve or reject."
         actions={
-          canCreate && (
-            <Button onClick={() => setOpen(true)}>
-              <Icon name="plus" size="sm" /> Request leave
-            </Button>
-          )
+          <div className="actions">
+            <ExportRows
+              fileName="leave-requests"
+              rows={q.data?.requests}
+              columns={[
+                { title: 'Staff no', value: (r) => r.staffNo },
+                { title: 'Name', value: (r) => r.employeeName },
+                { title: 'Department', value: (r) => r.departmentName },
+                { title: 'Leave type', value: (r) => r.leaveTypeName },
+                { title: 'Paid', value: (r) => (r.isPaid ? 'Yes' : 'No') },
+                { title: 'From', value: (r) => r.startDate },
+                { title: 'To', value: (r) => r.endDate },
+                { title: 'Days', value: (r) => r.days },
+                { title: 'Reason', value: (r) => r.reason },
+                { title: 'Status', value: (r) => r.status },
+                { title: 'Decision note', value: (r) => r.decisionNote },
+              ]}
+            />
+            {canCreate && (
+              <Button onClick={() => setOpen(true)}>
+                <Icon name="plus" size="sm" /> Request leave
+              </Button>
+            )}
+          </div>
         }
       />
 

@@ -10,7 +10,7 @@ const TABS = [
   { href: '/assets', label: 'Asset register', permission: 'assets:asset:read', exact: true },
   {
     href: '/assets/depreciation',
-    label: 'Depreciation runs',
+    label: 'Depreciation Schedule',
     permission: 'assets:asset:read',
     exact: false,
   },

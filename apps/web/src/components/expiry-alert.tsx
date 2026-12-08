@@ -14,8 +14,8 @@ interface Lot {
   itemName: string;
   sku: string | null;
   unit: string | null;
-  entryId: string;
-  entryNumber: string;
+  entryId: string | null;
+  entryNumber: string | null;
   receivedDate: string;
   receivedMilli: string;
   onHandMilli: string;
@@ -89,12 +89,16 @@ export function ExpiryAlert({ from = '/inventory' }: { from?: string }) {
                       {l.sku ? <span className="muted small"> ({l.sku})</span> : null}
                     </td>
                     <td>
-                      <Link
-                        className="link"
-                        href={withFrom(`/inventory/entries/${l.entryId}`, from, 'inventory')}
-                      >
-                        {l.entryNumber}
-                      </Link>{' '}
+                      {l.entryId && l.entryNumber ? (
+                        <Link
+                          className="link"
+                          href={withFrom(`/inventory/entries/${l.entryId}`, from, 'inventory')}
+                        >
+                          {l.entryNumber}
+                        </Link>
+                      ) : (
+                        'Stock in'
+                      )}{' '}
                       <span className="muted small">{showDate(l.receivedDate)}</span>
                     </td>
                     <td>{l.manufactureDate ? showDate(l.manufactureDate) : '—'}</td>

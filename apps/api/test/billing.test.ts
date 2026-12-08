@@ -438,7 +438,7 @@ describe('changing plan', () => {
 });
 
 describe('what a lapsed company can do', () => {
-  it('state comes from the dates, so a late job changes nothing about the block', async () => {
+  it('a paid plan past its grace is paused, not downgraded: only billing works, and paying restores it', async () => {
     const c = await company();
     await pay(c, 'growth-standard', 'monthly');
     await http
@@ -453,11 +453,32 @@ describe('what a lapsed company can do', () => {
       .set(bearer(c.token))
       .send({ name: 'After Lapse', permissions: ['org:role:read'] });
     expect(blocked.status).toBe(402);
-    expect(blocked.body.code).toBe('SUBSCRIPTION_READ_ONLY');
-    await http.get('/org/roles').set(bearer(c.token)).expect(200); // viewing stays open
-    const s = await sub(c); // and so does billing
+    expect(blocked.body.code).toBe('SUBSCRIPTION_PAUSED');
+    // paused, so even looking is closed
+    const looked = await http.get('/org/roles').set(bearer(c.token));
+    expect(looked.status).toBe(402);
+    expect(looked.body.code).toBe('SUBSCRIPTION_PAUSED');
+    const s = await sub(c); // billing stays open
     expect(s.status).toBe('expired');
-    expect(s.readOnly).toBe(true);
+    expect(s.paused).toBe(true);
+    expect(s.plan.key).toBe('growth-standard'); // the plan is kept
+    await http.get('/billing/plans').set(bearer(c.token)).expect(200);
+    await pay(c, 'growth-standard', 'monthly'); // renew themselves
+    expect((await sub(c)).paused).toBe(false);
+    await http.get('/org/roles').set(bearer(c.token)).expect(200);
+  });
+
+  it('a paused company can downgrade itself to the free plan and carry on with its books', async () => {
+    const c = await company();
+    await pay(c, 'growth-standard', 'monthly');
+    await setSub(c, `current_period_end = now() - interval '30 days'`);
+    expect((await sub(c)).paused).toBe(true);
+    await checkout(c, 'free-bookkeeping', 'monthly').expect(200);
+    const s = await sub(c);
+    expect(s.plan.key).toBe('free-bookkeeping');
+    expect(s.paused).toBe(false);
+    expect(s.status).toBe('active');
+    await http.get('/org/roles').set(bearer(c.token)).expect(200);
   });
 
   it('inside the grace period it is past due: read-only, and paying restores everything', async () => {
@@ -482,18 +503,33 @@ describe('what a lapsed company can do', () => {
       .expect(201);
   });
 
-  it('an expired trial is read-only, and its first payment is the full price', async () => {
+  it('an ended trial drops to Free Bookkeeping at once, the job records it, and its first payment is the full price', async () => {
     const c = await company();
     await setSub(c, `trial_ends_at = now() - interval '1 day'`);
-    expect((await sub(c)).status).toBe('expired');
+    // before any job runs, the company already works on the free plan
+    const before = await sub(c);
+    expect(before.status).toBe('active');
+    expect(before.trialEnded).toBe(true);
+    expect(before.plan.key).toBe('free-bookkeeping');
+    expect(before.paused).toBe(false);
+    await http
+      .post('/org/roles')
+      .set(bearer(c.token))
+      .send({ name: 'Still Working', permissions: ['org:role:read'] })
+      .expect(201);
+    await jobs.tick();
+    const stored = (
+      await rows(
+        c,
+        `SELECT s.status, s.current_period_end, p.key FROM subscriptions s JOIN plan_versions pv ON pv.id = s.plan_version_id JOIN plans p ON p.id = pv.plan_id`,
+      )
+    )[0]!;
+    expect(stored.status).toBe('active');
+    expect(stored.key).toBe('free-bookkeeping');
+    expect(stored.current_period_end).toBeNull();
     expect(
-      (
-        await http
-          .post('/org/roles')
-          .set(bearer(c.token))
-          .send({ name: 'Nope', permissions: ['org:role:read'] })
-      ).status,
-    ).toBe(402);
+      await rows(c, `SELECT 1 FROM audit_log WHERE action='trial_ended_downgraded'`),
+    ).toHaveLength(1);
     const out = await pay(c, 'growth-premium', 'monthly');
     expect(out.invoice.total).toBe('2646000');
     expect((await sub(c)).status).toBe('active');
@@ -506,6 +542,7 @@ describe('what a lapsed company can do', () => {
     const s = await sub(c);
     expect(s.status).toBe('active');
     expect(s.plan.key).toBe('free-bookkeeping');
+    expect(s.currentPeriodEnd).toBeNull(); // the free plan never runs out
     expect(await rows(c, `SELECT 1 FROM billing_invoices`)).toHaveLength(0);
   });
 

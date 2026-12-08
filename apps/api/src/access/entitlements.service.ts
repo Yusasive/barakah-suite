@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CORE_MODULES } from '../billing/plans.js';
+import { CORE_MODULES, FREE_BOOKS, FREE_PLAN_KEY } from '../billing/plans.js';
 import { effectiveState, type Effective } from '../billing/subscription.logic.js';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
@@ -13,6 +13,11 @@ export interface Entitlements {
   state: Effective | null;
 
   readOnly: boolean;
+  /**
+   * A paid plan ran out (past its grace days, or cancelled): nothing works except billing, until the business
+   * renews or picks another plan. The plan itself is kept, not downgraded.
+   */
+  paused: boolean;
 }
 
 @Injectable()
@@ -45,6 +50,7 @@ export class EntitlementsService {
         userLimit: null,
         state: null,
         readOnly: true,
+        paused: false,
       };
     const state = effectiveState(
       {
@@ -53,9 +59,24 @@ export class EntitlementsService {
         currentPeriodEnd: row.current_period_end,
         graceDays: row.grace_days,
         cancelAtPeriodEnd: row.cancel_at_period_end,
+        free: row.plan_tier === 'free',
       },
       this.clock.now(),
     );
+    // A trial that has ended drops to Free Bookkeeping straight away: the billing job records the change,
+    // and until it runs the company already works as if it had.
+    if (row.status === 'trialing' && state.status === 'expired')
+      return {
+        planKey: FREE_PLAN_KEY,
+        modules: new Set(FREE_BOOKS),
+        features: { multi_currency: false, api_access: false, multi_branch: false },
+        userLimit: 1,
+        state: { status: 'active', readOnly: false, graceEndsAt: null, daysLeft: null },
+        readOnly: false,
+        paused: false,
+      };
+    const paused =
+      row.plan_tier !== 'free' && (state.status === 'expired' || state.status === 'cancelled');
     return {
       planKey: row.plan_key,
       modules: new Set([...CORE_MODULES, ...(row.modules as string[])]),
@@ -69,6 +90,7 @@ export class EntitlementsService {
       userLimit: row.user_limit,
       state,
       readOnly: state.readOnly,
+      paused,
     };
   }
 
@@ -101,5 +123,5 @@ export class EntitlementsService {
   }
 }
 
-const SNAPSHOT_SQL = `SELECT s.status, s.trial_ends_at, s.current_period_end, s.grace_days, s.cancel_at_period_end, p.key AS plan_key, p.modules, p.features, p.user_limit
+const SNAPSHOT_SQL = `SELECT s.status, s.trial_ends_at, s.current_period_end, s.grace_days, s.cancel_at_period_end, p.key AS plan_key, p.tier AS plan_tier, p.modules, p.features, p.user_limit
   FROM subscriptions s JOIN plan_versions pv ON pv.id = s.plan_version_id JOIN plans p ON p.id = pv.plan_id`;

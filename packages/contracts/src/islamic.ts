@@ -138,6 +138,13 @@ export const createIslamicCampaignSchema = z
     targetAmountKobo: kobo.refine((v) => BigInt(v) > 0n, 'Target must be positive'),
     startDate: isoDate,
     endDate: isoDate.optional(),
+    paymentUrl: z
+      .string()
+      .trim()
+      .url('Enter a valid payment link URL')
+      .max(500)
+      .refine((v) => /^https?:\/\//i.test(v), 'Payment link must start with http:// or https://')
+      .optional(),
   })
   .strict();
 
@@ -207,7 +214,8 @@ export const recordWaqfTransactionSchema = z
 
 export const createQardHasanLoanSchema = z
   .object({
-    beneficiaryId: z.string().uuid(),
+    employeeId: z.string().uuid().optional(),
+    beneficiaryId: z.string().uuid().optional(),
     fundId: z.string().uuid().optional(),
     principalKobo: kobo.refine((v) => BigInt(v) > 0n, 'Principal must be positive'),
     tenureMonths: z.coerce.number().int().min(1).max(120),
@@ -215,7 +223,11 @@ export const createQardHasanLoanSchema = z
     firstDueDate: isoDate,
     purpose: z.string().trim().min(3).max(500),
   })
-  .strict();
+  .strict()
+  .refine((v) => Boolean(v.employeeId || v.beneficiaryId), {
+    message: 'Select a staff member or beneficiary',
+    path: ['employeeId'],
+  });
 
 export const recordQardHasanRepaymentSchema = z
   .object({

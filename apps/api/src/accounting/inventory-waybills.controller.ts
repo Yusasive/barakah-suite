@@ -56,6 +56,13 @@ export class InventoryWaybillsController {
     return this.waybills.summary(actor().tenantId);
   }
 
+  // drivers and vehicles used before, newest first, so dispatching does not mean typing them again
+  @Get('recent-drivers')
+  @RequirePermission('inventory:stock_entry:read')
+  recentDrivers() {
+    return this.waybills.recentDrivers(actor().tenantId);
+  }
+
   @Get(':id')
   @RequirePermission('inventory:stock_entry:read')
   get(@Param('id', uuid) id: string) {

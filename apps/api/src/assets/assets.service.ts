@@ -110,6 +110,15 @@ const DEFAULT_CATEGORIES = [
     life: 240,
     residualBps: 0,
   },
+  // amortized, not depreciated: straight-line to its own accounts
+  {
+    code: 'INTANG',
+    name: 'Intangible assets (software, licences)',
+    method: 'straight_line',
+    life: 36,
+    residualBps: 0,
+    intangible: true,
+  },
 ] as const;
 
 @Injectable()
@@ -149,12 +158,30 @@ export class AssetsService {
   private async ensureDefaultCategories(tx: Tx, tenantId: string) {
     const n = await tx.query(`SELECT COUNT(*)::int AS c FROM asset_categories`);
     if (Number(n.rows[0]!.c) > 0) return;
+    const byCode = async (code: string) =>
+      ((await tx.query(`SELECT id FROM accounts WHERE code=$1`, [code])).rows[0]?.id as
+        | string
+        | undefined) ?? null;
     for (const c of DEFAULT_CATEGORIES) {
+      const intangible = 'intangible' in c && c.intangible;
       await tx.query(
         `INSERT INTO asset_categories
-           (id, tenant_id, code, name, depreciation_method, useful_life_months, residual_value_bps)
-         VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-        [randomUUID(), tenantId, c.code, c.name, c.method, c.life, c.residualBps],
+           (id, tenant_id, code, name, depreciation_method, useful_life_months, residual_value_bps,
+            asset_class, asset_account_id, accum_dep_account_id, dep_expense_account_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`,
+        [
+          randomUUID(),
+          tenantId,
+          c.code,
+          c.name,
+          c.method,
+          c.life,
+          c.residualBps,
+          intangible ? 'intangible' : 'tangible',
+          intangible ? await byCode('1620') : null,
+          intangible ? await byCode('1630') : null,
+          intangible ? await byCode('6510') : null,
+        ],
       );
     }
   }
@@ -177,6 +204,7 @@ export class AssetsService {
           assetAccountId: (x.asset_account_id as string | null) ?? null,
           accumDepAccountId: (x.accum_dep_account_id as string | null) ?? null,
           depExpenseAccountId: (x.dep_expense_account_id as string | null) ?? null,
+          assetClass: ((x.asset_class as string | null) ?? 'tangible') as 'tangible' | 'intangible',
           assetCount: Number(x.asset_count),
         })),
       };
@@ -190,19 +218,23 @@ export class AssetsService {
         await tx.query(
           `INSERT INTO asset_categories
              (id, tenant_id, code, name, depreciation_method, useful_life_months, residual_value_bps,
-              asset_account_id, accum_dep_account_id, dep_expense_account_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+              asset_account_id, accum_dep_account_id, dep_expense_account_id, asset_class)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
           [
             id,
             a.tenantId,
             i.code?.trim() || null,
             i.name.trim(),
-            i.depreciationMethod ?? 'straight_line',
+            // intangibles are amortized evenly over their life
+            i.assetClass === 'intangible'
+              ? 'straight_line'
+              : (i.depreciationMethod ?? 'straight_line'),
             i.usefulLifeMonths,
             i.residualValueBps ?? 0,
             i.assetAccountId ?? null,
             i.accumDepAccountId ?? null,
             i.depExpenseAccountId ?? null,
+            i.assetClass ?? 'tangible',
           ],
         );
         await this.audit.record(tx, {
@@ -231,7 +263,8 @@ export class AssetsService {
         await tx.query(
           `UPDATE asset_categories
               SET code=$2, name=$3, depreciation_method=$4, useful_life_months=$5, residual_value_bps=$6,
-                  asset_account_id=$7, accum_dep_account_id=$8, dep_expense_account_id=$9, is_active=$10, updated_at=now()
+                  asset_account_id=$7, accum_dep_account_id=$8, dep_expense_account_id=$9, is_active=$10,
+                  asset_class=$11, updated_at=now()
             WHERE id=$1`,
           [
             id,
@@ -246,6 +279,7 @@ export class AssetsService {
               ? i.depExpenseAccountId
               : cur.dep_expense_account_id,
             i.isActive ?? cur.is_active,
+            i.assetClass ?? cur.asset_class,
           ],
         );
         await this.audit.record(tx, {
@@ -1007,7 +1041,7 @@ export class AssetsService {
 
         const endDate = periodEndDate(i.periodYear, i.periodMonth);
         const assets = await tx.query(
-          `SELECT a.*, c.accum_dep_account_id, c.dep_expense_account_id
+          `SELECT a.*, c.accum_dep_account_id, c.dep_expense_account_id, c.asset_class
            FROM fixed_assets a
            JOIN asset_categories c ON c.id = a.category_id
           WHERE a.status IN ('active', 'under_maintenance')
@@ -1047,12 +1081,12 @@ export class AssetsService {
           const depExpCode = await this.accountCodeById(
             tx,
             x.dep_expense_account_id as string | null,
-            '6500',
+            x.asset_class === 'intangible' ? '6510' : '6500',
           );
           const accumCode = await this.accountCodeById(
             tx,
             x.accum_dep_account_id as string | null,
-            '1610',
+            x.asset_class === 'intangible' ? '1630' : '1610',
           );
           computed.push({
             assetId: x.id as string,

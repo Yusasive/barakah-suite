@@ -24,9 +24,13 @@ import { useSubmit } from '@/lib/use-submit';
 
 interface EmployeeOption {
   id: string;
-  firstName: string;
-  lastName: string;
-  designation?: { name: string } | null;
+  fullName: string;
+  phone: string | null;
+}
+
+interface RecentDrivers {
+  drivers: Array<{ name: string; phone: string | null; vehicle: string | null }>;
+  vehicles: string[];
 }
 
 export default function InventoryWaybillDetailPage({
@@ -44,10 +48,14 @@ export default function InventoryWaybillDetailPage({
     { limit: 200 },
     { enabled: can('hr:employee:read') },
   );
+  const recent = useApi<RecentDrivers>('/inventory/waybills/recent-drivers', undefined, {
+    enabled: can('inventory:stock_entry:create'),
+  });
   const act = useSubmit();
   const [panel, setPanel] = useState<'none' | 'pack' | 'dispatch' | 'deliver'>('none');
   const [driver, setDriver] = useState('');
   const [vehicle, setVehicle] = useState('');
+  const [driverPhone, setDriverPhone] = useState('');
   const [receiver, setReceiver] = useState('');
   const [phone, setPhone] = useState('');
   const [got, setGot] = useState<Record<number, string>>({});
@@ -66,14 +74,40 @@ export default function InventoryWaybillDetailPage({
   const canOpenInvoice = can('accounting:invoice:read');
   const sent = w.status === 'dispatched';
 
+  // Drivers already used on a waybill, then staff not yet used: picking one fills in their phone and last vehicle.
+  const pastDrivers = recent.data?.drivers ?? [];
+  const known = new Map<string, { name: string; phone: string | null; vehicle: string | null }>();
+  for (const d of pastDrivers) known.set(d.name.trim().toLowerCase(), d);
+  for (const e of staff.data?.employees ?? []) {
+    const name = e.fullName?.trim();
+    if (name && !known.has(name.toLowerCase()))
+      known.set(name.toLowerCase(), { name, phone: e.phone, vehicle: null });
+  }
+  const driverOptions = [...known.values()];
+  const vehicleOptions = recent.data?.vehicles ?? [];
+  const pickDriver = (value: string) => {
+    setDriver(value);
+    const hit = known.get(value.trim().toLowerCase());
+    if (!hit) return;
+    if (hit.phone) setDriverPhone(hit.phone);
+    if (hit.vehicle) setVehicle((v) => v || hit.vehicle!);
+  };
+  // the waybill's own details first; otherwise the driver used last, so the usual run needs no typing
+  const fillDriver = () => {
+    const last = w.driver ? undefined : pastDrivers[0];
+    setDriver(w.driver ?? last?.name ?? '');
+    setVehicle(w.vehicle ?? last?.vehicle ?? '');
+    setDriverPhone(
+      w.driverPhone ??
+        (w.driver ? (known.get(w.driver.trim().toLowerCase())?.phone ?? '') : (last?.phone ?? '')),
+    );
+  };
   const openPack = () => {
-    setDriver(w.driver ?? '');
-    setVehicle(w.vehicle ?? '');
+    fillDriver();
     setPanel('pack');
   };
   const openDispatch = () => {
-    setDriver(w.driver ?? '');
-    setVehicle(w.vehicle ?? '');
+    fillDriver();
     setPanel('dispatch');
   };
 
@@ -91,7 +125,6 @@ export default function InventoryWaybillDetailPage({
   };
   const canConfirm = receiver.trim().length >= 2 && !w.lines.some(badLine);
   const canConfirmDispatch = driver.trim().length >= 2 && vehicle.trim().length >= 2;
-  const driverOptions = (staff.data?.employees ?? []).map((e) => `${e.firstName} ${e.lastName}`);
 
   return (
     <>
@@ -149,8 +182,15 @@ export default function InventoryWaybillDetailPage({
       )}
 
       <datalist id="waybill-driver-options">
-        {driverOptions.map((name) => (
-          <option key={name} value={name} />
+        {driverOptions.map((d) => (
+          <option key={d.name} value={d.name}>
+            {[d.phone, d.vehicle].filter(Boolean).join(' · ') || undefined}
+          </option>
+        ))}
+      </datalist>
+      <datalist id="waybill-vehicle-options">
+        {vehicleOptions.map((v) => (
+          <option key={v} value={v} />
         ))}
       </datalist>
 
@@ -165,14 +205,22 @@ export default function InventoryWaybillDetailPage({
               label="Driver (optional)"
               list="waybill-driver-options"
               value={driver}
-              onChange={(e) => setDriver(e.target.value)}
+              onChange={(e) => pickDriver(e.target.value)}
               placeholder="Select staff or type driver name"
             />
             <TextField
               label="Vehicle number (optional)"
               value={vehicle}
               onChange={(e) => setVehicle(e.target.value)}
+              list="waybill-vehicle-options"
               placeholder="e.g. KMC-299VK"
+            />
+            <TextField
+              label="Driver's phone (optional)"
+              type="tel"
+              value={driverPhone}
+              onChange={(e) => setDriverPhone(e.target.value)}
+              placeholder="e.g. 0803 123 4567"
             />
           </div>
           <div className="modal-actions">
@@ -188,6 +236,7 @@ export default function InventoryWaybillDetailPage({
                     body: {
                       ...(driver.trim() ? { driver: driver.trim() } : {}),
                       ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}),
+                      ...(driverPhone.trim() ? { driverPhone: driverPhone.trim() } : {}),
                     },
                   });
                   setPanel('none');
@@ -211,7 +260,7 @@ export default function InventoryWaybillDetailPage({
               label="Driver"
               list="waybill-driver-options"
               value={driver}
-              onChange={(e) => setDriver(e.target.value)}
+              onChange={(e) => pickDriver(e.target.value)}
               placeholder="Select staff or type driver name"
               required
             />
@@ -219,8 +268,17 @@ export default function InventoryWaybillDetailPage({
               label="Vehicle number"
               value={vehicle}
               onChange={(e) => setVehicle(e.target.value)}
+              list="waybill-vehicle-options"
               placeholder="e.g. KMC-299VK"
               required
+            />
+            <TextField
+              label="Driver's phone"
+              type="tel"
+              value={driverPhone}
+              onChange={(e) => setDriverPhone(e.target.value)}
+              placeholder="e.g. 0803 123 4567"
+              hint="Printed on the waybill so the customer can call the driver."
             />
           </div>
           <div className="modal-actions">
@@ -237,6 +295,7 @@ export default function InventoryWaybillDetailPage({
                     body: {
                       driver: driver.trim(),
                       vehicle: vehicle.trim(),
+                      ...(driverPhone.trim() ? { driverPhone: driverPhone.trim() } : {}),
                     },
                   });
                   setPanel('none');
@@ -394,7 +453,17 @@ export default function InventoryWaybillDetailPage({
         {w.driver && (
           <div>
             <span className="muted small">Driver</span>
-            <strong>{w.driver}</strong>
+            <strong>
+              {w.driver}
+              {w.driverPhone ? (
+                <>
+                  ,{' '}
+                  <a className="link" href={`tel:${w.driverPhone.replace(/\s+/g, '')}`}>
+                    {w.driverPhone}
+                  </a>
+                </>
+              ) : null}
+            </strong>
           </div>
         )}
         {w.receiver && (
@@ -404,6 +473,9 @@ export default function InventoryWaybillDetailPage({
               {w.receiver.name}
               {w.receiver.phone ? `, ${w.receiver.phone}` : ''}
             </strong>
+            {w.receiver.byScan && (
+              <span className="muted small">Confirmed by the receiver from the QR code</span>
+            )}
           </div>
         )}
       </section>

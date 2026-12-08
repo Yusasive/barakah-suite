@@ -388,3 +388,78 @@ describe('inventory module (M4-S1)', () => {
     expect(listB.map((x: { id: string }) => x.id)).not.toContain(itemA.id);
   });
 });
+
+describe('stock costing methods and batches', () => {
+  async function setup(method: 'fifo' | 'lifo' | 'fefo' | 'weighted_average') {
+    const c = await company();
+    await patch(c, '/org/settings', { costingMethod: method }).expect(204);
+    const equityId = await accountByCode(c, '3100');
+    const expenseId = await accountByCode(c, '6400');
+    const wh = (await get(c, '/inventory/warehouses').expect(200)).body.warehouses[0].id as string;
+    const item = (
+      await post(c, '/inventory/items', {
+        name: `Milk ${method}`,
+        itemType: 'stock',
+        unit: 'tin',
+        unitPrice: '200000',
+        costPrice: '100000',
+      }).expect(201)
+    ).body;
+    // two batches: 10 tins at 1,000 expiring later, then 10 tins at 1,500 expiring sooner
+    await post(c, '/inventory/stock-entries', {
+      kind: 'receipt',
+      entryDate: TODAY,
+      warehouseId: wh,
+      contraAccountId: equityId,
+      lines: [{ itemId: item.id, quantity: '10', unitCost: '100000', expiryDate: '2099-12-31' }],
+    }).expect(201);
+    await post(c, '/inventory/stock-entries', {
+      kind: 'receipt',
+      entryDate: TODAY,
+      warehouseId: wh,
+      contraAccountId: equityId,
+      lines: [{ itemId: item.id, quantity: '10', unitCost: '150000', expiryDate: '2099-06-30' }],
+    }).expect(201);
+    const issue = async () =>
+      (
+        await post(c, '/inventory/stock-entries', {
+          kind: 'issue',
+          entryDate: TODAY,
+          warehouseId: wh,
+          contraAccountId: expenseId,
+          lines: [{ itemId: item.id, quantity: '4' }],
+        }).expect(201)
+      ).body.lines[0].value as string;
+    return { c, item, issue };
+  }
+
+  it('FIFO takes the oldest batch, LIFO the newest, FEFO the soonest to expire, average the mean', async () => {
+    expect(await (await setup('fifo')).issue()).toBe('-400000'); // 4 × 1,000
+    expect(await (await setup('lifo')).issue()).toBe('-600000'); // 4 × 1,500
+    expect(await (await setup('fefo')).issue()).toBe('-600000'); // the June batch first
+    expect(await (await setup('weighted_average')).issue()).toBe('-500000'); // 4 × 1,250
+  });
+
+  it('a FIFO issue that spans two batches costs each part at its own price, and the books agree', async () => {
+    const { c, issue } = await setup('fifo');
+    await issue(); // 4 of the first 10
+    const second = (
+      await post(c, '/inventory/stock-entries', {
+        kind: 'issue',
+        entryDate: TODAY,
+        warehouseId: (await get(c, '/inventory/warehouses').expect(200)).body.warehouses[0].id,
+        contraAccountId: await accountByCode(c, '6400'),
+        lines: [
+          {
+            itemId: (await get(c, '/inventory/items').expect(200)).body.items[0].id,
+            quantity: '8',
+          },
+        ],
+      }).expect(201)
+    ).body.lines[0].value;
+    expect(second).toBe('-900000'); // 6 × 1,000 + 2 × 1,500
+    const bal = (await get(c, '/inventory/reports/stock-balance').expect(200)).body;
+    expect(bal.totalValue).toBe('1200000'); // 8 tins left at 1,500
+    expect(bal.variance).toBe('0');
+  });
+});

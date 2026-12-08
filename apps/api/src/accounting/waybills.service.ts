@@ -180,7 +180,7 @@ export class WaybillsService {
       const loc = await this.location(tx, contactId, i.locationId, invoice?.id ?? null);
       const id = randomUUID();
       await tx.query(
-        `INSERT INTO waybills (id, tenant_id, invoice_id, contact_id, branch_id, delivery_address, vehicle, driver, notes, created_by, location_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        `INSERT INTO waybills (id, tenant_id, invoice_id, contact_id, branch_id, delivery_address, vehicle, driver, notes, created_by, location_id, driver_phone) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
         [
           id,
           a.tenantId,
@@ -193,6 +193,7 @@ export class WaybillsService {
           i.notes ?? null,
           a.userId,
           loc?.id ?? null,
+          i.driverPhone ?? null,
         ],
       );
       await this.write(tx, a, id, i, lines);
@@ -229,7 +230,7 @@ export class WaybillsService {
       await tx.query(`DELETE FROM waybill_lines WHERE waybill_id=$1`, [id]);
       await this.write(tx, a, id, i, lines);
       await tx.query(
-        `UPDATE waybills SET branch_id=$2, delivery_address=$3, vehicle=$4, driver=$5, notes=$6, version=version+1, updated_at=$7, location_id=$8 WHERE id=$1`,
+        `UPDATE waybills SET branch_id=$2, delivery_address=$3, vehicle=$4, driver=$5, notes=$6, version=version+1, updated_at=$7, location_id=$8, driver_phone=$9 WHERE id=$1`,
         [
           id,
           branchId,
@@ -239,6 +240,7 @@ export class WaybillsService {
           i.notes ?? null,
           this.clock.now().toISOString(),
           loc?.id ?? null,
+          i.driverPhone ?? null,
         ],
       );
       await this.audit.record(tx, {
@@ -273,7 +275,7 @@ export class WaybillsService {
   async pack(
     a: Actor,
     id: string,
-    input: { vehicle?: string; driver?: string; notes?: string } = {},
+    input: { vehicle?: string; driver?: string; driverPhone?: string; notes?: string } = {},
   ) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const w = (await tx.query(`SELECT * FROM waybills WHERE id=$1 FOR UPDATE`, [id])).rows[0];
@@ -295,10 +297,19 @@ export class WaybillsService {
                 vehicle=COALESCE($4, vehicle),
                 driver=COALESCE($5, driver),
                 notes=COALESCE($6, notes),
+                driver_phone=COALESCE($7, driver_phone),
                 version=version+1,
                 updated_at=$2
           WHERE id=$1`,
-        [id, now, a.userId, input.vehicle ?? null, input.driver ?? null, input.notes ?? null],
+        [
+          id,
+          now,
+          a.userId,
+          input.vehicle ?? null,
+          input.driver ?? null,
+          input.notes ?? null,
+          input.driverPhone ?? null,
+        ],
       );
       await this.audit.record(tx, {
         module: 'inventory',
@@ -314,7 +325,9 @@ export class WaybillsService {
   async dispatch(
     a: Actor,
     id: string,
-    input?: string | { dispatchDate?: string; vehicle?: string; driver?: string },
+    input?:
+      | string
+      | { dispatchDate?: string; vehicle?: string; driver?: string; driverPhone?: string },
   ) {
     const opts = typeof input === 'string' ? { dispatchDate: input } : (input ?? {});
     return this.db.forTenant(a.tenantId, async (tx) => {
@@ -353,6 +366,7 @@ export class WaybillsService {
                 dispatched_by=$4,
                 vehicle=COALESCE($5, vehicle),
                 driver=COALESCE($6, driver),
+                driver_phone=COALESCE($8, driver_phone),
                 version=version+1,
                 updated_at=$7
           WHERE id=$1`,
@@ -364,6 +378,7 @@ export class WaybillsService {
           opts.vehicle ?? null,
           opts.driver ?? null,
           this.clock.now().toISOString(),
+          opts.driverPhone ?? null,
         ],
       );
       await this.audit.record(tx, {
@@ -377,7 +392,16 @@ export class WaybillsService {
     });
   }
 
-  async deliver(a: Actor, id: string, i: z.infer<typeof deliverSchema>) {
+  /**
+   * Records what arrived. `byScan` is the receiver confirming it themselves from the waybill's QR code, with no
+   * one signed in, so the audit entry says so.
+   */
+  async deliver(
+    a: Pick<Actor, 'tenantId'>,
+    id: string,
+    i: z.infer<typeof deliverSchema>,
+    byScan = false,
+  ) {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const w = (await tx.query(`SELECT * FROM waybills WHERE id=$1 FOR UPDATE`, [id])).rows[0];
       if (!w) throw fail('WAYBILL_NOT_FOUND', 404, 'Waybill not found');
@@ -421,7 +445,7 @@ export class WaybillsService {
         ]);
       const status = deliveryStatus(result);
       await tx.query(
-        `UPDATE waybills SET status=$2, receiver_name=$3, receiver_phone=$4, received_at=$5, version=version+1, updated_at=$6 WHERE id=$1`,
+        `UPDATE waybills SET status=$2, receiver_name=$3, receiver_phone=$4, received_at=$5, version=version+1, updated_at=$6, confirmed_by_scan=$7 WHERE id=$1`,
         [
           id,
           status,
@@ -429,6 +453,7 @@ export class WaybillsService {
           i.receiverPhone ?? null,
           i.receivedAt ?? this.clock.now().toISOString(),
           this.clock.now().toISOString(),
+          byScan,
         ],
       );
       await this.audit.record(tx, {
@@ -436,7 +461,8 @@ export class WaybillsService {
         action: 'waybill_delivered',
         entityType: 'waybill',
         entityId: id,
-        summary: `Waybill ${w.number} ${status === 'delivered' ? 'delivered in full' : 'delivered in part'} to ${i.receiverName}`,
+        summary: `Waybill ${w.number} ${status === 'delivered' ? 'delivered in full' : 'delivered in part'} to ${i.receiverName}${byScan ? ', confirmed by the receiver from the QR code' : ''}`,
+        ...(byScan ? { actorType: 'anonymous' as const, source: 'web' as const } : {}),
         changes: { status: { from: 'dispatched', to: status } },
       });
       return this.getIn(tx, id);
@@ -492,8 +518,14 @@ export class WaybillsService {
       deliveryAddress: w.delivery_address,
       vehicle: w.vehicle,
       driver: w.driver,
+      driverPhone: (w.driver_phone as string | null) ?? null,
       receiver: w.receiver_name
-        ? { name: w.receiver_name, phone: w.receiver_phone, receivedAt: w.received_at }
+        ? {
+            name: w.receiver_name,
+            phone: w.receiver_phone,
+            receivedAt: w.received_at,
+            byScan: Boolean(w.confirmed_by_scan),
+          }
         : null,
       notes: w.notes,
       cancelReason: w.cancel_reason,
@@ -509,6 +541,41 @@ export class WaybillsService {
   }
   get(tenantId: string, id: string) {
     return this.db.forTenant(tenantId, (tx) => this.getIn(tx, id));
+  }
+
+  async recentDrivers(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const rows = (
+        await tx.query(
+          `SELECT driver, driver_phone, vehicle
+             FROM (
+               SELECT DISTINCT ON (lower(driver)) driver, driver_phone, vehicle, updated_at
+                 FROM waybills
+                WHERE driver IS NOT NULL AND btrim(driver) <> ''
+                ORDER BY lower(driver), updated_at DESC
+             ) d
+            ORDER BY updated_at DESC
+            LIMIT 50`,
+        )
+      ).rows;
+      const vehicles = (
+        await tx.query(
+          `SELECT vehicle FROM (
+             SELECT DISTINCT ON (upper(vehicle)) vehicle, updated_at FROM waybills
+              WHERE vehicle IS NOT NULL AND btrim(vehicle) <> ''
+              ORDER BY upper(vehicle), updated_at DESC
+           ) v ORDER BY updated_at DESC LIMIT 50`,
+        )
+      ).rows;
+      return {
+        drivers: rows.map((r) => ({
+          name: r.driver as string,
+          phone: (r.driver_phone as string | null) ?? null,
+          vehicle: (r.vehicle as string | null) ?? null,
+        })),
+        vehicles: vehicles.map((r) => r.vehicle as string),
+      };
+    });
   }
 
   async summary(tenantId: string) {

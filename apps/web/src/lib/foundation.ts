@@ -35,6 +35,9 @@ export interface Appeal {
   start_date: string;
   end_date: string | null;
   status: string;
+  payment_url?: string | null;
+  share_token?: string;
+  share_url?: string;
 }
 export interface FundsData {
   funds: Fund[];

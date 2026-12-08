@@ -10,8 +10,11 @@ import {
   Post,
   Query,
   Req,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   kycCriterionSchema,
   moderateVendorReviewSchema,
@@ -21,6 +24,7 @@ import {
 } from '@barakah/contracts';
 import { z } from 'zod';
 import { AmanahService } from '../../amanah/amanah.service.js';
+import { AttachmentsService } from '../../attachments/attachments.service.js';
 import { DomainError } from '../../common/domain-error.js';
 import { Public } from '../../common/public.decorator.js';
 import { PlatformAuditService } from './platform-audit.service.js';
@@ -42,6 +46,7 @@ export class PlatformKycVendorController {
   constructor(
     @Inject(PlatformDbService) private readonly pdb: PlatformDbService,
     @Inject(AmanahService) private readonly amanah: AmanahService,
+    @Inject(AttachmentsService) private readonly attachments: AttachmentsService,
     @Inject(PlatformAuditService) private readonly audit: PlatformAuditService,
   ) {}
 
@@ -64,24 +69,58 @@ export class PlatformKycVendorController {
         status: string;
         reference_no: string | null;
         evidence_note: string | null;
+        attachment_id: string | null;
         submitted_at: string | null;
         reviewed_at: string | null;
         review_reason: string | null;
         expires_at: string | null;
+        documents: Array<{ id: string; fileName: string; mime: string; sizeBytes: number }>;
       }>(
         `SELECT count(*) OVER()::int AS total_count, k.id, k.tenant_id, t.name AS company_name, k.criterion, k.status,
-                k.reference_no, k.evidence_note, k.submitted_at::text,
-                k.reviewed_at::text, k.review_reason, k.expires_at::text
+                k.reference_no, k.evidence_note, k.attachment_id, k.submitted_at::text,
+                k.reviewed_at::text, k.review_reason, k.expires_at::text,
+                COALESCE((
+                  SELECT json_agg(
+                    json_build_object(
+                      'id', a.id,
+                      'fileName', a.file_name,
+                      'mime', a.mime,
+                      'sizeBytes', a.size_bytes
+                    ) ORDER BY a.created_at DESC
+                  )
+                  FROM attachments a
+                  WHERE a.tenant_id = k.tenant_id
+                    AND a.entity_type = 'kyc'
+                    AND (a.entity_id = k.id OR (k.attachment_id IS NOT NULL AND a.id = k.attachment_id))
+                ), '[]'::json) AS documents
            FROM kyc_verifications k
            JOIN tenants t ON t.id = k.tenant_id
-          WHERE ($1::boolean = false OR k.status = 'pending')
-          ORDER BY k.submitted_at ASC NULLS LAST
-          ${pageSql(page)}`,
+          WHERE ($1::boolean = false OR k.tenant_id IN (
+            SELECT DISTINCT tenant_id FROM kyc_verifications WHERE status = 'pending'
+          ))
+          ORDER BY t.name ASC, k.submitted_at ASC NULLS LAST
+          ${pageSql({ limit: Math.max(page.limit, 100), offset: page.offset })}`,
         [filterPending],
       );
       const pg = paged(rows, page);
       return { items: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
     });
+  }
+
+  @Get('kyc/:tenantId/:kycId/documents/:attId')
+  async downloadKycDocument(
+    @Req() req: StaffRequest,
+    @Param('tenantId', uuid) tenantId: string,
+    @Param('kycId', uuid) kycId: string,
+    @Param('attId', uuid) attId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    need(req.staff!, 'kyc:review');
+    const file = await this.attachments.downloadForTenant(tenantId, 'kyc', kycId, attId);
+    res.setHeader('Content-Type', file.mime);
+    res.setHeader('Content-Disposition', `inline; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(file.content);
   }
 
   @Post('kyc/:tenantId/:criterion/review')
@@ -113,6 +152,8 @@ export class PlatformKycVendorController {
   async listVendors(
     @Req() req: StaffRequest,
     @Query('status') status = 'all',
+    @Query('featured') featured = 'all',
+    @Query('tier') tier = 'all',
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
@@ -149,10 +190,16 @@ export class PlatformKycVendorController {
                 (SELECT COUNT(*)::int FROM vendor_products p WHERE p.vendor_id = vp.id) AS product_count
            FROM vendor_profiles vp
            JOIN tenants t ON t.id = vp.tenant_id
-          WHERE ($1 = 'all' OR vp.verification_status = $1 OR ($1 = 'restricted' AND vp.compliance_restricted = true))
+          WHERE ($1 = 'all'
+                 OR ($1 IN ('restricted', 'suspended') AND vp.compliance_restricted = true)
+                 OR ($1 NOT IN ('restricted', 'suspended') AND vp.verification_status = $1))
+            AND ($2 = 'all'
+                 OR ($2 = 'featured' AND vp.featured = true)
+                 OR ($2 = 'not_featured' AND vp.featured = false))
+            AND ($3 = 'all' OR LOWER(vp.tier) = LOWER($3))
           ORDER BY vp.created_at DESC
           ${pageSql(page)}`,
-        [status],
+        [status, featured, tier],
       );
       const pg = paged(rows, page);
       return { vendors: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };

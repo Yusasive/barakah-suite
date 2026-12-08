@@ -59,6 +59,22 @@ export class ImportsController {
     return this.imports.bills(actor(), b.csv, b.commit, Boolean(b.finalise));
   }
 
+  @Post('receipts')
+  @HttpCode(200)
+  @RequirePermission('accounting:payment:create')
+  @RateLimit(LIMIT)
+  receipts(@Body(new ZodValidationPipe(body)) b: Body) {
+    return this.imports.receipts(actor(), b.csv, b.commit);
+  }
+
+  @Post('supplier-payments')
+  @HttpCode(200)
+  @RequirePermission('accounting:payment:create')
+  @RateLimit(LIMIT)
+  supplierPayments(@Body(new ZodValidationPipe(body)) b: Body) {
+    return this.imports.supplierPayments(actor(), b.csv, b.commit);
+  }
+
   @Post('journals')
   @HttpCode(200)
   @RequirePermission('accounting:journal:create')

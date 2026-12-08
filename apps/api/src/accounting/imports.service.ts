@@ -11,50 +11,16 @@ import {
   readTable,
   type RowProblem,
   yes,
+  bad,
+  empty,
+  finish,
+  type ImportResult,
 } from './imports.logic.js';
+export type { ImportResult } from './imports.logic.js';
 import { ItemsService } from './items.service.js';
 import { JournalsService } from './journals.service.js';
 import { PurchasesService } from './purchases.service.js';
 import { type Actor, SalesService } from './sales.service.js';
-
-export interface ImportResult {
-  committed: boolean;
-  summary: {
-    rows: number;
-    ok: number;
-    invalid: number;
-    duplicate: number;
-    documents: number;
-    created: number;
-  };
-  ignoredColumns: string[];
-  rows: Array<{
-    line: number;
-    label: string;
-    status: 'ok' | 'invalid' | 'duplicate';
-    reason: string | null;
-  }>;
-
-  documents: Array<{
-    ref: string;
-    label: string;
-    lines: number;
-    total: string;
-    status: 'ok' | 'invalid' | 'duplicate';
-  }>;
-
-  results: Array<{ ref: string; id?: string; number?: string | null; error?: string }>;
-}
-
-const bad = (e: unknown) => new DomainError('INVALID_CSV', 422, (e as Error).message);
-const empty = (): ImportResult => ({
-  committed: false,
-  summary: { rows: 0, ok: 0, invalid: 0, duplicate: 0, documents: 0, created: 0 },
-  ignoredColumns: [],
-  rows: [],
-  documents: [],
-  results: [],
-});
 
 interface DocLine {
   ref: string;
@@ -318,6 +284,340 @@ export class ImportsService {
             return { id: draft.id as string, number: n.number as string };
           });
           out.results.push({ ref: d.ref, ...made });
+        } catch (e) {
+          out.results.push({ ref: d.ref, error: (e as Error).message });
+        }
+      }
+      out.committed = true;
+    }
+    return finish(out);
+  }
+
+  // ------------------------------------------------------------------------------------------------- receipts
+
+  /**
+   * Money already received, one receipt a row. A row naming an invoice is applied to that invoice; otherwise the
+   * receipt settles the customer's oldest unpaid invoices, as one recorded on screen does. Receipts post to the
+   * books, so nothing is recorded until the preview has been checked and confirmed.
+   */
+  async receipts(a: Actor, csv: string, commit: boolean): Promise<ImportResult> {
+    let t;
+    try {
+      t = readTable(
+        csv,
+        {
+          ref: ['Receipt Ref', 'Receipt No', 'Receipt number', 'Reference No', 'Ref'],
+          customer: ['Customer', 'Customer name', 'Client', 'Paid by'],
+          date: ['Date', 'Date received', 'Received date', 'Payment date'],
+          amount: ['Amount', 'Amount received', 'Paid'],
+          method: ['Method', 'Payment method', 'Paid by method'],
+          bank: ['Paid into', 'Bank', 'Bank account'],
+          reference: ['Payment reference', 'Transfer reference', 'Cheque number', 'Teller'],
+          invoice: ['Invoice', 'Invoice No', 'Invoice number', 'Apply to'],
+          notes: ['Notes', 'Memo'],
+        },
+        ['ref', 'customer', 'date', 'amount'],
+      );
+    } catch (e) {
+      throw bad(e);
+    }
+    const lookups = await this.db.forTenant(a.tenantId, async (tx) => ({
+      customers: await byName(tx, `is_customer`),
+      banks: new Map(
+        (
+          await tx.query(`SELECT id, lower(btrim(name)) AS n FROM bank_accounts WHERE is_active`)
+        ).rows.map((r) => [r.n as string, r.id as string]),
+      ),
+      invoices: new Map(
+        (
+          await tx.query(
+            `SELECT i.id, lower(i.number) AS n, i.contact_id,
+                    i.total - COALESCE((SELECT SUM(x.amount) FROM allocations x WHERE x.invoice_id = i.id), 0) AS owed
+               FROM sales_invoices i WHERE i.status = 'issued' AND i.number IS NOT NULL`,
+          )
+        ).rows.map((r) => [
+          r.n as string,
+          { id: r.id as string, contactId: r.contact_id as string, owed: BigInt(r.owed) },
+        ]),
+      ),
+      imported: new Set(
+        (
+          await tx.query(
+            `SELECT lower(substring(notes FROM '^Imported \\(ref ([^)]*)\\)')) AS ref FROM receipts
+              WHERE notes LIKE 'Imported (ref %'`,
+          )
+        ).rows.map((r) => r.ref as string),
+      ),
+    }));
+    const METHODS: Record<string, string> = {
+      cash: 'cash',
+      'bank transfer': 'bank_transfer',
+      transfer: 'bank_transfer',
+      bank: 'bank_transfer',
+      cheque: 'cheque',
+      check: 'cheque',
+      card: 'card',
+      pos: 'pos',
+      'mobile money': 'mobile_money',
+      ussd: 'mobile_money',
+    };
+    const out = empty();
+    out.ignoredColumns = t.ignored;
+    if (t.rows.length > IMPORT_MAX_DOCUMENTS)
+      throw bad(
+        new RangeError(
+          `The file has ${t.rows.length} receipts. Import up to ${IMPORT_MAX_DOCUMENTS} at a time`,
+        ),
+      );
+    const seen = new Set<string>();
+    const ready: Array<{ ref: string; input: Record<string, unknown> }> = [];
+    for (const r of t.rows) {
+      const problems: string[] = [];
+      const ref = r.get('ref');
+      const date = day(r.get('date'), 'Date');
+      const amt = money(r.get('amount'), 'Amount');
+      for (const e of [date.error, amt.error]) if (e) problems.push(e);
+      if (!ref) problems.push('Receipt Ref is required');
+      else if (seen.has(ref.toLowerCase()))
+        problems.push('This Receipt Ref appears twice in the file');
+      if (ref) seen.add(ref.toLowerCase());
+      if (!amt.error && (amt.kobo === null || amt.kobo <= 0n))
+        problems.push('Amount must be above zero');
+      const cust = lookups.customers.get(r.get('customer').toLowerCase());
+      if (!r.get('customer')) problems.push('Customer is required');
+      else if (!cust)
+        problems.push(
+          `No active customer is called "${r.get('customer')}". Add or import them first`,
+        );
+      else if (cust === 'many')
+        problems.push(`More than one customer is called "${r.get('customer')}"`);
+      const rawMethod = r.get('method').trim().toLowerCase().replace(/_/g, ' ');
+      const method = rawMethod ? METHODS[rawMethod] : 'bank_transfer';
+      if (!method)
+        problems.push(
+          `Method "${r.get('method')}" is not one of cash, bank transfer, cheque, card, POS, mobile money`,
+        );
+      let bankId: string | undefined;
+      if (r.get('bank') && method !== 'cash') {
+        bankId = lookups.banks.get(r.get('bank').trim().toLowerCase());
+        if (!bankId) problems.push(`No bank account is called "${r.get('bank')}"`);
+      }
+      let allocations: Array<{ invoiceId: string; amount: string }> | undefined;
+      if (r.get('invoice')) {
+        const inv = lookups.invoices.get(r.get('invoice').trim().toLowerCase());
+        if (!inv) problems.push(`No unpaid invoice is numbered "${r.get('invoice')}"`);
+        else if (typeof cust === 'string' && cust !== 'many' && inv.contactId !== cust)
+          problems.push(`Invoice ${r.get('invoice')} belongs to another customer`);
+        else if (amt.kobo !== null && amt.kobo > 0n) {
+          // what is more than the invoice still owes stays as the customer's credit
+          const apply = amt.kobo < inv.owed ? amt.kobo : inv.owed;
+          allocations = apply > 0n ? [{ invoiceId: inv.id, amount: apply.toString() }] : [];
+        }
+      }
+      const dup = Boolean(ref) && lookups.imported.has(ref.toLowerCase());
+      const status = problems.length ? 'invalid' : dup ? 'duplicate' : 'ok';
+      out.rows.push({
+        line: r.line,
+        label: `${ref || '(no ref)'} · ${r.get('customer')}`,
+        status,
+        reason: problems.length ? problems.join('; ') : dup ? 'Already imported' : null,
+      });
+      out.documents.push({
+        ref: ref || `line ${r.line}`,
+        label: r.get('customer'),
+        lines: 1,
+        total: (amt.kobo ?? 0n).toString(),
+        status,
+      });
+      if (status === 'ok')
+        ready.push({
+          ref,
+          input: {
+            contactId: cust,
+            receivedDate: date.date,
+            method,
+            amount: amt.kobo!.toString(),
+            ...(bankId ? { bankAccountId: bankId } : {}),
+            ...(r.get('reference') ? { reference: r.get('reference').slice(0, 120) } : {}),
+            notes: `Imported (ref ${ref})${r.get('notes') ? `: ${r.get('notes').slice(0, 400)}` : ''}`,
+            ...(allocations ? { allocations } : {}),
+          },
+        });
+    }
+    if (commit) {
+      for (const d of ready) {
+        try {
+          const made = await this.sales.receipt(a, d.input as never);
+          out.results.push({ ref: d.ref, id: made.id as string, number: made.number as string });
+        } catch (e) {
+          out.results.push({ ref: d.ref, error: (e as Error).message });
+        }
+      }
+      out.committed = true;
+    }
+    return finish(out);
+  }
+
+  // ----------------------------------------------------------------------------------------- supplier payments
+
+  /**
+   * Money already paid to suppliers, one payment a row. They come in as drafts and go through approval like any
+   * payment, so nothing reaches the books until someone who may approve payments posts them. A row naming a bill
+   * is applied to it when posted.
+   */
+  async supplierPayments(a: Actor, csv: string, commit: boolean): Promise<ImportResult> {
+    let t;
+    try {
+      t = readTable(
+        csv,
+        {
+          ref: ['Payment Ref', 'Payment No', 'Ref'],
+          supplier: ['Supplier', 'Supplier name', 'Vendor', 'Paid to'],
+          date: ['Date', 'Payment date', 'Date paid'],
+          amount: ['Amount', 'Amount paid', 'Paid'],
+          method: ['Method', 'Payment method'],
+          bank: ['Paid from', 'Bank', 'Bank account'],
+          reference: ['Payment reference', 'Transfer reference', 'Cheque number'],
+          bill: ['Bill', 'Bill No', 'Bill number', 'Supplier invoice', 'Apply to'],
+          notes: ['Notes', 'Memo'],
+        },
+        ['ref', 'supplier', 'date', 'amount'],
+      );
+    } catch (e) {
+      throw bad(e);
+    }
+    const lookups = await this.db.forTenant(a.tenantId, async (tx) => ({
+      suppliers: await byName(tx, `is_supplier`),
+      banks: new Map(
+        (
+          await tx.query(`SELECT id, lower(btrim(name)) AS n FROM bank_accounts WHERE is_active`)
+        ).rows.map((r) => [r.n as string, r.id as string]),
+      ),
+      bills: (
+        await tx.query(
+          `SELECT b.id, lower(b.number) AS n, lower(b.supplier_ref) AS sref, b.contact_id,
+                  b.total - COALESCE((SELECT SUM(x.amount) FROM payables_allocations x WHERE x.bill_id = b.id), 0) AS owed
+             FROM bills b WHERE b.status = 'posted'`,
+        )
+      ).rows.map((r) => ({
+        id: r.id as string,
+        n: (r.n as string | null) ?? '',
+        sref: (r.sref as string | null) ?? '',
+        contactId: r.contact_id as string,
+        owed: BigInt(r.owed),
+      })),
+      imported: new Set(
+        (
+          await tx.query(
+            `SELECT lower(substring(notes FROM '^Imported \\(ref ([^)]*)\\)')) AS ref FROM supplier_payments
+              WHERE notes LIKE 'Imported (ref %' AND status <> 'cancelled'`,
+          )
+        ).rows.map((r) => r.ref as string),
+      ),
+    }));
+    const METHODS: Record<string, string> = {
+      cash: 'cash',
+      'bank transfer': 'bank_transfer',
+      transfer: 'bank_transfer',
+      bank: 'bank_transfer',
+      cheque: 'cheque',
+      check: 'cheque',
+      card: 'card',
+      pos: 'pos',
+      'mobile money': 'mobile_money',
+    };
+    if (t.rows.length > IMPORT_MAX_DOCUMENTS)
+      throw bad(
+        new RangeError(
+          `The file has ${t.rows.length} payments. Import up to ${IMPORT_MAX_DOCUMENTS} at a time`,
+        ),
+      );
+    const out = empty();
+    out.ignoredColumns = t.ignored;
+    const seen = new Set<string>();
+    const ready: Array<{ ref: string; input: Record<string, unknown> }> = [];
+    for (const r of t.rows) {
+      const problems: string[] = [];
+      const ref = r.get('ref');
+      const date = day(r.get('date'), 'Date');
+      const amt = money(r.get('amount'), 'Amount');
+      for (const e of [date.error, amt.error]) if (e) problems.push(e);
+      if (!ref) problems.push('Payment Ref is required');
+      else if (seen.has(ref.toLowerCase()))
+        problems.push('This Payment Ref appears twice in the file');
+      if (ref) seen.add(ref.toLowerCase());
+      if (!amt.error && (amt.kobo === null || amt.kobo <= 0n))
+        problems.push('Amount must be above zero');
+      const sup = lookups.suppliers.get(r.get('supplier').toLowerCase());
+      if (!r.get('supplier')) problems.push('Supplier is required');
+      else if (!sup)
+        problems.push(
+          `No active supplier is called "${r.get('supplier')}". Add or import them first`,
+        );
+      else if (sup === 'many')
+        problems.push(`More than one supplier is called "${r.get('supplier')}"`);
+      const rawMethod = r.get('method').trim().toLowerCase().replace(/_/g, ' ');
+      const method = rawMethod ? METHODS[rawMethod] : 'bank_transfer';
+      if (!method)
+        problems.push(
+          `Method "${r.get('method')}" is not one of cash, bank transfer, cheque, card, POS, mobile money`,
+        );
+      let bankId: string | undefined;
+      if (r.get('bank') && method !== 'cash') {
+        bankId = lookups.banks.get(r.get('bank').trim().toLowerCase());
+        if (!bankId) problems.push(`No bank account is called "${r.get('bank')}"`);
+      }
+      let allocations: Array<{ billId: string; amount: string }> | undefined;
+      if (r.get('bill')) {
+        const key = r.get('bill').trim().toLowerCase();
+        const supId = typeof sup === 'string' && sup !== 'many' ? sup : null;
+        const bill =
+          lookups.bills.find((b) => b.n === key) ??
+          lookups.bills.find((b) => b.sref === key && b.contactId === supId);
+        if (!bill) problems.push(`No posted bill is numbered "${r.get('bill')}"`);
+        else if (supId && bill.contactId !== supId)
+          problems.push(`Bill ${r.get('bill')} belongs to another supplier`);
+        else if (bill.owed <= 0n) problems.push(`Bill ${r.get('bill')} is already paid`);
+        else if (amt.kobo !== null && amt.kobo > 0n) {
+          const apply = amt.kobo < bill.owed ? amt.kobo : bill.owed;
+          allocations = [{ billId: bill.id, amount: apply.toString() }];
+        }
+      }
+      const dup = Boolean(ref) && lookups.imported.has(ref.toLowerCase());
+      const status = problems.length ? 'invalid' : dup ? 'duplicate' : 'ok';
+      out.rows.push({
+        line: r.line,
+        label: `${ref || '(no ref)'} · ${r.get('supplier')}`,
+        status,
+        reason: problems.length ? problems.join('; ') : dup ? 'Already imported' : null,
+      });
+      out.documents.push({
+        ref: ref || `line ${r.line}`,
+        label: r.get('supplier'),
+        lines: 1,
+        total: (amt.kobo ?? 0n).toString(),
+        status,
+      });
+      if (status === 'ok')
+        ready.push({
+          ref,
+          input: {
+            contactId: sup,
+            paymentDate: date.date,
+            method,
+            amount: amt.kobo!.toString(),
+            ...(bankId ? { bankAccountId: bankId } : {}),
+            ...(r.get('reference') ? { reference: r.get('reference').slice(0, 120) } : {}),
+            notes: `Imported (ref ${ref})${r.get('notes') ? `: ${r.get('notes').slice(0, 400)}` : ''}`,
+            ...(allocations ? { allocations } : {}),
+          },
+        });
+    }
+    if (commit) {
+      for (const d of ready) {
+        try {
+          const made = await this.purchases.createPayment(a, d.input as never);
+          out.results.push({ ref: d.ref, id: made.id as string, number: null });
         } catch (e) {
           out.results.push({ ref: d.ref, error: (e as Error).message });
         }
@@ -639,16 +939,3 @@ async function accountsByCode(tx: Tx): Promise<Map<string, string>> {
 
 const naira = (k: bigint) =>
   `₦${(Number(k) / 100).toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
-
-function finish(out: ImportResult): ImportResult {
-  out.summary = {
-    rows: out.rows.length,
-    ok: out.rows.filter((r) => r.status === 'ok').length,
-    invalid: out.rows.filter((r) => r.status === 'invalid').length,
-    duplicate: out.rows.filter((r) => r.status === 'duplicate').length,
-    documents: out.documents.length,
-    created: out.results.filter((r) => r.id).length,
-  };
-  out.rows.sort((x, y) => x.line - y.line);
-  return out;
-}

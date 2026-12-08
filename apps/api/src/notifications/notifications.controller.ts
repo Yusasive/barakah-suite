@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  AllowWhenPaused,
   AllowWhenReadOnly,
   RequirePermission,
   TenantMember,
@@ -38,6 +39,7 @@ function who() {
 }
 
 @Controller('notifications')
+@AllowWhenPaused()
 export class NotificationsController {
   constructor(
     @Inject(DbService) private readonly db: DbService,

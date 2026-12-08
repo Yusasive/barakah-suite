@@ -170,7 +170,11 @@ export class FundingController {
         parsedAfcr.error.issues[0]?.message ?? 'Invalid financing application.',
       );
     }
-    return this.afcr.createApplication(a.tenantId, a.userId, parsedAfcr.data);
+    const res = await this.afcr.createApplication(a.tenantId, a.userId, parsedAfcr.data);
+    if (parsedAfcr.data.consentGranted) {
+      await this.funding.setFinancialConsent(a.tenantId, a.userId, true);
+    }
+    return res;
   }
 
   @Patch('applications/:id')
@@ -213,7 +217,9 @@ export class FundingController {
           parsed.error.issues[0]?.message ?? 'Invalid submission payload.',
         );
       }
-      return this.funding.submit(a.tenantId, a.userId, id, parsed.data.answers);
+      const res = await this.funding.submit(a.tenantId, a.userId, id, parsed.data.answers);
+      await this.funding.setFinancialConsent(a.tenantId, a.userId, true);
+      return res;
     }
     const parsedAfcr = submitFundingApplicationSchema.safeParse(raw ?? {});
     if (!parsedAfcr.success) {
@@ -223,7 +229,35 @@ export class FundingController {
         parsedAfcr.error.issues[0]?.message ?? 'Notice acknowledgement and consent are required.',
       );
     }
-    return this.afcr.submitApplication(a.tenantId, a.userId, id, parsedAfcr.data);
+    const res = await this.afcr.submitApplication(a.tenantId, a.userId, id, parsedAfcr.data);
+    if (parsedAfcr.data.consentGranted) {
+      await this.funding.setFinancialConsent(a.tenantId, a.userId, true);
+    }
+    return res;
+  }
+
+  @Get('financial-consent')
+  @RequirePermission('funding:readiness:read')
+  getFinancialConsent() {
+    return this.funding.getFinancialConsent(actor().tenantId);
+  }
+
+  @Post('financial-consent')
+  @HttpCode(200)
+  @RequirePermission('funding:application:create')
+  setFinancialConsent(
+    @Body(
+      new ZodValidationPipe(
+        z.object({ granted: z.boolean(), version: z.string().max(60).optional() }).strict(),
+      ),
+    )
+    body: {
+      granted: boolean;
+      version?: string;
+    },
+  ) {
+    const a = actor();
+    return this.funding.setFinancialConsent(a.tenantId, a.userId, body.granted, body.version);
   }
 
   @Post('applications/:id/respond')

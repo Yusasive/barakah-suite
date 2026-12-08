@@ -103,13 +103,25 @@ describe('GET /me/access', () => {
     ).toBe(true);
   });
 
-  it('says when the company has lapsed to view-only', async () => {
+  it('an ended trial shows as the free plan, still working', async () => {
     const o = await owner();
     await db.forTenant(o.tenantId, (tx) =>
       tx.query(`UPDATE subscriptions SET trial_ends_at = now() - interval '1 day'`),
     );
     const a = (await http.get('/me/access').set(bearer(o.token)).expect(200)).body;
-    expect(a.subscription).toMatchObject({ status: 'expired', readOnly: true });
+    expect(a.plan.key).toBe('free-bookkeeping');
+    expect(a.subscription).toMatchObject({ status: 'active', readOnly: false, paused: false });
+  });
+
+  it('says when a lapsed paid plan has access paused', async () => {
+    const o = await owner();
+    await db.forTenant(o.tenantId, (tx) =>
+      tx.query(
+        `UPDATE subscriptions SET status='active', trial_ends_at=NULL, current_period_start = now() - interval '60 days', current_period_end = now() - interval '30 days'`,
+      ),
+    );
+    const a = (await http.get('/me/access').set(bearer(o.token)).expect(200)).body;
+    expect(a.subscription).toMatchObject({ status: 'expired', readOnly: true, paused: true });
   });
 
   it('needs a signed-in person with a company chosen', async () => {

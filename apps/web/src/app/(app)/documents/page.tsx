@@ -13,6 +13,7 @@ import {
 } from '@barakah/ui';
 import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, apiFile, saveFile } from '@/lib/api';
+import { ExportRows } from '@/components/list-export';
 
 interface FolderRow {
   id: string;
@@ -176,6 +177,21 @@ export default function DocumentsPage() {
         sub="Organise company folders, upload policies and contracts up to 5 MB, and track version history."
         actions={
           <div className="actions">
+            <ExportRows
+              label="Export list"
+              fileName="documents"
+              rows={documents}
+              columns={[
+                { title: 'Title', value: (r) => r.title },
+                { title: 'File', value: (r) => r.file_name },
+                { title: 'Folder', value: (r) => r.folder_name },
+                { title: 'Category', value: (r) => r.category },
+                { title: 'Tags', value: (r) => r.tags.join('; ') },
+                { title: 'Version', value: (r) => r.version },
+                { title: 'Size (KB)', value: (r) => Math.round(r.size_bytes / 1024) },
+                { title: 'Updated', value: (r) => r.updated_at.slice(0, 10) },
+              ]}
+            />
             <Button variant="secondary" onClick={() => setFolderOpen(true)}>
               New folder
             </Button>

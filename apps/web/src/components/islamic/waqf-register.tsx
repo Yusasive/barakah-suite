@@ -22,6 +22,7 @@ import { api } from '@/lib/api';
 import { lagosToday as today } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 interface WaqfData {
   assets: Array<{
@@ -142,8 +143,28 @@ export function WaqfRegister({ embedded = false }: { embedded?: boolean }) {
 
   const assets = q.data?.assets ?? [];
 
-  const addAsset = can('islamic:waqf:create') && (
-    <Button onClick={() => setAssetOpen(true)}>Add Waqf Asset</Button>
+  const addAsset = (
+    <div className="actions">
+      <ExportRows
+        fileName="waqf-assets"
+        rows={q.data?.assets}
+        columns={[
+          { title: 'Code', value: (r) => r.asset_code },
+          { title: 'Asset', value: (r) => r.name },
+          { title: 'Type', value: (r) => r.asset_type },
+          { title: 'Purpose', value: (r) => r.purpose },
+          { title: 'Acquired', value: (r) => r.acquired_date },
+          { title: 'Capital (preserved)', value: (r) => nairaCell(r.capital_value_kobo) },
+          { title: 'Income', value: (r) => nairaCell(r.total_income_kobo) },
+          { title: 'Upkeep', value: (r) => nairaCell(r.total_expense_kobo) },
+          { title: 'Distributed', value: (r) => nairaCell(r.total_distributed_kobo) },
+          { title: 'Available to distribute', value: (r) => nairaCell(r.distributableIncomeKobo) },
+        ]}
+      />
+      {can('islamic:waqf:create') && (
+        <Button onClick={() => setAssetOpen(true)}>Add Waqf Asset</Button>
+      )}
+    </div>
   );
 
   return (

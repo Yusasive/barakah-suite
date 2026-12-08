@@ -190,6 +190,7 @@ export const waybillSchema = z
     deliveryAddress: optText(400),
     vehicle: optText(60),
     driver: optText(120),
+    driverPhone: optText(40),
     notes: optText(500),
     lines: z.array(waybillLine).min(1).max(100),
   })
@@ -203,6 +204,7 @@ export const packSchema = z
   .object({
     vehicle: optText(60),
     driver: optText(120),
+    driverPhone: optText(40),
     notes: optText(500),
   })
   .strict();
@@ -212,6 +214,19 @@ export const dispatchSchema = z
     dispatchDate: date.optional(),
     vehicle: optText(60),
     driver: optText(120),
+    driverPhone: optText(40),
+  })
+  .strict();
+
+/** What the receiver fills in after scanning the waybill's QR code: no date, it is recorded as now. */
+export const scanDeliverSchema = z
+  .object({
+    receiverName: text(120).min(2),
+    receiverPhone: optText(40),
+    lines: z
+      .array(z.object({ lineNo: z.number().int().min(1), delivered: qty }).strict())
+      .min(1)
+      .max(100),
   })
   .strict();
 

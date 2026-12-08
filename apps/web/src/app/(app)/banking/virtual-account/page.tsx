@@ -6,10 +6,10 @@ export default function VirtualBankAccountRecordsPage() {
       feature="virtual bank accounts"
       meanwhile={{
         text: 'Meanwhile, import your bank statements and match them in Banking.',
-        href: '/accounting/banking',
+        href: '/banking/accounts',
         label: 'Open Banking',
       }}
-      title="Virtual account records"
+      title="Virtual account"
       description="Virtual bank account records will be available here after the integration is connected in Settings."
     />
   );

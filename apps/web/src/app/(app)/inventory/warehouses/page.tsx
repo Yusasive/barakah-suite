@@ -18,11 +18,13 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm';
+import { ImportCsv } from '@/components/csv-import';
 import { api } from '@/lib/api';
 import type { Warehouse } from '@/lib/inventory-types';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 export default function WarehousesPage() {
   const { can } = useSession();
@@ -110,11 +112,28 @@ export default function WarehousesPage() {
         title="Warehouses"
         sub="Locations where stock is held. Stock balances and weighted average costs are tracked per warehouse."
         actions={
-          canCreate && (
-            <Button onClick={openNew}>
-              <Icon name="plus" size="sm" /> Add warehouse
-            </Button>
-          )
+          <div className="actions">
+            <ExportRows
+              fileName="warehouses"
+              rows={q.data?.warehouses}
+              columns={[
+                { title: 'Code', value: (r) => r.code },
+                { title: 'Name', value: (r) => r.name },
+                { title: 'Branch', value: (r) => r.branchName },
+                { title: 'Address', value: (r) => r.address },
+                { title: 'Main', value: (r) => (r.isDefault ? 'Yes' : 'No') },
+                { title: 'Active', value: (r) => (r.isActive ? 'Yes' : 'No') },
+                { title: 'Items', value: (r) => r.itemCount },
+                { title: 'Stock value', value: (r) => nairaCell(r.totalValue) },
+              ]}
+            />
+            <ImportCsv kind="warehouses" />
+            {canCreate && (
+              <Button onClick={openNew}>
+                <Icon name="plus" size="sm" /> Add warehouse
+              </Button>
+            )}
+          </div>
         }
       />
 

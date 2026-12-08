@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { Attachments } from '@/components/attachments';
+import { EmployeeRentCard } from '@/components/employee-rent-card';
 import { PlanList } from '@/components/plan-list';
 import { apiFile, saveFile } from '@/lib/api';
 import type { Employee } from '@/lib/hr-types';
@@ -287,6 +288,10 @@ export default function EmployeeProfilePage() {
           <h2>Improvement and development plans</h2>
           <PlanList plans={plans.data!.plans} />
         </Card>
+      )}
+
+      {can('payroll:setup:read') && (
+        <EmployeeRentCard employeeId={x.id} canEdit={can('payroll:setup:edit')} />
       )}
 
       <Attachments type="employee" id={x.id} canAdd={can('hr:employee:edit')} title="Documents" />

@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import {
@@ -21,7 +21,9 @@ import {
 } from '@barakah/contracts';
 import PDFDocument from 'pdfkit';
 import { AuditService } from '../audit/audit.service.js';
+import { safeEqual } from '../auth/crypto.js';
 import { DomainError } from '../common/domain-error.js';
+import { type Env, ENV } from '../config/env.js';
 import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { spendableFor } from './foundation-logic.js';
@@ -76,7 +78,100 @@ export class IslamicService {
     @Inject(DbService) private readonly db: DbService,
     @Inject(PostingEngine) private readonly posting: PostingEngine,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
+
+  private appealSig(tenantId: string, campaignId: string): string {
+    return createHmac('sha256', this.env.JWT_SECRET)
+      .update(`appeal-share:${tenantId}:${campaignId}`)
+      .digest('base64url')
+      .slice(0, 32);
+  }
+
+  appealShareToken(tenantId: string, campaignId: string): string {
+    return `${tenantId}.${campaignId}.${this.appealSig(tenantId, campaignId)}`;
+  }
+
+  appealShareUrl(tenantId: string, campaignId: string): string {
+    return `${this.env.APP_BASE_URL.replace(/\/$/, '')}/appeal/${this.appealShareToken(tenantId, campaignId)}`;
+  }
+
+  async publicAppeal(token: string) {
+    const m = /^([0-9a-f-]{36})\.([0-9a-f-]{36})\.([A-Za-z0-9_-]{32})$/i.exec(token.trim());
+    if (!m) throw fail('LINK_INVALID', 404, 'This appeal link is not valid');
+    const tenantId = m[1]!.toLowerCase();
+    const campaignId = m[2]!.toLowerCase();
+    if (!safeEqual(m[3]!, this.appealSig(tenantId, campaignId))) {
+      throw fail('LINK_INVALID', 404, 'This appeal link is not valid');
+    }
+
+    return this.db.forTenant(tenantId, async (tx) => {
+      const c = (
+        await tx.query<{
+          id: string;
+          name: string;
+          description: string | null;
+          target_amount_kobo: string;
+          raised_kobo: string;
+          start_date: string;
+          end_date: string | null;
+          status: string;
+          payment_url: string | null;
+          fund_name: string;
+          fund_type: string;
+          foundation_name: string;
+        }>(
+          `SELECT c.id, c.name, c.description, c.target_amount_kobo::text,
+                  COALESCE((SELECT SUM(d.amount_kobo) FROM islamic_donations d WHERE d.campaign_id = c.id), 0)::text AS raised_kobo,
+                  c.start_date::text, c.end_date::text, c.status, c.payment_url,
+                  f.name AS fund_name, f.fund_type,
+                  t.name AS foundation_name
+             FROM islamic_campaigns c
+             JOIN islamic_funds f ON f.id = c.fund_id
+             JOIN tenants t ON t.id = c.tenant_id
+            WHERE c.id = $1`,
+          [campaignId],
+        )
+      ).rows[0];
+      if (!c) throw fail('NOT_FOUND', 404, 'Appeal not found');
+
+      const bank = (
+        await tx.query<{
+          bank_name: string | null;
+          account_name: string | null;
+          account_number: string | null;
+          name: string;
+        }>(
+          `SELECT name, bank_name, account_name, account_number
+             FROM bank_accounts
+            WHERE is_active = true
+            ORDER BY is_default DESC, created_at ASC
+            LIMIT 1`,
+        )
+      ).rows[0];
+
+      return {
+        foundationName: c.foundation_name,
+        appealName: c.name,
+        description: c.description,
+        fundName: c.fund_name,
+        fundType: c.fund_type,
+        targetAmountKobo: c.target_amount_kobo,
+        raisedKobo: c.raised_kobo,
+        startDate: c.start_date,
+        endDate: c.end_date,
+        status: c.status,
+        paymentUrl: c.payment_url,
+        bankAccount: bank
+          ? {
+              bankName: bank.bank_name || bank.name,
+              accountName: bank.account_name || c.foundation_name,
+              accountNumber: bank.account_number,
+            }
+          : null,
+      };
+    });
+  }
 
   private cashOrBankKey(method: string): 'CASH' | 'BANK_DEFAULT' {
     return method === 'cash' ? 'CASH' : 'BANK_DEFAULT';
@@ -652,13 +747,17 @@ export class IslamicService {
       const campaigns = (
         await tx.query(
           `SELECT c.id, c.fund_id, f.name AS fund_name, c.name, c.description,
-                  c.target_amount_kobo::text, c.start_date::text, c.end_date::text, c.status,
+                  c.target_amount_kobo::text, c.start_date::text, c.end_date::text, c.status, c.payment_url,
                   COALESCE((SELECT SUM(d.amount_kobo) FROM islamic_donations d WHERE d.campaign_id = c.id), 0)::text AS raised_kobo
              FROM islamic_campaigns c
              JOIN islamic_funds f ON f.id = c.fund_id
             ORDER BY c.start_date DESC`,
         )
-      ).rows;
+      ).rows.map((c) => ({
+        ...c,
+        share_token: this.appealShareToken(tenantId, c.id as string),
+        share_url: this.appealShareUrl(tenantId, c.id as string),
+      }));
       const donations = (
         await tx.query(
           `SELECT d.id, d.receipt_no, d.fund_id, f.name AS fund_name, d.campaign_id,
@@ -736,8 +835,8 @@ export class IslamicService {
     return this.db.forTenant(tenantId, async (tx) => {
       const id = randomUUID();
       await tx.query(
-        `INSERT INTO islamic_campaigns (id, tenant_id, fund_id, name, description, target_amount_kobo, start_date, end_date)
-         VALUES ($1, $2, $3, $4, $5, $6::bigint, $7::date, $8::date)`,
+        `INSERT INTO islamic_campaigns (id, tenant_id, fund_id, name, description, target_amount_kobo, start_date, end_date, payment_url)
+         VALUES ($1, $2, $3, $4, $5, $6::bigint, $7::date, $8::date, $9)`,
         [
           id,
           tenantId,
@@ -747,6 +846,7 @@ export class IslamicService {
           input.targetAmountKobo,
           input.startDate,
           input.endDate ?? null,
+          input.paymentUrl ?? null,
         ],
       );
       return { id };
@@ -1235,15 +1335,26 @@ export class IslamicService {
     return this.db.forTenant(tenantId, async (tx) => {
       const loans = (
         await tx.query(
-          `SELECT q.id, q.loan_no, q.beneficiary_id, b.name AS beneficiary_name,
+          `SELECT q.id, q.loan_no, q.employee_id, q.beneficiary_id,
+                  COALESCE(e.full_name, b.name) AS beneficiary_name,
+                  e.full_name AS employee_name, e.staff_no,
                   q.principal_kobo::text, q.repaid_kobo::text, q.tenure_months,
                   q.disbursed_date::text, q.first_due_date::text, q.schedule, q.purpose, q.status
              FROM qard_hasan_loans q
-             JOIN islamic_beneficiaries b ON b.id = q.beneficiary_id
+             LEFT JOIN employees e ON e.id = q.employee_id AND e.tenant_id = q.tenant_id
+             LEFT JOIN islamic_beneficiaries b ON b.id = q.beneficiary_id
             ORDER BY q.created_at DESC`,
         )
       ).rows;
-      return { loans };
+      const staff = (
+        await tx.query(
+          `SELECT id, full_name, staff_no
+             FROM employees
+            WHERE status IN ('active', 'on_leave')
+            ORDER BY full_name ASC`,
+        )
+      ).rows;
+      return { loans, staff };
     });
   }
 
@@ -1263,14 +1374,15 @@ export class IslamicService {
 
       await tx.query(
         `INSERT INTO qard_hasan_loans (
-           id, tenant_id, loan_no, beneficiary_id, fund_id, principal_kobo, tenure_months,
+           id, tenant_id, loan_no, employee_id, beneficiary_id, fund_id, principal_kobo, tenure_months,
            disbursed_date, first_due_date, schedule, purpose, created_by
-         ) VALUES ($1, $2, $3, $4, $5, $6::bigint, $7, $8::date, $9::date, $10::jsonb, $11, $12)`,
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7::bigint, $8, $9::date, $10::date, $11::jsonb, $12, $13)`,
         [
           id,
           tenantId,
           loanNo,
-          input.beneficiaryId,
+          input.employeeId ?? null,
+          input.beneficiaryId ?? null,
           input.fundId ?? null,
           input.principalKobo,
           input.tenureMonths,

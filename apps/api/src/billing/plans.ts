@@ -16,7 +16,8 @@ export interface PlanDef {
 }
 
 export const CORE_MODULES = ['dashboard', 'reports', 'org', 'billing'];
-const FREE_BOOKS = [...CORE_MODULES, 'accounting'];
+export const FREE_BOOKS = [...CORE_MODULES, 'accounting'];
+export const FREE_PLAN_KEY = 'free-bookkeeping';
 const BASE = [...CORE_MODULES, 'accounting', 'hr', 'payroll', 'inventory', 'islamic'];
 const CRM = [...BASE, 'crm'];
 const OPS = [...BASE, 'assets', 'projects', 'documents'];
@@ -25,11 +26,14 @@ const ENTERPRISE = [...FUNDING, 'budgeting', 'qhse'];
 /**
  * NGOs, foundations and Islamic charities. 'foundation' switches the web app to the charity workspace (donors,
  * donations, beneficiaries, Zakah and Waqf funds, allocation, programmes); accounting stays for the books behind it,
- * and projects are shown as programmes. The trading modules (inventory, CRM, HR, payroll, fixed assets) are left out.
+ * projects are shown as programmes, and HR & payroll cover foundation staff. Trading modules (inventory, CRM, fixed
+ * assets) are left out.
  */
 export const FOUNDATION = [
   ...CORE_MODULES,
   'accounting',
+  'hr',
+  'payroll',
   'islamic',
   'projects',
   'funding',

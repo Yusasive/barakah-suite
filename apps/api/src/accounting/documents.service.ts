@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
-import { randomToken, sha256Hex } from '../auth/crypto.js';
+import { randomToken, safeEqual, sha256Hex } from '../auth/crypto.js';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
 import { type Env, ENV } from '../config/env.js';
@@ -32,6 +32,9 @@ function qrText(
     'Barakah Suite',
   ].join('\n');
 }
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const WAYBILL_TOKEN = new RegExp(`^(${UUID})\\.(${UUID})\\.([A-Za-z0-9_-]{32})$`, 'i');
 
 const TOKEN_FORMAT =
   /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9_-]{20,64}$/i;
@@ -135,6 +138,25 @@ export class DocumentsService {
       [c.phone, c.email].filter(Boolean).join('  ·  '),
       c.tax_id ? `Tax ID: ${c.tax_id}` : null,
     ].filter(Boolean) as string[];
+  }
+
+  /**
+   * Whether an invoice will print anywhere for the customer to pay: payment details typed in
+   * Invoice settings (paid plans) or a bank account with an account number, the company's default
+   * one or one a branch uses.
+   */
+  async paymentDetailsReady(tenantId: string): Promise<boolean> {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const { settings } = await loadDocumentSettings(tx, this.entitlements);
+      if (settings.paymentDetails?.trim()) return true;
+      const r = await tx.query(
+        `SELECT 1 FROM bank_accounts b
+          WHERE b.account_number IS NOT NULL
+            AND (b.is_default OR EXISTS (SELECT 1 FROM branches br WHERE br.bank_account_id = b.id))
+          LIMIT 1`,
+      );
+      return r.rows.length > 0;
+    });
   }
 
   // ----------------------------------------------------------------- layouts
@@ -353,8 +375,22 @@ export class DocumentsService {
             : []),
           ...(w.vehicle ? ([['Vehicle', w.vehicle]] as Array<[string, string]>) : []),
           ...(w.driver ? ([['Driver', w.driver]] as Array<[string, string]>) : []),
+          ...(w.driverPhone ? ([['Driver phone', w.driverPhone]] as Array<[string, string]>) : []),
         ],
         party: { label: 'Deliver to', lines: party },
+        // On the way: the receiver scans this, enters what arrived, and the waybill is marked delivered.
+        ...(w.status === 'dispatched'
+          ? {
+              qr: this.waybillConfirmUrl(tenantId, w.id),
+              qrCaption: 'Scan to confirm',
+              payment: {
+                title: 'Receiving these goods?',
+                lines: [
+                  'Scan the code with your phone camera, enter how much of each item you received and confirm. The waybill is marked as delivered straight away.',
+                ],
+              },
+            }
+          : {}),
         columns: [
           { label: '#', weight: 0.6 },
           { label: 'Description', weight: 6 },
@@ -385,6 +421,64 @@ export class DocumentsService {
 
   async pdf(layout: DocLayout): Promise<Buffer> {
     return renderDocument(layout, this.clock.now());
+  }
+
+  // ------------------------------------------------- waybill delivery by scan
+
+  private waybillSig(tenantId: string, waybillId: string) {
+    return createHmac('sha256', this.env.JWT_SECRET)
+      .update(`waybill-confirm:${tenantId}:${waybillId}`)
+      .digest('base64url')
+      .slice(0, 32);
+  }
+
+  /** The link in a dispatched waybill's QR code. It works only while the waybill is out for delivery. */
+  waybillConfirmUrl(tenantId: string, waybillId: string) {
+    return `${this.env.APP_BASE_URL}/waybill/${tenantId}.${waybillId}.${this.waybillSig(tenantId, waybillId)}`;
+  }
+
+  private resolveWaybill(token: string) {
+    const m = WAYBILL_TOKEN.exec(token);
+    if (!m || !safeEqual(m[3]!, this.waybillSig(m[1]!.toLowerCase(), m[2]!.toLowerCase())))
+      throw fail('LINK_INVALID', 404, 'This waybill link is not valid');
+    return { tenantId: m[1]!.toLowerCase(), waybillId: m[2]!.toLowerCase() };
+  }
+
+  async publicWaybill(token: string) {
+    const { tenantId, waybillId } = this.resolveWaybill(token);
+    const w = await this.waybills.get(tenantId, waybillId);
+    const co = await this.db.forTenant(tenantId, (tx) => this.company(tx, w.branchId));
+    return {
+      company: co.name,
+      number: w.number,
+      status: w.status,
+      customer: w.contact.name,
+      dispatchDate: w.dispatchDate,
+      deliveryAddress: w.deliveryAddress,
+      vehicle: w.vehicle,
+      driver: w.driver,
+      driverPhone: w.driverPhone,
+      receiver: w.receiver ? { name: w.receiver.name, receivedAt: w.receiver.receivedAt } : null,
+      lines: w.lines.map((l) => ({
+        lineNo: l.lineNo,
+        description: l.description,
+        quantityMilli: l.quantityMilli,
+        deliveredMilli: l.deliveredMilli,
+      })),
+    };
+  }
+
+  async publicConfirmWaybill(
+    token: string,
+    input: {
+      receiverName: string;
+      receiverPhone?: string;
+      lines: Array<{ lineNo: number; delivered: string }>;
+    },
+  ) {
+    const { tenantId, waybillId } = this.resolveWaybill(token);
+    await this.waybills.deliver({ tenantId }, waybillId, input, true);
+    return this.publicWaybill(token);
   }
 
   // ------------------------------------------------------------ share links

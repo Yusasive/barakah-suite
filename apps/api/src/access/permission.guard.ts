@@ -9,6 +9,7 @@ import { API_SCOPES, type ApiScope } from '../developer/scopes.js';
 import {
   API_KEY_SCOPE,
   ALLOW_READ_ONLY,
+  ALLOW_WHEN_PAUSED,
   ALLOW_WITHOUT_TWO_FACTOR,
   AUTHENTICATED_ONLY,
   MODULE_KEY,
@@ -102,6 +103,18 @@ export class PermissionGuard implements CanActivate {
 
     const module = this.reflector.getAllAndOverride<string | undefined>(MODULE_KEY, targets);
     const method = ctx.switchToHttp().getRequest<{ method: string }>().method;
+    // a lapsed paid plan: only billing and the few screens around it work until it is renewed or changed.
+    // Barakah staff in a support session can still look, read-only, to help.
+    if (
+      plan.paused &&
+      !rc.support &&
+      !this.reflector.getAllAndOverride<boolean>(ALLOW_WHEN_PAUSED, targets)
+    )
+      throw new DomainError(
+        'SUBSCRIPTION_PAUSED',
+        402,
+        'Your subscription has ended, so access is paused. Your records are kept. Renew, or choose another plan, in Plan and billing',
+      );
     if (
       plan.readOnly &&
       !SAFE_METHODS.has(method) &&

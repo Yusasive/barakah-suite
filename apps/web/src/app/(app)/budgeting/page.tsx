@@ -5,6 +5,7 @@ import {
   Card,
   EmptyState,
   formatNaira,
+  Icon,
   Modal,
   MoneyField,
   PageHead,
@@ -18,6 +19,8 @@ import {
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { ExportRows, nairaCell } from '@/components/list-export';
+import { ImportCsv } from '@/components/csv-import';
 
 interface Period {
   id: string;
@@ -80,6 +83,8 @@ export default function BudgetingPage() {
   const [pEnd, setPEnd] = useState('2026-12-31');
 
   const [budgetOpen, setBudgetOpen] = useState(false);
+  // "Create budget" with no period yet: set the period first, then carry straight on to the budget
+  const [budgetAfterPeriod, setBudgetAfterPeriod] = useState(false);
   const [bDept, setBDept] = useState('');
   const [bAcc, setBAcc] = useState('');
   const [bLabel, setBLabel] = useState('');
@@ -112,6 +117,12 @@ export default function BudgetingPage() {
     void load();
   }, [load]);
 
+  function createBudget() {
+    if (data && data.periods.length > 0) return setBudgetOpen(true);
+    setBudgetAfterPeriod(true);
+    setPeriodOpen(true);
+  }
+
   async function submitPeriod(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -124,6 +135,10 @@ export default function BudgetingPage() {
       setPeriodOpen(false);
       setPName('');
       await load(created.id);
+      if (budgetAfterPeriod) {
+        setBudgetAfterPeriod(false);
+        setBudgetOpen(true);
+      }
     } catch (err) {
       toast((err as Error).message, 'danger');
     } finally {
@@ -221,12 +236,28 @@ export default function BudgetingPage() {
                 </button>
               ))}
             </div>
+            <ExportRows
+              fileName="budgets"
+              rows={data?.budgets}
+              columns={[
+                { title: 'Department', value: (r) => r.department_name },
+                { title: 'Account', value: (r) => `${r.account_code} ${r.account_name}` },
+                { title: 'Category', value: (r) => r.category_label },
+                { title: 'Budget', value: (r) => nairaCell(r.budget_amount_kobo) },
+                { title: 'Actual', value: (r) => nairaCell(r.actual_amount_kobo) },
+                { title: 'Variance', value: (r) => nairaCell(r.variance_kobo) },
+                { title: 'Used %', value: (r) => r.utilization_pct },
+                { title: 'Revision', value: (r) => r.revision_no },
+                { title: 'Status', value: (r) => r.status },
+              ]}
+            />
             <Button variant="secondary" onClick={() => setPeriodOpen(true)}>
               New period
             </Button>
-            {data && data.periods.length > 0 && (
-              <Button onClick={() => setBudgetOpen(true)}>Add budget line</Button>
-            )}
+            {periodId && <ImportCsv kind="budgets" extra={{ periodId }} />}
+            <Button onClick={createBudget}>
+              <Icon name="plus" size="sm" /> Create budget
+            </Button>
           </div>
         }
       />
@@ -314,9 +345,16 @@ export default function BudgetingPage() {
           {(tab === 'summary' || tab === 'budgets') && (
             <Card title="Department Allocations vs Actuals">
               {data.budgets.length === 0 ? (
-                <EmptyState title="No budget lines in this period">
-                  Create a budget period and add department budget allocations.
-                </EmptyState>
+                <>
+                  <EmptyState title="No budget lines in this period">
+                    Create a budget to allocate money to a department and ledger account.
+                  </EmptyState>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginBlockStart: 12 }}>
+                    <Button onClick={createBudget}>
+                      <Icon name="plus" size="sm" /> Create budget
+                    </Button>
+                  </div>
+                </>
               ) : (
                 <div className="table-wrap">
                   <table>
@@ -422,7 +460,16 @@ export default function BudgetingPage() {
         </div>
       )}
 
-      <Modal open={periodOpen} onClose={() => setPeriodOpen(false)} title="Create budget period">
+      <Modal
+        open={periodOpen}
+        onClose={() => {
+          setPeriodOpen(false);
+          setBudgetAfterPeriod(false);
+        }}
+        title={
+          budgetAfterPeriod ? 'Create budget: first, the period it covers' : 'Create budget period'
+        }
+      >
         <form onSubmit={submitPeriod} style={{ display: 'grid', gap: 12 }}>
           <TextField
             label="Period name"

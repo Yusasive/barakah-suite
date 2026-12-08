@@ -8,6 +8,8 @@ import {
   evaluateFormula,
   isFuturePeriod,
   validateFormula,
+  NIGERIA_NTA_2025,
+  NO_STATUTORY,
 } from '../src/payroll/payroll.logic.js';
 
 describe('payroll.logic (M4-S3)', () => {
@@ -142,5 +144,31 @@ describe('payroll.logic (M4-S3)', () => {
     expect(csv).toContain("'=FormulaName");
     expect(csv).toContain('0012345678');
     expect(csv).toContain('222996.53');
+  });
+});
+
+describe('PAYE under the Nigeria Tax Act 2025 (from 1 January 2026)', () => {
+  const N = (naira: number) => BigInt(naira) * 100n;
+
+  it('applies the 0% band, then 15% and 18%, with no CRA and no minimum tax', () => {
+    // ₦500,000 a month = ₦6m a year: 0% on ₦800k, 15% on ₦2.2m (₦330k), 18% on ₦3m (₦540k) = ₦870k a year
+    expect(calculateMonthlyPaye(N(500_000), 0n, NIGERIA_NTA_2025)).toBe(N(72_500));
+    // ₦100,000 a month = ₦1.2m: only ₦400k above the zero band, at 15% = ₦60k a year
+    expect(calculateMonthlyPaye(N(100_000), 0n, NIGERIA_NTA_2025)).toBe(N(5_000));
+  });
+
+  it('takes 20% of declared rent off taxable income, capped at ₦500,000', () => {
+    // ₦1m rent: relief ₦200k, so ₦5.8m chargeable: ₦330k + 18% of ₦2.8m (₦504k) = ₦834k a year
+    expect(calculateMonthlyPaye(N(500_000), 0n, NIGERIA_NTA_2025, N(1_000_000))).toBe(N(69_500));
+    // ₦5m rent would be ₦1m relief, but the cap is ₦500k: ₦5.5m chargeable = ₦330k + ₦450k = ₦780k
+    expect(calculateMonthlyPaye(N(500_000), 0n, NIGERIA_NTA_2025, N(5_000_000))).toBe(N(65_000));
+  });
+
+  it('charges nothing to anyone on the national minimum wage or less', () => {
+    expect(calculateMonthlyPaye(N(70_000), 0n, NIGERIA_NTA_2025)).toBe(0n);
+  });
+
+  it('with every statutory table switched off, nothing is deducted', () => {
+    expect(calculateMonthlyPaye(N(500_000), 0n, NO_STATUTORY)).toBe(0n);
   });
 });

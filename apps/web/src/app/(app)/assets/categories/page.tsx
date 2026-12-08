@@ -31,6 +31,7 @@ export default function AssetCategoriesPage() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [method, setMethod] = useState<DepreciationMethod>('straight_line');
+  const [assetClass, setAssetClass] = useState<'tangible' | 'intangible'>('tangible');
   const [life, setLife] = useState('36');
   const [residualPct, setResidualPct] = useState('0');
   const [assetAccountId, setAssetAccountId] = useState('');
@@ -53,6 +54,7 @@ export default function AssetCategoriesPage() {
     setCode('');
     setName('');
     setMethod('straight_line');
+    setAssetClass('tangible');
     setLife('36');
     setResidualPct('0');
     setAssetAccountId('');
@@ -66,6 +68,7 @@ export default function AssetCategoriesPage() {
     setCode(c.code ?? '');
     setName(c.name);
     setMethod(c.depreciationMethod);
+    setAssetClass(c.assetClass ?? 'tangible');
     setLife(String(c.usefulLifeMonths));
     setResidualPct((c.residualValueBps / 100).toString());
     setAssetAccountId(c.assetAccountId ?? '');
@@ -79,7 +82,8 @@ export default function AssetCategoriesPage() {
     const body = {
       code: code.trim() || null,
       name: name.trim(),
-      depreciationMethod: method,
+      depreciationMethod: assetClass === 'intangible' ? 'straight_line' : method,
+      assetClass,
       usefulLifeMonths: Number(life),
       residualValueBps: Math.round(Number(residualPct) * 100),
       assetAccountId: assetAccountId || null,
@@ -140,7 +144,11 @@ export default function AssetCategoriesPage() {
                       <strong>{c.name}</strong>
                     </td>
                     <td>
-                      <Badge tone="info">{c.depreciationMethod.replace('_', ' ')}</Badge>
+                      {c.assetClass === 'intangible' ? (
+                        <Badge tone="warning">amortized</Badge>
+                      ) : (
+                        <Badge tone="info">{c.depreciationMethod.replace('_', ' ')}</Badge>
+                      )}
                     </td>
                     <td className="num-col">{c.usefulLifeMonths} months</td>
                     <td className="num-col">{(c.residualValueBps / 100).toFixed(1)}%</td>
@@ -181,13 +189,28 @@ export default function AssetCategoriesPage() {
               required
             />
             <SelectField
-              label="Depreciation method"
-              value={method}
-              onChange={(e) => setMethod(e.target.value as DepreciationMethod)}
+              label="Type of asset"
+              value={assetClass}
+              onChange={(e) => setAssetClass(e.target.value as 'tangible' | 'intangible')}
+              hint={
+                assetClass === 'intangible'
+                  ? 'Software, licences, trademarks: amortized evenly over their life, to Amortization expense (6510) and Accumulated amortization (1630) unless you choose other accounts.'
+                  : 'Equipment, vehicles, buildings: depreciated.'
+              }
             >
-              <option value="straight_line">Straight line</option>
-              <option value="reducing_balance">Reducing balance</option>
+              <option value="tangible">Tangible (depreciated)</option>
+              <option value="intangible">Intangible (amortized)</option>
             </SelectField>
+            {assetClass === 'tangible' && (
+              <SelectField
+                label="Depreciation method"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as DepreciationMethod)}
+              >
+                <option value="straight_line">Straight line</option>
+                <option value="reducing_balance">Reducing balance</option>
+              </SelectField>
+            )}
             <TextField
               label="Useful life (months)"
               type="number"

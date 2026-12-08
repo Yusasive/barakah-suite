@@ -3,6 +3,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { DbService } from '../db/db.service.js';
+import {
+  bad,
+  empty,
+  finish,
+  IMPORT_MAX_ROWS,
+  type ImportResult,
+  readTable,
+} from './imports.logic.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
@@ -151,6 +159,147 @@ export class AccountingExtrasService {
         status: 'active',
       };
     });
+  }
+
+  async importSupplierBankAccounts(
+    tenantId: string,
+    userId: string,
+    csv: string,
+    commit: boolean,
+  ): Promise<ImportResult> {
+    const cols = {
+      supplier: ['Supplier', 'Supplier name', 'Vendor'],
+      bank: ['Bank', 'Bank name'],
+      accountName: ['Account name', 'Account holder', 'Beneficiary'],
+      accountNumber: ['Account number', 'Account no', 'NUBAN'],
+      bankCode: ['Bank code', 'Sort code'],
+      preferred: ['Preferred', 'Default', 'Is preferred'],
+    };
+    let t: ReturnType<typeof readTable<typeof cols>>;
+    try {
+      t = readTable(csv, cols, ['supplier', 'bank', 'accountName', 'accountNumber']);
+    } catch (e) {
+      throw bad(e);
+    }
+    if (t.rows.length > IMPORT_MAX_ROWS) {
+      throw bad(
+        new RangeError(
+          `The file has ${t.rows.length} rows. Import up to ${IMPORT_MAX_ROWS} at a time`,
+        ),
+      );
+    }
+
+    const lookups = await this.db.forTenant(tenantId, async (tx) => {
+      const supRows = (
+        await tx.query(
+          `SELECT id, lower(btrim(name)) AS n FROM contacts WHERE is_supplier AND is_active`,
+        )
+      ).rows;
+      const suppliers = new Map<string, string>();
+      for (const r of supRows) {
+        const k = r.n as string;
+        suppliers.set(k, suppliers.has(k) ? 'many' : (r.id as string));
+      }
+      const existing = new Set(
+        (
+          await tx.query(
+            `SELECT contact_id, regexp_replace(btrim(account_number), '\\s+', '', 'g') AS acct
+               FROM supplier_bank_accounts`,
+          )
+        ).rows.map((r) => `${r.contact_id as string}:${r.acct as string}`),
+      );
+      return { suppliers, existing };
+    });
+
+    const out = empty();
+    out.ignoredColumns = t.ignored;
+    const seen = new Set<string>();
+    const ready: Array<{
+      line: number;
+      contactId: string;
+      bankName: string;
+      accountName: string;
+      accountNumber: string;
+      bankCode?: string;
+      isPreferred: boolean;
+    }> = [];
+
+    for (const r of t.rows) {
+      const problems: string[] = [];
+      const supName = r.get('supplier').trim();
+      const bankName = r.get('bank').trim();
+      const accountName = r.get('accountName').trim();
+      const accountNumber = r.get('accountNumber').replace(/\s+/g, '');
+      const bankCode = r.get('bankCode').trim();
+      const prefRaw = r.get('preferred').trim().toLowerCase();
+
+      const sup = supName ? lookups.suppliers.get(supName.toLowerCase()) : undefined;
+      if (!supName) problems.push('Supplier is required');
+      else if (!sup)
+        problems.push(`No active supplier is called "${supName}". Add or import them first`);
+      else if (sup === 'many') problems.push(`More than one supplier is called "${supName}"`);
+
+      if (!bankName) problems.push('Bank name is required');
+      if (!accountName) problems.push('Account name is required');
+      if (!accountNumber || accountNumber.length < 6 || accountNumber.length > 30) {
+        problems.push('Account number must be 6 to 30 characters');
+      }
+
+      const isPreferred = ['yes', 'true', '1', 'y'].includes(prefRaw);
+      const key = sup && sup !== 'many' && accountNumber ? `${sup}:${accountNumber}` : '';
+      if (key && seen.has(key))
+        problems.push('This supplier account number appears twice in the file');
+      if (key) seen.add(key);
+
+      const dup = Boolean(key) && lookups.existing.has(key);
+      const status = problems.length ? 'invalid' : dup ? 'duplicate' : 'ok';
+      out.rows.push({
+        line: r.line,
+        label:
+          `${supName || '(no supplier)'} · ${bankName || '(no bank)'} ${maskAccountNumber(accountNumber) ?? ''}`.trim(),
+        status,
+        reason: problems.length
+          ? problems.join('; ')
+          : dup
+            ? 'Account already saved for this supplier'
+            : null,
+      });
+      if (status === 'ok') {
+        ready.push({
+          line: r.line,
+          contactId: sup!,
+          bankName: bankName.slice(0, 120),
+          accountName: accountName.slice(0, 160),
+          accountNumber,
+          ...(bankCode ? { bankCode: bankCode.slice(0, 20) } : {}),
+          isPreferred,
+        });
+      }
+    }
+
+    if (commit) {
+      out.committed = true;
+      for (const item of ready) {
+        try {
+          const made = await this.createSupplierBankAccount(tenantId, userId, {
+            contactId: item.contactId,
+            bankName: item.bankName,
+            accountName: item.accountName,
+            accountNumber: item.accountNumber,
+            bankCode: item.bankCode,
+            isPreferred: item.isPreferred,
+          });
+          out.results.push({ ref: `line ${item.line}`, id: made.id, number: null });
+        } catch (e) {
+          out.results.push({
+            ref: `line ${item.line}`,
+            error: e instanceof Error ? e.message : 'Could not save bank account',
+          });
+        }
+      }
+    }
+
+    return finish(out);
   }
 
   async updateSupplierBankAccount(

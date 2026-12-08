@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
+import { InvestmentProviders } from '@/components/investment-providers';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
@@ -102,7 +103,7 @@ export default function HalalInvestmentsPage() {
     <>
       <PageHead
         title="Shari’ah-Compliant Investments"
-        sub="Browse regulatory-verified Sukuk, equity, and ethical fund opportunities."
+        sub="Sukuk, equity and fund opportunities Barakah has checked, and ethical investment providers you can ask to invest with."
       />
 
       {listingsQ.isLoading && (
@@ -164,6 +165,8 @@ export default function HalalInvestmentsPage() {
           )}
         </div>
       )}
+
+      <InvestmentProviders />
 
       <Card title="My Investment Applications">
         {apps.length === 0 ? (

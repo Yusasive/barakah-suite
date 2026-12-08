@@ -29,7 +29,7 @@ export function middleware(req: NextRequest) {
   res.headers.set('x-frame-options', 'DENY');
   res.headers.set(
     'referrer-policy',
-    req.nextUrl.pathname.startsWith('/invoice/')
+    req.nextUrl.pathname.startsWith('/invoice/') || req.nextUrl.pathname.startsWith('/waybill/')
       ? 'no-referrer'
       : 'strict-origin-when-cross-origin',
   );

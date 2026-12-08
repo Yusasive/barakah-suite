@@ -630,6 +630,18 @@ dialog.modal::backdrop {
   padding-inline: 4px;
   padding-block-end: var(--s-2);
 }
+/* Settings, pinned under the scrolling module list so it never needs scrolling to */
+.sidebar-settings {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: var(--s-2) var(--s-1);
+  border-block-start: 1px solid rgba(255, 255, 255, 0.08);
+}
+.sidebar-settings .nav-label {
+  padding-block-start: 2px;
+}
 .sidebar-foot {
   flex: none;
   display: grid;
@@ -663,7 +675,7 @@ dialog.modal::backdrop {
   display: flex;
   align-items: center;
   gap: 11px;
-  min-block-size: 38px;
+  min-block-size: 34px;
   padding-inline: 11px;
   border-radius: var(--r-sm);
   color: rgba(226, 238, 231, 0.8);
@@ -708,7 +720,7 @@ dialog.modal::backdrop {
   font-weight: 600;
 }
 .nav-label {
-  padding: var(--s-4) 11px 6px;
+  padding: var(--s-3) 11px 4px;
   font-size: 0.65625rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;

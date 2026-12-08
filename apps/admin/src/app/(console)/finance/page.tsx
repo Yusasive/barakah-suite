@@ -16,7 +16,9 @@ import {
   TextField,
   useToast,
 } from '@barakah/ui';
+import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { CompanySelect } from '@/components/company-select';
 import { SectionTabs, Toolbar } from '@/components/console';
 import { act, ApiError, download, get, qs } from '@/lib/api';
 
@@ -32,6 +34,8 @@ interface SettlementRow {
   amountPaidKobo: string;
   partnerAmountKobo: string;
   netAmountKobo: string;
+  partnerId?: string | null;
+  partnerName?: string | null;
   referralCode: string | null;
   paidAt: string;
   provider: string | null;
@@ -280,12 +284,11 @@ export default function AdminFinancePage() {
       {finTab === 'tenantInvoices' && (
         <div style={{ display: 'grid', gap: 16 }}>
           <Toolbar label="Tenant invoice filters" onSubmit={() => void loadTenantInvoices()}>
-            <TextField
-              label="Company UUID (optional)"
-              grow
+            <CompanySelect
+              label="Company (optional)"
               value={tiTenantId}
-              onChange={(e) => setTiTenantId(e.target.value)}
-              placeholder="All businesses"
+              onChange={setTiTenantId}
+              emptyLabel="All businesses"
             />
             <SelectField
               label="Interval"
@@ -446,7 +449,7 @@ export default function AdminFinancePage() {
                   value={formatNaira(report.totals.grossAmountKobo)}
                 />
                 <Stat
-                  label="Partner share owed"
+                  label="Partner commission"
                   icon="handshake"
                   chip="gold"
                   value={formatNaira(report.totals.partnerAmountKobo)}
@@ -469,9 +472,9 @@ export default function AdminFinancePage() {
                           <th>Company</th>
                           <th>Invoice &amp; Plan</th>
                           <th className="num-col">Paid</th>
-                          <th className="num-col">Partner Share</th>
-                          <th className="num-col">Net</th>
-                          <th>Referral</th>
+                          <th className="num-col">Partner Commission</th>
+                          <th className="num-col">Platform Net</th>
+                          <th>Partner</th>
                           <th>Integrity</th>
                         </tr>
                       </thead>
@@ -491,7 +494,18 @@ export default function AdminFinancePage() {
                             <td className="num num-col">{formatNaira(r.amountPaidKobo)}</td>
                             <td className="num num-col">{formatNaira(r.partnerAmountKobo)}</td>
                             <td className="num num-col">{formatNaira(r.netAmountKobo)}</td>
-                            <td>{r.referralCode ?? '—'}</td>
+                            <td>
+                              {r.partnerName ? (
+                                <Link className="link" href="/partners">
+                                  <strong>{r.partnerName}</strong>
+                                  {r.referralCode ? (
+                                    <div className="small muted">{r.referralCode}</div>
+                                  ) : null}
+                                </Link>
+                              ) : (
+                                (r.referralCode ?? '—')
+                              )}
+                            </td>
                             <td>
                               {r.integrityOk ? (
                                 <Badge tone="success">Verified</Badge>
@@ -512,12 +526,7 @@ export default function AdminFinancePage() {
                   Every inspection is recorded to the immutable platform audit log.
                 </p>
                 <form onSubmit={inspectCompany} className="form-row">
-                  <TextField
-                    label="Company UUID"
-                    value={lookupId}
-                    onChange={(e) => setLookupId(e.target.value)}
-                    placeholder="00000000-0000-..."
-                  />
+                  <CompanySelect label="Company" value={lookupId} onChange={setLookupId} required />
                   <Button type="submit" loading={busy}>
                     Inspect finance summary
                   </Button>
@@ -548,7 +557,7 @@ export default function AdminFinancePage() {
                       />
                       <Stat
                         icon="handshake"
-                        label="Partner Share"
+                        label="Partner Commission"
                         value={formatNaira(companyFin.billingTotals.partner_share_kobo)}
                       />
                       <Stat

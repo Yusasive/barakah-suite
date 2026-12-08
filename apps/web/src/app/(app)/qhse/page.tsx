@@ -15,6 +15,7 @@ import {
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { ExportRows } from '@/components/list-export';
 
 interface Incident {
   id: string;
@@ -198,6 +199,24 @@ export default function QhsePage() {
         sub="Quality, Health, Safety & Environment incident reporting, CAPA tracking, and safety audits."
         actions={
           <div className="actions">
+            <ExportRows
+              label="Export incidents"
+              fileName="qhse-incidents"
+              rows={incidents}
+              columns={[
+                { title: 'Incident', value: (r) => r.incident_no },
+                { title: 'Title', value: (r) => r.title },
+                { title: 'Type', value: (r) => r.incident_type.replace(/_/g, ' ') },
+                { title: 'Severity', value: (r) => r.severity },
+                { title: 'Occurred', value: (r) => r.occurred_at },
+                { title: 'Location', value: (r) => r.location },
+                { title: 'Description', value: (r) => r.description },
+                { title: 'Root cause', value: (r) => r.root_cause },
+                { title: 'Corrective action', value: (r) => r.corrective_action },
+                { title: 'Action owner', value: (r) => r.action_owner },
+                { title: 'Status', value: (r) => r.status.replace(/_/g, ' ') },
+              ]}
+            />
             <div className="segmented" role="tablist" aria-label="QHSE tabs">
               <button
                 type="button"

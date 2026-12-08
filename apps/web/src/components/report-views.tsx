@@ -312,6 +312,54 @@ export function VatSummary({ d }: { d: Json }) {
         and {d.documents.bills} bill{d.documents.bills === 1 ? '' : 's'} with purchases of{' '}
         {formatNaira(d.documents.purchasesNet)}, both excluding VAT.
       </p>
+      <h3 style={{ marginBlockStart: 24 }}>Other taxes</h3>
+      {(d.otherTaxes ?? []).length === 0 ? (
+        <p className="muted small">
+          No PAYE, pension, NHF or withholding tax was recorded in this period.
+          {d.whtAccounts === 0 &&
+            ' To track withholding tax, add a ledger account named for it (for example "WHT payable") in the chart of accounts and post to it.'}
+        </p>
+      ) : (
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Other taxes">
+          <table className="table">
+            <caption className="visually-hidden">Other taxes</caption>
+            <thead>
+              <tr>
+                <th>Tax</th>
+                <th className="num-col">Deducted or charged</th>
+                <th className="num-col">Paid over</th>
+                <th className="num-col">Still owed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(
+                d.otherTaxes as Array<{
+                  key: string;
+                  label: string;
+                  deducted: string;
+                  paid: string;
+                  owed: string;
+                }>
+              ).map((t) => (
+                <tr key={t.key}>
+                  <td>{t.label}</td>
+                  <td className="num-col">
+                    <Money kobo={t.deducted} />
+                  </td>
+                  <td className="num-col">
+                    <Money kobo={t.paid} />
+                  </td>
+                  <td className="num-col">
+                    <strong>
+                      <Money kobo={t.owed} />
+                    </strong>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }

@@ -145,7 +145,7 @@ function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }) {
             ))}
           </datalist>
           <SelectField
-            label="Count this item in stock?"
+            label="Count product?"
             value={f.track}
             onChange={set('track')}
             hint={

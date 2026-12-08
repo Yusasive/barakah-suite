@@ -22,6 +22,8 @@ export const assetCategorySchema = z.object({
   assetAccountId: uuid.optional().nullable(),
   accumDepAccountId: uuid.optional().nullable(),
   depExpenseAccountId: uuid.optional().nullable(),
+  /** intangible assets are amortized: straight-line, to the amortization accounts */
+  assetClass: z.enum(['tangible', 'intangible']).optional(),
 });
 
 export const updateAssetCategorySchema = assetCategorySchema.partial().extend({

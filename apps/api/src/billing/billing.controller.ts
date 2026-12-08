@@ -12,7 +12,11 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
-import { AllowWhenReadOnly, RequirePermission } from '../access/require.decorators.js';
+import {
+  AllowWhenPaused,
+  AllowWhenReadOnly,
+  RequirePermission,
+} from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { Public } from '../common/public.decorator.js';
 import { currentContext } from '../common/request-context.js';
@@ -32,6 +36,7 @@ function actor(): BillingActor {
 }
 
 @Controller('billing')
+@AllowWhenPaused()
 export class BillingController {
   constructor(@Inject(BillingService) private readonly billing: BillingService) {}
 

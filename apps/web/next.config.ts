@@ -13,6 +13,28 @@ const config: NextConfig = {
   images: {
     formats: ['image/avif', 'image/webp'],
   },
+  // Banking moved out of Accounting into its own module; old links and bookmarks still arrive.
+  async redirects() {
+    return [
+      { source: '/accounting/banking', destination: '/banking/accounts', permanent: true },
+      {
+        source: '/accounting/banking/:path*',
+        destination: '/banking/accounts/:path*',
+        permanent: true,
+      },
+      { source: '/accounting/pos-transactions', destination: '/banking/pos', permanent: true },
+      {
+        source: '/accounting/virtual-bank-account',
+        destination: '/banking/virtual-account',
+        permanent: true,
+      },
+      {
+        source: '/accounting/suppliers-bank',
+        destination: '/accounting/suppliers',
+        permanent: true,
+      },
+    ];
+  },
   experimental: {
     optimizePackageImports: ['@barakah/ui', 'lucide-react'],
   },

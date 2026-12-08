@@ -67,7 +67,7 @@ export function SetupChecklist() {
       key: 'bank',
       title: 'Add the bank account customers pay into',
       text: 'Its account number is printed on invoices under "How to pay".',
-      href: '/accounting/banking',
+      href: '/banking/accounts',
       action: 'Add account',
       ready: banks.isSuccess,
       done: Boolean(banks.data?.bankAccounts.some((b) => b.accountNumber)),

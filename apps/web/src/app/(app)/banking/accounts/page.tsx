@@ -28,6 +28,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { BankAccount, CashAndBank, Transfer } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 export default function BankingPage() {
   const { can } = useSession();
@@ -137,6 +138,17 @@ export default function BankingPage() {
         sub="Where your money is, straight from the books."
         actions={
           <>
+            <ExportRows
+              fileName="cash-and-bank"
+              rows={cash.data?.accounts}
+              columns={[
+                { title: 'Code', value: (r) => r.code },
+                { title: 'Account', value: (r) => r.name },
+                { title: 'Type', value: (r) => r.kind },
+                { title: 'Active', value: (r) => (r.active ? 'Yes' : 'No') },
+                { title: 'Balance', value: (r) => nairaCell(r.balance) },
+              ]}
+            />
             {can('accounting:payment:create') && accounts.length >= 2 && (
               <Button variant="secondary" onClick={() => setMoving(true)}>
                 Transfer between accounts
@@ -318,14 +330,15 @@ export default function BankingPage() {
                           style={{
                             display: 'flex',
                             gap: 8,
-                            flexWrap: 'wrap',
+                            alignItems: 'center',
                             justifyContent: 'flex-end',
+                            whiteSpace: 'nowrap',
                           }}
                         >
                           {can('reports:report:read') && (
                             <Link
                               className={buttonClass('secondary', true)}
-                              href={`/accounting/banking/book/${a.accountId}`}
+                              href={`/banking/accounts/book/${a.accountId}`}
                             >
                               {a.kind === 'bank' ? 'Bank book' : 'Cash book'}
                             </Link>
@@ -333,7 +346,7 @@ export default function BankingPage() {
                           {b && (
                             <Link
                               className={buttonClass('secondary', true)}
-                              href={`/accounting/banking/${b.id}`}
+                              href={`/banking/accounts/${b.id}`}
                             >
                               Match and reconcile
                             </Link>

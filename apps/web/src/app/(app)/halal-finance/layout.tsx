@@ -8,7 +8,16 @@ import { useSession } from '@/lib/session';
 const TABS = [
   { href: '/halal-finance/overview', label: 'Overview', permission: 'islamic:zakah:read' },
   { href: '/halal-finance/zakah', label: 'Zakah', permission: 'islamic:zakah:read' },
-  { href: '/halal-finance/funds', label: 'Funds & Donations', permission: 'islamic:fund:read' },
+  {
+    href: '/halal-finance/zakah-calculator',
+    label: 'Zakah calculator',
+    permission: 'islamic:zakah:read',
+  },
+  {
+    href: '/halal-finance/funds',
+    label: 'Choose Zakah & Waqf Foundation',
+    permission: 'islamic:zakah:read',
+  },
   {
     href: '/halal-finance/disbursements',
     label: 'Disbursements',
@@ -21,7 +30,6 @@ const TABS = [
     permission: 'islamic:qard_hasan:read',
   },
   { href: '/halal-finance/takaful', label: 'Takaful', permission: 'islamic:zakah:read' },
-  { href: '/halal-finance/contracts', label: 'Halal Contracts', permission: 'islamic:zakah:read' },
   { href: '/halal-finance/funding', label: 'Funding', permission: 'funding:readiness:read' },
   {
     href: '/halal-finance/investments',
@@ -46,7 +54,6 @@ const CHARITY_TABS: Array<(typeof TABS)[number]> = [
     permission: 'islamic:qard_hasan:read',
   },
   { href: '/halal-finance/takaful', label: 'Takaful', permission: 'islamic:zakah:read' },
-  { href: '/halal-finance/contracts', label: 'Halal Contracts', permission: 'islamic:zakah:read' },
   {
     href: '/halal-finance/investments',
     label: 'Investments',

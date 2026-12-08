@@ -1852,4 +1852,75 @@ export class FundingService {
     });
     return { ok: true };
   }
+
+  // ---- Customer-controlled Admin Console Financial Records Consent ----
+
+  async getFinancialConsent(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const { rows } = await tx.query<{
+        funding_financial_consent: boolean;
+        funding_consent_version: string | null;
+        funding_consent_granted_at: string | null;
+        funding_consent_revoked_at: string | null;
+      }>(
+        `SELECT funding_financial_consent,
+                funding_consent_version,
+                funding_consent_granted_at::text,
+                funding_consent_revoked_at::text
+           FROM tenants
+          WHERE id = $1`,
+        [tenantId],
+      );
+      const r = rows[0];
+      return {
+        consentGranted: Boolean(r?.funding_financial_consent),
+        version: r?.funding_consent_version ?? null,
+        grantedAt: r?.funding_consent_granted_at ?? null,
+        revokedAt: r?.funding_consent_revoked_at ?? null,
+      };
+    });
+  }
+
+  async setFinancialConsent(
+    tenantId: string,
+    userId: string,
+    granted: boolean,
+    version = '2026.12-funding-tc',
+  ) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      if (granted) {
+        await tx.query(
+          `UPDATE tenants
+              SET funding_financial_consent = true,
+                  funding_consent_version = $2,
+                  funding_consent_granted_at = now(),
+                  funding_consent_granted_by = $3,
+                  funding_consent_revoked_at = NULL,
+                  funding_consent_revoked_by = NULL
+            WHERE id = $1`,
+          [tenantId, version, userId],
+        );
+      } else {
+        await tx.query(
+          `UPDATE tenants
+              SET funding_financial_consent = false,
+                  funding_consent_revoked_at = now(),
+                  funding_consent_revoked_by = $2
+            WHERE id = $1`,
+          [tenantId, userId],
+        );
+      }
+      await this.audit.record(tx, {
+        module: 'funding',
+        action: granted ? 'financial_consent_granted' : 'financial_consent_revoked',
+        category: 'security',
+        entityType: 'tenant',
+        entityId: tenantId,
+        summary: granted
+          ? `Accepted Funding Terms & Conditions (${version}) and enabled Admin Console financial records visibility`
+          : 'Revoked Admin Console financial records visibility',
+      });
+      return this.getFinancialConsent(tenantId);
+    });
+  }
 }

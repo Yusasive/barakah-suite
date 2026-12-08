@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  HttpCode,
   Post,
   Query,
 } from '@nestjs/common';
@@ -32,6 +33,10 @@ const updatePeriodSchema = z
   .object({
     status: z.enum(['draft', 'open', 'closed']),
   })
+  .strict();
+
+const importBudgetsSchema = z
+  .object({ periodId: z.string().uuid(), csv: z.string().min(1).max(500_000), commit: z.boolean() })
   .strict();
 
 const createBudgetSchema = z
@@ -83,6 +88,15 @@ export class BudgetingController {
   ) {
     const a = actor();
     return this.svc.createBudget(a.tenantId, a.userId, body);
+  }
+
+  @Post('budgets/import')
+  @HttpCode(200)
+  importBudgets(
+    @Body(new ZodValidationPipe(importBudgetsSchema)) body: z.infer<typeof importBudgetsSchema>,
+  ) {
+    const a = actor();
+    return this.svc.importBudgets(a.tenantId, a.userId, body.periodId, body.csv, body.commit);
   }
 
   @Post('budgets/:id/revise')

@@ -1,5 +1,8 @@
 import { Body, Controller, Get, Inject, Post } from '@nestjs/common';
-import { createInvestmentApplicationSchema } from '@barakah/contracts';
+import {
+  createInvestmentApplicationSchema,
+  createInvestmentReferralSchema,
+} from '@barakah/contracts';
 import { RequirePermission } from '../access/require.decorators.js';
 import { DomainError } from '../common/domain-error.js';
 import { actor } from '../org/org.guards.js';
@@ -13,6 +16,32 @@ export class InvestmentsController {
   @RequirePermission('funding:investment:read')
   listings() {
     return this.investments.listOpenListings(actor().tenantId);
+  }
+
+  @Get('providers')
+  @RequirePermission('funding:investment:read')
+  providers() {
+    return this.investments.listProviders(actor().tenantId);
+  }
+
+  @Get('referrals')
+  @RequirePermission('funding:investment:read')
+  referrals() {
+    return this.investments.listMyReferrals(actor().tenantId);
+  }
+
+  @Post('referrals')
+  @RequirePermission('funding:investment:create')
+  refer(@Body() body: unknown) {
+    const parsed = createInvestmentReferralSchema.safeParse(body ?? {});
+    if (!parsed.success)
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsed.error.issues[0]?.message ?? 'Check the details and try again.',
+      );
+    const who = actor();
+    return this.investments.refer(who.tenantId, who.userId, parsed.data);
   }
 
   @Get('applications')

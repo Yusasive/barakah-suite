@@ -1,7 +1,9 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Inject, Module, OnModuleInit, forwardRef } from '@nestjs/common';
 import { AmanahModule } from '../../amanah/amanah.module.js';
+import { AttachmentsModule } from '../../attachments/attachments.module.js';
 import { AuthModule } from '../../auth/auth.module.js';
 import { BillingModule } from '../../billing/billing.module.js';
+import { BillingService } from '../../billing/billing.service.js';
 import { FundingModule } from '../../funding/funding.module.js';
 import { NotificationsModule } from '../../notifications/notifications.module.js';
 import { OrgModule } from '../../org/org.module.js';
@@ -38,10 +40,13 @@ import { PlatformCompaniesController } from './platform-companies.controller.js'
 import { PlatformCompaniesService } from './platform-companies.service.js';
 import { PlatformController } from './platform.controller.js';
 import { PlatformGuard } from './platform.guard.js';
+import { PlatformStaffPerformanceController } from './platform-staff-performance.controller.js';
+import { PlatformStaffPerformanceService } from './platform-staff-performance.service.js';
 
 @Module({
   imports: [
     AmanahModule,
+    AttachmentsModule,
     AuthModule,
     BillingModule,
     forwardRef(() => FundingModule),
@@ -61,6 +66,7 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformInvestmentsController,
     PlatformOpsController,
     PlatformParityController,
+    PlatformStaffPerformanceController,
   ],
   providers: [
     PlatformDbService,
@@ -82,6 +88,7 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformInvestmentsService,
     PlatformOpsService,
     PlatformParityService,
+    PlatformStaffPerformanceService,
   ],
   exports: [
     PlatformDbService,
@@ -91,4 +98,14 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformAuthService,
   ],
 })
-export class PlatformModule {}
+export class PlatformModule implements OnModuleInit {
+  constructor(
+    @Inject(BillingService) private readonly billing: BillingService,
+    @Inject(PlatformStaffPerformanceService)
+    private readonly staffPerf: PlatformStaffPerformanceService,
+  ) {}
+
+  onModuleInit(): void {
+    this.billing.registerPaymentListener((ev) => this.staffPerf.accrueFromPayment(ev));
+  }
+}

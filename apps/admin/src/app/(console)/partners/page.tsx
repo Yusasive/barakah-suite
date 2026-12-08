@@ -141,6 +141,8 @@ type Tab = 'partners' | 'settlements' | 'payouts' | 'rates' | 'disputes' | 'tick
 export default function AdminPartnersPage() {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('partners');
+  const [catFilter, setCatFilter] = useState<'all' | 'referral' | 'strategic' | 'channel'>('all');
+  const [kycFilter, setKycFilter] = useState('');
   const [kpis, setKpis] = useState<OverviewKpis | null>(null);
   const [partners, setPartners] = useState<PartnerRow[] | null>(null);
   const [batches, setBatches] = useState<SettlementBatch[] | null>(null);
@@ -210,9 +212,14 @@ export default function AdminPartnersPage() {
 
   const load = useCallback(async () => {
     try {
+      const pQs = new URLSearchParams();
+      if (catFilter !== 'all') pQs.set('category', catFilter);
+      if (kycFilter) pQs.set('kycStatus', kycFilter);
+      const pUrl = `/admin/partner-hub/partners${pQs.toString() ? `?${pQs.toString()}` : ''}`;
+
       const [ov, pr, st, pa, rt, dp, tk] = await Promise.all([
         get<{ kpis: OverviewKpis }>('/admin/partner-hub/overview'),
-        get<{ partners: PartnerRow[] }>('/admin/partner-hub/partners'),
+        get<{ partners: PartnerRow[] }>(pUrl),
         get<{ batches: SettlementBatch[] }>('/admin/partner-hub/settlements'),
         get<{ payouts: PayoutRow[]; total: number }>(
           `/admin/agents/payouts?limit=${PAGE_SIZE}&offset=${payoutOff}`,
@@ -237,7 +244,7 @@ export default function AdminPartnersPage() {
           : (e as Error).message,
       );
     }
-  }, [payoutOff]);
+  }, [payoutOff, catFilter, kycFilter]);
 
   useEffect(() => {
     void load();
@@ -548,6 +555,42 @@ export default function AdminPartnersPage() {
 
       {tab === 'partners' && (
         <Card>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 12,
+              alignItems: 'flex-end',
+              marginBottom: 14,
+            }}
+          >
+            <div className="segmented" aria-label="Filter partners by category">
+              {(['all', 'referral', 'strategic', 'channel'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  aria-pressed={catFilter === cat}
+                  onClick={() => setCatFilter(cat)}
+                >
+                  {cat === 'all' ? 'All categories' : cat[0]!.toUpperCase() + cat.slice(1)}
+                </button>
+              ))}
+            </div>
+            <div style={{ minWidth: 180 }}>
+              <SelectField
+                label="KYC Status"
+                value={kycFilter}
+                onChange={(e) => setKycFilter(e.target.value)}
+              >
+                <option value="">All KYC statuses</option>
+                <option value="pending">Pending</option>
+                <option value="submitted">Submitted (awaiting review)</option>
+                <option value="approved">Approved</option>
+                <option value="correction_requested">Correction requested</option>
+                <option value="rejected">Rejected</option>
+              </SelectField>
+            </div>
+          </div>
           {!partners ? (
             <Skeleton lines={5} />
           ) : partners.length === 0 ? (

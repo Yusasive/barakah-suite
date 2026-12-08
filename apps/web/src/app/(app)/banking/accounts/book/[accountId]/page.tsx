@@ -41,7 +41,7 @@ export default function CashBookPage({ params }: { params: Promise<{ accountId: 
         title={q.data ? `${q.data.account.name}: book` : 'Cash book'}
         sub="Every movement with a running balance. It is the ledger, so it always agrees with it."
         actions={
-          <Link className="btn btn-ghost" href="/accounting/banking">
+          <Link className="btn btn-ghost" href="/banking/accounts">
             All accounts
           </Link>
         }

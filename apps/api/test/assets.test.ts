@@ -393,4 +393,84 @@ describe('Fixed Assets module (M4-S5)', () => {
     await get(b, `/assets/${assetA.id}`).expect(404);
     expect((await get(b, '/assets').expect(200)).body.assets).toHaveLength(0);
   });
+
+  it('amortizes intangible assets straight-line to amortization accounts (6510 / 1630) and replays idempotently', async () => {
+    const c = await company();
+    const cats = (await get(c, '/assets/categories').expect(200)).body.categories;
+    const intangCat = cats.find((x: { code: string }) => x.code === 'INTANG');
+    expect(intangCat).toBeDefined();
+    expect(intangCat.assetClass).toBe('intangible');
+    expect(intangCat.depreciationMethod).toBe('straight_line');
+
+    // Custom intangible category forces straight-line amortization even when reducing_balance is sent
+    const customCat = (
+      await post(c, '/assets/categories', {
+        code: 'PATENT',
+        name: 'Patents & Trademarks',
+        assetClass: 'intangible',
+        depreciationMethod: 'reducing_balance',
+        usefulLifeMonths: 60,
+        residualValueBps: 0,
+      }).expect(201)
+    ).body;
+    const catsAfter = (await get(c, '/assets/categories').expect(200)).body.categories;
+    const savedCustom = catsAfter.find((x: { id: string }) => x.id === customCat.id);
+    expect(savedCustom).toMatchObject({
+      assetClass: 'intangible',
+      depreciationMethod: 'straight_line',
+    });
+
+    // Register a ₦360,000 software licence (36 months, 0 residual => ₦10,000 / 1,000,000 kobo per month)
+    const licence = (
+      await post(c, '/assets', {
+        code: 'INT-001',
+        name: 'ERP Annual Core Licence',
+        categoryId: intangCat.id,
+        purchaseDate: '2025-01-01',
+        purchaseCost: '36000000',
+        residualValue: '0',
+        usefulLifeMonths: 36,
+      }).expect(201)
+    ).body;
+
+    const run = (
+      await post(c, '/assets/depreciation-runs', {
+        periodYear: CUR_YEAR,
+        periodMonth: CUR_MONTH,
+      }).expect(200)
+    ).body;
+    expect(run.replayed).toBe(false);
+    expect(run.totalDepreciation).toBe('1000000');
+    expect(run.journalId).toBeTruthy();
+
+    // Verify journal entry posted Dr 6510 (Amortization Expense) and Cr 1630 (Accumulated Amortization)
+    const jLines = await db.forTenant(c.tenantId, (tx) =>
+      tx.query(
+        `SELECT a.code, jl.debit::text, jl.credit::text
+           FROM journal_lines jl
+           JOIN accounts a ON a.id = jl.account_id
+          WHERE jl.entry_id = $1`,
+        [run.journalId],
+      ),
+    );
+    const drLine = jLines.rows.find((r) => BigInt(r.debit) > 0n);
+    const crLine = jLines.rows.find((r) => BigInt(r.credit) > 0n);
+    expect(drLine).toMatchObject({ code: '6510', debit: '1000000' });
+    expect(crLine).toMatchObject({ code: '1630', credit: '1000000' });
+
+    // Asset NBV drops from ₦360,000 to ₦350,000
+    const after = (await get(c, `/assets/${licence.id}`).expect(200)).body;
+    expect(after.accumulatedDepreciation).toBe('1000000');
+    expect(after.netBookValue).toBe('35000000');
+
+    // Re-running the same period replays cleanly without double-posting
+    const replay = (
+      await post(c, '/assets/depreciation-runs', {
+        periodYear: CUR_YEAR,
+        periodMonth: CUR_MONTH,
+      }).expect(200)
+    ).body;
+    expect(replay.replayed).toBe(true);
+    expect(replay.id).toBe(run.id);
+  });
 });

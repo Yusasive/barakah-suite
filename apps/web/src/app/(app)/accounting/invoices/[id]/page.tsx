@@ -57,6 +57,35 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
     ].join('\n');
     return whatsappUrl(invObj.contact.phone, msg);
   };
+  // Sends the PDF itself, through the phone's or computer's share sheet (WhatsApp, email...).
+  // Where a browser cannot share files, it downloads the PDF to attach by hand.
+  const sharePdf = (invObj: Invoice, url: string) =>
+    act.run(async () => {
+      const f = await apiFile(`/accounting/invoices/${invObj.id}/pdf`);
+      const file = new File([f.blob], f.fileName, { type: 'application/pdf' });
+      const text = [
+        `Hello ${invObj.contact.name},`,
+        `Invoice ${invObj.number ?? 'draft'} (Total: ${formatNaira(invObj.totals.total)}, Balance due: ${formatNaira(invObj.outstanding)}).`,
+        ...(url ? [`View online: ${url}`] : []),
+      ].join('\n');
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `Invoice ${invObj.number ?? ''}`.trim(),
+            text,
+          });
+          return;
+        } catch (e) {
+          // closing the share sheet is not an error
+          if (e instanceof DOMException && e.name === 'AbortError') return;
+          // anything else (the browser refused, or the PDF took too long to fetch for it to count as
+          // the person's own tap): hand over the file to attach by hand instead
+        }
+      }
+      saveFile(f.blob, f.fileName);
+      toast('PDF downloaded. Attach it to your message.');
+    });
 
   if (q.isPending) return <Skeleton lines={6} />;
   if (q.isError)
@@ -223,7 +252,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         <Card title="Share link">
           <p className="muted small">
             Anyone with this link can view and print this invoice, until it expires in 30 days. You
-            can withdraw it at any time.
+            can withdraw it at any time. Share PDF sends the invoice itself as a document.
           </p>
           <div className="input-group">
             <input
@@ -250,6 +279,15 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             >
               WhatsApp
             </a>
+            {can('accounting:invoice:export') && (
+              <Button
+                allowReadOnly
+                variant="secondary"
+                onClick={() => void sharePdf(inv, shareUrl)}
+              >
+                Share PDF
+              </Button>
+            )}
           </div>
         </Card>
       )}

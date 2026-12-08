@@ -180,10 +180,10 @@ export class PlatformPlansService {
     const yearly = parseKobo(input.yearlyPrice, 'Yearly price');
     const partnerMonthly = input.partnerMonthlyPrice
       ? parseKobo(input.partnerMonthlyPrice, 'Partner monthly price')
-      : monthly / 3n;
+      : 0n;
     const partnerYearly = input.partnerYearlyPrice
       ? parseKobo(input.partnerYearlyPrice, 'Partner yearly price')
-      : yearly / 3n;
+      : 0n;
     const modules = normalizeModules(input.modules);
     const planId = randomUUID();
     const versionId = randomUUID();
@@ -319,15 +319,11 @@ export class PlatformPlansService {
       const nextPartnerMonthly =
         input.partnerMonthlyPrice !== undefined
           ? parseKobo(input.partnerMonthlyPrice, 'Partner monthly price')
-          : input.monthlyPrice !== undefined
-            ? nextMonthly / 3n
-            : curPartnerMonthly;
+          : 0n;
       const nextPartnerYearly =
         input.partnerYearlyPrice !== undefined
           ? parseKobo(input.partnerYearlyPrice, 'Partner yearly price')
-          : input.yearlyPrice !== undefined
-            ? nextYearly / 3n
-            : curPartnerYearly;
+          : 0n;
 
       const priceChanged =
         !cur ||

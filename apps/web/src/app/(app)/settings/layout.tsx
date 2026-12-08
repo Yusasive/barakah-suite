@@ -8,6 +8,11 @@ import { useSession } from '@/lib/session';
 
 const TABS: Array<{ href: string; label: string; permission: string; module?: string }> = [
   { href: '/settings/company', label: 'Company', permission: 'org:settings:read' },
+  {
+    href: '/settings/professional-services',
+    label: 'Professional Services',
+    permission: 'org:settings:read',
+  },
   { href: '/settings/kyc', label: 'KYC & Verification', permission: 'org:settings:read' },
   { href: '/settings/invoices', label: 'Invoice settings', permission: 'org:settings:read' },
   { href: '/settings/payment-methods', label: 'Payment methods', permission: 'org:settings:read' },
@@ -22,6 +27,11 @@ const TABS: Array<{ href: string; label: string; permission: string; module?: st
   {
     href: '/settings/virtual-bank-account',
     label: 'Virtual bank account',
+    permission: 'org:settings:read',
+  },
+  {
+    href: '/settings/virtual-wallets',
+    label: 'Virtual bank wallets',
     permission: 'org:settings:read',
   },
   { href: '/settings/users', label: 'Users', permission: 'org:user:read' },

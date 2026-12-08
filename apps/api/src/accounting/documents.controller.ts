@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
+import { scanDeliverSchema } from '@barakah/contracts';
 import { RequireModule, RequirePermission } from '../access/require.decorators.js';
 import { Public } from '../common/public.decorator.js';
 import { ZodValidationPipe } from '../common/zod.pipe.js';
@@ -142,6 +143,24 @@ export class PublicDocumentsController {
   @RateLimit({ name: 'public-invoice', limit: 60, windowSeconds: 60, by: 'ip' })
   invoice(@Param('token') token: string) {
     return this.docs.publicInvoice(token);
+  }
+
+  @Get('waybills/:token')
+  @Public()
+  @RateLimit({ name: 'public-waybill', limit: 60, windowSeconds: 60, by: 'ip' })
+  waybill(@Param('token') token: string) {
+    return this.docs.publicWaybill(token);
+  }
+
+  @Post('waybills/:token/confirm')
+  @HttpCode(200)
+  @Public()
+  @RateLimit({ name: 'public-waybill-confirm', limit: 10, windowSeconds: 600, by: 'ip' })
+  confirmWaybill(
+    @Param('token') token: string,
+    @Body(new ZodValidationPipe(scanDeliverSchema)) b: z.infer<typeof scanDeliverSchema>,
+  ) {
+    return this.docs.publicConfirmWaybill(token, b);
   }
 
   @Get('invoices/:token/logo')

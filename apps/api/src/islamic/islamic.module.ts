@@ -5,10 +5,11 @@ import { FoundationService } from './foundation.service.js';
 import { IslamicController } from './islamic.controller.js';
 import { IslamicExtensionsService } from './islamic-extensions.service.js';
 import { IslamicService } from './islamic.service.js';
+import { PublicAppealsController } from './public-appeals.controller.js';
 
 @Module({
   imports: [LedgerModule],
-  controllers: [IslamicController, FoundationController],
+  controllers: [IslamicController, FoundationController, PublicAppealsController],
   providers: [IslamicService, IslamicExtensionsService, FoundationService],
   exports: [IslamicService, IslamicExtensionsService],
 })

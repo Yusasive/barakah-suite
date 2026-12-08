@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import type {
+  investmentProviderSchema,
+  updateInvestmentProviderSchema,
+  updateInvestmentReferralSchema,
   createInvestmentListingSchema,
   reviewInvestmentApplicationSchema,
   signOffInvestmentListingSchema,
@@ -10,6 +13,7 @@ import { DomainError } from '../../common/domain-error.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import type { StaffProfile } from './platform-auth.service.js';
 import { PlatformDbService } from './platform-db.service.js';
+import { providerOut } from '../../amanah/investments.service.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
@@ -160,6 +164,129 @@ export class PlatformInvestmentsService {
         ip,
       });
       return { status: 'closed' };
+    });
+  }
+
+  // ------------------------------------------------------------------ providers and referrals
+
+  async listProviders() {
+    return this.pdb.tx(async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT id, name, kind, regulator, licence_no, shariah_board, description, website, contact_email,
+                products, integration_status, is_active, sort_order
+           FROM investment_providers
+          ORDER BY sort_order, lower(name)`,
+      );
+      return { providers: rows.map(providerOut) };
+    });
+  }
+
+  async saveProvider(
+    staff: StaffProfile,
+    id: string | null,
+    input:
+      | z.infer<typeof investmentProviderSchema>
+      | z.infer<typeof updateInvestmentProviderSchema>,
+    ip?: string,
+  ) {
+    return this.pdb.tx(async (tx) => {
+      const cur = id
+        ? (await tx.query(`SELECT * FROM investment_providers WHERE id=$1 FOR UPDATE`, [id]))
+            .rows[0]
+        : null;
+      if (id && !cur) throw fail('NOT_FOUND', 404, 'Provider not found.');
+      const v = <T>(k: keyof typeof input, col: string, fallback: T): unknown =>
+        input[k] !== undefined ? input[k] : cur ? cur[col] : fallback;
+      const vals = [
+        v('name', 'name', null),
+        v('kind', 'kind', 'fund_manager'),
+        v('regulator', 'regulator', null),
+        v('licenceNo', 'licence_no', null),
+        v('shariahBoard', 'shariah_board', null),
+        v('description', 'description', null),
+        v('website', 'website', null),
+        v('contactEmail', 'contact_email', null),
+        JSON.stringify(v('products', 'products', [])),
+        v('integrationStatus', 'integration_status', 'directory'),
+        v('isActive', 'is_active', true),
+        v('sortOrder', 'sort_order', 0),
+      ];
+      let pid = id;
+      try {
+        if (id) {
+          await tx.query(
+            `UPDATE investment_providers
+                SET name=$2, kind=$3, regulator=$4, licence_no=$5, shariah_board=$6, description=$7,
+                    website=$8, contact_email=$9, products=$10::jsonb, integration_status=$11,
+                    is_active=$12, sort_order=$13, updated_at=now()
+              WHERE id=$1`,
+            [id, ...vals],
+          );
+        } else {
+          pid = randomUUID();
+          await tx.query(
+            `INSERT INTO investment_providers
+               (id, name, kind, regulator, licence_no, shariah_board, description, website, contact_email,
+                products, integration_status, is_active, sort_order)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13)`,
+            [pid, ...vals],
+          );
+        }
+      } catch (e) {
+        if ((e as { code?: string }).code === '23505')
+          throw fail('DUPLICATE_PROVIDER', 409, 'A provider with this name is already listed.');
+        throw e;
+      }
+      await this.audit.record(tx, staff, {
+        action: id ? 'investment_provider_updated' : 'investment_provider_created',
+        entityType: 'investment_provider',
+        entityId: pid!,
+        summary: `${id ? 'Updated' : 'Listed'} investment provider ${String(vals[0])}`,
+        ip,
+      });
+      return { id: pid };
+    });
+  }
+
+  async listReferrals(status = 'all') {
+    return this.pdb.tx(async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT r.id, r.tenant_id, t.name AS company_name, r.provider_id, p.name AS provider_name,
+                r.product, r.amount_kobo::text, r.contact_name, r.contact_phone, r.contact_email,
+                r.message, r.status, r.staff_note, r.created_at::text
+           FROM investment_referrals r
+           JOIN tenants t ON t.id = r.tenant_id
+           JOIN investment_providers p ON p.id = r.provider_id
+          WHERE ($1 = 'all' OR r.status = $1)
+          ORDER BY r.created_at DESC
+          LIMIT 500`,
+        [status],
+      );
+      return { referrals: rows };
+    });
+  }
+
+  async updateReferral(
+    staff: StaffProfile,
+    id: string,
+    input: z.infer<typeof updateInvestmentReferralSchema>,
+    ip?: string,
+  ) {
+    return this.pdb.tx(async (tx) => {
+      const r = await tx.query(
+        `UPDATE investment_referrals SET status=$2, staff_note=COALESCE($3, staff_note), updated_at=now()
+          WHERE id=$1 RETURNING id`,
+        [id, input.status, input.staffNote ?? null],
+      );
+      if (!r.rowCount) throw fail('NOT_FOUND', 404, 'Referral not found.');
+      await this.audit.record(tx, staff, {
+        action: 'investment_referral_updated',
+        entityType: 'investment_referral',
+        entityId: id,
+        summary: `Investment referral marked ${input.status.replace(/_/g, ' ')}`,
+        ip,
+      });
+      return { id, status: input.status };
     });
   }
 

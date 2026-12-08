@@ -7,6 +7,7 @@ import { Logger } from '../logger/logger.js';
 import { WorkerDbService } from '../notifications/worker-db.service.js';
 import { EventsService } from '../workflow/events.service.js';
 import { BillingService } from './billing.service.js';
+import { FREE_PLAN_KEY } from './plans.js';
 import { effectiveState, reminderKind } from './subscription.logic.js';
 
 const DAY = 86_400_000;
@@ -57,7 +58,8 @@ export class BillingJobs implements OnApplicationBootstrap, OnModuleDestroy {
       const { subs, open } = await this.worker.run(async (tx) => ({
         subs: (
           await tx.query(
-            `SELECT tenant_id, id, status, trial_ends_at, current_period_end, grace_days, cancel_at_period_end FROM subscriptions`,
+            `SELECT s.tenant_id, s.id, s.status, s.trial_ends_at, s.current_period_end, s.grace_days, s.cancel_at_period_end, p.tier AS plan_tier
+               FROM subscriptions s JOIN plan_versions pv ON pv.id = s.plan_version_id JOIN plans p ON p.id = pv.plan_id`,
           )
         ).rows,
         open: (
@@ -75,8 +77,14 @@ export class BillingJobs implements OnApplicationBootstrap, OnModuleDestroy {
             currentPeriodEnd: s.current_period_end,
             graceDays: s.grace_days,
             cancelAtPeriodEnd: s.cancel_at_period_end,
+            free: s.plan_tier === 'free',
           };
           const eff = effectiveState(state, now);
+          // a trial that has ended becomes Free Bookkeeping rather than locking the company out
+          if (s.status === 'trialing' && eff.status === 'expired') {
+            if (await this.downgradeToFree(s.tenant_id, s.id)) out.transitions++;
+            continue;
+          }
           if (eff.status !== s.status && eff.status !== 'active' && eff.status !== 'trialing') {
             if (
               await this.persistTransition(s.tenant_id, s.id, s.status, eff.status, eff.graceEndsAt)
@@ -127,6 +135,51 @@ export class BillingJobs implements OnApplicationBootstrap, OnModuleDestroy {
     } finally {
       this.running = false;
     }
+  }
+
+  private downgradeToFree(tenantId: string, id: string): Promise<boolean> {
+    return this.db.forTenantJob(tenantId, async (tx) => {
+      const free = (
+        await tx.query(
+          `SELECT pv.id, p.name FROM plans p JOIN plan_versions pv ON pv.plan_id = p.id AND pv.is_current
+            WHERE p.key = $1 AND p.is_active`,
+          [FREE_PLAN_KEY],
+        )
+      ).rows[0];
+      if (!free) {
+        this.log.warn({ tenantId }, 'no free plan to move an ended trial to');
+        return false;
+      }
+      const now = this.clock.now().toISOString();
+      const r = await tx.query(
+        `UPDATE subscriptions
+            SET plan_version_id=$2, status='active', billing_period='monthly',
+                current_period_start=$3, current_period_end=NULL,
+                pending_plan_version_id=NULL, pending_billing_period=NULL,
+                cancel_at_period_end=false, version=version+1, updated_at=$3
+          WHERE id=$1 AND status='trialing' RETURNING id`,
+        [id, free.id, now],
+      );
+      if (!r.rowCount) return false; // a payment got there first
+      await this.audit.record(tx, {
+        actorType: 'system',
+        actorId: null,
+        module: 'billing',
+        action: 'trial_ended_downgraded',
+        category: 'financial',
+        entityType: 'subscription',
+        entityId: id,
+        summary: `Trial ended; moved to ${free.name as string}`,
+        changes: { status: { from: 'trialing', to: 'active' }, plan: { to: free.name } },
+      });
+      await this.events.emit(tx, {
+        type: 'billing.status_changed',
+        aggregateType: 'subscription',
+        aggregateId: id,
+        payload: { from: 'trialing', to: 'active', downgradedTo: FREE_PLAN_KEY, graceEndsAt: null },
+      });
+      return true;
+    });
   }
 
   private persistTransition(

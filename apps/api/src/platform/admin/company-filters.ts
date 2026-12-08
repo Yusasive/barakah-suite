@@ -55,7 +55,8 @@ export const EFFECTIVE_SQL = `CASE
     WHEN s.id IS NULL THEN 'none'
     WHEN s.status = 'trialing' THEN CASE WHEN s.trial_ends_at IS NULL OR now() > s.trial_ends_at THEN 'expired' ELSE 'trialing' END
     WHEN s.status IN ('active', 'past_due') THEN
-      CASE WHEN s.current_period_end IS NULL THEN 'expired'
+      CASE WHEN s.status = 'active' AND p.tier = 'free' THEN 'active'
+           WHEN s.current_period_end IS NULL THEN 'expired'
            WHEN now() <= s.current_period_end THEN 'active'
            WHEN s.cancel_at_period_end THEN 'cancelled'
            WHEN now() <= s.current_period_end + make_interval(days => s.grace_days) THEN 'past_due'

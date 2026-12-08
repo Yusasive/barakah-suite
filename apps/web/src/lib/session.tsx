@@ -53,6 +53,8 @@ export interface Access {
   subscription: {
     status: string | null;
     readOnly: boolean;
+    /** a lapsed paid plan: only billing works until it is renewed or changed */
+    paused?: boolean;
     daysLeft: number | null;
     graceEndsAt: string | null;
   };

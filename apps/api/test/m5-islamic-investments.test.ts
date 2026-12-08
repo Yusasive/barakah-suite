@@ -382,4 +382,72 @@ describe('PRD Modules 13 & 14: Islamic Finance Layer & Investments', () => {
     // Avoid unused import warning while ensuring randomUUID is available if needed
     expect(randomUUID()).toHaveLength(36);
   });
+
+  it('lists ethical investment providers, and takes requests only where there is an agreement', async () => {
+    const admin = await P.staff('super_admin', 'Provider Admin');
+    const biz = await P.business(`Provider Seeker ${P.stamp}`, { confirm: true });
+    const token = await loginTenant(biz.email);
+
+    const listed = await P.post(admin.token, '/admin/investments/providers', {
+      name: `Directory Only Fund ${P.stamp}`,
+      kind: 'fund_manager',
+      regulator: 'SEC Nigeria',
+      website: 'https://example.org',
+      products: [{ name: 'Halal Equity Fund', type: 'Mutual fund' }],
+    }).expect(201);
+    const takes = await P.post(admin.token, '/admin/investments/providers', {
+      name: `Referral Partner ${P.stamp}`,
+      kind: 'bank',
+      integrationStatus: 'referral',
+    }).expect(201);
+    await P.post(admin.token, '/admin/investments/providers', {
+      name: `Directory Only Fund ${P.stamp}`,
+      kind: 'other',
+    }).expect(409);
+
+    const seen = (await P.get(token, '/investments/providers').expect(200)).body
+      .providers as Array<{
+      id: string;
+      products: unknown[];
+    }>;
+    expect(seen.find((p) => p.id === listed.body.id)?.products).toHaveLength(1);
+
+    // directory-only providers are reached through their own website
+    await P.post(token, '/investments/referrals', {
+      providerId: listed.body.id,
+      contactName: 'Amina Bello',
+    }).expect(409);
+    await P.post(token, '/investments/referrals', {
+      providerId: takes.body.id,
+      contactName: 'Amina Bello',
+      amountKobo: '50000000',
+      message: 'Interested in a 12-month deposit',
+    }).expect(201);
+    const mine = (await P.get(token, '/investments/referrals').expect(200)).body.referrals;
+    expect(mine).toHaveLength(1);
+    expect(mine[0].status).toBe('sent');
+
+    const queue = (await P.get(admin.token, '/admin/investments/referrals').expect(200)).body
+      .referrals as Array<{ id: string; tenant_id: string }>;
+    const ref = queue.find((r) => r.tenant_id === biz.id)!;
+    await P.post(admin.token, `/admin/investments/referrals/${ref.id}`, {
+      status: 'in_touch',
+      staffNote: 'Their relationship manager will call this week',
+    }).expect(200);
+    const after = (await P.get(token, '/investments/referrals').expect(200)).body.referrals;
+    expect(after[0]).toMatchObject({
+      status: 'in_touch',
+      staff_note: expect.stringMatching(/call/),
+    });
+
+    // hidden providers disappear for businesses
+    await P.post(admin.token, `/admin/investments/providers/${listed.body.id}`, {
+      isActive: false,
+    }).expect(200);
+    const again = (await P.get(token, '/investments/providers').expect(200)).body
+      .providers as Array<{
+      id: string;
+    }>;
+    expect(again.some((p) => p.id === listed.body.id)).toBe(false);
+  });
 });

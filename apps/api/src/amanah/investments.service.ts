@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
-import type { createInvestmentApplicationSchema } from '@barakah/contracts';
+import type {
+  createInvestmentApplicationSchema,
+  createInvestmentReferralSchema,
+} from '@barakah/contracts';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { DbService } from '../db/db.service.js';
@@ -74,6 +77,87 @@ export class InvestmentsService {
           };
         }),
       };
+    });
+  }
+
+  /** The ethical investment providers Barakah lists, for any business to browse. */
+  async listProviders(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT id, name, kind, regulator, licence_no, shariah_board, description, website, contact_email,
+                products, integration_status, is_active, sort_order
+           FROM investment_providers
+          WHERE is_active
+          ORDER BY sort_order, lower(name)`,
+      );
+      return { providers: rows.map(providerOut) };
+    });
+  }
+
+  async listMyReferrals(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT r.id, r.provider_id, p.name AS provider_name, r.product, r.amount_kobo::text,
+                r.status, r.staff_note, r.created_at::text
+           FROM investment_referrals r
+           JOIN investment_providers p ON p.id = r.provider_id
+          ORDER BY r.created_at DESC
+          LIMIT 200`,
+      );
+      return { referrals: rows };
+    });
+  }
+
+  /**
+   * A business asks to invest with a provider. Barakah staff pass it on and follow it up; nothing is invested from
+   * here, and no money moves.
+   */
+  async refer(
+    tenantId: string,
+    userId: string,
+    input: z.infer<typeof createInvestmentReferralSchema>,
+  ) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const p = (
+        await tx.query(
+          `SELECT id, name, integration_status FROM investment_providers WHERE id=$1 AND is_active`,
+          [input.providerId],
+        )
+      ).rows[0];
+      if (!p) throw fail('NOT_FOUND', 404, 'That provider is not listed.');
+      if (p.integration_status === 'directory')
+        throw fail(
+          'NOT_TAKING_REFERRALS',
+          409,
+          `${p.name as string} is listed for information only. Contact them directly through their website.`,
+        );
+      const id = randomUUID();
+      await tx.query(
+        `INSERT INTO investment_referrals
+           (id, tenant_id, provider_id, product, amount_kobo, contact_name, contact_phone, contact_email,
+            message, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [
+          id,
+          tenantId,
+          input.providerId,
+          input.product ?? null,
+          input.amountKobo ?? null,
+          input.contactName,
+          input.contactPhone ?? null,
+          input.contactEmail ?? null,
+          input.message ?? null,
+          userId,
+        ],
+      );
+      await this.audit.record(tx, {
+        module: 'funding',
+        action: 'investment_referral_sent',
+        entityType: 'investment_referral',
+        entityId: id,
+        summary: `Asked to invest with ${p.name as string}`,
+      });
+      return { id, status: 'sent' };
     });
   }
 
@@ -165,4 +249,22 @@ export class InvestmentsService {
       return { id, status: 'submitted' };
     });
   }
+}
+
+export function providerOut(r: Record<string, unknown>) {
+  return {
+    id: r.id as string,
+    name: r.name as string,
+    kind: r.kind as string,
+    regulator: (r.regulator as string | null) ?? null,
+    licenceNo: (r.licence_no as string | null) ?? null,
+    shariahBoard: (r.shariah_board as string | null) ?? null,
+    description: (r.description as string | null) ?? null,
+    website: (r.website as string | null) ?? null,
+    contactEmail: (r.contact_email as string | null) ?? null,
+    products: (r.products as unknown[]) ?? [],
+    integrationStatus: r.integration_status as 'directory' | 'referral' | 'connected',
+    isActive: r.is_active as boolean,
+    sortOrder: Number(r.sort_order ?? 0),
+  };
 }

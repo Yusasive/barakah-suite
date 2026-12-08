@@ -7,7 +7,7 @@ import { BackLink } from '@/components/back-link';
 import { useSession } from '@/lib/session';
 
 const TABS = [
-  { href: '/payroll', label: 'Payroll runs', permission: 'payroll:run:read', exact: true },
+  { href: '/payroll', label: 'Schedule', permission: 'payroll:run:read', exact: true },
   {
     href: '/payroll/my-payslips',
     label: 'My payslips',
@@ -42,7 +42,7 @@ export default function PayrollLayout({ children }: { children: ReactNode }) {
 
   const backFallback = (() => {
     if (path === '/payroll') return null;
-    if (can('payroll:run:read')) return { href: '/payroll', label: 'Back to payroll runs' };
+    if (can('payroll:run:read')) return { href: '/payroll', label: 'Back to Schedule' };
     return { href: '/dashboard', label: 'Back to dashboard' };
   })();
 

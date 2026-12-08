@@ -1048,6 +1048,59 @@ export class VendorService {
       });
   }
 
+  /**
+   * A listed vendor's catalogue, as any business browsing the Vendor Database sees it: only published, unrestricted
+   * products, and only from a vendor the directory itself would show.
+   */
+  async vendorCatalogue(buyerTenantId: string, vendorId: string) {
+    return this.db.forTenant(buyerTenantId, async (tx) => {
+      const vendor = (
+        await tx.query(
+          `SELECT vp.id, vp.trading_name, vp.category, vp.state, vp.description,
+                  vp.contact_phone, vp.contact_email
+             FROM vendor_profiles vp
+            WHERE vp.id = $1
+              AND vp.published = true
+              AND vp.verification_status = 'approved'
+              AND vp.subscription_status IN ('active', 'grace')
+              AND vp.compliance_restricted = false`,
+          [vendorId],
+        )
+      ).rows[0];
+      if (!vendor) throw new DomainError('VENDOR_NOT_FOUND', 404, 'That vendor is not listed');
+      const products = (
+        await tx.query(
+          `SELECT id, sku, name, category, description, pricing_mode,
+                  unit_price::text AS unit_price, price_max::text AS price_max, currency,
+                  min_order_qty, unit_label, available_qty, is_service
+             FROM vendor_products
+            WHERE vendor_id = $1 AND status = 'published' AND restricted = false
+            ORDER BY (is_service OR available_qty > 0) DESC, lower(category), lower(name)
+            LIMIT 500`,
+          [vendorId],
+        )
+      ).rows;
+      return {
+        vendor,
+        products: products.map((p) => ({
+          id: p.id as string,
+          sku: p.sku as string,
+          name: p.name as string,
+          category: p.category as string,
+          description: (p.description as string | null) ?? null,
+          pricingMode: p.pricing_mode as 'fixed' | 'range' | 'quote',
+          unitPrice: (p.unit_price as string | null) ?? null,
+          priceMax: (p.price_max as string | null) ?? null,
+          currency: p.currency as string,
+          minOrderQty: p.min_order_qty as number,
+          unitLabel: p.unit_label as string,
+          availableQty: p.available_qty as number,
+          isService: p.is_service as boolean,
+        })),
+      };
+    });
+  }
+
   async listVendorReviews(tenantId: string, vendorId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const { rows } = await tx.query<{

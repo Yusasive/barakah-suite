@@ -22,14 +22,21 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { fail, lagosDate, likePattern, nextNumber } from '../accounting/shared.js';
 import { fmt } from '../accounting/stock.service.js';
 import { syncInventoryItemToVendor } from '../vendor/vendor-inventory-sync.js';
+import { addLayer, costingMethod, issueFromLayers, takeLayers } from './cost-layers.js';
 import {
-  applyIssue,
   applyReceipt,
-  applyTransfer,
   convertUomQuantity,
+  divHalfUp,
   type StockBalanceState,
 } from './inventory.logic.js';
 import { readInventoryCsv } from './inventory.import.js';
+import { readTable } from '../accounting/imports.logic.js';
+import {
+  bad as badCsv,
+  empty as emptyResult,
+  finish as finishResult,
+  type ImportResult,
+} from '../accounting/imports.logic.js';
 
 export interface InventoryActor {
   tenantId: string;
@@ -131,6 +138,84 @@ export class InventoryService {
         })),
       };
     });
+  }
+
+  /** Warehouses from a file: code, name, address and branch. Codes already in use are skipped. */
+  async importWarehouses(a: InventoryActor, csv: string, commit: boolean): Promise<ImportResult> {
+    let t;
+    try {
+      t = readTable(
+        csv,
+        {
+          code: ['Code', 'Warehouse code'],
+          name: ['Name', 'Warehouse', 'Warehouse name'],
+          address: ['Address', 'Location'],
+          branch: ['Branch', 'Branch name', 'Branch code'],
+        },
+        ['code', 'name'],
+      );
+    } catch (e) {
+      throw badCsv(e);
+    }
+    const look = await this.db.forTenant(a.tenantId, async (tx) => ({
+      codes: new Set(
+        (await tx.query(`SELECT upper(btrim(code)) AS c FROM warehouses WHERE is_active`)).rows.map(
+          (r) => r.c as string,
+        ),
+      ),
+      branches: (await tx.query(`SELECT id, lower(name) AS n, lower(code) AS c FROM branches`))
+        .rows,
+    }));
+    const out = emptyResult();
+    out.ignoredColumns = t.ignored;
+    const seen = new Set<string>();
+    const ready: Array<{ ref: string; input: z.infer<typeof warehouseSchema> }> = [];
+    for (const r of t.rows) {
+      const problems: string[] = [];
+      const code = r.get('code').trim().toUpperCase();
+      const name = r.get('name').trim();
+      if (!code) problems.push('Code is required');
+      else if (code.length > 30) problems.push('Code is longer than 30 characters');
+      if (name.length < 2) problems.push('Name is required');
+      if (code && seen.has(code)) problems.push('This code appears twice in the file');
+      seen.add(code);
+      let branchId: string | null = null;
+      if (r.get('branch')) {
+        const key = r.get('branch').trim().toLowerCase();
+        const b = look.branches.find((x) => x.n === key || x.c === key);
+        if (!b) problems.push(`No branch is called "${r.get('branch')}"`);
+        else branchId = b.id as string;
+      }
+      const dup = Boolean(code) && look.codes.has(code);
+      const status = problems.length ? 'invalid' : dup ? 'duplicate' : 'ok';
+      out.rows.push({
+        line: r.line,
+        label: `${code || '(no code)'} · ${name}`,
+        status,
+        reason: problems.length
+          ? problems.join('; ')
+          : dup
+            ? 'A warehouse already has this code'
+            : null,
+      });
+      if (status === 'ok')
+        ready.push({
+          ref: code,
+          input: { code, name, branchId, address: r.get('address').trim() || undefined },
+        });
+    }
+    if (commit) {
+      for (const d of ready) {
+        try {
+          const made = await this.createWarehouse(a, d.input);
+          out.results.push({ ref: d.ref, id: made.id, number: made.code });
+        } catch (e) {
+          out.results.push({ ref: d.ref, error: (e as Error).message });
+        }
+      }
+      out.committed = true;
+    }
+    return finishResult(out);
   }
 
   async createWarehouse(a: InventoryActor, i: z.infer<typeof warehouseSchema>) {
@@ -1010,12 +1095,14 @@ export class InventoryService {
       for (const r of totRows.rows) prevTotals.set(r.item_id as string, BigInt(r.q));
 
       const negPolicy = await this.policy(tx);
+      const method = await costingMethod(tx);
       const entryId = randomUUID();
       const number = await nextNumber(tx, a.tenantId, 'stock_entry', 'SE-');
 
       // Execute movements and accumulate net inventory value change for the ledger.
       let totalInventoryDelta = 0n;
       const lineRecords: Array<{
+        id: string;
         lineNo: number;
         itemId: string;
         uomId: string | null;
@@ -1050,10 +1137,52 @@ export class InventoryService {
               `Not enough ${l.itemName} in source warehouse: ${fmt(curSrc.quantityMilli)}${l.itemUnit ? ` ${l.itemUnit}` : ''} available`,
             );
           }
-          const { out, into } = applyTransfer(curSrc, curDst, l.baseQtyMilli, l.itemCostPrice);
+          const taken = await takeLayers(tx, l.itemId, warehouseId, l.baseQtyMilli, method);
+          const out = issueFromLayers(curSrc, l.baseQtyMilli, taken, method, l.itemCostPrice);
+          // the destination receives exactly the value that left, so total stock value is unchanged
+          const transferValue = -out.valueDelta;
+          const nextDestQty = curDst.quantityMilli + l.baseQtyMilli;
+          const nextDestValue = curDst.value + transferValue;
+          const into = {
+            unitCost: out.unitCost,
+            valueDelta: transferValue,
+            next: {
+              quantityMilli: nextDestQty,
+              avgCost:
+                nextDestQty > 0n && nextDestValue > 0n
+                  ? divHalfUp(nextDestValue * 1000n, nextDestQty)
+                  : out.unitCost,
+              value: nextDestValue,
+            },
+          };
           balances.set(srcKey, out.next);
           balances.set(dstKey, into.next);
+          // the same batches, with their costs and expiry dates, now sit in the other warehouse
+          const lineId = randomUUID();
+          for (const part of taken.parts)
+            await addLayer(tx, {
+              tenantId: a.tenantId,
+              itemId: l.itemId,
+              warehouseId: toWarehouseId,
+              date: i.entryDate,
+              qtyMilli: part.qtyMilli,
+              unitCost: part.unitCost,
+              expiryDate: part.expiryDate,
+              sourceType: 'stock_entry_line',
+              sourceId: lineId,
+            });
+          await addLayer(tx, {
+            tenantId: a.tenantId,
+            itemId: l.itemId,
+            warehouseId: toWarehouseId,
+            date: i.entryDate,
+            qtyMilli: l.baseQtyMilli - taken.qtyMilli,
+            unitCost: out.unitCost,
+            sourceType: 'stock_entry_line',
+            sourceId: lineId,
+          });
           lineRecords.push({
+            id: lineId,
             lineNo: l.lineNo,
             itemId: l.itemId,
             uomId: l.uomId,
@@ -1095,7 +1224,26 @@ export class InventoryService {
           const moved = applyReceipt(curSrc, l.baseQtyMilli, unitCost);
           balances.set(srcKey, moved.next);
           totalInventoryDelta += moved.valueDelta;
+          const lineId = randomUUID();
+          await addLayer(tx, {
+            tenantId: a.tenantId,
+            itemId: l.itemId,
+            warehouseId,
+            date: i.entryDate,
+            // stock that only fills a shortfall below zero is already gone
+            qtyMilli:
+              curSrc.quantityMilli < 0n
+                ? moved.next.quantityMilli > 0n
+                  ? moved.next.quantityMilli
+                  : 0n
+                : l.baseQtyMilli,
+            unitCost: moved.unitCost,
+            expiryDate: i.lines[l.lineNo - 1]?.expiryDate ?? null,
+            sourceType: 'stock_entry_line',
+            sourceId: lineId,
+          });
           lineRecords.push({
+            id: lineId,
             lineNo: l.lineNo,
             itemId: l.itemId,
             uomId: l.uomId,
@@ -1125,10 +1273,12 @@ export class InventoryService {
               `Not enough ${l.itemName} in stock: ${fmt(curSrc.quantityMilli)}${l.itemUnit ? ` ${l.itemUnit}` : ''} available`,
             );
           }
-          const moved = applyIssue(curSrc, outQty, l.itemCostPrice);
+          const taken = await takeLayers(tx, l.itemId, warehouseId, outQty, method);
+          const moved = issueFromLayers(curSrc, outQty, taken, method, l.itemCostPrice);
           balances.set(srcKey, moved.next);
           totalInventoryDelta += moved.valueDelta;
           lineRecords.push({
+            id: randomUUID(),
             lineNo: l.lineNo,
             itemId: l.itemId,
             uomId: l.uomId,
@@ -1220,7 +1370,7 @@ export class InventoryService {
               manufacture_date, expiry_date)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
           [
-            randomUUID(),
+            lr.id,
             a.tenantId,
             entryId,
             lr.lineNo,
@@ -1584,6 +1734,20 @@ export class InventoryService {
           const cur = await this.lockBalance(tx, a.tenantId, ol.itemId, warehouseId);
           const moved = applyReceipt(cur, qty, cost);
           await this.saveBalance(tx, ol.itemId, warehouseId, moved.next);
+          await addLayer(tx, {
+            tenantId: a.tenantId,
+            itemId: ol.itemId,
+            warehouseId,
+            date: lagosDate(this.clock.now()),
+            qtyMilli:
+              cur.quantityMilli < 0n
+                ? moved.next.quantityMilli > 0n
+                  ? moved.next.quantityMilli
+                  : 0n
+                : qty,
+            unitCost: moved.unitCost,
+            sourceType: 'inventory_import',
+          });
           totalVal += moved.valueDelta;
           lineVals.push({
             lineNo: idx + 1,

@@ -175,6 +175,49 @@ describe('accounting imports', () => {
     }).expect(403);
   });
 
+  it('imports receipts after a preview, applies a named invoice, and never twice', async () => {
+    const c = await company();
+    await post(c, '/accounting/contacts', { name: 'Ade Stores', isCustomer: true }).expect(201);
+    const issued = (
+      await post(c, '/accounting/imports/invoices', {
+        csv: csv([
+          ['Invoice Ref', 'Customer', 'Invoice Date', 'Description', 'Unit Price'],
+          ['OLD-9', 'Ade Stores', '2026-10-01', 'Rice', '1000'],
+        ]),
+        commit: true,
+        finalise: true,
+      }).expect(200)
+    ).body.results[0];
+    const file = csv([
+      ['Receipt Ref', 'Customer', 'Date', 'Amount', 'Method', 'Invoice', 'Notes'],
+      ['R-1', 'Ade Stores', '2026-10-05', '600', 'cash', issued.number, 'part payment'],
+      ['R-2', 'Ade Stores', '2026-10-06', '0', '', '', ''],
+      ['R-3', 'Nobody Ltd', '2026-10-06', '100', 'barter', '', ''],
+    ]);
+    const pre = (
+      await post(c, '/accounting/imports/receipts', { csv: file, commit: false }).expect(200)
+    ).body;
+    expect(pre.documents.map((d: { status: string }) => d.status)).toEqual([
+      'ok',
+      'invalid',
+      'invalid',
+    ]);
+    expect(pre.rows[2].reason).toMatch(/No active customer/);
+    expect(pre.rows[2].reason).toMatch(/Method "barter"/);
+    // the preview records nothing
+    expect((await get(c, '/accounting/receipts').expect(200)).body.receipts).toHaveLength(0);
+    const done = (
+      await post(c, '/accounting/imports/receipts', { csv: file, commit: true }).expect(200)
+    ).body;
+    expect(done.results).toHaveLength(1);
+    const inv = (await get(c, `/accounting/invoices/${issued.id}`).expect(200)).body;
+    expect(inv.outstanding).toBe('40000'); // ₦1,000 less ₦600
+    const again = (
+      await post(c, '/accounting/imports/receipts', { csv: file, commit: false }).expect(200)
+    ).body;
+    expect(again.documents[0].status).toBe('duplicate');
+  });
+
   it('imports bills against chart codes, and balanced opening journals as drafts', async () => {
     const c = await company();
     await post(c, '/accounting/contacts', { name: 'Adeola Properties', isSupplier: true }).expect(

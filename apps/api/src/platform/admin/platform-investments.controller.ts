@@ -12,6 +12,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  investmentProviderSchema,
+  updateInvestmentProviderSchema,
+  updateInvestmentReferralSchema,
   createInvestmentListingSchema,
   reviewInvestmentApplicationSchema,
   signOffInvestmentListingSchema,
@@ -75,6 +78,54 @@ export class PlatformInvestmentsController {
   close(@Req() req: StaffRequest, @Param('id', uuid) id: string) {
     need(req.staff!, 'funding:review');
     return this.inv.closeListing(req.staff!, id, req.ip);
+  }
+
+  @Get('providers')
+  listProviders(@Req() req: StaffRequest) {
+    need(req.staff!, 'funding:review');
+    return this.inv.listProviders();
+  }
+
+  @Post('providers')
+  createProvider(@Req() req: StaffRequest, @Body() body: unknown) {
+    need(req.staff!, 'funding:review');
+    const parsed = investmentProviderSchema.safeParse(body ?? {});
+    if (!parsed.success)
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsed.error.issues[0]?.message ?? 'Invalid provider.',
+      );
+    return this.inv.saveProvider(req.staff!, null, parsed.data, req.ip);
+  }
+
+  @Post('providers/:id')
+  @HttpCode(200)
+  updateProvider(@Req() req: StaffRequest, @Param('id', uuid) id: string, @Body() body: unknown) {
+    need(req.staff!, 'funding:review');
+    const parsed = updateInvestmentProviderSchema.safeParse(body ?? {});
+    if (!parsed.success)
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        parsed.error.issues[0]?.message ?? 'Invalid provider.',
+      );
+    return this.inv.saveProvider(req.staff!, id, parsed.data, req.ip);
+  }
+
+  @Get('referrals')
+  listReferrals(@Req() req: StaffRequest, @Query('status') status = 'all') {
+    need(req.staff!, 'funding:review');
+    return this.inv.listReferrals(status);
+  }
+
+  @Post('referrals/:id')
+  @HttpCode(200)
+  updateReferral(@Req() req: StaffRequest, @Param('id', uuid) id: string, @Body() body: unknown) {
+    need(req.staff!, 'funding:review');
+    const parsed = updateInvestmentReferralSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new DomainError('VALIDATION_ERROR', 400, 'Invalid referral update.');
+    return this.inv.updateReferral(req.staff!, id, parsed.data, req.ip);
   }
 
   @Get('applications')

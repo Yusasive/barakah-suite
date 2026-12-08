@@ -18,6 +18,7 @@ import { PartyCell } from './list-kit';
 import { api } from '@/lib/api';
 import { ContactModal } from './contact-modal';
 import { ContactsImport } from './contacts-import';
+import { ImportCsv } from './csv-import';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { Contact } from '@/lib/types';
@@ -66,6 +67,9 @@ export function ContactsScreen({ kind }: { kind: 'customer' | 'supplier' }) {
                 <Button variant="secondary" onClick={() => setImporting(true)}>
                   Import from a file
                 </Button>
+                {kind === 'supplier' && (
+                  <ImportCsv kind="supplierBanks" label="Import bank details" />
+                )}
                 <Button onClick={() => setAdding(true)}>Add {noun}</Button>
               </>
             )}

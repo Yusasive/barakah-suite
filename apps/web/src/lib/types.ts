@@ -136,6 +136,10 @@ export interface Plan {
 export interface Subscription {
   status: string;
   readOnly: boolean;
+  /** a lapsed paid plan: everything but billing waits until it is renewed or changed */
+  paused?: boolean;
+  /** the trial ended and the company is on Free Bookkeeping */
+  trialEnded?: boolean;
   daysLeft: number | null;
   graceEndsAt: string | null;
   plan: {
@@ -425,7 +429,13 @@ export interface Waybill {
   deliveryAddress: string | null;
   vehicle: string | null;
   driver: string | null;
-  receiver: { name: string; phone: string | null; receivedAt: string } | null;
+  driverPhone?: string | null;
+  receiver: {
+    name: string;
+    phone: string | null;
+    receivedAt: string;
+    byScan?: boolean;
+  } | null;
   notes: string | null;
   cancelReason: string | null;
   lines: Array<{

@@ -96,7 +96,7 @@ test.describe('the new and changed screens on a phone', () => {
     });
 
     const pages: Array<[string, string]> = [
-      ['banking', '/accounting/banking'],
+      ['banking', '/banking/accounts'],
       ['chart of accounts', '/accounting/chart'],
       ['items', '/accounting/items'],
       ['customers', '/accounting/customers'],
@@ -154,7 +154,7 @@ test.describe('the new and changed screens on a phone', () => {
     // dialogs: they must fit and the buttons must be reachable
     await page.setViewportSize(PHONES[1]!);
     const dialogs: Array<[string, string, string]> = [
-      ['new bank account', '/accounting/banking', 'Add bank account'],
+      ['new bank account', '/banking/accounts', 'Add bank account'],
       ['new item', '/accounting/items', 'Add item'],
       ['new customer', '/accounting/customers', 'Add customer'],
       ['new account', '/accounting/chart', 'New account'],
