@@ -102,7 +102,11 @@ export default function BillingPage() {
             {s.status === 'expired' && (
               <>
                 <dt>Status</dt>
-                <dd>Read-only. Choose a plan to carry on; nothing has been deleted.</dd>
+                <dd>
+                  {s.paused
+                    ? 'Access is paused. Renew this plan, or choose another below (Free Bookkeeping costs nothing); nothing has been deleted.'
+                    : 'Read-only. Choose a plan to carry on; nothing has been deleted.'}
+                </dd>
               </>
             )}
             {s.status === 'trialing' && (

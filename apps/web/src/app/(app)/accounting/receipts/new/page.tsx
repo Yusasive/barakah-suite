@@ -296,6 +296,7 @@ function NewReceipt() {
                                     style={{ inlineSize: 130 }}
                                   />
                                   <Button
+                                    type="button"
                                     small
                                     variant="ghost"
                                     onClick={() =>
@@ -331,6 +332,7 @@ function NewReceipt() {
                   >
                     <div style={{ display: 'flex', gap: 8 }}>
                       <Button
+                        type="button"
                         small
                         variant="secondary"
                         disabled={kobo === null || kobo <= 0n}
@@ -340,6 +342,7 @@ function NewReceipt() {
                       </Button>
                       {allocTouched && (
                         <Button
+                          type="button"
                           small
                           variant="ghost"
                           onClick={() => {

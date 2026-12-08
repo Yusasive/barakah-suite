@@ -153,6 +153,8 @@ export class AuthController {
                 subscription: {
                   status: resolved.entitlements.state?.status ?? null,
                   readOnly: resolved.entitlements.readOnly,
+                  // a lapsed paid plan: the app shows only billing until it is renewed
+                  paused: resolved.entitlements.paused,
                   daysLeft: resolved.entitlements.state?.daysLeft ?? null,
                   graceEndsAt: resolved.entitlements.state?.graceEndsAt ?? null,
                 },

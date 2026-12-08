@@ -136,6 +136,10 @@ export interface Plan {
 export interface Subscription {
   status: string;
   readOnly: boolean;
+  /** a lapsed paid plan: everything but billing waits until it is renewed or changed */
+  paused?: boolean;
+  /** the trial ended and the company is on Free Bookkeeping */
+  trialEnded?: boolean;
   daysLeft: number | null;
   graceEndsAt: string | null;
   plan: {

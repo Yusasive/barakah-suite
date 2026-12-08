@@ -248,14 +248,20 @@ function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void
                       <tr>
                         <th>Ref</th>
                         <th>
-                          {kind === 'invoices'
+                          {kind === 'invoices' || kind === 'receipts'
                             ? 'Customer'
                             : kind === 'bills'
                               ? 'Supplier'
                               : 'Memo'}
                         </th>
-                        <th className="num-col">Lines</th>
-                        <th className="num-col">{kind === 'journals' ? 'Debits' : 'Before VAT'}</th>
+                        {kind !== 'receipts' && <th className="num-col">Lines</th>}
+                        <th className="num-col">
+                          {kind === 'journals'
+                            ? 'Debits'
+                            : kind === 'receipts'
+                              ? 'Amount'
+                              : 'Before VAT'}
+                        </th>
                         <th>Status</th>
                       </tr>
                     </thead>
@@ -264,7 +270,7 @@ function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void
                         <tr key={d.ref}>
                           <td className="mono">{d.ref}</td>
                           <td>{d.label}</td>
-                          <td className="num-col">{d.lines}</td>
+                          {kind !== 'receipts' && <td className="num-col">{d.lines}</td>}
                           <td className="num-col">
                             <Money kobo={d.total} />
                           </td>
@@ -298,7 +304,7 @@ function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void
                         <tr key={`${r.line}-${r.label}`}>
                           <td>{r.line}</td>
                           <td>{r.label}</td>
-                          <td>
+                          <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                             <StatusBadge status={r.status} /> {r.reason}
                           </td>
                         </tr>
