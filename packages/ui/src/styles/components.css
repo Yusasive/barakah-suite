@@ -444,7 +444,8 @@ dialog.modal::backdrop {
 
 .toasts {
   position: fixed;
-  inset-block-end: var(--s-4);
+  /* top right, just under the 60px top bar so its buttons stay reachable */
+  inset-block-start: calc(60px + var(--s-3));
   inset-inline-end: var(--s-4);
   display: grid;
   gap: var(--s-2);
