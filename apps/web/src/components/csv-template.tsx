@@ -339,6 +339,36 @@ export const TEMPLATES = {
       ['OLD-1002', 'Bola Ventures', '2026-10-05', '', 'Consulting', '1', '250000', '10', '7.5', ''],
     ],
   },
+  receipts: {
+    fileName: 'receipts-template.csv',
+    columns: [
+      { title: 'Receipt Ref', required: true, note: '(your own number; used to skip repeats)' },
+      { title: 'Customer', required: true, note: '(exactly as on your customer list)' },
+      { title: 'Date', required: true, note: '(YYYY-MM-DD)' },
+      { title: 'Amount', required: true, note: '(naira)' },
+      {
+        title: 'Method',
+        note: '(cash, bank transfer, cheque, card, POS, mobile money; blank: bank transfer)',
+      },
+      { title: 'Paid into', note: '(bank account name; blank: your main account)' },
+      { title: 'Payment reference', note: '(transfer reference or cheque number)' },
+      { title: 'Invoice', note: '(invoice number to apply it to; blank: oldest unpaid first)' },
+      { title: 'Notes' },
+    ],
+    example: [
+      [
+        'OLD-R-501',
+        'Ade Stores',
+        '2026-11-03',
+        '450000',
+        'bank transfer',
+        '',
+        'FT2611030012',
+        'INV-00008',
+        'From the old system',
+      ],
+    ],
+  },
   bills: {
     fileName: 'bills-template.csv',
     columns: [

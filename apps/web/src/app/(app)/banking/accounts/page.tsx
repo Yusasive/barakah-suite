@@ -28,6 +28,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import type { BankAccount, CashAndBank, Transfer } from '@/lib/types';
 import { useSubmit } from '@/lib/use-submit';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 export default function BankingPage() {
   const { can } = useSession();
@@ -137,6 +138,17 @@ export default function BankingPage() {
         sub="Where your money is, straight from the books."
         actions={
           <>
+            <ExportRows
+              fileName="cash-and-bank"
+              rows={cash.data?.accounts}
+              columns={[
+                { title: 'Code', value: (r) => r.code },
+                { title: 'Account', value: (r) => r.name },
+                { title: 'Type', value: (r) => r.kind },
+                { title: 'Active', value: (r) => (r.active ? 'Yes' : 'No') },
+                { title: 'Balance', value: (r) => nairaCell(r.balance) },
+              ]}
+            />
             {can('accounting:payment:create') && accounts.length >= 2 && (
               <Button variant="secondary" onClick={() => setMoving(true)}>
                 Transfer between accounts

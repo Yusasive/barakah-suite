@@ -22,6 +22,7 @@ import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
 import { CsvTemplate, TEMPLATES } from '@/components/csv-template';
+import { ExportRows } from '@/components/list-export';
 
 const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {
   present: 'success',
@@ -143,16 +144,34 @@ export default function HrAttendancePage() {
         title="Attendance"
         sub="Web clock-in and clock-out, manual attendance entries, bulk CSV upload, late arrivals and overtime."
         actions={
-          canCreate && (
-            <div className="actions">
-              <Button variant="secondary" onClick={() => setImportOpen(true)}>
-                <Icon name="download" size="sm" /> Import CSV
-              </Button>
-              <Button onClick={() => setOpen(true)}>
-                <Icon name="plus" size="sm" /> Record entry
-              </Button>
-            </div>
-          )
+          <div className="actions">
+            <ExportRows
+              fileName={`attendance-${from}-to-${to}`}
+              rows={q.data?.records}
+              columns={[
+                { title: 'Date', value: (r) => r.workDate },
+                { title: 'Staff no', value: (r) => r.staffNo },
+                { title: 'Name', value: (r) => r.employeeName },
+                { title: 'Department', value: (r) => r.departmentName },
+                { title: 'Clock in', value: (r) => r.clockIn },
+                { title: 'Clock out', value: (r) => r.clockOut },
+                { title: 'Status', value: (r) => r.status },
+                { title: 'Minutes late', value: (r) => r.lateMinutes },
+                { title: 'Minutes worked', value: (r) => r.workedMinutes },
+                { title: 'Overtime minutes', value: (r) => r.overtimeMinutes },
+              ]}
+            />
+            {canCreate && (
+              <div className="actions">
+                <Button variant="secondary" onClick={() => setImportOpen(true)}>
+                  <Icon name="download" size="sm" /> Import CSV
+                </Button>
+                <Button onClick={() => setOpen(true)}>
+                  <Icon name="plus" size="sm" /> Record entry
+                </Button>
+              </div>
+            )}
+          </div>
         }
       />
 

@@ -25,6 +25,7 @@ import { fmtPeriod, RUN_STATUS_TONE, type PayrollRunSummary } from '@/lib/payrol
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 const MONTHS = [
   'January',
@@ -105,11 +106,36 @@ export default function PayrollRunsPage() {
         title="Schedule"
         sub="Calculate monthly salaries, Nigerian PAYE, pension and NHF, approve with separation of duties, post to the ledger, and export bank transfer files."
         actions={
-          can('payroll:run:create') && (
-            <Button onClick={() => setOpen(true)}>
-              <Icon name="plus" size="sm" /> New schedule
-            </Button>
-          )
+          <div className="actions">
+            <ExportRows
+              fileName="payroll-schedules"
+              rows={q.data?.runs}
+              columns={[
+                { title: 'Schedule', value: (r) => r.number },
+                {
+                  title: 'Period',
+                  value: (r) => `${r.periodYear}-${String(r.periodMonth).padStart(2, '0')}`,
+                },
+                { title: 'Type', value: (r) => r.runType.replace(/_/g, ' ') },
+                { title: 'Branch', value: (r) => r.branchName },
+                { title: 'Department', value: (r) => r.departmentName },
+                { title: 'Staff', value: (r) => r.employeeCount },
+                { title: 'Gross', value: (r) => nairaCell(r.totalGross) },
+                { title: 'Deductions', value: (r) => nairaCell(r.totalDeductions) },
+                { title: 'PAYE', value: (r) => nairaCell(r.totalPaye) },
+                { title: 'Pension (employee)', value: (r) => nairaCell(r.totalPensionEmployee) },
+                { title: 'Pension (employer)', value: (r) => nairaCell(r.totalPensionEmployer) },
+                { title: 'NHF', value: (r) => nairaCell(r.totalNhf) },
+                { title: 'Net pay', value: (r) => nairaCell(r.totalNet) },
+                { title: 'Status', value: (r) => r.status.replace(/_/g, ' ') },
+              ]}
+            />
+            {can('payroll:run:create') && (
+              <Button onClick={() => setOpen(true)}>
+                <Icon name="plus" size="sm" /> New schedule
+              </Button>
+            )}
+          </div>
         }
       />
 

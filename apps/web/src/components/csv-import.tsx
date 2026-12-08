@@ -70,6 +70,15 @@ const KINDS = {
     },
     note: 'Suppliers must already exist. A bill whose reference is already recorded for that supplier is skipped.',
   },
+  receipts: {
+    endpoint: '/accounting/imports/receipts',
+    permission: 'accounting:payment:create',
+    title: 'Import receipts',
+    noun: ['receipt', 'receipts'],
+    template: TEMPLATES.receipts,
+    finalise: null,
+    note: 'Receipts go straight into the books, so check the preview before confirming. Customers must already exist. A row naming an invoice is applied to it; otherwise the oldest unpaid invoices are settled first, and anything left over stays as the customer’s credit. Receipt Refs imported before are skipped.',
+  },
   journals: {
     endpoint: '/accounting/imports/journals',
     permission: 'accounting:journal:create',

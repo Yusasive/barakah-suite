@@ -22,6 +22,7 @@ import { lagosToday, showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { useSubmit } from '@/lib/use-submit';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 const MONTHS = [
   'January',
@@ -87,11 +88,27 @@ export default function AssetsDepreciationPage() {
         title="Depreciation Schedule"
         sub="Each month's depreciation of tangible assets (Depreciation expense 6500, Accumulated depreciation 1610) and amortization of intangible assets (Amortization expense 6510, Accumulated amortization 1630), posted once per month."
         actions={
-          can('assets:asset:approve') && (
-            <Button onClick={() => setOpen(true)}>
-              <Icon name="plus" size="sm" /> Run depreciation and amortization
-            </Button>
-          )
+          <div className="actions">
+            <ExportRows
+              fileName="depreciation-schedule"
+              rows={q.data?.runs}
+              columns={[
+                {
+                  title: 'Period',
+                  value: (r) => `${r.periodYear}-${String(r.periodMonth).padStart(2, '0')}`,
+                },
+                { title: 'Posted on', value: (r) => r.runDate },
+                { title: 'Assets', value: (r) => r.assetCount },
+                { title: 'Amount', value: (r) => nairaCell(r.totalAmount) },
+                { title: 'Posted by', value: (r) => r.createdByName },
+              ]}
+            />
+            {can('assets:asset:approve') && (
+              <Button onClick={() => setOpen(true)}>
+                <Icon name="plus" size="sm" /> Run depreciation and amortization
+              </Button>
+            )}
+          </div>
         }
       />
 

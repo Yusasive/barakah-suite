@@ -12,6 +12,7 @@ import {
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { ExportRows } from '@/components/list-export';
 
 interface TaxRate {
   id: string;
@@ -94,7 +95,23 @@ export default function TaxSettingsPage() {
       <PageHead
         title="Tax Rates & Schedules"
         sub="Manage VAT, Withholding Tax (WHT), CIT, and Education Tax codes used across invoices and bills."
-        actions={<Button onClick={() => setOpen(true)}>Add tax rate</Button>}
+        actions={
+          <div className="actions">
+            <ExportRows
+              fileName="tax-rates"
+              rows={rates}
+              columns={[
+                { title: 'Code', value: (r) => r.code },
+                { title: 'Name', value: (r) => r.name },
+                { title: 'Type', value: (r) => r.tax_type.toUpperCase() },
+                { title: 'Rate %', value: (r) => r.rate_bps / 100 },
+                { title: 'Default', value: (r) => (r.is_default ? 'Yes' : 'No') },
+                { title: 'Active', value: (r) => (r.is_active ? 'Yes' : 'No') },
+              ]}
+            />
+            <Button onClick={() => setOpen(true)}>Add tax rate</Button>
+          </div>
+        }
       />
 
       {loading && <Skeleton lines={5} />}

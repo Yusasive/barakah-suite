@@ -287,6 +287,7 @@ export type TabKey =
   | 'adjustments'
   | 'partners'
   | 'investments'
+  | 'providers'
   | 'foundations';
 
 export interface ZakahFoundationRow {

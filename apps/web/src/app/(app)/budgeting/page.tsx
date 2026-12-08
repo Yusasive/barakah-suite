@@ -19,6 +19,7 @@ import {
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 interface Period {
   id: string;
@@ -234,6 +235,21 @@ export default function BudgetingPage() {
                 </button>
               ))}
             </div>
+            <ExportRows
+              fileName="budgets"
+              rows={data?.budgets}
+              columns={[
+                { title: 'Department', value: (r) => r.department_name },
+                { title: 'Account', value: (r) => `${r.account_code} ${r.account_name}` },
+                { title: 'Category', value: (r) => r.category_label },
+                { title: 'Budget', value: (r) => nairaCell(r.budget_amount_kobo) },
+                { title: 'Actual', value: (r) => nairaCell(r.actual_amount_kobo) },
+                { title: 'Variance', value: (r) => nairaCell(r.variance_kobo) },
+                { title: 'Used %', value: (r) => r.utilization_pct },
+                { title: 'Revision', value: (r) => r.revision_no },
+                { title: 'Status', value: (r) => r.status },
+              ]}
+            />
             <Button variant="secondary" onClick={() => setPeriodOpen(true)}>
               New period
             </Button>

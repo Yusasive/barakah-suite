@@ -8,6 +8,7 @@ import { DisbursementsTab } from '@/components/funding/disbursements-tab';
 import { DisputesTab } from '@/components/funding/disputes-tab';
 import { FacilitiesTab } from '@/components/funding/facilities-tab';
 import { FoundationsTab } from '@/components/funding/foundations-tab';
+import { InvestmentProvidersTab } from '@/components/funding/investment-providers-tab';
 import { InvestmentsTab } from '@/components/funding/investments-tab';
 import { OverridesTab } from '@/components/funding/overrides-tab';
 import { PartnersTab } from '@/components/funding/partners-tab';
@@ -43,6 +44,7 @@ export default function AdminFundingPage() {
           { key: 'adjustments', label: 'AFCR overrides', icon: 'shield-check' },
           { key: 'partners', label: 'Partners', icon: 'building-2' },
           { key: 'investments', label: 'Investments', icon: 'trending-up' },
+          { key: 'providers', label: 'Investment providers', icon: 'landmark' },
           { key: 'foundations', label: 'Foundations & takaful', icon: 'heart-handshake' },
         ]}
       />
@@ -56,6 +58,7 @@ export default function AdminFundingPage() {
       {tab === 'adjustments' && <OverridesTab onError={setError} />}
       {tab === 'partners' && <PartnersTab onError={setError} />}
       {tab === 'investments' && <InvestmentsTab onError={setError} />}
+      {tab === 'providers' && <InvestmentProvidersTab onError={setError} />}
       {tab === 'foundations' && <FoundationsTab onError={setError} />}
     </>
   );

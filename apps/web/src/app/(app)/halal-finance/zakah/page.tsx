@@ -21,6 +21,7 @@ import { useState, type FormEvent } from 'react';
 import { api, apiFile, saveFile } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 interface ZakahOverview {
   nisabRates: Array<{
@@ -244,7 +245,25 @@ export default function ZakahPage() {
         title="Business Zakah Management"
         sub="Calculate net zakatable assets from the ledger or manual entry against live Gold/Silver Nisab benchmarks."
         actions={
-          canCreate && <Button onClick={() => setCalcOpen(true)}>New Zakah Assessment</Button>
+          <div className="actions">
+            <ExportRows
+              fileName="zakah-assessments"
+              rows={q.data?.assessments}
+              columns={[
+                { title: 'Assessment', value: (r) => r.assessment_no },
+                { title: 'Date', value: (r) => r.assessment_date },
+                { title: 'Hijri date', value: (r) => r.hijri_date },
+                { title: 'Mode', value: (r) => r.mode },
+                { title: 'Nisab standard', value: (r) => r.nisab_standard },
+                { title: 'Nisab', value: (r) => nairaCell(r.nisab_kobo) },
+                { title: 'Zakatable base', value: (r) => nairaCell(r.zakatable_base_kobo) },
+                { title: 'Zakah due', value: (r) => nairaCell(r.zakah_due_kobo) },
+                { title: 'Paid', value: (r) => nairaCell(r.paid_kobo) },
+                { title: 'Status', value: (r) => r.status },
+              ]}
+            />
+            {canCreate && <Button onClick={() => setCalcOpen(true)}>New Zakah Assessment</Button>}
+          </div>
         }
       />
 

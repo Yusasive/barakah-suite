@@ -1,5 +1,6 @@
 'use client';
 import { methodName } from '@/components/payment-method-select';
+import { ImportCsv } from '@/components/csv-import';
 import { ExportCsv } from '@/components/list-export';
 import { Alert, buttonClass, EmptyState, Money, PageHead, Skeleton } from '@barakah/ui';
 import Link from 'next/link';
@@ -33,6 +34,7 @@ export default function ReceiptsPage() {
         actions={
           <div className="actions">
             <ExportCsv preset="receipts" query={{ search: term }} />
+            <ImportCsv kind="receipts" />
             {can('accounting:payment:create') && (
               <Link className={buttonClass('primary')} href="/accounting/receipts/new">
                 New receipt
