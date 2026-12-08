@@ -98,7 +98,17 @@ export const statutoryTableSchema = z.object({
   nhfEmployeeBps: z.number().int().min(0).max(5000).optional(),
   nhfEnabled: z.boolean().optional(),
   notes: z.string().trim().max(500).optional().nullable(),
+  /** where the figures come from: the law and sections, so they can be checked */
+  source: z.string().trim().max(2000).optional().nullable(),
+  rentReliefBps: z.number().int().min(0).max(10000).optional(),
+  rentReliefCapKobo: koboSchema.optional(),
+  exemptMonthlyKobo: koboSchema.optional(),
 });
+
+export const statutoryActiveSchema = z.object({ active: z.boolean() }).strict();
+
+/** The annual rent an employee has declared, for the Nigeria Tax Act 2025 rent relief. Null clears it. */
+export const employeeRentSchema = z.object({ annualRentKobo: koboSchema.nullable() }).strict();
 
 export const createPayrollRunSchema = z.object({
   runType: z.enum(PAYROLL_RUN_TYPES).optional(),

@@ -24,6 +24,11 @@ const TABS: Array<{ href: string; label: string; permission: string; module?: st
     label: 'Virtual bank account',
     permission: 'org:settings:read',
   },
+  {
+    href: '/settings/virtual-wallets',
+    label: 'Virtual bank wallets',
+    permission: 'org:settings:read',
+  },
   { href: '/settings/users', label: 'Users', permission: 'org:user:read' },
   { href: '/settings/roles', label: 'Roles', permission: 'org:role:read' },
   { href: '/settings/workflows', label: 'Workflows', permission: 'org:settings:read' },

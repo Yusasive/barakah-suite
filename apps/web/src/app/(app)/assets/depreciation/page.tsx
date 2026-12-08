@@ -85,11 +85,11 @@ export default function AssetsDepreciationPage() {
     <>
       <PageHead
         title="Depreciation Schedule"
-        sub="Idempotent monthly depreciation runs posting DR Depreciation Expense (6500) and CR Accumulated Depreciation (1610)."
+        sub="Each month's depreciation of tangible assets (Depreciation expense 6500, Accumulated depreciation 1610) and amortization of intangible assets (Amortization expense 6510, Accumulated amortization 1630), posted once per month."
         actions={
           can('assets:asset:approve') && (
             <Button onClick={() => setOpen(true)}>
-              <Icon name="plus" size="sm" /> Run monthly depreciation
+              <Icon name="plus" size="sm" /> Run depreciation and amortization
             </Button>
           )
         }
@@ -101,8 +101,8 @@ export default function AssetsDepreciationPage() {
         ) : q.isError ? (
           <Alert tone="danger">{q.error.message}</Alert>
         ) : runs.length === 0 ? (
-          <EmptyState icon="calculator" title="No depreciation runs yet">
-            Run monthly depreciation once your fixed assets are registered.
+          <EmptyState icon="calculator" title="Nothing posted yet">
+            Run the month once your fixed and intangible assets are registered.
           </EmptyState>
         ) : (
           <div className="table-wrap stack">
@@ -161,7 +161,7 @@ export default function AssetsDepreciationPage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Run monthly depreciation">
+      <Modal open={open} onClose={() => setOpen(false)} title="Run depreciation and amortization">
         <form onSubmit={executeRun}>
           <p className="muted">
             Posts one month of depreciation for all active assets capitalised on or before the end

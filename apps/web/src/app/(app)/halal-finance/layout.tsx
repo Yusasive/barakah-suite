@@ -8,6 +8,11 @@ import { useSession } from '@/lib/session';
 const TABS = [
   { href: '/halal-finance/overview', label: 'Overview', permission: 'islamic:zakah:read' },
   { href: '/halal-finance/zakah', label: 'Zakah', permission: 'islamic:zakah:read' },
+  {
+    href: '/halal-finance/zakah-calculator',
+    label: 'Zakah calculator',
+    permission: 'islamic:zakah:read',
+  },
   { href: '/halal-finance/funds', label: 'Funds & Donations', permission: 'islamic:fund:read' },
   {
     href: '/halal-finance/disbursements',

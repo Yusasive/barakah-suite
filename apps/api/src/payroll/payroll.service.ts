@@ -26,6 +26,9 @@ import {
   buildBankPaymentCsv,
   calculatePayslip,
   DEFAULT_NIGERIA_STATUTORY,
+  NIGERIA_NTA_2025,
+  NO_STATUTORY,
+  STATUTORY_SOURCES,
   isFuturePeriod,
   periodEndDate,
   validateFormula,
@@ -209,13 +212,19 @@ export class PayrollService implements OnModuleInit {
     }
   }
 
-  private async ensureDefaultStatutory(tx: Tx, tenantId: string): Promise<string> {
-    const cur = await tx.query(
-      `SELECT id FROM statutory_tables ORDER BY effective_from DESC, created_at DESC LIMIT 1`,
-    );
-    if (cur.rows[0]) return cur.rows[0].id as string;
+  private async insertStatutory(
+    tx: Tx,
+    tenantId: string,
+    t: {
+      name: string;
+      effectiveFrom: string;
+      rule: StatutoryRule;
+      notes: string;
+      source: string;
+    },
+  ): Promise<string> {
     const id = randomUUID();
-    const bandsJson = DEFAULT_NIGERIA_STATUTORY.payeBands.map((b) => ({
+    const bandsJson = t.rule.payeBands.map((b) => ({
       widthAnnualKobo: b.widthAnnualKobo === null ? null : b.widthAnnualKobo.toString(),
       rateBps: b.rateBps,
     }));
@@ -223,26 +232,58 @@ export class PayrollService implements OnModuleInit {
       `INSERT INTO statutory_tables
          (id, tenant_id, name, effective_from, is_verified, paye_bands, cra_fixed_kobo,
           cra_min_pct_bps, cra_gross_pct_bps, min_tax_bps, pension_employee_bps,
-          pension_employer_bps, nhf_employee_bps, nhf_enabled, notes)
-       VALUES ($1,$2,$3,$4,FALSE,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+          pension_employer_bps, nhf_employee_bps, nhf_enabled, notes, source,
+          rent_relief_bps, rent_relief_cap_kobo, exempt_monthly_kobo)
+       VALUES ($1,$2,$3,$4,FALSE,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
       [
         id,
         tenantId,
-        'Nigeria Statutory (PITA / PRA 2014 / NHF)',
-        '2021-01-01',
+        t.name,
+        t.effectiveFrom,
         JSON.stringify(bandsJson),
-        DEFAULT_NIGERIA_STATUTORY.craFixedKobo.toString(),
-        DEFAULT_NIGERIA_STATUTORY.craMinPctBps,
-        DEFAULT_NIGERIA_STATUTORY.craGrossPctBps,
-        DEFAULT_NIGERIA_STATUTORY.minTaxBps,
-        DEFAULT_NIGERIA_STATUTORY.pensionEmployeeBps,
-        DEFAULT_NIGERIA_STATUTORY.pensionEmployerBps,
-        DEFAULT_NIGERIA_STATUTORY.nhfEmployeeBps,
-        DEFAULT_NIGERIA_STATUTORY.nhfEnabled,
-        'Default Nigerian rates — to be confirmed by your tax adviser before statutory filing.',
+        t.rule.craFixedKobo.toString(),
+        t.rule.craMinPctBps,
+        t.rule.craGrossPctBps,
+        t.rule.minTaxBps,
+        t.rule.pensionEmployeeBps,
+        t.rule.pensionEmployerBps,
+        t.rule.nhfEmployeeBps,
+        t.rule.nhfEnabled,
+        t.notes,
+        t.source,
+        t.rule.rentReliefBps ?? 0,
+        (t.rule.rentReliefCapKobo ?? 0n).toString(),
+        (t.rule.exemptMonthlyKobo ?? 0n).toString(),
       ],
     );
     return id;
+  }
+
+  /**
+   * A new company starts with the rules in force: PITA for pay up to the end of 2025, and the Nigeria Tax Act 2025
+   * from 1 January 2026. Both say where their figures come from and wait for the company's tax adviser to confirm.
+   */
+  private async ensureDefaultStatutory(tx: Tx, tenantId: string): Promise<string> {
+    const cur = await tx.query(
+      `SELECT id FROM statutory_tables ORDER BY effective_from DESC, created_at DESC LIMIT 1`,
+    );
+    if (cur.rows[0]) return cur.rows[0].id as string;
+    await this.insertStatutory(tx, tenantId, {
+      name: 'Nigeria Statutory (PITA / PRA 2014 / NHF)',
+      effectiveFrom: '2021-01-01',
+      rule: DEFAULT_NIGERIA_STATUTORY,
+      notes:
+        'Default Nigerian rates — to be confirmed by your tax adviser before statutory filing.',
+      source: STATUTORY_SOURCES.pita,
+    });
+    return this.insertStatutory(tx, tenantId, {
+      name: 'Nigeria Tax Act 2025 (PAYE from 2026)',
+      effectiveFrom: '2026-01-01',
+      rule: NIGERIA_NTA_2025,
+      notes:
+        'Default rates under the Nigeria Tax Act 2025 — to be confirmed by your tax adviser before statutory filing.',
+      source: STATUTORY_SOURCES.nta2025,
+    });
   }
 
   // ---------------------------------------------------------------- salary components (PAY-001)
@@ -634,6 +675,11 @@ export class PayrollService implements OnModuleInit {
           nhfEmployeeBps: Number(x.nhf_employee_bps),
           nhfEnabled: x.nhf_enabled as boolean,
           notes: (x.notes as string | null) ?? null,
+          isActive: x.is_active !== false,
+          source: (x.source as string | null) ?? null,
+          rentReliefBps: Number(x.rent_relief_bps ?? 0),
+          rentReliefCapKobo: String(x.rent_relief_cap_kobo ?? 0),
+          exemptMonthlyKobo: String(x.exempt_monthly_kobo ?? 0),
         })),
       };
     });
@@ -650,8 +696,9 @@ export class PayrollService implements OnModuleInit {
         `INSERT INTO statutory_tables
            (id, tenant_id, name, effective_from, is_verified, verified_by, verified_at, paye_bands,
             cra_fixed_kobo, cra_min_pct_bps, cra_gross_pct_bps, min_tax_bps,
-            pension_employee_bps, pension_employer_bps, nhf_employee_bps, nhf_enabled, notes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+            pension_employee_bps, pension_employer_bps, nhf_employee_bps, nhf_enabled, notes,
+            source, rent_relief_bps, rent_relief_cap_kobo, exempt_monthly_kobo)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
         [
           id,
           a.tenantId,
@@ -670,6 +717,10 @@ export class PayrollService implements OnModuleInit {
           i.nhfEmployeeBps ?? DEFAULT_NIGERIA_STATUTORY.nhfEmployeeBps,
           i.nhfEnabled ?? true,
           i.notes?.trim() || null,
+          i.source?.trim() || null,
+          i.rentReliefBps ?? 0,
+          (i.rentReliefCapKobo ?? 0n).toString(),
+          (i.exemptMonthlyKobo ?? 0n).toString(),
         ],
       );
       await this.audit.record(tx, {
@@ -680,6 +731,70 @@ export class PayrollService implements OnModuleInit {
         summary: `Statutory table "${i.name.trim()}" effective ${i.effectiveFrom}`,
       });
       return { id, name: i.name.trim(), effectiveFrom: i.effectiveFrom };
+    });
+  }
+
+  async getEmployeeRent(tenantId: string, employeeId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(`SELECT annual_rent_kobo FROM employees WHERE id=$1`, [employeeId]);
+      if (!r.rowCount) throw fail('EMPLOYEE_NOT_FOUND', 404, 'Employee not found');
+      const v = r.rows[0].annual_rent_kobo;
+      return { annualRentKobo: v === null || v === undefined ? null : String(v) };
+    });
+  }
+
+  async setEmployeeRent(a: PayrollActor, employeeId: string, annualRentKobo: bigint | null) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const before = await tx.query(
+        `SELECT annual_rent_kobo FROM employees WHERE id=$1 FOR UPDATE`,
+        [employeeId],
+      );
+      if (!before.rowCount) throw fail('EMPLOYEE_NOT_FOUND', 404, 'Employee not found');
+      await tx.query(`UPDATE employees SET annual_rent_kobo=$2, updated_at=now() WHERE id=$1`, [
+        employeeId,
+        annualRentKobo === null ? null : annualRentKobo.toString(),
+      ]);
+      await this.audit.record(tx, {
+        module: 'payroll',
+        action: 'employee_rent_declared',
+        category: 'financial',
+        entityType: 'employee',
+        entityId: employeeId,
+        summary: 'Declared annual rent changed (rent relief)',
+        changes: {
+          annualRentKobo: {
+            from:
+              before.rows[0].annual_rent_kobo === null
+                ? null
+                : String(before.rows[0].annual_rent_kobo),
+            to: annualRentKobo === null ? null : annualRentKobo.toString(),
+          },
+        },
+      });
+      return { annualRentKobo: annualRentKobo === null ? null : annualRentKobo.toString() };
+    });
+  }
+
+  async setStatutoryActive(a: PayrollActor, id: string, active: boolean) {
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const r = await tx.query(
+        `UPDATE statutory_tables SET is_active=$2, updated_at=now() WHERE id=$1 AND is_active <> $2 RETURNING name`,
+        [id, active],
+      );
+      if (!r.rowCount) {
+        const exists = await tx.query(`SELECT 1 FROM statutory_tables WHERE id=$1`, [id]);
+        if (!exists.rowCount) throw fail('STATUTORY_NOT_FOUND', 404, 'Statutory table not found');
+        return { id, isActive: active };
+      }
+      await this.audit.record(tx, {
+        module: 'payroll',
+        action: active ? 'statutory_table_switched_on' : 'statutory_table_switched_off',
+        category: 'financial',
+        entityType: 'statutory_table',
+        entityId: id,
+        summary: `Statutory table "${r.rows[0].name as string}" switched ${active ? 'on' : 'off'}`,
+      });
+      return { id, isActive: active };
     });
   }
 
@@ -863,18 +978,28 @@ export class PayrollService implements OnModuleInit {
     });
   }
 
-  private async loadStatutoryRule(tx: Tx, tenantId: string, asOfDate: string) {
+  private async loadStatutoryRule(
+    tx: Tx,
+    tenantId: string,
+    asOfDate: string,
+  ): Promise<{ id: string | null; rule: StatutoryRule }> {
     await this.ensureDefaultStatutory(tx, tenantId);
+    // only tables switched on count; the latest in force on the date, or else the earliest switched on
     const r = await tx.query(
       `SELECT * FROM statutory_tables
-        WHERE effective_from <= $1::date
+        WHERE is_active AND effective_from <= $1::date
         ORDER BY effective_from DESC, created_at DESC LIMIT 1`,
       [asOfDate],
     );
     const x =
       r.rows[0] ??
-      (await tx.query(`SELECT * FROM statutory_tables ORDER BY effective_from ASC LIMIT 1`))
-        .rows[0]!;
+      (
+        await tx.query(
+          `SELECT * FROM statutory_tables WHERE is_active ORDER BY effective_from ASC LIMIT 1`,
+        )
+      ).rows[0];
+    // every table switched off: the company has chosen not to deduct PAYE, pension or NHF
+    if (!x) return { id: null, rule: NO_STATUTORY };
     const rawBands = x.paye_bands as Array<{ widthAnnualKobo: string | null; rateBps: number }>;
     const rule: StatutoryRule = {
       payeBands: rawBands.map(
@@ -891,6 +1016,9 @@ export class PayrollService implements OnModuleInit {
       pensionEmployerBps: Number(x.pension_employer_bps),
       nhfEmployeeBps: Number(x.nhf_employee_bps),
       nhfEnabled: Boolean(x.nhf_enabled),
+      rentReliefBps: Number(x.rent_relief_bps ?? 0),
+      rentReliefCapKobo: BigInt(x.rent_relief_cap_kobo ?? 0),
+      exemptMonthlyKobo: BigInt(x.exempt_monthly_kobo ?? 0),
     };
     return { id: x.id as string, rule };
   }
@@ -919,6 +1047,7 @@ export class PayrollService implements OnModuleInit {
     // Find eligible active employees with a salary assignment effective on period end date
     const empRes = await tx.query(
       `SELECT e.id, e.full_name, e.staff_no, e.bank_name, e.bank_account_name, e.bank_account_last4,
+              e.annual_rent_kobo,
               d.name AS department_name, g.name AS designation_name,
               a.structure_id, a.base_salary, s.name AS structure_name
          FROM employees e
@@ -1018,6 +1147,7 @@ export class PayrollService implements OnModuleInit {
         components: compsByStruct.get(emp.structure_id as string) ?? [],
         adjustments: adjsByEmp.get(emp.id as string) ?? [],
         statutory: stat.rule,
+        annualRentKobo: emp.annual_rent_kobo ? BigInt(emp.annual_rent_kobo) : 0n,
       });
       if (slip.netPay < 0n) {
         throw fail(

@@ -63,6 +63,13 @@ export interface StatutoryTable {
   nhfEmployeeBps: number;
   nhfEnabled: boolean;
   notes: string | null;
+  /** switched off, payroll skips it */
+  isActive: boolean;
+  /** where the figures come from: the law and its sections */
+  source: string | null;
+  rentReliefBps: number;
+  rentReliefCapKobo: string;
+  exemptMonthlyKobo: string;
 }
 
 export interface PayrollRunSummary {

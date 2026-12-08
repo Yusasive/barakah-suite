@@ -48,6 +48,21 @@ export const DEFAULT_CHART: ChartAccount[] = [
     system: true,
   },
   {
+    code: '1620',
+    name: 'Intangible assets at cost',
+    type: 'asset',
+    subtype: 'fixed_asset',
+    parent: '1000',
+  },
+  {
+    code: '1630',
+    name: 'Accumulated amortization',
+    type: 'asset',
+    subtype: 'fixed_asset',
+    parent: '1000',
+    system: true,
+  },
+  {
     code: '1700',
     name: 'Murabaha receivables',
     type: 'asset',
@@ -244,6 +259,14 @@ export const DEFAULT_CHART: ChartAccount[] = [
   {
     code: '6500',
     name: 'Depreciation expense',
+    type: 'expense',
+    subtype: 'depreciation',
+    parent: '6000',
+    system: true,
+  },
+  {
+    code: '6510',
+    name: 'Amortization expense',
     type: 'expense',
     subtype: 'depreciation',
     parent: '6000',

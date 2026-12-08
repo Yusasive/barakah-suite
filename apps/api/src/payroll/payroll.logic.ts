@@ -14,7 +14,55 @@ export interface StatutoryRule {
   pensionEmployerBps: number;
   nhfEmployeeBps: number;
   nhfEnabled: boolean;
+  /** Nigeria Tax Act 2025: share of declared annual rent taken off taxable income, and its cap */
+  rentReliefBps?: number;
+  rentReliefCapKobo?: bigint;
+  /** no PAYE for monthly taxable pay at or under this (the national minimum wage exemption) */
+  exemptMonthlyKobo?: bigint;
 }
+
+/** No statutory table switched on: nothing is deducted for PAYE, pension or NHF. */
+export const NO_STATUTORY: StatutoryRule = {
+  payeBands: [],
+  craFixedKobo: 0n,
+  craMinPctBps: 0,
+  craGrossPctBps: 0,
+  minTaxBps: 0,
+  pensionEmployeeBps: 0,
+  pensionEmployerBps: 0,
+  nhfEmployeeBps: 0,
+  nhfEnabled: false,
+};
+
+/** Nigeria Tax Act 2025, in force from 1 January 2026 (s.58 and the Fourth Schedule). */
+export const NIGERIA_NTA_2025: StatutoryRule = {
+  payeBands: [
+    { widthAnnualKobo: 80_000_000n, rateBps: 0 }, // First ₦800,000 @ 0%
+    { widthAnnualKobo: 220_000_000n, rateBps: 1500 }, // Next ₦2,200,000 @ 15%
+    { widthAnnualKobo: 900_000_000n, rateBps: 1800 }, // Next ₦9,000,000 @ 18%
+    { widthAnnualKobo: 1_300_000_000n, rateBps: 2100 }, // Next ₦13,000,000 @ 21%
+    { widthAnnualKobo: 2_500_000_000n, rateBps: 2300 }, // Next ₦25,000,000 @ 23%
+    { widthAnnualKobo: null, rateBps: 2500 }, // Above ₦50,000,000 @ 25%
+  ],
+  craFixedKobo: 0n, // the Consolidated Relief Allowance is abolished
+  craMinPctBps: 0,
+  craGrossPctBps: 0,
+  minTaxBps: 0,
+  pensionEmployeeBps: 800,
+  pensionEmployerBps: 1000,
+  nhfEmployeeBps: 250,
+  nhfEnabled: true,
+  rentReliefBps: 2000, // 20% of annual rent paid
+  rentReliefCapKobo: 50_000_000n, // capped at ₦500,000
+  exemptMonthlyKobo: 7_000_000n, // national minimum wage, ₦70,000 a month
+};
+
+/** Where each built-in table's figures come from, shown with the table so they can be checked. */
+export const STATUTORY_SOURCES = {
+  pita: 'Personal Income Tax Act (PITA) as amended by the Finance Acts 2019–2023: Sixth Schedule bands, s.33 Consolidated Relief Allowance, s.37 minimum tax. Pension Reform Act 2014 s.4 (8% employee, 10% employer). National Housing Fund Act 1992 (2.5% of basic). Replaced for income from 1 January 2026 by the Nigeria Tax Act 2025.',
+  nta2025:
+    'Nigeria Tax Act 2025, s.58 and Fourth Schedule (bands: first ₦800,000 at 0%, next ₦2.2m at 15%, next ₦9m at 18%, next ₦13m at 21%, next ₦25m at 23%, above ₦50m at 25%); rent relief of 20% of annual rent paid, capped at ₦500,000, in place of the Consolidated Relief Allowance; national minimum wage earners exempt (₦70,000 a month). Pension Reform Act 2014 s.4 and National Housing Fund Act 1992 are unchanged. No minimum tax floor is applied to employees. Signed 26 June 2025, in force 1 January 2026. Check against the Act as published by the Nigeria Revenue Service.',
+} as const;
 
 export const DEFAULT_NIGERIA_STATUTORY: StatutoryRule = {
   payeBands: [
@@ -234,11 +282,21 @@ export function calculateMonthlyPaye(
   monthlyTaxableKobo: bigint,
   monthlyReliefsKobo: bigint,
   rule: StatutoryRule,
+  annualRentKobo: bigint = 0n,
 ): bigint {
   if (monthlyTaxableKobo <= 0n) return 0n;
+  // national minimum wage earners pay no PAYE (Nigeria Tax Act 2025)
+  if (rule.exemptMonthlyKobo && monthlyTaxableKobo <= rule.exemptMonthlyKobo) return 0n;
 
   const annualGross = monthlyTaxableKobo * 12n;
-  const annualReliefs = monthlyReliefsKobo * 12n;
+  // rent relief: a share of the rent the employee declared, up to the cap
+  let rentRelief = 0n;
+  if (rule.rentReliefBps && annualRentKobo > 0n) {
+    rentRelief = bpsOf(annualRentKobo, rule.rentReliefBps);
+    if (rule.rentReliefCapKobo !== undefined && rentRelief > rule.rentReliefCapKobo)
+      rentRelief = rule.rentReliefCapKobo;
+  }
+  const annualReliefs = monthlyReliefsKobo * 12n + rentRelief;
   const grossAfterReliefs = annualGross > annualReliefs ? annualGross - annualReliefs : 0n;
 
   // Consolidated Relief Allowance (CRA): max(fixed, minPct% of gross) + grossPct% of gross
@@ -318,6 +376,8 @@ export function calculatePayslip(input: {
   components: ComponentInput[];
   adjustments: AdjustmentInput[];
   statutory: StatutoryRule;
+  /** the annual rent the employee declared, for the rent relief */
+  annualRentKobo?: bigint;
 }): PayslipResult {
   const { baseSalary, runType, components, adjustments, statutory } = input;
   const lines: PayslipLine[] = [];
@@ -429,7 +489,12 @@ export function calculatePayslip(input: {
   const nhf =
     runType === 'regular' && statutory.nhfEnabled ? bpsOf(basicPay, statutory.nhfEmployeeBps) : 0n;
 
-  const paye = calculateMonthlyPaye(taxablePay, pensionEmployee + nhf, statutory);
+  const paye = calculateMonthlyPaye(
+    taxablePay,
+    pensionEmployee + nhf,
+    statutory,
+    input.annualRentKobo ?? 0n,
+  );
 
   if (paye > 0n) {
     lines.push({

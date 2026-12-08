@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 export const UPCOMING = new Set([
   '/settings/pos',
   '/settings/virtual-bank-account',
+  '/settings/virtual-wallets',
   '/banking/pos',
   '/banking/virtual-account',
   '/banking/wallet',

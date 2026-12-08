@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
 } from '@nestjs/common';
@@ -22,6 +23,8 @@ import {
   salaryAssignmentSchema,
   salaryComponentSchema,
   salaryStructureSchema,
+  employeeRentSchema,
+  statutoryActiveSchema,
   statutoryTableSchema,
   updateSalaryComponentSchema,
   updateSalaryStructureSchema,
@@ -123,6 +126,25 @@ export class PayrollController {
   @RequirePermission('payroll:setup:create')
   createStatutoryTable(@Body() body: unknown) {
     return this.svc.createStatutoryTable(actor(), parse(statutoryTableSchema, body));
+  }
+
+  @Get('employees/:id/rent')
+  @RequirePermission('payroll:setup:read')
+  employeeRent(@Param('id', uuid) id: string) {
+    return this.svc.getEmployeeRent(actor().tenantId, id);
+  }
+
+  @Put('employees/:id/rent')
+  @RequirePermission('payroll:setup:edit')
+  setEmployeeRent(@Param('id', uuid) id: string, @Body() body: unknown) {
+    return this.svc.setEmployeeRent(actor(), id, parse(employeeRentSchema, body).annualRentKobo);
+  }
+
+  @Post('statutory-tables/:id/active')
+  @HttpCode(200)
+  @RequirePermission('payroll:setup:edit')
+  setStatutoryActive(@Param('id', uuid) id: string, @Body() body: unknown) {
+    return this.svc.setStatutoryActive(actor(), id, parse(statutoryActiveSchema, body).active);
   }
 
   @Post('statutory-tables/:id/verify')

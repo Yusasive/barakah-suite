@@ -10,6 +10,8 @@ export interface AssetCategory {
   assetAccountId: string | null;
   accumDepAccountId: string | null;
   depExpenseAccountId: string | null;
+  /** intangible: amortized straight-line to the amortization accounts */
+  assetClass?: 'tangible' | 'intangible';
   assetCount: number;
 }
 

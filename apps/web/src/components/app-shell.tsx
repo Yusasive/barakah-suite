@@ -177,6 +177,31 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   const { me, access } = state;
   const items = visibleNav(can, hasModule);
+  // the Settings group (Organization, Plan and billing) is pinned at the foot of the sidebar
+  const settingsAt = items.findIndex((e) => 'group' in e && e.label === 'Settings');
+  const mainNav = settingsAt >= 0 ? items.slice(0, settingsAt) : items;
+  const settingsNav = settingsAt >= 0 ? items.slice(settingsAt) : [];
+  const navEntry = (e: (typeof items)[number]) =>
+    'group' in e ? (
+      <div key={e.label} className="nav-label">
+        {e.label}
+      </div>
+    ) : (
+      <Link
+        key={e.href}
+        className="nav-item"
+        href={e.href}
+        aria-current={isCurrent(e as NavItem, path) ? 'page' : undefined}
+      >
+        <Icon name={e.icon} />
+        <span>{e.label}</span>
+        {e.href === '/approvals' && pendingApprovals > 0 && (
+          <span className="nav-count" aria-label={`${pendingApprovals} waiting for approval`}>
+            {pendingApprovals > 99 ? '99+' : pendingApprovals}
+          </span>
+        )}
+      </Link>
+    );
   const sub = access?.subscription;
   const locked = Boolean(sub?.readOnly) && !VIEW_ONLY_EXEMPT.some((p) => path.startsWith(p));
   // a lapsed paid plan: everything but billing (and the person's own profile) waits until it is renewed
@@ -199,33 +224,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           {}
           <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
         </div>
-        <div className="sidebar-nav">
-          {items.map((e) =>
-            'group' in e ? (
-              <div key={e.label} className="nav-label">
-                {e.label}
-              </div>
-            ) : (
-              <Link
-                key={e.href}
-                className="nav-item"
-                href={e.href}
-                aria-current={isCurrent(e as NavItem, path) ? 'page' : undefined}
-              >
-                <Icon name={e.icon} />
-                <span>{e.label}</span>
-                {e.href === '/approvals' && pendingApprovals > 0 && (
-                  <span
-                    className="nav-count"
-                    aria-label={`${pendingApprovals} waiting for approval`}
-                  >
-                    {pendingApprovals > 99 ? '99+' : pendingApprovals}
-                  </span>
-                )}
-              </Link>
-            ),
-          )}
-        </div>
+        <div className="sidebar-nav">{mainNav.map(navEntry)}</div>
+        {settingsNav.some((e) => !('group' in e)) && (
+          // Settings stays pinned below the module list, so it is always one click away
+          <nav className="sidebar-settings" aria-label="Settings">
+            {settingsNav.map(navEntry)}
+          </nav>
+        )}
         <div className="sidebar-foot">
           <Link
             href="/vendor"
