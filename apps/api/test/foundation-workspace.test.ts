@@ -37,9 +37,17 @@ describe('Zakah & Waqf plan: the charity workspace', () => {
     )!;
     expect(plan.tier).toBe('foundation');
     expect(plan.modules).toEqual(
-      expect.arrayContaining(['foundation', 'islamic', 'accounting', 'projects', 'funding']),
+      expect.arrayContaining([
+        'foundation',
+        'islamic',
+        'accounting',
+        'hr',
+        'payroll',
+        'projects',
+        'funding',
+      ]),
     );
-    for (const m of ['hr', 'payroll', 'inventory', 'crm', 'assets', 'documents'])
+    for (const m of ['inventory', 'crm', 'assets', 'documents'])
       expect(plan.modules).not.toContain(m);
   });
 

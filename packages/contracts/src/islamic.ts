@@ -138,6 +138,13 @@ export const createIslamicCampaignSchema = z
     targetAmountKobo: kobo.refine((v) => BigInt(v) > 0n, 'Target must be positive'),
     startDate: isoDate,
     endDate: isoDate.optional(),
+    paymentUrl: z
+      .string()
+      .trim()
+      .url('Enter a valid payment link URL')
+      .max(500)
+      .refine((v) => /^https?:\/\//i.test(v), 'Payment link must start with http:// or https://')
+      .optional(),
   })
   .strict();
 

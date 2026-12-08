@@ -21,6 +21,7 @@ import {
 import { ISLAMIC_FUND_TYPES } from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import QRCode from 'qrcode';
 import { useState, type FormEvent } from 'react';
 import { DonationModal } from '@/components/foundation/forms';
 import { api, apiFile, saveFile } from '@/lib/api';
@@ -60,6 +61,31 @@ export default function DonationsPage() {
   const [fundType, setFundType] = useState('');
   const [recordOpen, setRecordOpen] = useState(false);
   const [appealOpen, setAppealOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState<{
+    name: string;
+    url: string;
+    qr: string;
+  } | null>(null);
+
+  const shareUrlOf = (a: { share_url?: string; share_token?: string }) =>
+    a.share_url ||
+    (a.share_token && typeof window !== 'undefined'
+      ? `${window.location.origin}/appeal/${a.share_token}`
+      : '');
+
+  const copyAppealLink = (a: { name: string; share_url?: string; share_token?: string }) => {
+    const url = shareUrlOf(a);
+    if (!url) return;
+    void navigator.clipboard?.writeText(url);
+    toast(`Share link copied for "${a.name}"`, 'success');
+  };
+
+  const openShareQr = async (a: { name: string; share_url?: string; share_token?: string }) => {
+    const url = shareUrlOf(a);
+    if (!url) return;
+    const qr = await QRCode.toDataURL(url, { width: 220, margin: 1 });
+    setShareTarget({ name: a.name, url, qr });
+  };
 
   const funds = useApi<FundsData>('/islamic/funds');
   const q = useApi<{ donations: DonationRow[]; count: number; totalKobo: string }>(
@@ -270,6 +296,16 @@ export default function DonationsPage() {
                   {percentOf(a.raised_kobo, a.target_amount_kobo).toFixed(0)}%)
                   {a.end_date ? ` · ends ${showDate(a.end_date)}` : ''}
                 </span>
+                {(a.share_url || a.share_token) && (
+                  <div className="actions" style={{ marginTop: 4 }}>
+                    <Button small variant="secondary" onClick={() => copyAppealLink(a)}>
+                      Copy share link
+                    </Button>
+                    <Button small variant="secondary" onClick={() => void openShareQr(a)}>
+                      QR code
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -278,6 +314,47 @@ export default function DonationsPage() {
 
       <DonationModal open={recordOpen} onClose={() => setRecordOpen(false)} />
       <AppealModal open={appealOpen} onClose={() => setAppealOpen(false)} funds={funds.data} />
+      <Modal
+        open={Boolean(shareTarget)}
+        onClose={() => setShareTarget(null)}
+        title={`Share Appeal · ${shareTarget?.name ?? ''}`}
+      >
+        {shareTarget && (
+          <div style={{ display: 'grid', gap: 14, justifyItems: 'center', textAlign: 'center' }}>
+            <img
+              src={shareTarget.qr}
+              alt={`QR code for ${shareTarget.name}`}
+              style={{
+                width: 200,
+                height: 200,
+                borderRadius: 10,
+                border: '1px solid var(--border)',
+              }}
+            />
+            <div className="small muted" style={{ wordBreak: 'break-all' }}>
+              {shareTarget.url}
+            </div>
+            <div className="actions">
+              <Button
+                onClick={() => {
+                  void navigator.clipboard?.writeText(shareTarget.url);
+                  toast('Appeal link copied', 'success');
+                }}
+              >
+                Copy link
+              </Button>
+              <a
+                className="btn btn-secondary"
+                href={shareTarget.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open public page
+              </a>
+            </div>
+          </div>
+        )}
+      </Modal>
     </>
   );
 }
@@ -299,6 +376,7 @@ function AppealModal({
   const [target, setTarget] = useState('');
   const [start, setStart] = useState(today());
   const [end, setEnd] = useState('');
+  const [paymentUrl, setPaymentUrl] = useState('');
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent) => {
@@ -319,6 +397,7 @@ function AppealModal({
           targetAmountKobo: kobo.toString(),
           startDate: start,
           endDate: end || undefined,
+          paymentUrl: paymentUrl.trim() || undefined,
         },
       });
       await qc.invalidateQueries();
@@ -326,6 +405,7 @@ function AppealModal({
       setName('');
       setDesc('');
       setTarget('');
+      setPaymentUrl('');
       onClose();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -383,6 +463,14 @@ function AppealModal({
             onChange={(e) => setEnd(e.target.value)}
           />
         </div>
+        <TextField
+          label="Online payment link (optional)"
+          type="url"
+          value={paymentUrl}
+          onChange={(e) => setPaymentUrl(e.target.value)}
+          placeholder="https://paystack.com/pay/..."
+          hint="Paystack, Flutterwave, or bank payment page shown as a Donate online button on the public appeal page."
+        />
         <div className="actions" style={{ justifyContent: 'flex-end' }}>
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel

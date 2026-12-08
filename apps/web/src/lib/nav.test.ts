@@ -27,6 +27,8 @@ const ZAKAH_WAQF = new Set([
   'org',
   'billing',
   'accounting',
+  'hr',
+  'payroll',
   'islamic',
   'projects',
   'funding',
@@ -53,12 +55,14 @@ describe('navigation by plan', () => {
       'Waqf fund',
       'Allocation and distribution',
       'Projects and programmes',
+      'HR',
+      'Payroll',
       'Halal Finance',
       'Reports',
       'Finance and accounts',
     ])
       expect(nav).toContain(l);
-    for (const l of ['Inventory', 'HR', 'Payroll', 'CRM', 'Fixed assets', 'Procurement', 'QHSE'])
+    for (const l of ['Inventory', 'CRM', 'Fixed assets', 'Procurement', 'QHSE'])
       expect(nav).not.toContain(l);
   });
 

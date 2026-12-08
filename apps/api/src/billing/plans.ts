@@ -26,11 +26,14 @@ const ENTERPRISE = [...FUNDING, 'budgeting', 'qhse'];
 /**
  * NGOs, foundations and Islamic charities. 'foundation' switches the web app to the charity workspace (donors,
  * donations, beneficiaries, Zakah and Waqf funds, allocation, programmes); accounting stays for the books behind it,
- * and projects are shown as programmes. The trading modules (inventory, CRM, HR, payroll, fixed assets) are left out.
+ * projects are shown as programmes, and HR & payroll cover foundation staff. Trading modules (inventory, CRM, fixed
+ * assets) are left out.
  */
 export const FOUNDATION = [
   ...CORE_MODULES,
   'accounting',
+  'hr',
+  'payroll',
   'islamic',
   'projects',
   'funding',

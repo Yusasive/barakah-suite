@@ -168,8 +168,8 @@ export const NAV: NavEntry[] = [
 
 /**
  * The Zakah & Waqf plan (NGOs, foundations, Islamic charities) gets its own menu, in the words of charity work. Its
- * plan carries the 'foundation' module; trading screens (invoicing first, stock, CRM, HR) are not offered, and the
- * books sit lower down as Finance & accounts.
+ * plan carries the 'foundation' module; trading screens (invoicing first, stock, CRM) are not offered, while HR,
+ * Payroll, and Finance & accounts are available when enabled on the plan.
  */
 export const FOUNDATION_NAV: NavEntry[] = [
   {
@@ -246,6 +246,23 @@ export const FOUNDATION_NAV: NavEntry[] = [
     module: 'projects',
     permission: 'projects:project:read',
     match: '/projects',
+  },
+  { label: 'People', group: true },
+  {
+    label: 'HR',
+    href: '/hr/me',
+    icon: 'users',
+    module: 'hr',
+    permission: 'hr:self:read',
+    match: '/hr',
+  },
+  {
+    label: 'Payroll',
+    href: '/payroll',
+    icon: 'wallet',
+    module: 'payroll',
+    permission: 'payroll:run:read',
+    match: '/payroll',
   },
   { label: 'Finance', group: true },
   {
