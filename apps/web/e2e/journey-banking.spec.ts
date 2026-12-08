@@ -128,7 +128,7 @@ test.describe('banking', () => {
     await signUpAndLogIn(page);
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto('/banking/accounts');
-    await expect(page.getByRole('navigation', { name: 'Accounting sections' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Banking sections' })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.getByRole('link', { name: 'Match and reconcile' }).click();
     await expect(page.getByRole('navigation', { name: 'Bank account sections' })).toBeVisible();

@@ -92,7 +92,7 @@ test('a sale the server refuses is kept with the reason, never resent, and can b
   await ring(page, '900');
   await page.getByRole('button', { name: 'New sale' }).click();
   await context.setOffline(false);
-  await expect(page.getByText(/Not accepted: Your subscription has lapsed/)).toBeVisible({
+  await expect(page.getByText(/Not accepted: Your subscription payment is overdue/)).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByText(/1 saved sale was not accepted/)).toBeVisible();
