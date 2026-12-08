@@ -355,10 +355,12 @@ describe('what needs attention, and the filter choices', () => {
       ]),
     );
     const late = await P.business(`${tag} Late`);
+    // The overdue list shows the 8 longest-overdue businesses, and other tests leave past-due businesses behind:
+    // make this one the longest overdue (still inside its grace days) so it is always listed.
     await P.asBusiness(late.id, (db) =>
       db.query(
-        `UPDATE subscriptions SET status='active', current_period_end=$2, grace_days=7 WHERE tenant_id=$1`,
-        [late.id, at(-1)],
+        `UPDATE subscriptions SET status='active', current_period_end=$2, grace_days=30 WHERE tenant_id=$1`,
+        [late.id, at(-29)],
       ),
     );
     const a = (await P.get(su.token, '/admin/companies/alerts').expect(200)).body;

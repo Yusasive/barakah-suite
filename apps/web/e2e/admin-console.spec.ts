@@ -201,7 +201,7 @@ test.describe('the admin console shell', () => {
     await signIn(page, s);
     const nav = page.getByRole('complementary', { name: 'Console navigation' });
 
-    await nav.getByRole('link', { name: /^Requests/ }).click();
+    await nav.getByRole('link', { name: /^Demo requests/ }).click();
     await page.getByLabel('Search', { exact: true }).fill(who);
     await expect(page.getByText('We would like to see invoicing and banking.')).toBeVisible();
     await expect(
@@ -247,7 +247,7 @@ test('staff who may read finance open Analytics, which fits a phone and passes t
     'Monthly recurring revenue',
     'Trial to paid, by sign-up month',
     'Churn',
-    'Module usage',
+    'Module usage & server storage',
   ])
     await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible();
   await expect(
@@ -392,10 +392,14 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
   await page.getByRole('button', { name: 'Confirm compliance sign-off' }).click();
   await expect(listing.getByRole('button', { name: 'Publish' })).toBeVisible();
 
-  await tab('Foundations & takaful');
+  await tab('Foundations');
   await expect(
     page.getByRole('heading', { name: 'Accredited Zakah Foundations', exact: true }),
   ).toBeVisible();
+  await noError();
+
+  await tab('Takaful');
+  await expect(page.getByRole('heading', { name: 'Takaful Providers', exact: true })).toBeVisible();
   await noError();
 
   // back on Partners, switching it off reloads only that tab

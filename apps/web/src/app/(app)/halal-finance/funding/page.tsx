@@ -576,7 +576,7 @@ export default function HalalFinanceFundingPage() {
                   title={
                     canApply
                       ? 'Open the Shari’ah financing catalogue'
-                      : 'Requires BAI score 75+, active eligibility criteria, and approved mandatory KYC'
+                      : 'Your business does not yet meet the funding eligibility requirements'
                   }
                   onClick={() => setCatalogueOpen(true)}
                 >

@@ -440,7 +440,7 @@ describe('Fixed Assets module (M4-S5)', () => {
       }).expect(200)
     ).body;
     expect(run.replayed).toBe(false);
-    expect(run.totalDepreciation).toBe('1000000');
+    expect(run.totalAmount).toBe('1000000');
     expect(run.journalId).toBeTruthy();
 
     // Verify journal entry posted Dr 6510 (Amortization Expense) and Cr 1630 (Accumulated Amortization)

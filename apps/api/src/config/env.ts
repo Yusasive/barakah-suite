@@ -27,6 +27,12 @@ const base = z.object({
 
   JOBS_ENABLED: z.enum(['true', 'false']).default('false'),
 
+  // Funding eligibility gate (Barakah Amanah Index). Defaults are the specified rules: score 75+, 90 days of
+  // history, 75+ held for 30 days. Set all three to 0 to open funding applications to every business while testing.
+  FUNDING_MIN_AMANAH_SCORE: z.coerce.number().min(0).max(100).default(75),
+  FUNDING_MIN_HISTORY_DAYS: z.coerce.number().int().min(0).max(365).default(90),
+  FUNDING_MIN_STREAK_DAYS: z.coerce.number().int().min(0).max(365).default(30),
+
   // OPS-02: extra addresses for error alerts, comma separated, on top of staff who may see system health
   ALERT_EMAILS: z.string().max(1000).optional(),
   // FEAT-05: let webhooks reach http:// and private addresses. Only for local development and tests.

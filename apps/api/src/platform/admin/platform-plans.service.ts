@@ -319,11 +319,11 @@ export class PlatformPlansService {
       const nextPartnerMonthly =
         input.partnerMonthlyPrice !== undefined
           ? parseKobo(input.partnerMonthlyPrice, 'Partner monthly price')
-          : 0n;
+          : curPartnerMonthly;
       const nextPartnerYearly =
         input.partnerYearlyPrice !== undefined
           ? parseKobo(input.partnerYearlyPrice, 'Partner yearly price')
-          : 0n;
+          : curPartnerYearly;
 
       const priceChanged =
         !cur ||

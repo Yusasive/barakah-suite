@@ -86,7 +86,7 @@ export class PlatformKycVendorController {
                       'fileName', a.file_name,
                       'mime', a.mime,
                       'sizeBytes', a.size_bytes
-                    ) ORDER BY a.created_at DESC
+                    ) ORDER BY a.uploaded_at DESC
                   )
                   FROM attachments a
                   WHERE a.tenant_id = k.tenant_id
@@ -99,7 +99,7 @@ export class PlatformKycVendorController {
             SELECT DISTINCT tenant_id FROM kyc_verifications WHERE status = 'pending'
           ))
           ORDER BY t.name ASC, k.submitted_at ASC NULLS LAST
-          ${pageSql({ limit: Math.max(page.limit, 100), offset: page.offset })}`,
+          ${pageSql(page)}`,
         [filterPending],
       );
       const pg = paged(rows, page);
