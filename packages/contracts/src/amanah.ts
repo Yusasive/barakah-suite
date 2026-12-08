@@ -73,7 +73,11 @@ export const kycCriterionSchema = z.enum([
 ]);
 
 export const submitKycSchema = z.object({
-  referenceNo: z.string().trim().min(2).max(120).optional(),
+  referenceNo: z
+    .string({ error: 'Enter the reference or registration number' })
+    .trim()
+    .min(2, 'Enter the reference or registration number')
+    .max(120),
   evidenceNote: z.string().trim().max(500).optional(),
   attachmentId: z.string().uuid().optional(),
 });

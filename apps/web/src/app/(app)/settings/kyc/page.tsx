@@ -72,6 +72,15 @@ export default function OrganizationKycPage() {
   const submitKyc = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    if (refNo.trim().length < 2) {
+      toast('Enter the reference or registration number', 'danger');
+      return;
+    }
+    // a first submission needs evidence; an update keeps the documents already uploaded
+    if (!editing.id && !file) {
+      toast('Upload a supporting document', 'danger');
+      return;
+    }
     if (file && file.size > MAX_ATTACHMENT_BYTES) {
       toast('Supporting document must be under 10 MB', 'danger');
       return;
@@ -81,7 +90,7 @@ export default function OrganizationKycPage() {
       const res = await api<{ items: KycItem[] }>(`/amanah/kyc/${editing.criterion}`, {
         method: 'POST',
         body: {
-          referenceNo: refNo.trim() || undefined,
+          referenceNo: refNo.trim(),
           evidenceNote: note.trim() || undefined,
         },
       });
@@ -236,6 +245,9 @@ export default function OrganizationKycPage() {
             value={refNo}
             onChange={(e) => setRefNo(e.target.value)}
             placeholder="e.g. RC-1489203, TIN, NIN, or account reference"
+            required
+            minLength={2}
+            maxLength={120}
           />
           <TextField
             label="Verification Notes / Evidence Details"
@@ -247,12 +259,14 @@ export default function OrganizationKycPage() {
           <div className="field">
             <label htmlFor="kyc-doc-file">
               Upload supporting document (PDF, PNG, JPG — max 10 MB)
+              {editing?.id ? ' — optional, your earlier documents are kept' : ''}
             </label>
             <input
               id="kyc-doc-file"
               className="input"
               type="file"
               accept=".pdf,.png,.jpg,.jpeg"
+              required={!editing?.id}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               style={{ paddingBlock: 8 }}
             />
