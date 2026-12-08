@@ -38,6 +38,13 @@ export default function ReferralsPage() {
         title="Referrals"
         sub="Each referral code with the businesses it brought in and what they have paid. The partner share is what was frozen when each payment was made."
       />
+      <Alert tone="info">
+        Manage partner KYC, monthly settlement batches, payouts, and attribution disputes in{' '}
+        <Link className="link" href="/partners">
+          <strong>Partner Hub Management</strong>
+        </Link>
+        .
+      </Alert>
       {error && <Alert tone="danger">{error}</Alert>}
       {!rows && !error && <Skeleton lines={5} />}
       {rows && rows.length === 0 && (

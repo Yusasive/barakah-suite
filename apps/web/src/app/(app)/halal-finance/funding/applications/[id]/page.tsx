@@ -119,8 +119,7 @@ export default function FundingApplicationDetailPage() {
   const profile = app.applicantProfile ?? {};
 
   const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: [`/funding/applications/${id}`] });
-    await qc.invalidateQueries({ queryKey: ['/funding/applications'] });
+    await qc.invalidateQueries();
   };
 
   const saveDraft = async () => {

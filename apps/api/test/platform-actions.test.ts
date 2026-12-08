@@ -70,6 +70,7 @@ describe('who may do what', () => {
       'subscriptions:manage',
       'notes:write',
       'partners:read',
+      'partners:manage',
       'funding:review',
       'funding:approve',
       'plans:manage',

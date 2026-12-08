@@ -1093,6 +1093,11 @@ a.who small {
   border-color: var(--primary);
   transform: translateY(-1px);
 }
+/* a quick action that opens a form rather than a page */
+button.quick-action {
+  font-family: inherit;
+  cursor: pointer;
+}
 
 .shell-skel-nav {
   display: grid;

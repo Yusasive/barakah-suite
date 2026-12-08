@@ -62,7 +62,7 @@ export default function QardHasanPage() {
   const [repayDate, setRepayDate] = useState(today());
   const [busy, setBusy] = useState(false);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ['/islamic/qard-hasan'] });
+  const refresh = () => qc.invalidateQueries();
 
   const createLoan = async (e: FormEvent) => {
     e.preventDefault();

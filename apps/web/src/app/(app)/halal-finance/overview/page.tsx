@@ -88,7 +88,7 @@ export default function HalalFinanceOverviewPage() {
           method: 'bank_transfer',
         },
       });
-      await qc.invalidateQueries({ queryKey: ['/islamic/dashboard'] });
+      await qc.invalidateQueries();
       toast('Purification entry recorded', 'success');
       setModalOpen(false);
       setAmount('');

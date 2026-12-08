@@ -423,8 +423,26 @@ export class BillingService {
     prefix: string;
     run: (ref: string) => Promise<SettleOutcome>;
   }> = [];
+  private readonly paymentListeners: Array<
+    (ev: {
+      tenantId: string;
+      paymentId: string;
+      grossAmountKobo: bigint;
+      referralCode: string | null;
+    }) => Promise<unknown>
+  > = [];
   registerSettler(prefix: string, run: (ref: string) => Promise<SettleOutcome>) {
     this.settlers.push({ prefix, run });
+  }
+  registerPaymentListener(
+    fn: (ev: {
+      tenantId: string;
+      paymentId: string;
+      grossAmountKobo: bigint;
+      referralCode: string | null;
+    }) => Promise<unknown>,
+  ) {
+    this.paymentListeners.push(fn);
   }
 
   async settle(reference: string): Promise<SettleOutcome> {
@@ -446,7 +464,24 @@ export class BillingService {
     if (!v) return { outcome: 'ignored', note: 'the provider does not know this reference' };
     if (v.status === 'pending') return { outcome: 'pending' };
     if (v.status !== 'success') return { outcome: 'not_paid', note: v.status };
-    return this.db.forTenant(tenantId, (tx) => this.apply(tx, tenantId, reference, v));
+    let settledEv: {
+      tenantId: string;
+      paymentId: string;
+      grossAmountKobo: bigint;
+      referralCode: string | null;
+    } | null = null;
+    const outcome = await this.db.forTenant(tenantId, async (tx) => {
+      const res = await this.apply(tx, tenantId, reference, v, this.gateway.name, (ev) => {
+        settledEv = ev;
+      });
+      return res;
+    });
+    if (outcome.outcome === 'applied' && settledEv) {
+      for (const listener of this.paymentListeners) {
+        await listener(settledEv).catch(() => undefined);
+      }
+    }
+    return outcome;
   }
 
   private async apply(
@@ -455,6 +490,12 @@ export class BillingService {
     reference: string,
     v: VerifiedTransaction,
     provider: string = this.gateway.name,
+    onApplied?: (ev: {
+      tenantId: string;
+      paymentId: string;
+      grossAmountKobo: bigint;
+      referralCode: string | null;
+    }) => void,
   ): Promise<SettleOutcome> {
     const inv = (
       await tx.query(`SELECT * FROM billing_invoices WHERE reference=$1 FOR UPDATE`, [reference])
@@ -581,6 +622,12 @@ export class BillingService {
         kind: inv.kind,
         periodEnd: end?.toISOString() ?? sub.current_period_end,
       },
+    });
+    onApplied?.({
+      tenantId,
+      paymentId: payment,
+      grossAmountKobo: BigInt(inv.total),
+      referralCode: referral,
     });
     return { outcome: 'applied', invoiceId: inv.id };
   }

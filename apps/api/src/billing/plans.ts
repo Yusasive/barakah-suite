@@ -22,6 +22,19 @@ const CRM = [...BASE, 'crm'];
 const OPS = [...BASE, 'assets', 'projects', 'documents'];
 const FUNDING = [...CRM, 'assets', 'projects', 'documents', 'funding'];
 const ENTERPRISE = [...FUNDING, 'budgeting', 'qhse'];
+/**
+ * NGOs, foundations and Islamic charities. 'foundation' switches the web app to the charity workspace (donors,
+ * donations, beneficiaries, Zakah and Waqf funds, allocation, programmes); accounting stays for the books behind it,
+ * and projects are shown as programmes. The trading modules (inventory, CRM, HR, payroll, fixed assets) are left out.
+ */
+export const FOUNDATION = [
+  ...CORE_MODULES,
+  'accounting',
+  'islamic',
+  'projects',
+  'funding',
+  'foundation',
+];
 
 export const DEFAULT_PLANS: PlanDef[] = [
   {
@@ -102,18 +115,6 @@ export const DEFAULT_PLANS: PlanDef[] = [
     yearly: 28_576_800n,
   },
   {
-    key: 'zakah-waqf-foundation',
-    name: 'Zakah & Waqf',
-    tier: 'growth',
-    description:
-      'Dedicated Zakah & Waqf management interface. Custom organisation pricing available.',
-    userLimit: 10,
-    modules: FUNDING,
-    features: { multi_currency: false, api_access: false, custom_pricing: true },
-    monthly: 2_175_600n,
-    yearly: 23_496_480n,
-  },
-  {
     key: 'enterprise-basic',
     name: 'Enterprise Basic',
     tier: 'enterprise',
@@ -145,6 +146,18 @@ export const DEFAULT_PLANS: PlanDef[] = [
     features: { multi_currency: true, api_access: true, priority_support: true },
     monthly: 3_998_400n,
     yearly: 43_182_720n,
+  },
+  {
+    key: 'zakah-waqf-foundation',
+    name: 'Zakah & Waqf',
+    tier: 'foundation',
+    description:
+      'For NGOs, foundations and Islamic charities: donors, donations, beneficiaries, Zakah and Waqf funds, programmes and reports. Custom organisation pricing available.',
+    userLimit: 10,
+    modules: FOUNDATION,
+    features: { multi_currency: false, api_access: false, custom_pricing: true },
+    monthly: 2_175_600n,
+    yearly: 23_496_480n,
   },
 ];
 

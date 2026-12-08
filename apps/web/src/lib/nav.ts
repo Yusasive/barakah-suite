@@ -158,11 +158,156 @@ export const NAV: NavEntry[] = [
   },
 ];
 
+/**
+ * The Zakah & Waqf plan (NGOs, foundations, Islamic charities) gets its own menu, in the words of charity work. Its
+ * plan carries the 'foundation' module; trading screens (invoicing first, stock, CRM, HR) are not offered, and the
+ * books sit lower down as Finance & accounts.
+ */
+export const FOUNDATION_NAV: NavEntry[] = [
+  {
+    label: 'Dashboard',
+    href: '/dashboard',
+    icon: 'layout-dashboard',
+    module: 'dashboard',
+    permission: '',
+    match: '/dashboard',
+  },
+  { label: 'Giving', group: true },
+  {
+    label: 'Donations received',
+    href: '/foundation/donations',
+    icon: 'hand-coins',
+    module: 'foundation',
+    permission: 'islamic:donation:read',
+    match: '/foundation/donations',
+  },
+  {
+    label: 'Donors',
+    href: '/foundation/donors',
+    icon: 'users',
+    module: 'foundation',
+    permission: 'islamic:donation:read',
+    match: '/foundation/donors',
+  },
+  { label: 'Funds', group: true },
+  {
+    label: 'Zakah fund',
+    href: '/foundation/zakah',
+    icon: 'moon',
+    module: 'foundation',
+    permission: 'islamic:fund:read',
+    match: '/foundation/zakah',
+  },
+  {
+    label: 'Waqf fund',
+    href: '/foundation/waqf',
+    icon: 'landmark',
+    module: 'foundation',
+    permission: 'islamic:fund:read',
+    match: '/foundation/waqf',
+  },
+  {
+    label: 'Allocation and distribution',
+    href: '/foundation/allocation',
+    icon: 'scale',
+    module: 'foundation',
+    permission: 'islamic:fund:read',
+    match: '/foundation/allocation',
+  },
+  { label: 'Welfare', group: true },
+  {
+    label: 'Beneficiaries',
+    href: '/foundation/beneficiaries',
+    icon: 'heart-handshake',
+    module: 'foundation',
+    permission: 'islamic:disbursement:read',
+    match: '/foundation/beneficiaries',
+  },
+  {
+    label: 'Disbursements',
+    href: '/foundation/disbursements',
+    icon: 'send',
+    module: 'foundation',
+    permission: 'islamic:disbursement:read',
+    match: '/foundation/disbursements',
+  },
+  {
+    label: 'Projects and programmes',
+    href: '/projects',
+    icon: 'folder-kanban',
+    module: 'projects',
+    permission: 'projects:project:read',
+    match: '/projects',
+  },
+  { label: 'Finance', group: true },
+  {
+    label: 'Halal Finance',
+    href: '/halal-finance/funding',
+    icon: 'banknote',
+    module: 'foundation',
+    permission: 'funding:readiness:read',
+    match: '/halal-finance',
+  },
+  {
+    label: 'Reports',
+    href: '/foundation/reports',
+    icon: 'file-check',
+    module: 'foundation',
+    permission: 'islamic:fund:read',
+    match: '/foundation/reports',
+  },
+  {
+    label: 'Finance and accounts',
+    href: '/accounting/banking',
+    icon: 'calculator',
+    module: 'accounting',
+    permission: 'accounting:bank_reconciliation:read',
+    match: '/accounting',
+  },
+  {
+    label: 'Approvals',
+    href: '/approvals',
+    icon: 'check-check',
+    module: 'dashboard',
+    permission: '',
+    match: '/approvals',
+  },
+  {
+    label: 'Support',
+    href: '/support',
+    icon: 'life-buoy',
+    module: 'dashboard',
+    permission: '',
+    match: '/support',
+  },
+  { label: 'Settings', group: true },
+  {
+    label: 'Organization',
+    href: '/settings/users',
+    icon: 'user-cog',
+    module: 'org',
+    permission: 'org:user:read',
+    match: '/settings',
+  },
+  {
+    label: 'Plan and billing',
+    href: '/billing',
+    icon: 'credit-card',
+    module: 'billing',
+    permission: 'billing:subscription:read',
+    match: '/billing',
+  },
+];
+
+/** The charity workspace is on: the plan is the Zakah & Waqf plan (or another with the 'foundation' module). */
+export const isFoundation = (hasModule: (m: string) => boolean) => hasModule('foundation');
+
 export function visibleNav(
   can: (p: string) => boolean,
   hasModule: (m: string) => boolean,
 ): NavEntry[] {
-  const shown = NAV.filter(
+  const menu = isFoundation(hasModule) ? FOUNDATION_NAV : NAV;
+  const shown = menu.filter(
     (e) => 'group' in e || (hasModule(e.module) && (e.permission === '' || can(e.permission))),
   );
   // Drop group labels with nothing under them, and doubled labels.

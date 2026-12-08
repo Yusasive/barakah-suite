@@ -21,7 +21,11 @@ export default function ProjectsLayout({ children }: { children: ReactNode }) {
   const { can, hasModule } = useSession();
   if (!hasModule('projects')) return null;
 
-  const shown = TABS.filter((t) => can(t.permission));
+  const charity = hasModule('foundation');
+  // a charity runs programmes and tracks spend against budget; "profitability" is a trading word
+  const shown = TABS.filter((t) => can(t.permission)).map((t) =>
+    charity ? { ...t, label: t.exact ? 'Projects and programmes' : 'Budget and spend report' } : t,
+  );
   const isTabCurrent = (t: (typeof TABS)[number]) =>
     t.exact
       ? path === t.href || (path.startsWith('/projects/') && !path.startsWith('/projects/reports'))
@@ -36,7 +40,7 @@ export default function ProjectsLayout({ children }: { children: ReactNode }) {
           groups={[{ label: 'Projects', items: shown }]}
         />
         <div className="subnav-group">
-          <span className="subnav-label">Projects</span>
+          <span className="subnav-label">{charity ? 'Programmes' : 'Projects'}</span>
           <div className="subnav-items">
             {shown.map((t) => (
               <Link

@@ -299,10 +299,48 @@ function AmanahGauge({ score, band }: { score: number; band: string }) {
   );
 }
 
+/** The words for a trading business, and for a charity on the Zakah & Waqf plan asking partners for funding. */
+const TERMS = {
+  business: {
+    title: 'Funding & Barakah Amanah Index',
+    sub: 'Continuous financial-readiness and ethical financing compliance assessment (40-30-30 framework).',
+    apply: 'Apply for Funding',
+    kyc: 'Business KYC & Verification',
+    ledger: 'Financing Ledger & Compliance Record',
+    ledgerSub:
+      'Track financing applications, partner-verified repayment schedules, and compliance disputes.',
+    emptyTitle: 'No financing applications yet',
+    empty:
+      'Prepare a draft or submit a Shari’ah-compliant financing application when your business meets the readiness threshold.',
+    modal: 'Halal Financing Application',
+    eligible: 'Your business is eligible to submit.',
+    purpose: 'Business purpose & utilisation plan',
+    purposeHint: 'Describe what the facility will fund and expected repayment cash flow.',
+  },
+  charity: {
+    title: 'Funding requests',
+    sub: 'Request grants, donations and Shari’ah-compliant funding from Barakah partner foundations and funders. Your readiness score and verification help partners decide.',
+    apply: 'Request funding',
+    kyc: 'Organisation verification',
+    ledger: 'Funding requests and partner record',
+    ledgerSub:
+      'Track your requests to partners, any agreed repayment schedules, and compliance disputes.',
+    emptyTitle: 'No funding requests yet',
+    empty:
+      'Prepare a draft or submit a request to a partner foundation or funder when your organisation meets the readiness threshold.',
+    modal: 'Funding request',
+    eligible: 'Your organisation is eligible to submit.',
+    purpose: 'Programme or project, and how the funds will be used',
+    purposeHint:
+      'Describe the programme, who it serves, what the funds will pay for, and how you will report back.',
+  },
+} as const;
+
 export default function HalalFinanceFundingPage() {
   const toast = useToast();
   const qc = useQueryClient();
-  const { can } = useSession();
+  const { can, hasModule } = useSession();
+  const t = TERMS[hasModule('foundation') ? 'charity' : 'business'];
 
   const q = useApi<AmanahSummary>('/amanah/summary');
   const overviewQ = useApi<FundingOverview>('/funding/overview');
@@ -345,10 +383,7 @@ export default function HalalFinanceFundingPage() {
   const canEditApp = can('funding:application:edit');
 
   const refreshAll = async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ['/amanah/summary'] }),
-      qc.invalidateQueries({ queryKey: ['/funding/overview'] }),
-    ]);
+    await qc.invalidateQueries();
   };
 
   const recalculate = async () => {
@@ -502,8 +537,8 @@ export default function HalalFinanceFundingPage() {
   return (
     <>
       <PageHead
-        title="Funding & Barakah Amanah Index"
-        sub="Continuous financial-readiness and ethical financing compliance assessment (40-30-30 framework)."
+        title={t.title}
+        sub={t.sub}
         actions={
           <div style={{ display: 'grid', justifyItems: 'end', gap: 6 }}>
             <div className="actions">
@@ -520,7 +555,7 @@ export default function HalalFinanceFundingPage() {
                   }
                   onClick={() => setCatalogueOpen(true)}
                 >
-                  <Icon name={canApply ? 'hand-coins' : 'lock'} size="sm" /> Apply for Funding
+                  <Icon name={canApply ? 'hand-coins' : 'lock'} size="sm" /> {t.apply}
                 </Button>
               )}
             </div>
@@ -673,7 +708,7 @@ export default function HalalFinanceFundingPage() {
           <Card>
             <div className="card-head">
               <div>
-                <h2>Business KYC &amp; Verification</h2>
+                <h2>{t.kyc}</h2>
                 <p className="small muted">
                   {approvedKyc} of {totalKyc} mandatory checks approved (
                   {d.score.kycScore.toFixed(1)}
@@ -691,11 +726,8 @@ export default function HalalFinanceFundingPage() {
           <Card>
             <div className="card-head">
               <div>
-                <h2>Financing Ledger &amp; Compliance Record</h2>
-                <p className="small muted">
-                  Track financing applications, partner-verified repayment schedules, and compliance
-                  disputes.
-                </p>
+                <h2>{t.ledger}</h2>
+                <p className="small muted">{t.ledgerSub}</p>
               </div>
               <div className="actions">
                 <div className="segmented" role="tablist" aria-label="Financing ledger sections">
@@ -734,9 +766,8 @@ export default function HalalFinanceFundingPage() {
             {ov && ledgerTab === 'applications' && (
               <>
                 {ov.applications.length === 0 ? (
-                  <EmptyState icon="hand-coins" title="No financing applications yet">
-                    Prepare a draft or submit a Shari&rsquo;ah-compliant financing application when
-                    your business meets the readiness threshold.
+                  <EmptyState icon="hand-coins" title={t.emptyTitle}>
+                    {t.empty}
                   </EmptyState>
                 ) : (
                   <div className="table-wrap stack">
@@ -987,17 +1018,12 @@ export default function HalalFinanceFundingPage() {
       )}
 
       {}
-      <Modal
-        open={applyOpen}
-        onClose={() => setApplyOpen(false)}
-        title="Halal Financing Application"
-      >
+      <Modal open={applyOpen} onClose={() => setApplyOpen(false)} title={t.modal}>
         <div style={{ display: 'grid', gap: 14 }}>
           {canApply ? (
             <Alert tone="success">
               Effective BAI score:{' '}
-              <strong>{d ? d.score.effectiveScore.toFixed(1) : '75.0'} / 100</strong>. Your business
-              is eligible to submit.
+              <strong>{d ? d.score.effectiveScore.toFixed(1) : '75.0'} / 100</strong>. {t.eligible}
             </Alert>
           ) : (
             <Alert tone="warning">
@@ -1073,12 +1099,12 @@ export default function HalalFinanceFundingPage() {
           </div>
 
           <TextAreaField
-            label="Business purpose & utilisation plan"
+            label={t.purpose}
             required
             rows={3}
             value={purpose}
             onChange={(e) => setPurpose(e.target.value)}
-            placeholder="Describe what the facility will fund and expected repayment cash flow."
+            placeholder={t.purposeHint}
           />
 
           <Alert tone="info">{MANDATORY_AMANAH_NOTICE}</Alert>

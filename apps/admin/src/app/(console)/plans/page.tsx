@@ -75,6 +75,7 @@ const ALL_MODULES: Array<{ key: string; label: string; core?: boolean }> = [
   { key: 'funding', label: 'Readiness & Funding' },
   { key: 'budgeting', label: 'Budgeting' },
   { key: 'qhse', label: 'QHSE' },
+  { key: 'foundation', label: 'Zakah & Waqf workspace (charity interface)' },
 ];
 
 const koboToInput = (kobo: string | undefined): string => {

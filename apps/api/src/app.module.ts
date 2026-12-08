@@ -43,6 +43,7 @@ import { HealthController } from './health/health.controller.js';
 import { DeveloperModule } from './developer/developer.module.js';
 import { WebhooksCoreModule } from './developer/webhooks-core.module.js';
 import { MonitoringModule } from './monitoring/monitoring.module.js';
+import { PartnersModule } from './partners/partners.module.js';
 @Module({
   imports: [
     ConfigModule,
@@ -79,6 +80,7 @@ import { MonitoringModule } from './monitoring/monitoring.module.js';
     WebhooksCoreModule,
     MonitoringModule,
     DeveloperModule,
+    PartnersModule,
   ],
   controllers: [HealthController],
   providers: [

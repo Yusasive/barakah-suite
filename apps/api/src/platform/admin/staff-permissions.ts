@@ -31,6 +31,8 @@ export const PERMISSIONS = [
 
   'partners:read',
 
+  'partners:manage',
+
   'funding:review',
 
   'funding:approve',
@@ -83,6 +85,7 @@ export const ROLE_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'funding:approve',
     'notes:write',
     'partners:read',
+    'partners:manage',
     'finance:read',
     'agents:manage',
   ]),

@@ -90,6 +90,14 @@ const GROUPS = [
   },
 ];
 
+/** Trading-only screens a charity on the Zakah & Waqf plan does not need. */
+const NOT_FOR_CHARITIES = new Set([
+  '/accounting/quick-sale',
+  '/accounting/waybills',
+  '/accounting/pos-transactions',
+  '/accounting/vendors',
+]);
+
 function backTarget(path: string): { href: string; label: string } | null {
   if (path.startsWith('/accounting/credit-notes/'))
     return { href: '/accounting/invoices', label: 'Back to Invoices' };
@@ -114,11 +122,14 @@ export default function AccountingLayout({ children }: { children: ReactNode }) 
   const { can, hasModule } = useSession();
   if (!hasModule('accounting')) return null;
   const back = backTarget(path);
+  const charity = hasModule('foundation');
+  const show = (t: { href: string; permission: string }) =>
+    can(t.permission) && !(charity && NOT_FOR_CHARITIES.has(t.href));
   return (
     <>
-      <nav className="subnav" aria-label="Accounting sections">
+      <nav className="subnav" aria-label={charity ? 'Finance sections' : 'Accounting sections'}>
         <SectionSelect
-          label="Accounting section"
+          label={charity ? 'Finance section' : 'Accounting section'}
           current={
             GROUPS.flatMap((g) => g.tabs).find(
               (t) => path === t.href || path.startsWith(`${t.href}/`),
@@ -126,11 +137,11 @@ export default function AccountingLayout({ children }: { children: ReactNode }) 
           }
           groups={GROUPS.map((g) => ({
             label: g.label,
-            items: g.tabs.filter((t) => can(t.permission)),
+            items: g.tabs.filter(show),
           })).filter((g) => g.items.length > 0)}
         />
         {GROUPS.map((g) => {
-          const shown = g.tabs.filter((t) => can(t.permission));
+          const shown = g.tabs.filter(show);
           if (shown.length === 0) return null;
           return (
             <div key={g.label} className="subnav-group">

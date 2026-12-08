@@ -83,6 +83,12 @@ import { PlatformGuard } from './platform.guard.js';
     PlatformOpsService,
     PlatformParityService,
   ],
-  exports: [PlatformDbService, PlatformAuditService],
+  exports: [
+    PlatformDbService,
+    PlatformAuditService,
+    PlatformGuard,
+    PlatformTokenService,
+    PlatformAuthService,
+  ],
 })
 export class PlatformModule {}

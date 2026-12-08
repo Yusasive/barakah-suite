@@ -31,6 +31,7 @@ const MODULE_LABEL: Record<string, string> = {
   funding: 'Readiness and funding',
   budgeting: 'Budgeting',
   qhse: 'QHSE',
+  foundation: 'Donor, beneficiary, Zakah and Waqf fund management',
 };
 
 const CORE = new Set(['dashboard', 'reports', 'org', 'billing']);

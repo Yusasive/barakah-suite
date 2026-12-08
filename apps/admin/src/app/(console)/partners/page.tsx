@@ -1,0 +1,1297 @@
+'use client';
+
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  formatNaira,
+  Modal,
+  PageHead,
+  SelectField,
+  Skeleton,
+  StatusBadge,
+  TextField,
+  useToast,
+} from '@barakah/ui';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { PAGE_SIZE, Pager, SectionTabs } from '@/components/console';
+import { act, ApiError, get } from '@/lib/api';
+
+const PARTNER_HUB_URL = process.env.NEXT_PUBLIC_PARTNER_URL ?? 'http://localhost:3004';
+
+interface OverviewKpis {
+  total_partners: number;
+  active_partners: number;
+  pending_kyc: number;
+  open_disputes: number;
+  open_tickets: number;
+  pending_payouts: number;
+  pending_liability_kobo: string;
+  available_liability_kobo: string;
+  paid_total_kobo: string;
+}
+
+interface PartnerRow {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  category: 'referral' | 'strategic' | 'channel';
+  organization_name: string | null;
+  location_state: string | null;
+  location_city: string | null;
+  referral_code: string;
+  partner_referral_code: string | null;
+  status: string;
+  onboarding_stage: string;
+  lifecycle_status: string;
+  tier: string;
+  is_certified: boolean;
+  kyc_status: string;
+  kyc_id_type: string | null;
+  kyc_id_number: string | null;
+  kyc_cac_number: string | null;
+  kyc_notes: string | null;
+  bank_name: string | null;
+  bank_account_no: string | null;
+  bank_account_name: string | null;
+  bank_verified: boolean;
+  referred_tenants: number;
+  active_paying_tenants: number;
+  direct_recruits: number;
+  balances: {
+    pendingKobo: string;
+    availableKobo: string;
+    reservedKobo: string;
+    paidKobo: string;
+    totalEarnedKobo: string;
+  };
+}
+
+interface SettlementBatch {
+  id: string;
+  period_year: number;
+  period_month: number;
+  status: 'draft' | 'approved' | 'cancelled';
+  total_kobo: string;
+  entry_count: number;
+  initiated_by_name: string | null;
+  approved_by_name: string | null;
+  approved_at: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+interface PayoutRow {
+  id: string;
+  agent_id: string;
+  agent_name: string;
+  referral_code: string;
+  amount_kobo: string;
+  bank_reference: string | null;
+  status: 'pending' | 'approved' | 'paid' | 'rejected';
+  notes: string | null;
+  created_at: string;
+}
+
+interface RateRow {
+  id: string;
+  version: number;
+  category: string;
+  l1_year1_bps: number;
+  l1_later_bps: number;
+  l2_year1_bps: number;
+  l2_later_bps: number;
+  l2_base: 'l1_commission' | 'subscription_revenue';
+  effective_from: string;
+  notes: string | null;
+  approved_by_name: string | null;
+}
+
+interface DisputeRow {
+  id: string;
+  tenant_id: string;
+  company_name: string;
+  requesting_partner_name: string;
+  requesting_partner_code: string;
+  current_referral_code: string | null;
+  reason: string;
+  status: 'open' | 'approved' | 'rejected';
+  resolution_notes: string | null;
+  created_at: string;
+}
+
+interface TicketRow {
+  id: string;
+  partner_name: string;
+  partner_email: string;
+  subject: string;
+  category: string;
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  priority: string;
+  admin_reply: string | null;
+  created_at: string;
+}
+
+type Tab = 'partners' | 'settlements' | 'payouts' | 'rates' | 'disputes' | 'tickets';
+
+export default function AdminPartnersPage() {
+  const toast = useToast();
+  const [tab, setTab] = useState<Tab>('partners');
+  const [kpis, setKpis] = useState<OverviewKpis | null>(null);
+  const [partners, setPartners] = useState<PartnerRow[] | null>(null);
+  const [batches, setBatches] = useState<SettlementBatch[] | null>(null);
+  const [payouts, setPayouts] = useState<PayoutRow[] | null>(null);
+  const [payoutTotal, setPayoutTotal] = useState<number>();
+  const [payoutOff, setPayoutOff] = useState(0);
+  const [rates, setRates] = useState<RateRow[] | null>(null);
+  const [disputes, setDisputes] = useState<DisputeRow[] | null>(null);
+  const [tickets, setTickets] = useState<TicketRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // KYC Review modal
+  const [kycTarget, setKycTarget] = useState<PartnerRow | null>(null);
+  const [kycDecision, setKycDecision] = useState<'approved' | 'correction_requested' | 'rejected'>(
+    'approved',
+  );
+  const [kycNotes, setKycNotes] = useState('');
+
+  // Partner Controls modal
+  const [ctrlTarget, setCtrlTarget] = useState<PartnerRow | null>(null);
+  const [ctrlCategory, setCtrlCategory] = useState<'referral' | 'strategic' | 'channel'>(
+    'referral',
+  );
+  const [ctrlLifecycle, setCtrlLifecycle] = useState('active');
+  const [ctrlCertified, setCtrlCertified] = useState(false);
+
+  // Draft settlement modal
+  const now = new Date();
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [sYear, setSYear] = useState(String(now.getFullYear()));
+  const [sMonth, setSMonth] = useState(String(now.getMonth() + 1));
+  const [sNotes, setSNotes] = useState('');
+
+  // Payout mark-paid / reject modal
+  const [payTarget, setPayTarget] = useState<PayoutRow | null>(null);
+  const [payDecision, setPayDecision] = useState<'paid' | 'rejected'>('paid');
+  const [payRef, setPayRef] = useState('');
+
+  // New rate modal
+  const [rateOpen, setRateOpen] = useState(false);
+  const [rCat, setRCat] = useState<'all' | 'referral' | 'strategic' | 'channel'>('all');
+  const [rL1Y1, setRL1Y1] = useState('1000');
+  const [rL1Later, setRL1Later] = useState('500');
+  const [rL2Y1, setRL2Y1] = useState('300');
+  const [rL2Later, setRL2Later] = useState('150');
+  const [rL2Base, setRL2Base] = useState<'l1_commission' | 'subscription_revenue'>('l1_commission');
+  const [rNotes, setRNotes] = useState('');
+
+  // Dispute resolve modal
+  const [dispTarget, setDispTarget] = useState<DisputeRow | null>(null);
+  const [dispDecision, setDispDecision] = useState<'approved' | 'rejected'>('approved');
+  const [dispNotes, setDispNotes] = useState('');
+
+  // Ticket reply modal
+  const [tkTarget, setTkTarget] = useState<TicketRow | null>(null);
+  const [tkStatus, setTkStatus] = useState<'in_progress' | 'resolved' | 'closed'>('resolved');
+  const [tkReply, setTkReply] = useState('');
+
+  // Broadcast alert modal
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [alKind, setAlKind] = useState<
+    'campaign' | 'training' | 'release' | 'commission' | 'renewal'
+  >('campaign');
+  const [alTitle, setAlTitle] = useState('');
+  const [alBody, setAlBody] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [ov, pr, st, pa, rt, dp, tk] = await Promise.all([
+        get<{ kpis: OverviewKpis }>('/admin/partner-hub/overview'),
+        get<{ partners: PartnerRow[] }>('/admin/partner-hub/partners'),
+        get<{ batches: SettlementBatch[] }>('/admin/partner-hub/settlements'),
+        get<{ payouts: PayoutRow[]; total: number }>(
+          `/admin/agents/payouts?limit=${PAGE_SIZE}&offset=${payoutOff}`,
+        ).catch(() => ({ payouts: [] as PayoutRow[], total: 0 })),
+        get<{ rates: RateRow[] }>('/admin/partner-hub/rates'),
+        get<{ disputes: DisputeRow[] }>('/admin/partner-hub/disputes'),
+        get<{ tickets: TicketRow[] }>('/admin/partner-hub/tickets'),
+      ]);
+      setKpis(ov.kpis);
+      setPartners(pr.partners);
+      setBatches(st.batches);
+      setPayouts(pa.payouts);
+      setPayoutTotal(pa.total);
+      setRates(rt.rates);
+      setDisputes(dp.disputes);
+      setTickets(tk.tickets);
+      setError(null);
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.status === 403
+          ? 'Your role does not have access to Partner Hub management.'
+          : (e as Error).message,
+      );
+    }
+  }, [payoutOff]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function onReviewKyc(e: FormEvent) {
+    e.preventDefault();
+    if (!kycTarget) return;
+    setBusy(true);
+    try {
+      await act('POST', `/admin/partner-hub/partners/${kycTarget.id}/kyc`, {
+        decision: kycDecision,
+        notes: kycNotes.trim() || undefined,
+      });
+      toast(`KYC marked ${kycDecision.replace('_', ' ')}`, 'success');
+      setKycTarget(null);
+      setKycNotes('');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSaveControls(e: FormEvent) {
+    e.preventDefault();
+    if (!ctrlTarget) return;
+    setBusy(true);
+    try {
+      await act('PATCH', `/admin/partner-hub/partners/${ctrlTarget.id}/control`, {
+        category: ctrlCategory,
+        lifecycleStatus: ctrlLifecycle,
+        isCertified: ctrlCertified,
+      });
+      toast('Partner controls updated', 'success');
+      setCtrlTarget(null);
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onActivatePartner(p: PartnerRow) {
+    setBusy(true);
+    try {
+      await act('PATCH', `/admin/partner-hub/partners/${p.id}/control`, { activate: true });
+      toast(`${p.name} activated`, 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDraftSettlement(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await act('POST', '/admin/partner-hub/settlements/draft', {
+        periodYear: Number(sYear),
+        periodMonth: Number(sMonth),
+        notes: sNotes.trim() || undefined,
+      });
+      toast('Settlement batch drafted for review', 'success');
+      setDraftOpen(false);
+      setSNotes('');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onApproveSettlement(batchId: string) {
+    setBusy(true);
+    try {
+      await act('POST', `/admin/partner-hub/settlements/${batchId}/approve`, {});
+      toast('Settlement batch approved — funds moved to available balance', 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onApprovePayout(id: string) {
+    setBusy(true);
+    try {
+      await act('POST', `/admin/partner-hub/payouts/${id}/decide`, { decision: 'approved' });
+      toast('Payout approved by Finance', 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onFinalizePayout(e: FormEvent) {
+    e.preventDefault();
+    if (!payTarget) return;
+    setBusy(true);
+    try {
+      await act('POST', `/admin/partner-hub/payouts/${payTarget.id}/decide`, {
+        decision: payDecision,
+        bankReference: payDecision === 'paid' ? payRef.trim() : undefined,
+        failureReason: payDecision === 'rejected' ? payRef.trim() : undefined,
+      });
+      toast(
+        payDecision === 'paid'
+          ? 'Payout confirmed and settled in ledger'
+          : 'Payout rejected and reservation released',
+        'success',
+      );
+      setPayTarget(null);
+      setPayRef('');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onCreateRate(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await act('POST', '/admin/partner-hub/rates', {
+        category: rCat,
+        l1Year1Bps: Number(rL1Y1),
+        l1LaterBps: Number(rL1Later),
+        l2Year1Bps: Number(rL2Y1),
+        l2LaterBps: Number(rL2Later),
+        l2Base: rL2Base,
+        notes: rNotes.trim() || undefined,
+      });
+      toast('New commission rate version published', 'success');
+      setRateOpen(false);
+      setRNotes('');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onResolveDispute(e: FormEvent) {
+    e.preventDefault();
+    if (!dispTarget) return;
+    setBusy(true);
+    try {
+      await act('POST', `/admin/partner-hub/disputes/${dispTarget.id}/resolve`, {
+        decision: dispDecision,
+        resolutionNotes: dispNotes.trim(),
+      });
+      toast(`Dispute ${dispDecision}`, 'success');
+      setDispTarget(null);
+      setDispNotes('');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onReplyTicket(e: FormEvent) {
+    e.preventDefault();
+    if (!tkTarget) return;
+    setBusy(true);
+    try {
+      await act('POST', `/admin/partner-hub/tickets/${tkTarget.id}/reply`, {
+        status: tkStatus,
+        adminReply: tkReply.trim(),
+      });
+      toast('Reply sent to partner', 'success');
+      setTkTarget(null);
+      setTkReply('');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSendAlert(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await act('POST', '/admin/partner-hub/alerts', {
+        kind: alKind,
+        title: alTitle.trim(),
+        body: alBody.trim(),
+      });
+      toast('Broadcast alert delivered to Partner Hub', 'success');
+      setAlertOpen(false);
+      setAlTitle('');
+      setAlBody('');
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHead
+        title="Partner Hub Management"
+        sub="Centralized administration for the Barakah Suite Partner Ecosystem — KYC review, activation, L1/L2 commission rates, monthly settlements, payouts, attribution disputes, and partner support."
+        actions={
+          <div className="actions">
+            <Button variant="secondary" onClick={() => setAlertOpen(true)}>
+              Broadcast alert
+            </Button>
+            <Button variant="secondary" onClick={() => setDraftOpen(true)}>
+              Draft settlement
+            </Button>
+            <a className="btn btn-primary" href={PARTNER_HUB_URL} target="_blank" rel="noreferrer">
+              Open Partner Hub
+            </a>
+          </div>
+        }
+      />
+
+      {error && <Alert tone="danger">{error}</Alert>}
+
+      {kpis && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+            gap: 12,
+            marginBottom: 20,
+          }}
+        >
+          <Card>
+            <div className="small muted">Active / Total Partners</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
+              {kpis.active_partners} / {kpis.total_partners}
+            </div>
+          </Card>
+          <Card>
+            <div className="small muted">Pending KYC Review</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
+              {kpis.pending_kyc}
+            </div>
+          </Card>
+          <Card>
+            <div className="small muted">Pending Commission Liability</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
+              {formatNaira(kpis.pending_liability_kobo)}
+            </div>
+          </Card>
+          <Card>
+            <div className="small muted">Available Payable</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
+              {formatNaira(kpis.available_liability_kobo)}
+            </div>
+          </Card>
+          <Card>
+            <div className="small muted">Pending Payouts</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
+              {kpis.pending_payouts}
+            </div>
+          </Card>
+          <Card>
+            <div className="small muted">Disputes / Tickets</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
+              {kpis.open_disputes} / {kpis.open_tickets}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      <SectionTabs
+        label="Partner Hub sections"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'partners', label: 'Partners & KYC', icon: 'users', count: partners?.length },
+          { key: 'settlements', label: 'Settlements', icon: 'check-check', count: batches?.length },
+          { key: 'payouts', label: 'Payouts', icon: 'banknote', count: kpis?.pending_payouts },
+          { key: 'rates', label: 'Commission Rates', icon: 'coins', count: rates?.length },
+          {
+            key: 'disputes',
+            label: 'Attribution Disputes',
+            icon: 'shield-check',
+            count: kpis?.open_disputes,
+          },
+          {
+            key: 'tickets',
+            label: 'Support Tickets',
+            icon: 'life-buoy',
+            count: kpis?.open_tickets,
+          },
+        ]}
+      />
+
+      {tab === 'partners' && (
+        <Card>
+          {!partners ? (
+            <Skeleton lines={5} />
+          ) : partners.length === 0 ? (
+            <EmptyState icon="handshake" title="No partners registered yet">
+              Partners can apply directly through the Barakah Partner Hub.
+            </EmptyState>
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Partner</th>
+                    <th>Category & Tier</th>
+                    <th>Stage / KYC</th>
+                    <th className="num-col">Customers / L2</th>
+                    <th className="num-col">Pending</th>
+                    <th className="num-col">Available</th>
+                    <th className="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {partners.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <strong>{p.name}</strong>
+                        <div className="small muted">
+                          {p.email}
+                          {p.organization_name ? ` · ${p.organization_name}` : ''}
+                        </div>
+                        <div className="small">
+                          <code>{p.referral_code}</code>
+                          {p.is_certified && (
+                            <span style={{ marginLeft: 6 }}>
+                              <Badge tone="success">Certified</Badge>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ textTransform: 'capitalize' }}>
+                          {p.category} · <strong>{p.tier}</strong>
+                        </div>
+                        <div className="small muted">{p.lifecycle_status.replace('_', ' ')}</div>
+                      </td>
+                      <td>
+                        <StatusBadge status={p.onboarding_stage} />
+                        <div className="small muted" style={{ marginTop: 4 }}>
+                          KYC: {p.kyc_status.replace('_', ' ')}
+                        </div>
+                      </td>
+                      <td className="num num-col">
+                        {p.active_paying_tenants}/{p.referred_tenants} · L2: {p.direct_recruits}
+                      </td>
+                      <td className="num num-col">{formatNaira(p.balances.pendingKobo)}</td>
+                      <td className="num num-col">{formatNaira(p.balances.availableKobo)}</td>
+                      <td className="num-col">
+                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                          <Button
+                            small
+                            variant={p.kyc_status === 'submitted' ? 'primary' : 'secondary'}
+                            onClick={() => {
+                              setKycTarget(p);
+                              setKycDecision('approved');
+                              setKycNotes(p.kyc_notes ?? '');
+                            }}
+                          >
+                            KYC
+                          </Button>
+                          {p.onboarding_stage !== 'active' && (
+                            <Button
+                              small
+                              variant="secondary"
+                              loading={busy}
+                              onClick={() => onActivatePartner(p)}
+                            >
+                              Activate
+                            </Button>
+                          )}
+                          <Button
+                            small
+                            variant="secondary"
+                            onClick={() => {
+                              setCtrlTarget(p);
+                              setCtrlCategory(p.category);
+                              setCtrlLifecycle(p.lifecycle_status);
+                              setCtrlCertified(p.is_certified);
+                            }}
+                          >
+                            Manage
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'settlements' && (
+        <Card title="Monthly Commission Settlement Batches">
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+            <Button small onClick={() => setDraftOpen(true)}>
+              Draft batch
+            </Button>
+          </div>
+          {!batches ? (
+            <Skeleton lines={4} />
+          ) : batches.length === 0 ? (
+            <EmptyState icon="check-check" title="No settlement batches yet">
+              Draft a monthly settlement batch to review pending commissions and move them to
+              partners&apos; available withdrawable balances.
+            </EmptyState>
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Period</th>
+                    <th className="num-col">Entries</th>
+                    <th className="num-col">Total</th>
+                    <th>Initiated / Approved</th>
+                    <th>Status</th>
+                    <th className="num-col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {batches.map((b) => (
+                    <tr key={b.id}>
+                      <td>
+                        <strong>
+                          {b.period_year}-{String(b.period_month).padStart(2, '0')}
+                        </strong>
+                        {b.notes && <div className="small muted">{b.notes}</div>}
+                      </td>
+                      <td className="num num-col">{b.entry_count}</td>
+                      <td className="num num-col">{formatNaira(b.total_kobo)}</td>
+                      <td>
+                        <div className="small">By: {b.initiated_by_name ?? '—'}</div>
+                        <div className="small muted">
+                          Approved: {b.approved_by_name ?? 'Pending'}
+                        </div>
+                      </td>
+                      <td>
+                        <StatusBadge status={b.status} />
+                      </td>
+                      <td className="num-col">
+                        {b.status === 'draft' && (
+                          <Button small loading={busy} onClick={() => onApproveSettlement(b.id)}>
+                            Approve & Release
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'payouts' && (
+        <Card title="Partner Payout Queue">
+          {!payouts ? (
+            <Skeleton lines={4} />
+          ) : payouts.length === 0 ? (
+            <EmptyState icon="landmark" title="No partner payouts requested yet" />
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Partner</th>
+                    <th className="num-col">Amount</th>
+                    <th>Bank Ref</th>
+                    <th>Status</th>
+                    <th className="num-col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payouts.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <strong>{p.agent_name}</strong> ({p.referral_code})
+                        {p.notes && <div className="small muted">{p.notes}</div>}
+                      </td>
+                      <td className="num num-col">{formatNaira(p.amount_kobo)}</td>
+                      <td>{p.bank_reference ?? '—'}</td>
+                      <td>
+                        <StatusBadge status={p.status} />
+                      </td>
+                      <td className="num-col">
+                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+                          {p.status === 'pending' && (
+                            <Button small loading={busy} onClick={() => onApprovePayout(p.id)}>
+                              Approve
+                            </Button>
+                          )}
+                          {(p.status === 'pending' || p.status === 'approved') && (
+                            <>
+                              <Button
+                                small
+                                variant="secondary"
+                                onClick={() => {
+                                  setPayTarget(p);
+                                  setPayDecision('paid');
+                                  setPayRef('');
+                                }}
+                              >
+                                Confirm paid
+                              </Button>
+                              <Button
+                                small
+                                variant="danger"
+                                onClick={() => {
+                                  setPayTarget(p);
+                                  setPayDecision('rejected');
+                                  setPayRef('');
+                                }}
+                              >
+                                Reject / Release
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <Pager total={payoutTotal} offset={payoutOff} onChange={setPayoutOff} noun="payouts" />
+        </Card>
+      )}
+
+      {tab === 'rates' && (
+        <Card title="Versioned Commission Rate Schedules">
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+            <Button small onClick={() => setRateOpen(true)}>
+              Publish new version
+            </Button>
+          </div>
+          {!rates ? (
+            <Skeleton lines={4} />
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Version</th>
+                    <th>Category</th>
+                    <th className="num-col">L1 (Y1 / Later)</th>
+                    <th className="num-col">L2 (Y1 / Later)</th>
+                    <th>L2 Base</th>
+                    <th>Effective</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rates.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <strong>v{r.version}</strong>
+                        {r.notes && <div className="small muted">{r.notes}</div>}
+                      </td>
+                      <td style={{ textTransform: 'capitalize' }}>{r.category}</td>
+                      <td className="num num-col">
+                        {(r.l1_year1_bps / 100).toFixed(2)}% / {(r.l1_later_bps / 100).toFixed(2)}%
+                      </td>
+                      <td className="num num-col">
+                        {(r.l2_year1_bps / 100).toFixed(2)}% / {(r.l2_later_bps / 100).toFixed(2)}%
+                      </td>
+                      <td>
+                        <code>{r.l2_base}</code>
+                      </td>
+                      <td className="small">{new Date(r.effective_from).toLocaleDateString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'disputes' && (
+        <Card title="Customer Attribution Disputes">
+          {!disputes ? (
+            <Skeleton lines={4} />
+          ) : disputes.length === 0 ? (
+            <EmptyState icon="shield-check" title="No attribution disputes" />
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Business</th>
+                    <th>Claiming Partner</th>
+                    <th>Current Code</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th className="num-col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {disputes.map((d) => (
+                    <tr key={d.id}>
+                      <td>
+                        <strong>{d.company_name}</strong>
+                      </td>
+                      <td>
+                        {d.requesting_partner_name} (<code>{d.requesting_partner_code}</code>)
+                      </td>
+                      <td>
+                        {d.current_referral_code ? <code>{d.current_referral_code}</code> : 'None'}
+                      </td>
+                      <td className="small">{d.reason}</td>
+                      <td>
+                        <StatusBadge status={d.status} />
+                      </td>
+                      <td className="num-col">
+                        {d.status === 'open' && (
+                          <Button
+                            small
+                            onClick={() => {
+                              setDispTarget(d);
+                              setDispDecision('approved');
+                              setDispNotes('');
+                            }}
+                          >
+                            Review
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'tickets' && (
+        <Card title="Partner Support Tickets">
+          {!tickets ? (
+            <Skeleton lines={4} />
+          ) : tickets.length === 0 ? (
+            <EmptyState icon="life-buoy" title="No partner support tickets" />
+          ) : (
+            <div className="table-wrap stack">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Partner</th>
+                    <th>Subject & Message</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th className="num-col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tickets.map((tk) => (
+                    <tr key={tk.id}>
+                      <td>
+                        <strong>{tk.partner_name}</strong>
+                        <div className="small muted">{tk.partner_email}</div>
+                      </td>
+                      <td>
+                        <strong>{tk.subject}</strong>
+                        <div className="small muted">{tk.message}</div>
+                        {tk.admin_reply && (
+                          <div className="small" style={{ marginTop: 4 }}>
+                            Reply: {tk.admin_reply}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ textTransform: 'capitalize' }}>{tk.category}</td>
+                      <td>
+                        <StatusBadge status={tk.status} />
+                      </td>
+                      <td className="num-col">
+                        <Button
+                          small
+                          variant="secondary"
+                          onClick={() => {
+                            setTkTarget(tk);
+                            setTkStatus('resolved');
+                            setTkReply(tk.admin_reply ?? '');
+                          }}
+                        >
+                          Reply
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* KYC Review Modal */}
+      <Modal
+        open={Boolean(kycTarget)}
+        title={`KYC Review · ${kycTarget?.name ?? ''}`}
+        onClose={() => setKycTarget(null)}
+      >
+        {kycTarget && (
+          <form onSubmit={onReviewKyc} className="stack-form">
+            <div className="small">
+              <div>
+                <strong>ID:</strong> {kycTarget.kyc_id_type ?? '—'} ·{' '}
+                {kycTarget.kyc_id_number ?? 'Not submitted'}
+              </div>
+              {kycTarget.kyc_cac_number && (
+                <div>
+                  <strong>CAC:</strong> {kycTarget.kyc_cac_number}
+                </div>
+              )}
+              <div>
+                <strong>Payout Bank:</strong> {kycTarget.bank_name ?? '—'} ·{' '}
+                {kycTarget.bank_account_no ?? '—'} ({kycTarget.bank_account_name ?? '—'})
+              </div>
+            </div>
+            <SelectField
+              label="Decision"
+              value={kycDecision}
+              onChange={(e) =>
+                setKycDecision(e.target.value as 'approved' | 'correction_requested' | 'rejected')
+              }
+            >
+              <option value="approved">Approve KYC & Verify Bank</option>
+              <option value="correction_requested">Request Corrections</option>
+              <option value="rejected">Reject Application</option>
+            </SelectField>
+            <TextField
+              label="Reviewer notes"
+              value={kycNotes}
+              onChange={(e) => setKycNotes(e.target.value)}
+              placeholder="Document verification notes or required corrections"
+            />
+            <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <Button type="button" variant="secondary" onClick={() => setKycTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={busy}>
+                Save decision
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Partner Controls Modal */}
+      <Modal
+        open={Boolean(ctrlTarget)}
+        title={`Manage Partner · ${ctrlTarget?.name ?? ''}`}
+        onClose={() => setCtrlTarget(null)}
+      >
+        <form onSubmit={onSaveControls} className="stack-form">
+          <SelectField
+            label="Partner Category"
+            value={ctrlCategory}
+            onChange={(e) =>
+              setCtrlCategory(e.target.value as 'referral' | 'strategic' | 'channel')
+            }
+          >
+            <option value="referral">Referral</option>
+            <option value="strategic">Strategic</option>
+            <option value="channel">Channel</option>
+          </SelectField>
+          <SelectField
+            label="Lifecycle Status"
+            value={ctrlLifecycle}
+            onChange={(e) => setCtrlLifecycle(e.target.value)}
+          >
+            <option value="active">Active</option>
+            <option value="underperforming">Underperforming</option>
+            <option value="inactive_30d">Inactive (30 days)</option>
+            <option value="dormant_60d">Dormant (60 days)</option>
+            <option value="suspended">Suspended</option>
+            <option value="terminated">Terminated</option>
+          </SelectField>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input
+              type="checkbox"
+              checked={ctrlCertified}
+              onChange={(e) => setCtrlCertified(e.target.checked)}
+            />
+            <span>Certified Partner (qualified to demo, onboard & train customers)</span>
+          </label>
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setCtrlTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Save changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Draft Settlement Modal */}
+      <Modal
+        open={draftOpen}
+        title="Draft Monthly Settlement Batch"
+        onClose={() => setDraftOpen(false)}
+      >
+        <form onSubmit={onDraftSettlement} className="stack-form">
+          <TextField
+            label="Year"
+            value={sYear}
+            onChange={(e) => setSYear(e.target.value)}
+            required
+          />
+          <TextField
+            label="Month (1-12)"
+            value={sMonth}
+            onChange={(e) => setSMonth(e.target.value)}
+            required
+          />
+          <TextField label="Notes" value={sNotes} onChange={(e) => setSNotes(e.target.value)} />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setDraftOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Draft batch
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Finalize Payout Modal */}
+      <Modal
+        open={Boolean(payTarget)}
+        title={payDecision === 'paid' ? 'Confirm Bank Payout' : 'Reject & Release Reservation'}
+        onClose={() => setPayTarget(null)}
+      >
+        <form onSubmit={onFinalizePayout} className="stack-form">
+          <TextField
+            label={
+              payDecision === 'paid' ? 'Confirmed bank reference' : 'Rejection / failure reason'
+            }
+            value={payRef}
+            onChange={(e) => setPayRef(e.target.value)}
+            required
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setPayTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant={payDecision === 'paid' ? 'primary' : 'danger'}
+              loading={busy}
+            >
+              {payDecision === 'paid' ? 'Confirm paid' : 'Reject & release'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* New Rate Version Modal */}
+      <Modal
+        open={rateOpen}
+        title="Publish Commission Rate Version"
+        onClose={() => setRateOpen(false)}
+      >
+        <form onSubmit={onCreateRate} className="stack-form">
+          <SelectField
+            label="Category"
+            value={rCat}
+            onChange={(e) =>
+              setRCat(e.target.value as 'all' | 'referral' | 'strategic' | 'channel')
+            }
+          >
+            <option value="all">All categories</option>
+            <option value="referral">Referral</option>
+            <option value="strategic">Strategic</option>
+            <option value="channel">Channel</option>
+          </SelectField>
+          <TextField
+            label="L1 Year 1 (bps, 1000 = 10%)"
+            value={rL1Y1}
+            onChange={(e) => setRL1Y1(e.target.value)}
+            required
+          />
+          <TextField
+            label="L1 Later Years (bps, 500 = 5%)"
+            value={rL1Later}
+            onChange={(e) => setRL1Later(e.target.value)}
+            required
+          />
+          <TextField
+            label="L2 Year 1 (bps, 300 = 3%)"
+            value={rL2Y1}
+            onChange={(e) => setRL2Y1(e.target.value)}
+            required
+          />
+          <TextField
+            label="L2 Later Years (bps, 150 = 1.5%)"
+            value={rL2Later}
+            onChange={(e) => setRL2Later(e.target.value)}
+            required
+          />
+          <SelectField
+            label="L2 Calculation Base"
+            value={rL2Base}
+            onChange={(e) => setRL2Base(e.target.value as 'l1_commission' | 'subscription_revenue')}
+          >
+            <option value="l1_commission">% of direct partner (L1) commission</option>
+            <option value="subscription_revenue">% of eligible subscription revenue</option>
+          </SelectField>
+          <TextField
+            label="Approval notes"
+            value={rNotes}
+            onChange={(e) => setRNotes(e.target.value)}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setRateOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Publish version
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Resolve Dispute Modal */}
+      <Modal
+        open={Boolean(dispTarget)}
+        title={`Resolve Attribution Dispute · ${dispTarget?.company_name ?? ''}`}
+        onClose={() => setDispTarget(null)}
+      >
+        <form onSubmit={onResolveDispute} className="stack-form">
+          <SelectField
+            label="Decision"
+            value={dispDecision}
+            onChange={(e) => setDispDecision(e.target.value as 'approved' | 'rejected')}
+          >
+            <option value="approved">Approve & Reassign Customer Attribution</option>
+            <option value="rejected">Reject Dispute</option>
+          </SelectField>
+          <TextField
+            label="Documented resolution notes"
+            value={dispNotes}
+            onChange={(e) => setDispNotes(e.target.value)}
+            required
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setDispTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Resolve dispute
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Reply Ticket Modal */}
+      <Modal
+        open={Boolean(tkTarget)}
+        title={`Reply to ${tkTarget?.partner_name ?? ''}`}
+        onClose={() => setTkTarget(null)}
+      >
+        <form onSubmit={onReplyTicket} className="stack-form">
+          <SelectField
+            label="Ticket Status"
+            value={tkStatus}
+            onChange={(e) => setTkStatus(e.target.value as 'in_progress' | 'resolved' | 'closed')}
+          >
+            <option value="in_progress">In progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </SelectField>
+          <TextField
+            label="Response message"
+            value={tkReply}
+            onChange={(e) => setTkReply(e.target.value)}
+            required
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setTkTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Send reply
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Broadcast Alert Modal */}
+      <Modal
+        open={alertOpen}
+        title="Broadcast Alert to Partners"
+        onClose={() => setAlertOpen(false)}
+      >
+        <form onSubmit={onSendAlert} className="stack-form">
+          <SelectField
+            label="Alert Type"
+            value={alKind}
+            onChange={(e) =>
+              setAlKind(
+                e.target.value as 'campaign' | 'training' | 'release' | 'commission' | 'renewal',
+              )
+            }
+          >
+            <option value="campaign">Campaign</option>
+            <option value="training">Training</option>
+            <option value="release">Product release</option>
+            <option value="commission">Commission notice</option>
+            <option value="renewal">Renewal reminder</option>
+          </SelectField>
+          <TextField
+            label="Title"
+            value={alTitle}
+            onChange={(e) => setAlTitle(e.target.value)}
+            required
+          />
+          <TextField
+            label="Message"
+            value={alBody}
+            onChange={(e) => setAlBody(e.target.value)}
+            required
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setAlertOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Send broadcast
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}

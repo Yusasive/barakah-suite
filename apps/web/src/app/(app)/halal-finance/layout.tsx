@@ -30,11 +30,35 @@ const TABS = [
   },
 ];
 
+/**
+ * A charity on the Zakah & Waqf plan has Zakah, funds, disbursements and Waqf in its own menu; here it keeps the
+ * financing side, where it asks partners for funding.
+ */
+const CHARITY_TABS: Array<(typeof TABS)[number]> = [
+  {
+    href: '/halal-finance/funding',
+    label: 'Funding requests',
+    permission: 'funding:readiness:read',
+  },
+  {
+    href: '/halal-finance/qard-hasan',
+    label: 'Qard Hasan',
+    permission: 'islamic:qard_hasan:read',
+  },
+  { href: '/halal-finance/takaful', label: 'Takaful', permission: 'islamic:zakah:read' },
+  { href: '/halal-finance/contracts', label: 'Halal Contracts', permission: 'islamic:zakah:read' },
+  {
+    href: '/halal-finance/investments',
+    label: 'Investments',
+    permission: 'funding:investment:read',
+  },
+];
+
 export default function HalalFinanceLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { can } = useSession();
+  const { can, hasModule } = useSession();
 
-  const shown = TABS.filter((t) => can(t.permission));
+  const shown = (hasModule('foundation') ? CHARITY_TABS : TABS).filter((t) => can(t.permission));
   if (shown.length === 0) return null;
 
   const isTabCurrent = (t: (typeof TABS)[number]) =>
