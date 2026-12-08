@@ -5,13 +5,14 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { ActivityTab } from '@/components/company/activity-tab';
 import { ActionBar } from '@/components/company/action-bar';
+import { FinancialRecordsTab } from '@/components/company/financial-records-tab';
 import { NotesTab } from '@/components/company/notes-tab';
 import { PeopleTab } from '@/components/company/people-tab';
 import { ApiError, get } from '@/lib/api';
 import { ATTENTION_LABEL, day, LIFECYCLE, naira, relative, when } from '@/lib/companies';
 import type { CompanyDetail } from '@/lib/company-detail';
 
-type TabKey = 'overview' | 'people' | 'billing' | 'activity' | 'notes';
+type TabKey = 'overview' | 'financials' | 'people' | 'billing' | 'activity' | 'notes';
 
 function CompanyPage() {
   const { id } = useParams<{ id: string }>();
@@ -37,6 +38,7 @@ function CompanyPage() {
   const tabs: Array<[TabKey, string]> = d
     ? [
         ['overview', 'Overview'],
+        ['financials', 'Financial records'],
         ...(d.people ? [['people', 'People'] as [TabKey, string]] : []),
         ...(d.billing ? [['billing', 'Billing'] as [TabKey, string]] : []),
         ...(d.activity ? [['activity', 'Activity'] as [TabKey, string]] : []),
@@ -352,6 +354,8 @@ function CompanyPage() {
           )}
         </Card>
       )}
+
+      {tab === 'financials' && <FinancialRecordsTab companyId={c.id} />}
 
       {tab === 'activity' && d.activity && <ActivityTab companyId={c.id} />}
 

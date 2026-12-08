@@ -27,6 +27,9 @@ interface QardData {
   loans: Array<{
     id: string;
     loan_no: string;
+    employee_id?: string | null;
+    employee_name?: string | null;
+    staff_no?: string | null;
     beneficiary_name: string;
     principal_kobo: string;
     repaid_kobo: string;
@@ -35,10 +38,11 @@ interface QardData {
     purpose: string;
     status: string;
   }>;
-}
-
-interface BeneficiariesLite {
-  beneficiaries: Array<{ id: string; name: string }>;
+  staff: Array<{
+    id: string;
+    full_name: string;
+    staff_no: string;
+  }>;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -48,10 +52,9 @@ export default function QardHasanPage() {
   const qc = useQueryClient();
   const { can } = useSession();
   const q = useApi<QardData>('/islamic/qard-hasan');
-  const bQ = useApi<BeneficiariesLite>('/islamic/disbursements');
 
   const [loanOpen, setLoanOpen] = useState(false);
-  const [benId, setBenId] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
   const [principal, setPrincipal] = useState('');
   const [tenure, setTenure] = useState('6');
   const [disbursedDate, setDisbursedDate] = useState(today());
@@ -77,7 +80,7 @@ export default function QardHasanPage() {
       await api('/islamic/qard-hasan', {
         method: 'POST',
         body: {
-          beneficiaryId: benId || bQ.data?.beneficiaries[0]?.id,
+          employeeId: employeeId || q.data?.staff[0]?.id,
           principalKobo: kobo.toString(),
           tenureMonths: Number(tenure) || 6,
           disbursedDate,
@@ -140,7 +143,7 @@ export default function QardHasanPage() {
               rows={q.data?.loans}
               columns={[
                 { title: 'Loan', value: (r) => r.loan_no },
-                { title: 'Beneficiary', value: (r) => r.beneficiary_name },
+                { title: 'Staff', value: (r) => r.beneficiary_name },
                 { title: 'Disbursed', value: (r) => r.disbursed_date },
                 { title: 'Tenure (months)', value: (r) => r.tenure_months },
                 { title: 'Principal', value: (r) => nairaCell(r.principal_kobo) },
@@ -156,7 +159,7 @@ export default function QardHasanPage() {
             {can('islamic:qard_hasan:create') && (
               <Button
                 onClick={() => {
-                  setBenId(bQ.data?.beneficiaries[0]?.id ?? '');
+                  setEmployeeId(q.data?.staff[0]?.id ?? '');
                   setLoanOpen(true);
                 }}
               >
@@ -188,7 +191,7 @@ export default function QardHasanPage() {
                 <thead>
                   <tr>
                     <th>Loan #</th>
-                    <th>Beneficiary</th>
+                    <th>Staff</th>
                     <th className="num-col">Principal</th>
                     <th className="num-col">Repaid</th>
                     <th className="num-col">Outstanding</th>
@@ -234,16 +237,20 @@ export default function QardHasanPage() {
       <Modal open={loanOpen} onClose={() => setLoanOpen(false)} title="Issue Qard Hasan Loan">
         <form onSubmit={createLoan} style={{ display: 'grid', gap: 12 }}>
           <SelectField
-            label="Beneficiary"
+            label="Staff member"
             required
-            value={benId}
-            onChange={(e) => setBenId(e.target.value)}
+            value={employeeId}
+            onChange={(e) => setEmployeeId(e.target.value)}
           >
-            {(bQ.data?.beneficiaries ?? []).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
+            {(q.data?.staff ?? []).length === 0 ? (
+              <option value="">No active staff found — add staff in HR first</option>
+            ) : (
+              (q.data?.staff ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.full_name} ({s.staff_no})
+                </option>
+              ))
+            )}
           </SelectField>
           <div className="form-row">
             <MoneyField

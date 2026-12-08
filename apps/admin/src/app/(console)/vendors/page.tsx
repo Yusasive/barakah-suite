@@ -95,7 +95,9 @@ interface VendorAnalytics {
 export default function AdminVendorsPage() {
   const toast = useToast();
   const [tab, setTab] = useState<'vendors' | 'complaints' | 'reviews' | 'ranking'>('vendors');
-  const [status, setStatus] = useState<'all' | 'pending' | 'approved' | 'restricted'>('all');
+  const [status, setStatus] = useState<'all' | 'pending' | 'approved' | 'suspended'>('all');
+  const [featuredFilter, setFeaturedFilter] = useState<'all' | 'featured' | 'not_featured'>('all');
+  const [tierFilter, setTierFilter] = useState<'all' | 'standard' | 'premium'>('all');
   const [rows, setRows] = useState<AdminVendorRow[] | null>(null);
   const [complaints, setComplaints] = useState<AdminComplaintRow[] | null>(null);
   const [reviews, setReviews] = useState<AdminReviewRow[] | null>(null);
@@ -143,7 +145,7 @@ export default function AdminVendorsPage() {
     try {
       const [vR, cR, rR, cfgR, anR] = await Promise.all([
         get<{ vendors: AdminVendorRow[]; total: number }>(
-          `/admin/vendors?status=${status}&limit=${PAGE_SIZE}&offset=${vOff}`,
+          `/admin/vendors?status=${status}&featured=${featuredFilter}&tier=${tierFilter}&limit=${PAGE_SIZE}&offset=${vOff}`,
         ),
         get<{ complaints: AdminComplaintRow[]; total: number }>(
           `/admin/vendors/complaints?limit=${PAGE_SIZE}&offset=${cOff}`,
@@ -165,7 +167,7 @@ export default function AdminVendorsPage() {
     } catch (e) {
       setError((e as ApiError).message);
     }
-  }, [status, vOff, cOff, rOff]);
+  }, [status, featuredFilter, tierFilter, vOff, cOff, rOff]);
 
   useEffect(() => {
     void load();
@@ -313,20 +315,58 @@ export default function AdminVendorsPage() {
 
       {tab === 'vendors' && (
         <>
-          <div className="segmented" style={{ marginBlockEnd: 12 }}>
-            {(['all', 'pending', 'approved', 'restricted'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={status === s}
-                onClick={() => {
-                  setStatus(s);
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 12,
+              alignItems: 'flex-end',
+              marginBlockEnd: 12,
+            }}
+          >
+            <div className="segmented">
+              {(['all', 'pending', 'approved', 'suspended'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={status === s}
+                  onClick={() => {
+                    setStatus(s);
+                    setVOff(0);
+                  }}
+                >
+                  {s[0]!.toUpperCase() + s.slice(1)}
+                </button>
+              ))}
+            </div>
+            <div style={{ minWidth: 160 }}>
+              <SelectField
+                label="Featured"
+                value={featuredFilter}
+                onChange={(e) => {
+                  setFeaturedFilter(e.target.value as 'all' | 'featured' | 'not_featured');
                   setVOff(0);
                 }}
               >
-                {s[0]!.toUpperCase() + s.slice(1)}
-              </button>
-            ))}
+                <option value="all">All vendors</option>
+                <option value="featured">Featured only</option>
+                <option value="not_featured">Not featured</option>
+              </SelectField>
+            </div>
+            <div style={{ minWidth: 150 }}>
+              <SelectField
+                label="Tier"
+                value={tierFilter}
+                onChange={(e) => {
+                  setTierFilter(e.target.value as 'all' | 'standard' | 'premium');
+                  setVOff(0);
+                }}
+              >
+                <option value="all">All tiers</option>
+                <option value="standard">Standard</option>
+                <option value="premium">Premium</option>
+              </SelectField>
+            </div>
           </div>
           {!rows ? (
             <Card>
@@ -370,6 +410,7 @@ export default function AdminVendorsPage() {
                       <th>Vendor / Org</th>
                       <th>Category &amp; Location</th>
                       <th>Tier</th>
+                      <th className="num-col">Ratings</th>
                       <th className="num-col">Products</th>
                       <th>Verification</th>
                       <th className="num-col">Actions</th>
@@ -399,6 +440,16 @@ export default function AdminVendorsPage() {
                         <td>
                           <Badge tone="neutral">{v.tier.toUpperCase()}</Badge>
                           {v.featured && <Badge tone="warning">Featured</Badge>}
+                        </td>
+                        <td className="num-col num">
+                          {v.review_count > 0 ? (
+                            <>
+                              <strong>★ {Number(v.rating_avg || 0).toFixed(1)}</strong>{' '}
+                              <span className="small muted">({v.review_count})</span>
+                            </>
+                          ) : (
+                            <span className="small muted">—</span>
+                          )}
                         </td>
                         <td className="num-col num">{v.product_count}</td>
                         <td>

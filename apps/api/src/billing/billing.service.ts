@@ -602,22 +602,14 @@ export class BillingService {
       );
     }
 
-    // Frozen now, so later price changes never alter what the partner and agents are owed.
+    // Partner commissions are tracked per partner profile in agent_commissions / partner_commission_ledger
+    // (no flat 1/3 deduction on subscription settlements).
     const referral =
       (await tx.query(`SELECT referral_code FROM tenants WHERE id=$1`, [tenantId])).rows[0]
         ?.referral_code ?? null;
     await tx.query(
       `INSERT INTO settlements (id, tenant_id, payment_id, plan_version_id, amount_paid, partner_amount, net_amount, referral_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [
-        randomUUID(),
-        tenantId,
-        payment,
-        inv.plan_version_id,
-        inv.total,
-        inv.partner_amount,
-        (BigInt(inv.total) - BigInt(inv.partner_amount)).toString(),
-        referral,
-      ],
+      [randomUUID(), tenantId, payment, inv.plan_version_id, inv.total, '0', inv.total, referral],
     );
 
     const plan = await this.versionById(tx, inv.plan_version_id);

@@ -100,6 +100,12 @@ export class PlatformCompaniesController {
     return this.companies.activityPage(req.staff!, id, section, rest);
   }
 
+  @Get('companies/:id/financial-records')
+  financialRecords(@Param('id', uuid) id: string, @Req() req: StaffRequest) {
+    need(req.staff!, 'companies:read');
+    return this.companies.financialRecords(req.staff!, id, req.ip);
+  }
+
   @Get('companies/:id')
   detail(@Param('id', uuid) id: string, @Req() req: StaffRequest) {
     need(req.staff!, 'companies:read');

@@ -9,6 +9,7 @@ describe('the console sections', () => {
       'overview',
       'companies',
       'requests',
+      'professional-services',
       'plans',
       'finance',
       'analytics',
@@ -26,6 +27,7 @@ describe('the console sections', () => {
       'customers',
       'permissions',
       'monitoring',
+      'staff-performance',
       'audit',
       'settings',
     ]);
@@ -33,6 +35,7 @@ describe('the console sections', () => {
       'overview',
       'companies',
       'requests',
+      'professional-services',
       'plans',
       'finance',
       'analytics',
@@ -50,6 +53,7 @@ describe('the console sections', () => {
       'customers',
       'permissions',
       'monitoring',
+      'staff-performance',
       'audit',
       'settings',
     ]);

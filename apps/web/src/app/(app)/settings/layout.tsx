@@ -8,6 +8,11 @@ import { useSession } from '@/lib/session';
 
 const TABS: Array<{ href: string; label: string; permission: string; module?: string }> = [
   { href: '/settings/company', label: 'Company', permission: 'org:settings:read' },
+  {
+    href: '/settings/professional-services',
+    label: 'Professional Services',
+    permission: 'org:settings:read',
+  },
   { href: '/settings/kyc', label: 'KYC & Verification', permission: 'org:settings:read' },
   { href: '/settings/invoices', label: 'Invoice settings', permission: 'org:settings:read' },
   { href: '/settings/payment-methods', label: 'Payment methods', permission: 'org:settings:read' },

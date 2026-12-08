@@ -36,7 +36,22 @@ interface Analytics {
     entitledCompanies: number;
     actions: number;
     rate: number | null;
+    storageBytes?: number;
+    rowCount?: number;
   }>;
+  storage?: {
+    totalDatabaseBytes: number;
+    trackedModulesBytes: number;
+    coreAndPlatformBytes: number;
+  };
+}
+
+function formatBytes(bytes: number | undefined): string {
+  const b = bytes ?? 0;
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -296,8 +311,13 @@ export default function AnalyticsPage() {
 
       <Card>
         <div className="card-head">
-          <h2>Module usage</h2>
-          <span className="muted small">Last 30 days</span>
+          <h2>Module usage &amp; server storage</h2>
+          <span className="muted small">
+            Last 30 days
+            {data.storage
+              ? ` · Total server DB: ${formatBytes(data.storage.totalDatabaseBytes)} (Modules: ${formatBytes(data.storage.trackedModulesBytes)}, Core/System: ${formatBytes(data.storage.coreAndPlatformBytes)})`
+              : ''}
+          </span>
         </div>
         {modulesUsed.length === 0 && (
           <p className="muted small">
@@ -316,6 +336,8 @@ export default function AnalyticsPage() {
                 <th className="num">Have it on their plan</th>
                 <th>Adoption</th>
                 <th className="num">Actions</th>
+                <th className="num">Records</th>
+                <th className="num">Server space</th>
               </tr>
             </thead>
             <tbody>
@@ -335,6 +357,10 @@ export default function AnalyticsPage() {
                     </div>
                   </td>
                   <td className="num">{n(m.actions)}</td>
+                  <td className="num">{n(m.rowCount ?? 0)}</td>
+                  <td className="num">
+                    <strong>{formatBytes(m.storageBytes)}</strong>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -342,7 +368,7 @@ export default function AnalyticsPage() {
         </div>
         <p className="muted small">
           A business uses a module when someone in it records, changes or approves something there.
-          Viewing alone does not count.
+          Server space includes each module&rsquo;s PostgreSQL tables, indexes, and stored files.
         </p>
       </Card>
     </>

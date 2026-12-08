@@ -48,7 +48,38 @@ export interface Analytics {
     entitledCompanies: number;
     actions: number;
     rate: number | null;
+    storageBytes: number;
+    rowCount: number;
   }>;
+  storage: {
+    totalDatabaseBytes: number;
+    trackedModulesBytes: number;
+    coreAndPlatformBytes: number;
+  };
+}
+
+function moduleForTable(table: string): string | null {
+  const t = table.toLowerCase();
+  if (
+    /^(accounts|journal_|sales_invoice|credit_note|receipt|bill|supplier_credit|supplier_payment|payables_|expense_claim|requisition|bank_|contact|tax_|fiscal_|payment_method|waybill)/.test(
+      t,
+    )
+  )
+    return 'accounting';
+  if (/^(item|warehouse|stock_)/.test(t)) return 'inventory';
+  if (/^(purchase_|grn|goods_received|rfq|vendor_)/.test(t)) return 'procurement';
+  if (/^(employee|department|designation|leave_|attendance|shift|hr_|job_|performance_)/.test(t))
+    return 'hr';
+  if (/^(payroll_|payslip|salary_|statutory_)/.test(t)) return 'payroll';
+  if (/^(zakah_|islamic_|waqf_|qard_hasan|takaful_|halal_)/.test(t)) return 'islamic';
+  if (/^crm_/.test(t)) return 'crm';
+  if (/^(fixed_asset|asset_|depreciation_)/.test(t)) return 'assets';
+  if (/^project/.test(t)) return 'projects';
+  if (/^(attachment|document)/.test(t)) return 'documents';
+  if (/^(funding_|financing_|amanah_|kyc_|investment_|afcr_)/.test(t)) return 'funding';
+  if (/^budget/.test(t)) return 'budgeting';
+  if (/^qhse_/.test(t)) return 'qhse';
+  return null;
 }
 
 const ratio = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
@@ -181,6 +212,36 @@ export class PlatformAnalyticsService {
       const used = new Map(usage.map((u) => [u.module, u]));
       const has = new Map(entitled.map((e) => [e.mod, e.companies]));
 
+      // Measure actual PostgreSQL disk footprint (tables + indexes + TOAST) per module
+      const [dbSizeRes, tableSizesRes] = await Promise.all([
+        tx.query<{ db_bytes: string }>(
+          `SELECT pg_database_size(current_database())::bigint::text AS db_bytes`,
+        ),
+        tx.query<{ relname: string; total_bytes: string; est_rows: string }>(
+          `SELECT c.relname,
+                  pg_total_relation_size(c.oid)::bigint::text AS total_bytes,
+                  GREATEST(COALESCE(c.reltuples, 0), 0)::bigint::text AS est_rows
+             FROM pg_class c
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'r'`,
+        ),
+      ]);
+      const storageByMod = new Map<string, { bytes: number; rows: number }>();
+      let trackedModulesBytes = 0;
+      for (const row of tableSizesRes.rows) {
+        const mod = moduleForTable(row.relname);
+        if (!mod) continue;
+        const bytes = Number(row.total_bytes || 0);
+        const rows = Number(row.est_rows || 0);
+        trackedModulesBytes += bytes;
+        const cur = storageByMod.get(mod) ?? { bytes: 0, rows: 0 };
+        cur.bytes += bytes;
+        cur.rows += rows;
+        storageByMod.set(mod, cur);
+      }
+      const totalDatabaseBytes = Number(dbSizeRes.rows[0]?.db_bytes || 0);
+      const coreAndPlatformBytes = Math.max(0, totalDatabaseBytes - trackedModulesBytes);
+
       return {
         asOf: new Date().toISOString(),
         mrr: mrr.map((r) => ({ month: r.month, mrrKobo: r.mrr, payingCompanies: r.paying })),
@@ -204,9 +265,15 @@ export class PlatformAnalyticsService {
           medianDaysToPay:
             summary.median_days == null ? null : Math.round(Number(summary.median_days) * 10) / 10,
         },
+        storage: {
+          totalDatabaseBytes,
+          trackedModulesBytes,
+          coreAndPlatformBytes,
+        },
         modules: MEASURED_MODULES.map((m) => {
           const u = used.get(m.key);
           const e = has.get(m.planModule) ?? 0;
+          const st = storageByMod.get(m.key);
           return {
             key: m.key,
             label: m.label,
@@ -214,8 +281,15 @@ export class PlatformAnalyticsService {
             entitledCompanies: e,
             actions: u?.actions ?? 0,
             rate: ratio(u?.companies ?? 0, e),
+            storageBytes: st?.bytes ?? 0,
+            rowCount: st?.rows ?? 0,
           };
-        }).sort((a, b) => b.activeCompanies - a.activeCompanies || a.label.localeCompare(b.label)),
+        }).sort(
+          (a, b) =>
+            b.activeCompanies - a.activeCompanies ||
+            b.storageBytes - a.storageBytes ||
+            a.label.localeCompare(b.label),
+        ),
       };
     });
   }

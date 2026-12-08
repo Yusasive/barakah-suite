@@ -28,14 +28,7 @@ export async function seedPlans(connectionString: string): Promise<number> {
       created++;
       await c.query(
         `INSERT INTO plan_versions (id, plan_id, version, monthly_price, yearly_price, partner_monthly_price, partner_yearly_price) VALUES ($1,$2,1,$3,$4,$5,$6)`,
-        [
-          randomUUID(),
-          planId,
-          p.monthly.toString(),
-          p.yearly.toString(),
-          (p.monthly / 3n).toString(),
-          (p.yearly / 3n).toString(),
-        ],
+        [randomUUID(), planId, p.monthly.toString(), p.yearly.toString(), '0', '0'],
       );
     }
     await c.query('COMMIT');

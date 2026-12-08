@@ -14,6 +14,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { CompanySelect } from '@/components/company-select';
 import { PAGE_SIZE, Pager, Toolbar } from '@/components/console';
 import { act, ApiError, get, qs } from '@/lib/api';
 
@@ -145,11 +146,11 @@ export default function LinkedAccountsPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <TextField
-          label="Company UUID"
-          placeholder="Optional: one business only"
+        <CompanySelect
+          label="Company"
           value={tenantFilter}
-          onChange={(e) => setTenantFilter(e.target.value)}
+          onChange={setTenantFilter}
+          emptyLabel="All businesses"
         />
         <Button type="submit" variant="secondary">
           <Icon name="filter" size="sm" />

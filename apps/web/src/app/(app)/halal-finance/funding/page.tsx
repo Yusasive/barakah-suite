@@ -381,6 +381,31 @@ export default function HalalFinanceFundingPage() {
 
   const canCreateApp = can('funding:application:create');
   const canEditApp = can('funding:application:edit');
+  const consentQ = useApi<{
+    consentGranted: boolean;
+    version: string | null;
+    grantedAt: string | null;
+    revokedAt: string | null;
+  }>('/funding/financial-consent');
+  const [updatingConsent, setUpdatingConsent] = useState(false);
+
+  const toggleFinancialConsent = async (granted: boolean) => {
+    setUpdatingConsent(true);
+    try {
+      await api('/funding/financial-consent', { method: 'POST', body: { granted } });
+      await qc.invalidateQueries();
+      toast(
+        granted
+          ? 'Funding Terms & Conditions accepted — Admin Console financial records access enabled'
+          : 'Admin Console financial records access revoked',
+        'success',
+      );
+    } catch (e) {
+      toast((e as Error).message, 'danger');
+    } finally {
+      setUpdatingConsent(false);
+    }
+  };
 
   const refreshAll = async () => {
     await qc.invalidateQueries();
@@ -563,6 +588,37 @@ export default function HalalFinanceFundingPage() {
           </div>
         }
       />
+
+      {consentQ.data && (
+        <Alert tone={consentQ.data.consentGranted ? 'success' : 'info'}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span>
+              <strong>Financial Records Access Control:</strong>{' '}
+              {consentQ.data.consentGranted
+                ? `Enabled via Funding Terms & Conditions${consentQ.data.grantedAt ? ` (${new Date(consentQ.data.grantedAt).toLocaleDateString()})` : ''}. Barakah Admin Console and funding reviewers can inspect your company's financial records.`
+                : 'Private. Your company financial records are hidden from the Barakah Admin Console until you accept the Funding Terms & Conditions while applying for funding.'}
+            </span>
+            {canCreateApp && consentQ.data.consentGranted && (
+              <Button
+                small
+                variant="secondary"
+                loading={updatingConsent}
+                onClick={() => void toggleFinancialConsent(false)}
+              >
+                Revoke access
+              </Button>
+            )}
+          </div>
+        </Alert>
+      )}
 
       {q.isLoading && (
         <div className="stats">
@@ -1132,8 +1188,11 @@ export default function HalalFinanceFundingPage() {
               onChange={(e) => setConsentAck(e.target.checked)}
             />
             <span>
-              I consent to share our verified KYC, Barakah Amanah Index, and AFCR compliance profile
-              with the reviewing financing partner.
+              I accept the <strong>Funding Terms &amp; Conditions</strong> and consent to share our
+              company data and full financial records (ledger, income &amp; expenses, cash &amp;
+              bank balances, invoices, bills, receipts, payroll &amp; assets), verified KYC, Barakah
+              Amanah Index, and AFCR compliance profile with the Barakah Admin Console and reviewing
+              financing partners. I can revoke this access at any time.
             </span>
           </label>
 
@@ -1190,8 +1249,10 @@ export default function HalalFinanceFundingPage() {
               onChange={(e) => setDraftConsentAck(e.target.checked)}
             />
             <span>
-              I consent to share our verified KYC and Amanah Index readiness profile with the
-              reviewing partner.
+              I accept the <strong>Funding Terms &amp; Conditions</strong> and consent to share our
+              company data and full financial records, verified KYC, and Amanah Index readiness
+              profile with the Barakah Admin Console and reviewing partner. I can revoke this access
+              at any time.
             </span>
           </label>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>

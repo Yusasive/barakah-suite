@@ -182,20 +182,16 @@ export default function AdminPlansPage() {
     setForm({ ...EMPTY_FORM, sortOrder: String(plans?.length ?? 11) });
   };
 
-  const applyTenPercentYearlyAndPartner = () => {
+  const applyTenPercentYearly = () => {
     const m = parseNairaToKobo(form.monthlyNaira || '0');
     if (m === null) {
       toast('Enter a valid monthly naira amount first.', 'danger');
       return;
     }
     const y = (m * 12n * 9n) / 10n;
-    const pm = m / 3n;
-    const py = y / 3n;
     setForm((prev) => ({
       ...prev,
       yearlyNaira: koboToInput(y.toString()),
-      partnerMonthlyNaira: koboToInput(pm.toString()),
-      partnerYearlyNaira: koboToInput(py.toString()),
     }));
   };
 
@@ -245,8 +241,8 @@ export default function AdminPlansPage() {
         },
         monthlyPrice: monthlyKobo.toString(),
         yearlyPrice: yearlyKobo.toString(),
-        partnerMonthlyPrice: partnerMonthlyKobo.toString(),
-        partnerYearlyPrice: partnerYearlyKobo.toString(),
+        partnerMonthlyPrice: '0',
+        partnerYearlyPrice: '0',
         isActive: form.isActive,
         sortOrder: Number(form.sortOrder) || 0,
       };
@@ -522,26 +518,9 @@ export default function AdminPlansPage() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button small type="button" variant="ghost" onClick={applyTenPercentYearlyAndPartner}>
-              Auto-fill 10% annual discount & 1/3 partner share
+            <Button small type="button" variant="ghost" onClick={applyTenPercentYearly}>
+              Auto-fill 10% annual discount
             </Button>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <MoneyField
-              label="Partner monthly share (₦)"
-              name="partnerMonthlyNaira"
-              required
-              value={form.partnerMonthlyNaira}
-              onChange={(e) => setForm({ ...form, partnerMonthlyNaira: e.target.value })}
-            />
-            <MoneyField
-              label="Partner annual share (₦)"
-              name="partnerYearlyNaira"
-              required
-              value={form.partnerYearlyNaira}
-              onChange={(e) => setForm({ ...form, partnerYearlyNaira: e.target.value })}
-            />
           </div>
 
           <div>
@@ -660,7 +639,6 @@ export default function AdminPlansPage() {
                   <th>Version</th>
                   <th className="num-col">Monthly</th>
                   <th className="num-col">Yearly</th>
-                  <th className="num-col">Partner monthly</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -670,7 +648,6 @@ export default function AdminPlansPage() {
                     <td>v{v.version}</td>
                     <td className="num-col money">{formatNaira(v.monthlyPrice)}</td>
                     <td className="num-col money">{formatNaira(v.yearlyPrice)}</td>
-                    <td className="num-col money">{formatNaira(v.partnerMonthlyPrice)}</td>
                     <td>
                       <Badge tone={v.isCurrent ? 'success' : 'neutral'}>
                         {v.isCurrent ? 'Current' : 'Historical'}

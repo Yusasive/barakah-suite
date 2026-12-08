@@ -17,6 +17,7 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { CompanySelect } from '@/components/company-select';
 import { PAGE_SIZE, Pager, SectionTabs } from '@/components/console';
 import { act, ApiError, get, qs } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -552,12 +553,7 @@ export default function AdminSupportPage() {
             read-only, starts when they approve, and ends after the chosen time or whenever they end
             it. Everything is recorded in both audit logs.
           </Alert>
-          <TextField
-            label="Company UUID"
-            value={gTenantId}
-            onChange={(e) => setGTenantId(e.target.value)}
-            required
-          />
+          <CompanySelect label="Company" value={gTenantId} onChange={setGTenantId} required />
           <TextAreaField
             label="Justification / Ticket reference"
             value={gReason}

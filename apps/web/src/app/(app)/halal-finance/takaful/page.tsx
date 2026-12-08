@@ -43,6 +43,13 @@ interface TakafulPolicy {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+function addOneYear(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  const dt = new Date(Date.UTC(y + 1, m - 1, d));
+  return dt.toISOString().slice(0, 10);
+}
+
 export default function TakafulPage() {
   const toast = useToast();
   const [providers, setProviders] = useState<TakafulProvider[]>([]);
@@ -52,12 +59,10 @@ export default function TakafulPage() {
   const [busy, setBusy] = useState(false);
 
   const [providerId, setProviderId] = useState('');
-  const [programmeName, setProgrammeName] = useState('');
   const [coverageType, setCoverageType] = useState<TakafulPolicy['coverage_type']>('general');
-  const [contribution, setContribution] = useState('');
+  const [programmeName, setProgrammeName] = useState('');
   const [coverageAmt, setCoverageAmt] = useState('');
-  const [startDate, setStartDate] = useState(today());
-  const [endDate, setEndDate] = useState('2027-12-31');
+  const [annualDate, setAnnualDate] = useState(today());
   const [notes, setNotes] = useState('');
 
   const load = useCallback(async () => {
@@ -82,10 +87,9 @@ export default function TakafulPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const contribKobo = parseNairaToKobo(contribution);
     const covKobo = parseNairaToKobo(coverageAmt);
-    if (contribKobo === null || covKobo === null) {
-      toast('Enter valid contribution and coverage amounts', 'danger');
+    if (covKobo === null) {
+      toast('Enter a valid sum covered amount', 'danger');
       return;
     }
     setBusy(true);
@@ -96,17 +100,16 @@ export default function TakafulPage() {
           providerId,
           programmeName: programmeName.trim(),
           coverageType,
-          contributionKobo: contribKobo.toString(),
+          contributionKobo: '0',
           coverageAmountKobo: covKobo.toString(),
-          startDate,
-          endDate,
+          startDate: annualDate,
+          endDate: addOneYear(annualDate),
           notes: notes.trim() || undefined,
         },
       });
       toast('Takaful policy enrolled', 'success');
       setOpen(false);
       setProgrammeName('');
-      setContribution('');
       setCoverageAmt('');
       setNotes('');
       await load();
@@ -240,13 +243,6 @@ export default function TakafulPage() {
               </option>
             ))}
           </SelectField>
-          <TextField
-            label="Programme / Plan name"
-            required
-            placeholder="e.g. Commercial Warehouse & Fire Takaful"
-            value={programmeName}
-            onChange={(e) => setProgrammeName(e.target.value)}
-          />
           <SelectField
             label="Coverage type"
             value={coverageType}
@@ -260,11 +256,12 @@ export default function TakafulPage() {
             <option value="family">Family / Group Life</option>
             <option value="micro">Micro-Takaful</option>
           </SelectField>
-          <MoneyField
-            label="Annual Contribution"
+          <TextField
+            label="Programme / Plan name"
             required
-            value={contribution}
-            onChange={(e) => setContribution(e.target.value)}
+            placeholder="e.g. Commercial Warehouse & Fire Takaful"
+            value={programmeName}
+            onChange={(e) => setProgrammeName(e.target.value)}
           />
           <MoneyField
             label="Sum Covered"
@@ -272,24 +269,15 @@ export default function TakafulPage() {
             value={coverageAmt}
             onChange={(e) => setCoverageAmt(e.target.value)}
           />
-          <div className="form-row">
-            <TextField
-              label="Start date"
-              type="date"
-              required
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-            />
-            <TextField
-              label="End date"
-              type="date"
-              required
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-            />
-          </div>
           <TextField
-            label="Notes (optional)"
+            label="Annual date"
+            type="date"
+            required
+            value={annualDate}
+            onChange={(e) => setAnnualDate(e.target.value)}
+          />
+          <TextField
+            label="Note (optional)"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />

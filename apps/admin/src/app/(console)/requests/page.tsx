@@ -77,7 +77,7 @@ export default function RequestsPage() {
   return (
     <>
       <PageHead
-        title="Requests"
+        title="Demo requests"
         sub="Contact and demo requests from the public site. Reply by e-mail or phone, then mark each as dealt with."
       />
       <div className="toolbar">

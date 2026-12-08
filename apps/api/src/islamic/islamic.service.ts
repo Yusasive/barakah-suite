@@ -1235,15 +1235,26 @@ export class IslamicService {
     return this.db.forTenant(tenantId, async (tx) => {
       const loans = (
         await tx.query(
-          `SELECT q.id, q.loan_no, q.beneficiary_id, b.name AS beneficiary_name,
+          `SELECT q.id, q.loan_no, q.employee_id, q.beneficiary_id,
+                  COALESCE(e.full_name, b.name) AS beneficiary_name,
+                  e.full_name AS employee_name, e.staff_no,
                   q.principal_kobo::text, q.repaid_kobo::text, q.tenure_months,
                   q.disbursed_date::text, q.first_due_date::text, q.schedule, q.purpose, q.status
              FROM qard_hasan_loans q
-             JOIN islamic_beneficiaries b ON b.id = q.beneficiary_id
+             LEFT JOIN employees e ON e.id = q.employee_id AND e.tenant_id = q.tenant_id
+             LEFT JOIN islamic_beneficiaries b ON b.id = q.beneficiary_id
             ORDER BY q.created_at DESC`,
         )
       ).rows;
-      return { loans };
+      const staff = (
+        await tx.query(
+          `SELECT id, full_name, staff_no
+             FROM employees
+            WHERE status IN ('active', 'on_leave')
+            ORDER BY full_name ASC`,
+        )
+      ).rows;
+      return { loans, staff };
     });
   }
 
@@ -1263,14 +1274,15 @@ export class IslamicService {
 
       await tx.query(
         `INSERT INTO qard_hasan_loans (
-           id, tenant_id, loan_no, beneficiary_id, fund_id, principal_kobo, tenure_months,
+           id, tenant_id, loan_no, employee_id, beneficiary_id, fund_id, principal_kobo, tenure_months,
            disbursed_date, first_due_date, schedule, purpose, created_by
-         ) VALUES ($1, $2, $3, $4, $5, $6::bigint, $7, $8::date, $9::date, $10::jsonb, $11, $12)`,
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7::bigint, $8, $9::date, $10::date, $11::jsonb, $12, $13)`,
         [
           id,
           tenantId,
           loanNo,
-          input.beneficiaryId,
+          input.employeeId ?? null,
+          input.beneficiaryId ?? null,
           input.fundId ?? null,
           input.principalKobo,
           input.tenureMonths,

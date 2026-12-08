@@ -19,6 +19,7 @@ import {
 } from '@barakah/ui';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { CompanySelect } from '@/components/company-select';
 import { PAGE_SIZE, Pager, SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
 
@@ -574,10 +575,10 @@ export default function AdminAgentsPage() {
               </option>
             ))}
           </SelectField>
-          <TextField
-            label="Referred Company UUID"
+          <CompanySelect
+            label="Referred Company"
             value={cTenantId}
-            onChange={(e) => setCTenantId(e.target.value)}
+            onChange={setCTenantId}
             required
           />
           <MoneyField

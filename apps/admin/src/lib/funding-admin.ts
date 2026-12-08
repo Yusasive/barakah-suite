@@ -288,7 +288,8 @@ export type TabKey =
   | 'partners'
   | 'investments'
   | 'providers'
-  | 'foundations';
+  | 'foundations'
+  | 'takaful';
 
 export interface ZakahFoundationRow {
   id: string;

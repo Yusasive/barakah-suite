@@ -340,8 +340,10 @@ export class PlatformOpsService {
       expected_monthly: string;
       expected_yearly: string;
       amount_paid: string;
-      partner_amount: string;
-      net_amount: string;
+      commission_kobo: string;
+      partner_id: string | null;
+      partner_name: string | null;
+      partner_bps: number | null;
       referral_code: string | null;
       paid_at: string;
       provider: string | null;
@@ -352,8 +354,17 @@ export class PlatformOpsService {
               pl.key AS plan_key, pv.version AS plan_version,
               pv.monthly_price::text AS expected_monthly,
               pv.yearly_price::text AS expected_yearly,
-              s.amount_paid::text, s.partner_amount::text, s.net_amount::text,
-              s.referral_code, COALESCE(bp.paid_at, s.created_at)::text AS paid_at,
+              s.amount_paid::text,
+              COALESCE((
+                SELECT SUM(ac.commission_amount_kobo)
+                  FROM agent_commissions ac
+                 WHERE ac.payment_id = s.payment_id AND ac.status <> 'reversed'
+              ), 0)::text AS commission_kobo,
+              pa.id AS partner_id,
+              pa.name AS partner_name,
+              pa.commission_bps AS partner_bps,
+              COALESCE(s.referral_code, t.referral_code) AS referral_code,
+              COALESCE(bp.paid_at, s.created_at)::text AS paid_at,
               bp.provider, bp.method
          FROM settlements s
          JOIN tenants t ON t.id = s.tenant_id
@@ -361,6 +372,8 @@ export class PlatformOpsService {
          LEFT JOIN billing_invoices bi ON bi.id = bp.invoice_id
          JOIN plan_versions pv ON pv.id = s.plan_version_id
          JOIN plans pl ON pl.id = pv.plan_id
+         LEFT JOIN platform_agents pa
+           ON UPPER(pa.referral_code) = UPPER(COALESCE(s.referral_code, t.referral_code, ''))
         WHERE COALESCE(bp.paid_at, s.created_at) >= $1::timestamptz
           AND COALESCE(bp.paid_at, s.created_at) < $2::timestamptz
         ORDER BY COALESCE(bp.paid_at, s.created_at) DESC`,
@@ -375,8 +388,16 @@ export class PlatformOpsService {
 
     const rows = rowsRes.rows.map((r) => {
       const paid = BigInt(r.amount_paid);
-      const part = BigInt(r.partner_amount);
-      const netAmt = BigInt(r.net_amount);
+      // Pull actual partner commission accrued for this payment; if a referred payment predates
+      // auto-accrual, derive from the linked partner profile's commission_bps. Non-referred payments = 0.
+      const recordedComm = BigInt(r.commission_kobo);
+      const part =
+        recordedComm > 0n
+          ? recordedComm
+          : r.partner_id && r.partner_bps
+            ? (paid * BigInt(r.partner_bps) + 5000n) / 10000n
+            : 0n;
+      const netAmt = paid > part ? paid - part : 0n;
       gross += paid;
       partner += part;
       net += netAmt;
@@ -387,7 +408,7 @@ export class PlatformOpsService {
         anomalies.push({
           settlementId: r.settlement_id,
           invoiceNumber: r.invoice_number,
-          reason: `Split mismatch: partner (${part}) + net (${netAmt}) != paid (${paid})`,
+          reason: `Split mismatch: partner commission (${part}) + net (${netAmt}) != paid (${paid})`,
         });
       }
       if (r.kind && ['initial', 'renewal', 'period_change'].includes(r.kind)) {
@@ -413,8 +434,10 @@ export class PlatformOpsService {
         planKey: r.plan_key,
         planVersion: r.plan_version,
         amountPaidKobo: r.amount_paid,
-        partnerAmountKobo: r.partner_amount,
-        netAmountKobo: r.net_amount,
+        partnerAmountKobo: part.toString(),
+        netAmountKobo: netAmt.toString(),
+        partnerId: r.partner_id,
+        partnerName: r.partner_name,
         referralCode: r.referral_code,
         paidAt: r.paid_at,
         provider: r.provider,
@@ -609,7 +632,7 @@ export class PlatformOpsService {
         `SELECT (SELECT COUNT(*)::int FROM billing_invoices WHERE tenant_id = $1) AS invoice_count,
                 (SELECT COUNT(*)::int FROM billing_invoices WHERE tenant_id = $1 AND status = 'paid') AS paid_invoice_count,
                 COALESCE((SELECT SUM(amount_paid) FROM settlements WHERE tenant_id = $1), 0)::text AS total_paid_kobo,
-                COALESCE((SELECT SUM(partner_amount) FROM settlements WHERE tenant_id = $1), 0)::text AS partner_share_kobo`,
+                COALESCE((SELECT SUM(commission_amount_kobo) FROM agent_commissions WHERE tenant_id = $1 AND status <> 'reversed'), 0)::text AS partner_share_kobo`,
         [tenantId],
       );
 
