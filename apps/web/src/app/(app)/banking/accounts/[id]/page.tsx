@@ -86,7 +86,7 @@ export default function BankAccountPage({ params }: { params: Promise<{ id: stri
                 )}
               </>
             )}
-            <Link className="btn btn-ghost" href="/accounting/banking">
+            <Link className="btn btn-ghost" href="/banking/accounts">
               All accounts
             </Link>
           </>

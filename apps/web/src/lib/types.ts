@@ -425,7 +425,13 @@ export interface Waybill {
   deliveryAddress: string | null;
   vehicle: string | null;
   driver: string | null;
-  receiver: { name: string; phone: string | null; receivedAt: string } | null;
+  driverPhone?: string | null;
+  receiver: {
+    name: string;
+    phone: string | null;
+    receivedAt: string;
+    byScan?: boolean;
+  } | null;
   notes: string | null;
   cancelReason: string | null;
   lines: Array<{

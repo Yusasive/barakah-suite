@@ -39,6 +39,7 @@ describe('the sidebar shows only what a person may use', () => {
     expect(full.map((e) => e.label)).toEqual([
       'Dashboard',
       'Accounting',
+      'Banking',
       'Inventory',
       'HR',
       'Payroll',
@@ -86,8 +87,10 @@ describe('the sidebar shows only what a person may use', () => {
     const items = visibleNav((p) => p !== 'accounting:invoice:read', business).filter(
       (e): e is NavItem => !('group' in e),
     );
+    // Banking is its own module now, so someone who cannot see invoices may still see the bank accounts
     expect(items.map((e) => e.label)).toEqual([
       'Dashboard',
+      'Banking',
       'Inventory',
       'HR',
       'Payroll',

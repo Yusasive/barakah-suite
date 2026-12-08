@@ -2,10 +2,11 @@ import { Controller, Get, Inject } from '@nestjs/common';
 import { DomainError } from '../common/domain-error.js';
 import { currentContext } from '../common/request-context.js';
 import { DbService } from '../db/db.service.js';
-import { AllowWithoutTwoFactor, TenantMember } from './require.decorators.js';
+import { AllowWhenPaused, AllowWithoutTwoFactor, TenantMember } from './require.decorators.js';
 import { EntitlementsService } from './entitlements.service.js';
 
 @Controller('me')
+@AllowWhenPaused()
 export class AccessController {
   constructor(
     @Inject(EntitlementsService) private readonly entitlements: EntitlementsService,
@@ -42,6 +43,7 @@ export class AccessController {
         status: plan.state?.status ?? null,
         // a support session can never change anything, so the app shows it as read-only (SEC-06)
         readOnly: plan.readOnly || !!c.support,
+        paused: plan.paused,
         daysLeft: plan.state?.daysLeft ?? null,
         graceEndsAt: plan.state?.graceEndsAt ?? null,
       },

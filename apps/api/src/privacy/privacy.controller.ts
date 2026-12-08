@@ -12,6 +12,7 @@ import {
 import type { Response } from 'express';
 import { z } from 'zod';
 import {
+  AllowWhenPaused,
   AllowWhenReadOnly,
   AllowWithoutTwoFactor,
   AuthenticatedOnly,
@@ -77,6 +78,7 @@ export class PrivacyController {
   @Get('org/export')
   @RequirePermission('org:settings:edit')
   @AllowWhenReadOnly()
+  @AllowWhenPaused()
   @AllowWithoutTwoFactor()
   @RateLimit({ name: 'business-export', limit: 5, windowSeconds: 3600, by: 'ip' })
   async business(@Res({ passthrough: true }) res: Response) {

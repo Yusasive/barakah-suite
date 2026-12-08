@@ -213,27 +213,27 @@ function BusinessDashboard() {
         {reports && (
           <Link className="stat-link" href="/accounting/reports?r=receivables-ageing">
             <Stat
-              label="Owed to you"
+              label="Receivables"
               icon="file-text"
               chip="gold"
               value={d?.receivables ? <Money kobo={d.receivables.totals.net} /> : '…'}
-              hint="Open customer invoices, less credit held"
+              hint="Owed to you by customers: open invoices, less credit held"
             />
           </Link>
         )}
         {reports && (
           <Link className="stat-link" href="/accounting/reports?r=payables-ageing">
             <Stat
-              label="You owe suppliers"
+              label="Payables"
               icon="file-text"
               chip="red"
               value={d?.payables ? <Money kobo={d.payables.totals.net} /> : '…'}
-              hint="Unpaid supplier bills, less credit held"
+              hint="What you owe suppliers: unpaid bills, less credit held"
             />
           </Link>
         )}
         {banks && (
-          <Link className="stat-link" href="/accounting/banking">
+          <Link className="stat-link" href="/banking/accounts">
             <Stat
               label="Cash and bank"
               icon="wallet"
@@ -462,7 +462,7 @@ function QuickActions({
     hasModule('payroll') &&
       can('payroll:run:read') && {
         href: '/payroll',
-        label: 'Payroll runs',
+        label: 'Payroll schedules',
         icon: 'wallet',
       },
   ].filter(Boolean) as Array<{ href: string; label: string; icon: string }>;

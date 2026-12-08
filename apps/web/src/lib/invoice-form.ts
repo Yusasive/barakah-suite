@@ -51,7 +51,8 @@ export function checkLine(l: FormLine): LineCheck {
   const price = parseNairaToKobo(l.unitPrice);
   if (price === null)
     return { ok: false, problem: 'Enter the price as an amount, for example 1,500.00.' };
-  const discountBp = percentToBp(l.discountPercent);
+  // a blank discount is no discount
+  const discountBp = percentToBp(l.discountPercent.trim() || '0');
   if (discountBp === null)
     return { ok: false, problem: 'Discount must be a percentage from 0 to 100.' };
   const taxRateBp = percentToBp(l.vatPercent);

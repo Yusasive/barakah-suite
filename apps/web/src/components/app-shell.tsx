@@ -179,6 +179,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const items = visibleNav(can, hasModule);
   const sub = access?.subscription;
   const locked = Boolean(sub?.readOnly) && !VIEW_ONLY_EXEMPT.some((p) => path.startsWith(p));
+  // a lapsed paid plan: everything but billing (and the person's own profile) waits until it is renewed
+  const paused =
+    Boolean(sub?.paused) &&
+    !me.support &&
+    !['/billing', '/profile', '/support'].some((p) => path.startsWith(p));
 
   return (
     <div className={`shell${open ? ' open' : ''}`}>
@@ -382,11 +387,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
           )}
-          {sub?.readOnly && !me.support && (
+          {sub?.readOnly && !sub.paused && !me.support && (
             <Alert tone="warning">
               Your{' '}
               {sub.status === 'expired'
-                ? 'trial or subscription has ended'
+                ? 'subscription has ended'
                 : 'subscription payment is overdue'}
               , so Barakah Suite is view-only for now. You can still look at, print and export
               everything; buttons that would change records are faded until you renew.{' '}
@@ -419,6 +424,34 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button type="button" className="btn btn-primary" onClick={() => void logout()}>
                   Sign out
                 </button>
+              </div>
+            </section>
+          ) : paused ? (
+            <section className="card two-factor-gate" aria-labelledby="paused-gate-title">
+              <span className="list-icon" aria-hidden="true">
+                <Icon name="lock" />
+              </span>
+              <h1 id="paused-gate-title">Access is paused</h1>
+              <p className="muted">
+                The {access?.company.name ?? 'company'} subscription has{' '}
+                {sub?.status === 'cancelled' ? 'ended' : 'run out'}, so Barakah Suite is paused.
+                Nothing has been deleted and your plan is kept. Renew it, or upgrade or downgrade to
+                another plan (Free Bookkeeping costs nothing), and everything opens again straight
+                away.
+              </p>
+              <div className="actions">
+                {can('billing:subscription:read') ? (
+                  <Link className="btn btn-primary" href="/billing">
+                    Go to Plan and billing
+                  </Link>
+                ) : (
+                  <span className="muted small">
+                    Ask the owner, or whoever manages billing, to renew the plan.
+                  </span>
+                )}
+                <Link className="btn btn-secondary" href="/support">
+                  Contact support
+                </Link>
               </div>
             </section>
           ) : access?.twoFactorRequired && !path.startsWith('/profile') ? (

@@ -1,5 +1,6 @@
 'use client';
 import {
+  Alert,
   Button,
   formatNaira,
   Icon,
@@ -135,6 +136,7 @@ export function InvoiceForm({
   const revenue = useApi<{
     accounts: Array<{ id: string; code: string; name: string }>;
     receivable: { code: string; name: string } | null;
+    paymentDetailsReady?: boolean;
   }>('/accounting/revenue-accounts', undefined, { enabled: can('accounting:invoice:create') });
   const [revenueId, setRevenueId] = useState(invoice?.lines[0]?.revenueAccountId ?? '');
   const [lines, setLines] = useState<FormLine[]>(() => initialLines(invoice));
@@ -268,6 +270,26 @@ export function InvoiceForm({
       noValidate
       aria-label={invoice ? 'Edit draft invoice' : 'New invoice'}
     >
+      {revenue.data?.paymentDetailsReady === false && (
+        <Alert tone="warning">
+          <strong>Your invoices do not yet say where to pay.</strong> Add the bank account customers
+          pay into, and its details print on every invoice.{' '}
+          {can('accounting:account:create') ? (
+            <Link className="link" href="/banking/accounts">
+              Add a bank account
+            </Link>
+          ) : null}
+          {can('accounting:account:create') && can('org:settings:edit') ? ' or ' : null}
+          {can('org:settings:edit') ? (
+            <Link className="link" href="/settings/invoices">
+              type payment details in Invoice settings
+            </Link>
+          ) : null}
+          {!can('accounting:account:create') && !can('org:settings:edit')
+            ? 'Ask the owner to add one.'
+            : null}
+        </Alert>
+      )}
       <div className="card">
         <h2 className="step-title">
           <span className="step-num" aria-hidden="true">
@@ -561,6 +583,10 @@ export function InvoiceForm({
                         aria-label={`Discount percent, line ${i + 1}`}
                         value={l.discountPercent}
                         onChange={(e) => patch(l.key, { discountPercent: e.target.value })}
+                        onBlur={(e) => {
+                          if (!e.target.value.trim()) patch(l.key, { discountPercent: '0' });
+                        }}
+                        placeholder="0"
                         style={{ inlineSize: 70 }}
                       />
                     </td>

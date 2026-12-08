@@ -31,7 +31,7 @@ test('Milestone 4 core business operations: Inventory, HR, Payroll, CRM, Fixed A
 
   // 3. Payroll: verify runs & statutory tables pages load cleanly
   await page.goto('/payroll');
-  await expect(page.getByRole('heading', { name: 'Payroll runs', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Schedule', exact: true })).toBeVisible();
   await page.goto('/payroll/statutory');
   await expect(page.getByRole('heading', { name: 'Statutory tables', exact: true })).toBeVisible();
 

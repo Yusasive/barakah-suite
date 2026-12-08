@@ -118,7 +118,8 @@ export default function ItemsPage() {
                   <th>Code</th>
                   <th>UOM</th>
                   <th className="num-col">In stock</th>
-                  <th className="num-col">Price</th>
+                  <th className="num-col">Sales price</th>
+                  <th className="num-col">Cost price</th>
                   <th className="num-col">VAT</th>
                   {edit && (
                     <th>
@@ -146,6 +147,9 @@ export default function ItemsPage() {
                     </td>
                     <td className="num-col">
                       <Money kobo={it.unitPrice} />
+                    </td>
+                    <td className="num-col">
+                      {it.costPrice ? <Money kobo={it.costPrice} /> : '—'}
                     </td>
                     <td className="num-col">{bpToPercent(it.taxRateBp)}%</td>
                     {edit && (

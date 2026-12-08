@@ -105,6 +105,7 @@ export const companySettingsSchema = z
   .object({
     negativeStockPolicy: z.enum(['block', 'warn', 'allow']).optional(),
     accountingMethod: z.enum(['accrual', 'cash']).optional(),
+    costingMethod: z.enum(['weighted_average', 'fifo', 'lifo', 'fefo']).optional(),
     requireTwoFactor: z.boolean().optional(),
     // FEAT-08: null clears a limit
     sessionIdleMinutes: z.number().int().min(5).max(1440).nullable().optional(),

@@ -5,6 +5,7 @@ import {
   Card,
   EmptyState,
   formatNaira,
+  Icon,
   Modal,
   MoneyField,
   PageHead,
@@ -80,6 +81,8 @@ export default function BudgetingPage() {
   const [pEnd, setPEnd] = useState('2026-12-31');
 
   const [budgetOpen, setBudgetOpen] = useState(false);
+  // "Create budget" with no period yet: set the period first, then carry straight on to the budget
+  const [budgetAfterPeriod, setBudgetAfterPeriod] = useState(false);
   const [bDept, setBDept] = useState('');
   const [bAcc, setBAcc] = useState('');
   const [bLabel, setBLabel] = useState('');
@@ -112,6 +115,12 @@ export default function BudgetingPage() {
     void load();
   }, [load]);
 
+  function createBudget() {
+    if (data && data.periods.length > 0) return setBudgetOpen(true);
+    setBudgetAfterPeriod(true);
+    setPeriodOpen(true);
+  }
+
   async function submitPeriod(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -124,6 +133,10 @@ export default function BudgetingPage() {
       setPeriodOpen(false);
       setPName('');
       await load(created.id);
+      if (budgetAfterPeriod) {
+        setBudgetAfterPeriod(false);
+        setBudgetOpen(true);
+      }
     } catch (err) {
       toast((err as Error).message, 'danger');
     } finally {
@@ -224,9 +237,9 @@ export default function BudgetingPage() {
             <Button variant="secondary" onClick={() => setPeriodOpen(true)}>
               New period
             </Button>
-            {data && data.periods.length > 0 && (
-              <Button onClick={() => setBudgetOpen(true)}>Add budget line</Button>
-            )}
+            <Button onClick={createBudget}>
+              <Icon name="plus" size="sm" /> Create budget
+            </Button>
           </div>
         }
       />
@@ -315,7 +328,12 @@ export default function BudgetingPage() {
             <Card title="Department Allocations vs Actuals">
               {data.budgets.length === 0 ? (
                 <EmptyState title="No budget lines in this period">
-                  Create a budget period and add department budget allocations.
+                  Create a budget to allocate money to a department and ledger account.
+                  <div style={{ marginBlockStart: 12 }}>
+                    <Button onClick={createBudget}>
+                      <Icon name="plus" size="sm" /> Create budget
+                    </Button>
+                  </div>
                 </EmptyState>
               ) : (
                 <div className="table-wrap">
@@ -422,7 +440,16 @@ export default function BudgetingPage() {
         </div>
       )}
 
-      <Modal open={periodOpen} onClose={() => setPeriodOpen(false)} title="Create budget period">
+      <Modal
+        open={periodOpen}
+        onClose={() => {
+          setPeriodOpen(false);
+          setBudgetAfterPeriod(false);
+        }}
+        title={
+          budgetAfterPeriod ? 'Create budget: first, the period it covers' : 'Create budget period'
+        }
+      >
         <form onSubmit={submitPeriod} style={{ display: 'grid', gap: 12 }}>
           <TextField
             label="Period name"

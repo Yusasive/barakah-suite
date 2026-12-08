@@ -338,10 +338,25 @@ export class InventoryReportsService {
   async expiring(tenantId: string, days = 30) {
     return this.db.forTenant(tenantId, async (tx) => {
       const today = lagosDate(this.clock.now());
+      // Each batch with an expiry date and something left of it. Batches received before batches were tracked
+      // (no layer) fall back to the item's total on hand.
       const r = await tx.query(
         `WITH on_hand AS (
            SELECT item_id, SUM(quantity_milli) AS q FROM stock_balances GROUP BY item_id
          )
+         SELECT sl.id, sl.item_id, i.name, i.sku, i.unit, se.id AS entry_id, se.number,
+                COALESCE(se.entry_date, sl.received_on)::text AS received,
+                sl.qty_in_milli AS base_quantity_milli, l.manufacture_date::text AS mfg,
+                sl.expiry_date::text AS expiry, (sl.expiry_date - $1::date) AS days_left,
+                sl.qty_remaining_milli AS on_hand
+           FROM stock_layers sl
+           JOIN items i ON i.id = sl.item_id
+           LEFT JOIN stock_entry_lines l ON sl.source_type = 'stock_entry_line' AND l.id = sl.source_id
+           LEFT JOIN stock_entries se ON se.id = l.stock_entry_id
+          WHERE sl.expiry_date IS NOT NULL AND sl.qty_remaining_milli > 0 AND i.is_active
+            AND sl.expiry_date <= $1::date + $2::int
+            AND sl.expiry_date >= $1::date - 365
+         UNION ALL
          SELECT l.id, l.item_id, i.name, i.sku, i.unit, se.id AS entry_id, se.number, se.entry_date::text AS received,
                 l.base_quantity_milli, l.manufacture_date::text AS mfg, l.expiry_date::text AS expiry,
                 (l.expiry_date - $1::date) AS days_left, oh.q AS on_hand
@@ -352,7 +367,8 @@ export class InventoryReportsService {
           WHERE l.expiry_date IS NOT NULL AND i.is_active AND oh.q > 0
             AND l.expiry_date <= $1::date + $2::int
             AND l.expiry_date >= $1::date - 365
-          ORDER BY l.expiry_date, lower(i.name)
+            AND NOT EXISTS (SELECT 1 FROM stock_layers x WHERE x.source_type = 'stock_entry_line' AND x.source_id = l.id)
+          ORDER BY expiry, name
           LIMIT 500`,
         [today, days],
       );
@@ -367,8 +383,8 @@ export class InventoryReportsService {
             itemName: x.name as string,
             sku: (x.sku as string | null) ?? null,
             unit: (x.unit as string | null) ?? null,
-            entryId: x.entry_id as string,
-            entryNumber: x.number as string,
+            entryId: (x.entry_id as string | null) ?? null,
+            entryNumber: (x.number as string | null) ?? null,
             receivedDate: x.received as string,
             receivedMilli: String(x.base_quantity_milli),
             onHandMilli: String(x.on_hand),

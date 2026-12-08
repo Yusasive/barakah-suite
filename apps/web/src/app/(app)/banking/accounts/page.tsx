@@ -325,7 +325,7 @@ export default function BankingPage() {
                           {can('reports:report:read') && (
                             <Link
                               className={buttonClass('secondary', true)}
-                              href={`/accounting/banking/book/${a.accountId}`}
+                              href={`/banking/accounts/book/${a.accountId}`}
                             >
                               {a.kind === 'bank' ? 'Bank book' : 'Cash book'}
                             </Link>
@@ -333,7 +333,7 @@ export default function BankingPage() {
                           {b && (
                             <Link
                               className={buttonClass('secondary', true)}
-                              href={`/accounting/banking/${b.id}`}
+                              href={`/banking/accounts/${b.id}`}
                             >
                               Match and reconcile
                             </Link>

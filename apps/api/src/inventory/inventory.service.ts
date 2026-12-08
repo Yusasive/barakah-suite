@@ -22,11 +22,11 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { fail, lagosDate, likePattern, nextNumber } from '../accounting/shared.js';
 import { fmt } from '../accounting/stock.service.js';
 import { syncInventoryItemToVendor } from '../vendor/vendor-inventory-sync.js';
+import { addLayer, costingMethod, issueFromLayers, takeLayers } from './cost-layers.js';
 import {
-  applyIssue,
   applyReceipt,
-  applyTransfer,
   convertUomQuantity,
+  divHalfUp,
   type StockBalanceState,
 } from './inventory.logic.js';
 import { readInventoryCsv } from './inventory.import.js';
@@ -1010,12 +1010,14 @@ export class InventoryService {
       for (const r of totRows.rows) prevTotals.set(r.item_id as string, BigInt(r.q));
 
       const negPolicy = await this.policy(tx);
+      const method = await costingMethod(tx);
       const entryId = randomUUID();
       const number = await nextNumber(tx, a.tenantId, 'stock_entry', 'SE-');
 
       // Execute movements and accumulate net inventory value change for the ledger.
       let totalInventoryDelta = 0n;
       const lineRecords: Array<{
+        id: string;
         lineNo: number;
         itemId: string;
         uomId: string | null;
@@ -1050,10 +1052,52 @@ export class InventoryService {
               `Not enough ${l.itemName} in source warehouse: ${fmt(curSrc.quantityMilli)}${l.itemUnit ? ` ${l.itemUnit}` : ''} available`,
             );
           }
-          const { out, into } = applyTransfer(curSrc, curDst, l.baseQtyMilli, l.itemCostPrice);
+          const taken = await takeLayers(tx, l.itemId, warehouseId, l.baseQtyMilli, method);
+          const out = issueFromLayers(curSrc, l.baseQtyMilli, taken, method, l.itemCostPrice);
+          // the destination receives exactly the value that left, so total stock value is unchanged
+          const transferValue = -out.valueDelta;
+          const nextDestQty = curDst.quantityMilli + l.baseQtyMilli;
+          const nextDestValue = curDst.value + transferValue;
+          const into = {
+            unitCost: out.unitCost,
+            valueDelta: transferValue,
+            next: {
+              quantityMilli: nextDestQty,
+              avgCost:
+                nextDestQty > 0n && nextDestValue > 0n
+                  ? divHalfUp(nextDestValue * 1000n, nextDestQty)
+                  : out.unitCost,
+              value: nextDestValue,
+            },
+          };
           balances.set(srcKey, out.next);
           balances.set(dstKey, into.next);
+          // the same batches, with their costs and expiry dates, now sit in the other warehouse
+          const lineId = randomUUID();
+          for (const part of taken.parts)
+            await addLayer(tx, {
+              tenantId: a.tenantId,
+              itemId: l.itemId,
+              warehouseId: toWarehouseId,
+              date: i.entryDate,
+              qtyMilli: part.qtyMilli,
+              unitCost: part.unitCost,
+              expiryDate: part.expiryDate,
+              sourceType: 'stock_entry_line',
+              sourceId: lineId,
+            });
+          await addLayer(tx, {
+            tenantId: a.tenantId,
+            itemId: l.itemId,
+            warehouseId: toWarehouseId,
+            date: i.entryDate,
+            qtyMilli: l.baseQtyMilli - taken.qtyMilli,
+            unitCost: out.unitCost,
+            sourceType: 'stock_entry_line',
+            sourceId: lineId,
+          });
           lineRecords.push({
+            id: lineId,
             lineNo: l.lineNo,
             itemId: l.itemId,
             uomId: l.uomId,
@@ -1095,7 +1139,26 @@ export class InventoryService {
           const moved = applyReceipt(curSrc, l.baseQtyMilli, unitCost);
           balances.set(srcKey, moved.next);
           totalInventoryDelta += moved.valueDelta;
+          const lineId = randomUUID();
+          await addLayer(tx, {
+            tenantId: a.tenantId,
+            itemId: l.itemId,
+            warehouseId,
+            date: i.entryDate,
+            // stock that only fills a shortfall below zero is already gone
+            qtyMilli:
+              curSrc.quantityMilli < 0n
+                ? moved.next.quantityMilli > 0n
+                  ? moved.next.quantityMilli
+                  : 0n
+                : l.baseQtyMilli,
+            unitCost: moved.unitCost,
+            expiryDate: i.lines[l.lineNo - 1]?.expiryDate ?? null,
+            sourceType: 'stock_entry_line',
+            sourceId: lineId,
+          });
           lineRecords.push({
+            id: lineId,
             lineNo: l.lineNo,
             itemId: l.itemId,
             uomId: l.uomId,
@@ -1125,10 +1188,12 @@ export class InventoryService {
               `Not enough ${l.itemName} in stock: ${fmt(curSrc.quantityMilli)}${l.itemUnit ? ` ${l.itemUnit}` : ''} available`,
             );
           }
-          const moved = applyIssue(curSrc, outQty, l.itemCostPrice);
+          const taken = await takeLayers(tx, l.itemId, warehouseId, outQty, method);
+          const moved = issueFromLayers(curSrc, outQty, taken, method, l.itemCostPrice);
           balances.set(srcKey, moved.next);
           totalInventoryDelta += moved.valueDelta;
           lineRecords.push({
+            id: randomUUID(),
             lineNo: l.lineNo,
             itemId: l.itemId,
             uomId: l.uomId,
@@ -1220,7 +1285,7 @@ export class InventoryService {
               manufacture_date, expiry_date)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
           [
-            randomUUID(),
+            lr.id,
             a.tenantId,
             entryId,
             lr.lineNo,
@@ -1584,6 +1649,20 @@ export class InventoryService {
           const cur = await this.lockBalance(tx, a.tenantId, ol.itemId, warehouseId);
           const moved = applyReceipt(cur, qty, cost);
           await this.saveBalance(tx, ol.itemId, warehouseId, moved.next);
+          await addLayer(tx, {
+            tenantId: a.tenantId,
+            itemId: ol.itemId,
+            warehouseId,
+            date: lagosDate(this.clock.now()),
+            qtyMilli:
+              cur.quantityMilli < 0n
+                ? moved.next.quantityMilli > 0n
+                  ? moved.next.quantityMilli
+                  : 0n
+                : qty,
+            unitCost: moved.unitCost,
+            sourceType: 'inventory_import',
+          });
           totalVal += moved.valueDelta;
           lineVals.push({
             lineNo: idx + 1,

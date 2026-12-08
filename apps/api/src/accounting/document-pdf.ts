@@ -33,6 +33,8 @@ export interface DocLayout {
   branding?: boolean;
 
   qr?: string | null;
+  /** The words under the QR code. */
+  qrCaption?: string;
 }
 
 const INK = '#0f1d15';
@@ -305,7 +307,7 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
           .font('r')
           .fontSize(6.5)
           .fillColor(MUTED)
-          .text('Scan to check', L + W - QR, startY + QR + 1, {
+          .text(d.qrCaption ?? 'Scan to check', L + W - QR, startY + QR + 1, {
             width: QR,
             align: 'center',
             lineBreak: false,

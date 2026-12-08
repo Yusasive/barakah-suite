@@ -132,7 +132,7 @@ test.describe('quick sale and reports', () => {
     await expect(page.getByText('Balanced')).toBeVisible();
     await page.getByRole('link', { name: 'Trial balance' }).click();
     await expect(page.getByText('Balanced')).toBeVisible();
-    await page.getByRole('link', { name: 'VAT summary' }).click();
+    await page.getByRole('link', { name: 'Tax summary' }).click();
     await expect(page.getByTestId('vat-net')).toHaveText('₦150.00');
     await page.getByRole('link', { name: 'Receivables ageing' }).click();
     await expect(page.getByTestId('ageing-net')).toHaveText('₦0.00'); // paid on the spot: nobody owes anything

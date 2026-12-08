@@ -16,7 +16,8 @@ export interface PlanDef {
 }
 
 export const CORE_MODULES = ['dashboard', 'reports', 'org', 'billing'];
-const FREE_BOOKS = [...CORE_MODULES, 'accounting'];
+export const FREE_BOOKS = [...CORE_MODULES, 'accounting'];
+export const FREE_PLAN_KEY = 'free-bookkeeping';
 const BASE = [...CORE_MODULES, 'accounting', 'hr', 'payroll', 'inventory', 'islamic'];
 const CRM = [...BASE, 'crm'];
 const OPS = [...BASE, 'assets', 'projects', 'documents'];

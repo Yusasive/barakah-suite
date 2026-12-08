@@ -74,10 +74,10 @@ const REPORTS: Array<{ key: string; label: string; path: string; kind: Kind; blu
   },
   {
     key: 'vat-summary',
-    label: 'VAT summary',
+    label: 'Tax summary',
     path: '/accounting/reports/vat-summary',
     kind: 'range',
-    blurb: 'VAT charged, VAT paid, and what is due.',
+    blurb: 'VAT charged and paid, PAYE, pension, NHF and withholding tax, and what is due.',
   },
   {
     key: 'receivables-ageing',

@@ -84,7 +84,7 @@ export default function AssetsDepreciationPage() {
   return (
     <>
       <PageHead
-        title="Depreciation runs"
+        title="Depreciation Schedule"
         sub="Idempotent monthly depreciation runs posting DR Depreciation Expense (6500) and CR Accumulated Depreciation (1610)."
         actions={
           can('assets:asset:approve') && (

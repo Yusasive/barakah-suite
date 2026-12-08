@@ -7,7 +7,7 @@ import { BackLink } from '@/components/back-link';
 import { useSession } from '@/lib/session';
 
 const TABS = [
-  { href: '/payroll', label: 'Payroll runs', permission: 'payroll:run:read', exact: true },
+  { href: '/payroll', label: 'Schedule', permission: 'payroll:run:read', exact: true },
   {
     href: '/payroll/my-payslips',
     label: 'My payslips',

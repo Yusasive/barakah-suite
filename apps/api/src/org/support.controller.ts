@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  AllowWhenPaused,
   AllowWhenReadOnly,
   RequirePermission,
   TenantMember,
@@ -37,6 +38,7 @@ const replyTicketBody = z
   .strict();
 
 @Controller('support')
+@AllowWhenPaused()
 export class SupportController {
   constructor(@Inject(SupportService) private readonly support: SupportService) {}
 

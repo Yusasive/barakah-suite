@@ -102,19 +102,19 @@ export default function PayrollRunsPage() {
   return (
     <>
       <PageHead
-        title="Payroll runs"
+        title="Schedule"
         sub="Calculate monthly salaries, Nigerian PAYE, pension and NHF, approve with separation of duties, post to the ledger, and export bank transfer files."
         actions={
           can('payroll:run:create') && (
             <Button onClick={() => setOpen(true)}>
-              <Icon name="plus" size="sm" /> New payroll run
+              <Icon name="plus" size="sm" /> New schedule
             </Button>
           )
         }
       />
 
       <div className="stats">
-        <Stat icon="clipboard-list" label="Runs this year" value={String(activeRuns.length)} />
+        <Stat icon="clipboard-list" label="Schedules this year" value={String(activeRuns.length)} />
         <Stat icon="hourglass" label="Pending approval" value={String(pendingCount)} />
         <Stat icon="banknote" label="Total net pay" value={<Money kobo={totalNet} />} />
         <Stat icon="banknote" label="Total PAYE" value={<Money kobo={totalPaye} />} />
@@ -197,7 +197,7 @@ export default function PayrollRunsPage() {
         )}
       </Card>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="New payroll run">
+      <Modal open={open} onClose={() => setOpen(false)} title="New schedule">
         <form onSubmit={createRun}>
           <div className="form-grid">
             <SelectField

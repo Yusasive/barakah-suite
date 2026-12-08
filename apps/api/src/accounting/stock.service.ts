@@ -7,7 +7,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { PostingEngine } from '../core/ledger/posting.engine.js';
 import { DbService, type Tx } from '../db/db.service.js';
-import { applyIssue, applyReceipt, divHalfUp } from '../inventory/inventory.logic.js';
+import { addLayer, costingMethod, issueFromLayers, takeLayers } from '../inventory/cost-layers.js';
+import { applyReceipt, divHalfUp } from '../inventory/inventory.logic.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { fail, lagosDate } from './shared.js';
 import { syncInventoryItemToVendor } from '../vendor/vendor-inventory-sync.js';
@@ -39,6 +40,8 @@ interface Movement {
 
   unitCost?: bigint;
   note?: string;
+  /** for stock coming in: when this batch expires */
+  expiryDate?: string | null;
 }
 
 @Injectable()
@@ -143,6 +146,7 @@ export class StockService {
     const prevTotals = await this.onHand(tx, liveItemIds);
 
     const negPolicy = await this.policy(tx);
+    const method = await costingMethod(tx);
     let totalAbsValue = 0n;
 
     for (const m of resolved) {
@@ -159,7 +163,8 @@ export class StockService {
             `Not enough ${info.name} in stock: ${fmt(cur.quantityMilli)}${info.unit ? ` ${info.unit}` : ''} on hand`,
           );
         }
-        const moved = applyIssue(cur, outQty, m.unitCost ?? info.costPrice);
+        const taken = await takeLayers(tx, m.itemId, m.warehouseId, outQty, method);
+        const moved = issueFromLayers(cur, outQty, taken, method, m.unitCost ?? info.costPrice);
         balances.set(key, moved.next);
         totalAbsValue += -moved.valueDelta;
 
@@ -190,6 +195,24 @@ export class StockService {
         const moved = applyReceipt(cur, m.quantityMilli, unitCost);
         balances.set(key, moved.next);
         totalAbsValue += moved.valueDelta;
+        // stock that only fills a shortfall below zero is already gone; only what is left over is a layer
+        const layerQty =
+          cur.quantityMilli < 0n
+            ? moved.next.quantityMilli > 0n
+              ? moved.next.quantityMilli
+              : 0n
+            : m.quantityMilli;
+        await addLayer(tx, {
+          tenantId,
+          itemId: m.itemId,
+          warehouseId: m.warehouseId,
+          date: m.date,
+          qtyMilli: layerQty,
+          unitCost: moved.unitCost,
+          expiryDate: m.expiryDate ?? null,
+          sourceType: m.sourceType,
+          sourceId: m.sourceId,
+        });
 
         await tx.query(
           `INSERT INTO stock_movements

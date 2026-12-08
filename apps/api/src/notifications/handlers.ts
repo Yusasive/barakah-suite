@@ -138,12 +138,17 @@ export class NotificationHandlers {
       title = `Payment received: ${p.planName}`;
       body = `Invoice ${p.number} (${formatNaira(p.total)}) is paid.${p.periodEnd ? ` Your plan runs until ${String(p.periodEnd).slice(0, 10)}.` : ''}`;
     } else if (e.type === 'billing.status_changed') {
-      if (p.to === 'past_due') {
+      if (p.downgradedTo) {
+        title = 'Your free trial has ended';
+        body =
+          'You are now on Free Bookkeeping, so your books keep working at no cost. Choose a plan any time to get the other modules back; nothing has been deleted.';
+      } else if (p.to === 'past_due') {
         title = 'Your subscription payment is overdue';
         body = `The company is view-only until payment is made.${p.graceEndsAt ? ` Pay by ${String(p.graceEndsAt).slice(0, 10)} to avoid expiry.` : ''}`;
       } else if (p.to === 'expired') {
         title = 'Your subscription has expired';
-        body = 'The company is view-only. Choose a plan to start again; nothing has been deleted.';
+        body =
+          'Access is paused until you renew. Your plan and records are kept, and you can renew, upgrade or downgrade in Plan and billing.';
       } else if (p.to === 'cancelled') {
         title = 'Your subscription has ended';
         body = 'As you asked, the subscription ended. Choose a plan any time to come back.';
@@ -159,7 +164,9 @@ export class NotificationHandlers {
       body =
         when === 'before'
           ? 'Choose a plan to keep working without interruption.'
-          : 'The company is view-only until a plan is paid for.';
+          : p.trial
+            ? 'You are on Free Bookkeeping now. Choose a plan to get the other modules back.'
+            : 'Access is paused until you renew in Plan and billing.';
     } else return;
     for (const m of await membersWithPermission(tx, 'billing:subscription:approve')) {
       await this.notify.create(tx, e.tenantId, {

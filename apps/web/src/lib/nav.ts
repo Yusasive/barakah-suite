@@ -27,6 +27,14 @@ export const NAV: NavEntry[] = [
     match: '/accounting',
   },
   {
+    label: 'Banking',
+    href: '/banking/accounts',
+    icon: 'landmark',
+    module: 'accounting',
+    permission: 'accounting:bank_reconciliation:read',
+    match: '/banking',
+  },
+  {
     label: 'Inventory',
     href: '/inventory',
     icon: 'package',
@@ -258,11 +266,19 @@ export const FOUNDATION_NAV: NavEntry[] = [
   },
   {
     label: 'Finance and accounts',
-    href: '/accounting/banking',
+    href: '/accounting/receipts',
     icon: 'calculator',
     module: 'accounting',
-    permission: 'accounting:bank_reconciliation:read',
+    permission: 'accounting:payment:read',
     match: '/accounting',
+  },
+  {
+    label: 'Banking',
+    href: '/banking/accounts',
+    icon: 'landmark',
+    module: 'accounting',
+    permission: 'accounting:bank_reconciliation:read',
+    match: '/banking',
   },
   {
     label: 'Approvals',

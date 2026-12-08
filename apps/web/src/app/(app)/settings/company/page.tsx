@@ -13,6 +13,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
 import { AccountingMethodCard } from '@/components/accounting-method-card';
+import { CostingMethodCard } from '@/components/costing-method-card';
 import { SessionRulesCard } from '@/components/session-rules-card';
 import { TwoFactorPolicyCard } from '@/components/two-factor-policy-card';
 import { BusinessExportCard } from '@/components/business-export-card';
@@ -189,6 +190,7 @@ export default function CompanyPage() {
               Books and controls
             </h2>
             <AccountingMethodCard canEdit={edit} />
+            <CostingMethodCard canEdit={edit} />
             <TwoFactorPolicyCard canEdit={edit} />
             <SessionRulesCard canEdit={edit} />
             {state.status === 'ready' && state.access?.role?.key === 'owner' && (

@@ -1130,13 +1130,14 @@ export class OrgService {
     return this.db.forTenant(a.tenantId, async (tx) => {
       const s = (
         await tx.query(
-          `SELECT negative_stock_policy, accounting_method, require_two_factor,
+          `SELECT negative_stock_policy, accounting_method, costing_method, require_two_factor,
                   session_idle_minutes, session_max_hours, allowed_sign_in FROM tenant_settings`,
         )
       ).rows[0];
       return {
         negativeStockPolicy: s.negative_stock_policy,
         accountingMethod: s.accounting_method,
+        costingMethod: s.costing_method as 'weighted_average' | 'fifo' | 'lifo' | 'fefo',
         requireTwoFactor: s.require_two_factor === true,
         sessionIdleMinutes: (s.session_idle_minutes as number | null) ?? null,
         sessionMaxHours: (s.session_max_hours as number | null) ?? null,
@@ -1208,6 +1209,7 @@ export class OrgService {
   async updateSettings(input: {
     negativeStockPolicy?: 'block' | 'warn' | 'allow';
     accountingMethod?: 'accrual' | 'cash';
+    costingMethod?: 'weighted_average' | 'fifo' | 'lifo' | 'fefo';
     requireTwoFactor?: boolean;
     sessionIdleMinutes?: number | null;
     sessionMaxHours?: number | null;
@@ -1264,6 +1266,24 @@ export class OrgService {
           summary: 'Negative stock policy changed',
           changes: { negativeStockPolicy: { from: before, to: input.negativeStockPolicy } },
         });
+      }
+      if (input.costingMethod) {
+        const was = (await tx.query(`SELECT costing_method FROM tenant_settings FOR UPDATE`))
+          .rows[0].costing_method;
+        if (was !== input.costingMethod) {
+          // stock already sold keeps its cost; from now on, stock going out is valued the new way
+          await tx.query(`UPDATE tenant_settings SET costing_method=$1, updated_at=now()`, [
+            input.costingMethod,
+          ]);
+          await this.audit.record(tx, {
+            module: 'org',
+            action: 'setting_changed',
+            category: 'financial',
+            entityType: 'tenant_settings',
+            summary: 'Stock costing method changed',
+            changes: { costingMethod: { from: was, to: input.costingMethod } },
+          });
+        }
       }
       if (input.accountingMethod) {
         const was = (await tx.query(`SELECT accounting_method FROM tenant_settings`)).rows[0]

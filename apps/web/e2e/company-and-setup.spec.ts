@@ -21,7 +21,7 @@ test.describe('company details and first-run setup', () => {
     await expect(page.getByText(/1 of 4 done/)).toBeVisible();
 
     // 2. the bank account customers pay into
-    await page.goto('/accounting/banking');
+    await page.goto('/banking/accounts');
     await page.getByRole('button', { name: 'Add bank account' }).click();
     await page.getByLabel('Name').fill('GTBank current');
     await page.getByLabel('Account number').fill('0123456789');

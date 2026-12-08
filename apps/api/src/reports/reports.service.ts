@@ -401,6 +401,53 @@ export class ReportsService {
       ).rows[0];
       const salesNet = BigInt(sales.net) - BigInt(credits.net);
       const purchasesNet = BigInt(buys.net) - BigInt(supCredits.net);
+      // The other taxes the books carry: what payroll deducted for the tax office and funds, and withholding tax.
+      // Each is a liability: credits are what was deducted or charged, debits what was paid over; the rest is still owed.
+      const other: Array<{
+        key: string;
+        label: string;
+        deducted: bigint;
+        paid: bigint;
+        owed: bigint;
+      }> = [];
+      for (const [key, label] of [
+        ['PAYE_PAYABLE', 'PAYE (staff income tax)'],
+        ['PENSION_PAYABLE', 'Pension'],
+        ['NHF_PAYABLE', 'National Housing Fund (NHF)'],
+      ] as const) {
+        const m = await mv(key);
+        if (m.debit || m.credit)
+          other.push({ key, label, deducted: m.credit, paid: m.debit, owed: m.credit - m.debit });
+      }
+      // Withholding tax has no fixed account: every ledger account named for it counts, whether it holds WHT
+      // deducted from suppliers (owed to the tax office) or WHT customers deducted from you (a credit to claim).
+      const wht = (
+        await tx.query(
+          `SELECT a.id, a.code, a.name, a.type,
+                  COALESCE(SUM(jl.debit),0) AS d, COALESCE(SUM(jl.credit),0) AS c
+             FROM accounts a
+             LEFT JOIN journal_lines jl ON jl.account_id = a.id
+             LEFT JOIN journal_entries je ON je.id = jl.entry_id
+            WHERE (a.name ILIKE '%withholding%' OR a.name ~* '\\mWHT\\M')
+              AND (je.id IS NULL OR je.entry_date BETWEEN $1::date AND $2::date)
+            GROUP BY a.id, a.code, a.name, a.type
+            ORDER BY a.code`,
+          [from, to],
+        )
+      ).rows;
+      for (const r of wht) {
+        const d = BigInt(r.d);
+        const c = BigInt(r.c);
+        if (!d && !c) continue;
+        const asset = r.type === 'asset';
+        other.push({
+          key: `WHT:${r.id}`,
+          label: `Withholding tax: ${r.code} ${r.name}${asset ? ' (credit to claim)' : ''}`,
+          deducted: asset ? d : c,
+          paid: asset ? c : d,
+          owed: asset ? d - c : c - d,
+        });
+      }
       const json = {
         from,
         to,
@@ -408,6 +455,14 @@ export class ReportsService {
         inputVat: s(v.inputVat),
         netPayable: s(v.netPayable),
         position: v.netPayable >= 0n ? 'payable' : 'refundable',
+        otherTaxes: other.map((o) => ({
+          key: o.key,
+          label: o.label,
+          deducted: s(o.deducted),
+          paid: s(o.paid),
+          owed: s(o.owed),
+        })),
+        whtAccounts: wht.length,
         documents: {
           invoices: sales.n,
           salesNet: s(salesNet),
@@ -417,9 +472,9 @@ export class ReportsService {
       };
       const doc: TableDoc = {
         company: co.name,
-        title: 'VAT summary',
+        title: 'Tax summary',
         subtitle: `${from} to ${to}. Amounts in naira`,
-        slug: `vat-summary-${from}-to-${to}`,
+        slug: `tax-summary-${from}-to-${to}`,
         columns: [
           { key: 'item', label: 'Item', weight: 6 },
           { key: 'amount', label: 'Amount', kind: 'money', weight: 3 },
@@ -444,6 +499,20 @@ export class ReportsService {
               amount: money(v.netPayable < 0n ? -v.netPayable : v.netPayable),
             },
           },
+          ...(other.length
+            ? [
+                {
+                  style: 'heading' as const,
+                  cells: { item: 'Other taxes (deducted, paid over, still owed)' },
+                },
+                ...other.map((o) => ({
+                  cells: {
+                    item: `${o.label}: deducted ${money(o.deducted)}, paid ${money(o.paid)}`,
+                    amount: money(o.owed),
+                  },
+                })),
+              ]
+            : []),
           { style: 'heading', cells: { item: 'For reference, from the documents in the period' } },
           {
             style: 'muted',
@@ -462,6 +531,7 @@ export class ReportsService {
         ],
         notes: [
           'Output and input VAT come from the VAT accounts in the ledger. Rates are 7.5% unless a line was marked exempt.',
+          'PAYE, pension and NHF come from payroll postings. Withholding tax comes from ledger accounts named for it.',
         ],
       };
       return { json, doc };

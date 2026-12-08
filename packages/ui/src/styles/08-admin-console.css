@@ -577,6 +577,15 @@
   gap: var(--s-2);
   justify-content: flex-end;
 }
+/* A table cell stays a table cell: as a wrapping flex box its buttons broke onto a second line, out of the row. */
+td.row-actions {
+  display: table-cell;
+  white-space: nowrap;
+  text-align: end;
+}
+td.row-actions > .btn + .btn {
+  margin-inline-start: var(--s-2);
+}
 .cell-sub {
   display: block;
   margin-block-start: 2px;

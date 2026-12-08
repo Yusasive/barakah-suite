@@ -44,31 +44,11 @@ const GROUPS = [
         permission: 'accounting:requisition:read',
       },
       { href: '/accounting/expenses', label: 'Expenses', permission: 'accounting:expense:read' },
-      {
-        href: '/accounting/suppliers-bank',
-        label: 'Suppliers bank',
-        permission: 'accounting:contact:read',
-      },
     ],
   },
   {
-    label: 'Banking and reports',
+    label: 'Ledger and reports',
     tabs: [
-      {
-        href: '/accounting/banking',
-        label: 'Banking',
-        permission: 'accounting:bank_reconciliation:read',
-      },
-      {
-        href: '/accounting/pos-transactions',
-        label: 'POS transactions',
-        permission: 'accounting:quick_sale:read',
-      },
-      {
-        href: '/accounting/virtual-bank-account',
-        label: 'Virtual account records',
-        permission: 'accounting:bank_reconciliation:read',
-      },
       {
         href: '/accounting/journal-entries',
         label: 'Journal entries',
@@ -94,7 +74,6 @@ const GROUPS = [
 const NOT_FOR_CHARITIES = new Set([
   '/accounting/quick-sale',
   '/accounting/waybills',
-  '/accounting/pos-transactions',
   '/accounting/vendors',
 ]);
 

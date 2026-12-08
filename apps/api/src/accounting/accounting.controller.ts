@@ -41,6 +41,7 @@ import { ContactsService, listAccounts } from './contacts.service.js';
 import { ChartService } from './chart.service.js';
 import { ItemsService } from './items.service.js';
 import { StockService } from './stock.service.js';
+import { DocumentsService } from './documents.service.js';
 import { DbService } from '../db/db.service.js';
 import { JournalsService } from './journals.service.js';
 import { SalesService } from './sales.service.js';
@@ -137,6 +138,7 @@ export class AccountingController {
     @Inject(JournalsService) private readonly journals: JournalsService,
     @Inject(ReportOutput) private readonly out: ReportOutput,
     @Inject(ReportsService) private readonly reports: ReportsService,
+    @Inject(DocumentsService) private readonly documents: DocumentsService,
   ) {}
 
   // ---- journal entries: the books as entries, and manual journals
@@ -264,6 +266,8 @@ export class AccountingController {
       ...(await this.chart.postable(a.tenantId, 'income')),
       // where the amount a customer owes is recorded, shown on the form so it is clear it is automatic
       receivable: await this.chart.mapped(a.tenantId, 'AR_CONTROL'),
+      // false until there is a bank account or typed payment details to print, so the form can say where to add them
+      paymentDetailsReady: await this.documents.paymentDetailsReady(a.tenantId),
     };
   }
 

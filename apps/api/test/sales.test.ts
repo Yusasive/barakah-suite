@@ -933,7 +933,10 @@ describe('access', () => {
     const c = await company();
     const k = await customer(c);
     await db.forTenant(c.tenantId, (tx) =>
-      tx.query(`UPDATE subscriptions SET trial_ends_at = now() - interval '1 day'`),
+      // a paid plan inside its grace days is read-only (an ended trial drops to the free plan instead)
+      tx.query(
+        `UPDATE subscriptions SET status='active', trial_ends_at=NULL, current_period_start = now() - interval '32 days', current_period_end = now() - interval '2 days'`,
+      ),
     );
     expect(
       (

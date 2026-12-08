@@ -214,6 +214,12 @@ export class VendorController {
     });
   }
 
+  @Get('directory/:vendorId/catalogue')
+  @RequirePermission('accounting:contact:read')
+  async catalogue(@Param('vendorId', uuid) vendorId: string) {
+    return this.vendor.vendorCatalogue(actor().tenantId, vendorId);
+  }
+
   @Get('directory/:vendorId/reviews')
   @RequirePermission('accounting:contact:read')
   async listReviews(@Param('vendorId', uuid) vendorId: string) {

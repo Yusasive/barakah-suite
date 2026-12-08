@@ -43,7 +43,7 @@ test.describe('banking', () => {
     });
     expect(rc.status()).toBe(201);
 
-    await page.goto('/accounting/banking');
+    await page.goto('/banking/accounts');
     await expect(page.getByRole('heading', { name: 'Cash and bank' })).toBeVisible();
     await expect(page.getByTestId('total')).toHaveText('₦50,000.00');
     await expectAccessible(page);
@@ -80,7 +80,7 @@ test.describe('banking', () => {
     await expect(page.getByText('Reconciliation finished')).toBeVisible();
 
     // a second account, then money moved to it: the total does not change
-    await page.goto('/accounting/banking');
+    await page.goto('/banking/accounts');
     await page.getByRole('button', { name: 'Add bank account' }).click();
     await page.getByLabel('Name').fill('Savings');
     await page.getByRole('button', { name: 'Add bank account' }).last().click();
@@ -107,7 +107,7 @@ test.describe('banking', () => {
 
   test('a bank account is checked with the bank as the number is typed', async ({ page }) => {
     await signUpAndLogIn(page, { business: 'Verify Co', owner: 'Vera Verify' });
-    await page.goto('/accounting/banking');
+    await page.goto('/banking/accounts');
     await page.getByRole('button', { name: 'Add bank account' }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox', { name: 'Bank' }).selectOption({ label: 'GTBank' }); // waits for the bank list
@@ -127,7 +127,7 @@ test.describe('banking', () => {
   test('the new screens fit a phone', async ({ page }) => {
     await signUpAndLogIn(page);
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/accounting/banking');
+    await page.goto('/banking/accounts');
     await expect(page.getByRole('navigation', { name: 'Accounting sections' })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await page.getByRole('link', { name: 'Match and reconcile' }).click();
