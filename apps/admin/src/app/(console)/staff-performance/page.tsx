@@ -11,6 +11,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -510,18 +511,20 @@ export default function StaffPerformancePage() {
                               <StatusBadge status={h.status} />
                             </td>
                             <td className="num-col">
-                              {h.status === 'earned' && (
-                                <Button
-                                  small
-                                  variant="secondary"
-                                  onClick={() => {
-                                    setPayTarget(h);
-                                    setPayRef('');
-                                  }}
-                                >
-                                  Mark paid
-                                </Button>
-                              )}
+                              <RowActions
+                                title={h.company_name}
+                                sub={h.staff_name}
+                                actions={[
+                                  {
+                                    label: 'Mark paid',
+                                    hidden: h.status !== 'earned',
+                                    onSelect: () => {
+                                      setPayTarget(h);
+                                      setPayRef('');
+                                    },
+                                  },
+                                ]}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -654,23 +657,22 @@ export default function StaffPerformancePage() {
                         <td>{s.sales_code ? <code>{s.sales_code}</code> : '—'}</td>
                         <td className="num num-col">{(s.commission_bps / 100).toFixed(2)}%</td>
                         <td className="num-col">
-                          <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() => {
-                                setCfgTarget(s);
-                                setCfgDept(s.department);
-                                setCfgCode(s.sales_code ?? '');
-                                setCfgBps(String(s.commission_bps));
-                              }}
-                            >
-                              Configure
-                            </Button>
-                            <Button small onClick={() => setKpiTarget(s)}>
-                              Set KPI target
-                            </Button>
-                          </div>
+                          <RowActions
+                            title={s.name}
+                            sub={s.email}
+                            actions={[
+                              {
+                                label: 'Configure',
+                                onSelect: () => {
+                                  setCfgTarget(s);
+                                  setCfgDept(s.department);
+                                  setCfgCode(s.sales_code ?? '');
+                                  setCfgBps(String(s.commission_bps));
+                                },
+                              },
+                              { label: 'Set KPI target', onSelect: () => setKpiTarget(s) },
+                            ]}
+                          />
                         </td>
                       </tr>
                     ))}

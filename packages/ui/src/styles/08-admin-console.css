@@ -533,6 +533,21 @@
   gap: var(--s-3);
   align-items: flex-end;
 }
+/* A hint or error (e.g. the money preview "₦77,777.00") hangs under its input instead of making that field
+   taller, which pushed the input up out of line with the rest of the row. Space is kept for it below. */
+.form-row > .field {
+  position: relative;
+}
+.form-row > .field > small {
+  position: absolute;
+  inset-block-start: calc(100% + 2px);
+  inset-inline-start: 0;
+  white-space: nowrap;
+}
+.form-row:has(> .field > small) {
+  padding-block-end: 1.25rem;
+  row-gap: calc(var(--s-3) + 1.25rem);
+}
 .metrics {
   display: grid;
   gap: var(--s-4);
@@ -1231,4 +1246,202 @@ dialog.drawer::backdrop {
   font-size: var(--text-xs, 0.72rem);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* KYC review: one row per business, and a side panel to review its checks */
+.table tr.row-link {
+  cursor: pointer;
+}
+.table tr.row-link:hover td {
+  background: var(--green-50, var(--surface));
+}
+.kyc-progress {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 140px;
+}
+.kyc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1, 4px);
+}
+.kyc-checks {
+  display: grid;
+  gap: var(--s-3);
+}
+.kyc-check {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--surface);
+}
+.kyc-check-pending {
+  box-shadow:
+    inset 4px 0 0 var(--info-text, #2563eb),
+    inset 0 0 0 1px var(--line);
+}
+.kyc-check-rejected,
+.kyc-check-revoked {
+  box-shadow:
+    inset 4px 0 0 var(--danger-text),
+    inset 0 0 0 1px var(--line);
+}
+.kyc-check-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-2);
+}
+.kyc-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--s-2) var(--s-4);
+  margin: 0;
+}
+.kyc-facts .wide {
+  grid-column: 1 / -1;
+}
+.kyc-facts dt {
+  font-size: var(--text-xs, 0.75rem);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.kyc-facts dd {
+  margin: 2px 0 0;
+}
+.kyc-facts .danger-text {
+  color: var(--danger-text);
+}
+.kyc-docs {
+  display: grid;
+  gap: var(--s-2);
+}
+.kyc-doc {
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.kyc-doc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+}
+.kyc-doc-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-inline-size: 0;
+}
+.kyc-doc-head .actions {
+  margin-inline-start: auto;
+}
+.kyc-doc-preview {
+  border-block-start: 1px solid var(--line);
+  background: var(--bg, #f6f6f4);
+}
+.kyc-doc-preview iframe {
+  display: block;
+  inline-size: 100%;
+  block-size: 520px;
+  border: 0;
+}
+.kyc-doc-preview img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 520px;
+  margin-inline: auto;
+}
+.kyc-check-actions,
+.kyc-decision .actions {
+  justify-content: flex-end;
+}
+.kyc-decision {
+  display: grid;
+  gap: var(--s-2);
+}
+
+/* Vendor management: counts that filter, a tighter table, and the review panel */
+.filter-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--s-3);
+  margin-block-end: var(--s-4);
+}
+.filter-tile {
+  display: grid;
+  gap: var(--s-1, 4px);
+  text-align: start;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+.filter-tile:hover {
+  background: var(--green-50);
+}
+.filter-tile[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--green-700, var(--ink));
+  background: var(--green-50);
+}
+.filter-tile-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.filter-tile-count {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.vendor-table td {
+  vertical-align: middle;
+}
+.vendor-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vendor-featured {
+  color: #c99a06;
+  display: inline-flex;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.vendor-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--green-50);
+}
+.vendor-summary > div {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.vendor-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.vendor-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-3);
+  padding-block: var(--s-2);
+  border-block-end: 1px solid var(--line);
+}
+.vendor-list li:last-child {
+  border-block-end: 0;
 }

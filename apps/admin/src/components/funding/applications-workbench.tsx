@@ -4,18 +4,18 @@ import {
   Alert,
   Badge,
   Button,
-  buttonClass,
   Card,
   EmptyState,
   formatNaira,
   MoneyField,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   TextField,
   useToast,
 } from '@barakah/ui';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { act, ApiError, get, qs } from '@/lib/api';
 import {
@@ -72,6 +72,7 @@ const STATUS_TONE: Record<
 
 export function FundingApplicationsWorkbench() {
   const toast = useToast();
+  const router = useRouter();
   const [subTab, setSubTab] = useState<'queue' | 'suppliers' | 'config'>('queue');
   const [product, setProduct] = useState('all');
   const [status, setStatus] = useState('all');
@@ -323,9 +324,17 @@ export function FundingApplicationsWorkbench() {
                             : new Date(a.createdAt).toLocaleDateString('en-NG')}
                         </td>
                         <td className="num-col">
-                          <Link className={buttonClass('secondary')} href={`/funding/${a.id}`}>
-                            Open review
-                          </Link>
+                          <RowActions
+                            title={a.reference ?? 'Draft application'}
+                            sub={a.companyName ?? undefined}
+                            actions={[
+                              {
+                                label: 'Open review',
+                                icon: 'eye',
+                                onSelect: () => router.push(`/funding/${a.id}`),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     ))}
@@ -399,31 +408,28 @@ export function FundingApplicationsWorkbench() {
                         </Badge>
                       </td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {r.status === 'pending' && (
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() => reviewSupplier(r.id, 'invited')}
-                            >
-                              Invite
-                            </Button>
-                          )}
-                          {r.status !== 'verified' && (
-                            <Button small onClick={() => reviewSupplier(r.id, 'verified')}>
-                              Mark verified
-                            </Button>
-                          )}
-                          {r.status !== 'rejected' && (
-                            <Button
-                              small
-                              variant="danger"
-                              onClick={() => reviewSupplier(r.id, 'rejected')}
-                            >
-                              Reject
-                            </Button>
-                          )}
-                        </div>
+                        <RowActions
+                          title={r.supplier_name}
+                          sub={r.company_name}
+                          actions={[
+                            {
+                              label: 'Invite',
+                              hidden: r.status !== 'pending',
+                              onSelect: () => reviewSupplier(r.id, 'invited'),
+                            },
+                            {
+                              label: 'Mark verified',
+                              hidden: r.status === 'verified',
+                              onSelect: () => reviewSupplier(r.id, 'verified'),
+                            },
+                            {
+                              label: 'Reject',
+                              danger: true,
+                              hidden: r.status === 'rejected',
+                              onSelect: () => reviewSupplier(r.id, 'rejected'),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

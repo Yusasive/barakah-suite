@@ -104,6 +104,34 @@ describe('PRD Modules 13 & 14: Islamic Finance Layer & Investments', () => {
     expect(certPdf.headers['content-type']).toContain('application/pdf');
     expect(Buffer.from(certPdf.body).toString('latin1')).toContain('%PDF');
 
+    // The calculator's working, as a PDF and as a Word document, worked out again on the server
+    const calc = (format: string, values: Record<string, string>) =>
+      P.http
+        .post('/islamic/zakah/calculator/export')
+        .set({ Authorization: `Bearer ${user1Token}` })
+        .send({ format, standard: 'gold', values })
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+    const calcPdf = await calc('pdf', { cash: '3000000000', payables: '0' }).expect(200);
+    expect(calcPdf.headers['content-type']).toContain('application/pdf');
+    expect(calcPdf.headers['content-disposition']).toMatch(/zakah-calculation-.*\.pdf/);
+    expect((calcPdf.body as Buffer).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    const calcDoc = await calc('doc', { cash: '3000000000', wages: '1000000000' }).expect(200);
+    expect(calcDoc.headers['content-type']).toContain('application/msword');
+    const docText = (calcDoc.body as Buffer).toString('utf8');
+    expect(docText).toContain('Zakah calculation');
+    expect(docText).toContain('NGN 30,000,000.00'); // cash
+    expect(docText).toContain('NGN 20,000,000.00'); // net after NGN 10m wages
+    await P.http
+      .post('/islamic/zakah/calculator/export')
+      .set({ Authorization: `Bearer ${user1Token}` })
+      .send({ format: 'pdf', values: { cash: '-5' } })
+      .expect(400);
+
     // 3. Funds, Anonymous Donors, Campaigns, Donations + PDF Receipt + Report
     const fundRes = await P.post(user1Token, '/islamic/funds', {
       code: `SDQ${P.stamp.slice(-4)}`,

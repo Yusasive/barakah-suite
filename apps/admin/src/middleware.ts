@@ -11,7 +11,7 @@ export function middleware(req: NextRequest) {
     `img-src 'self' data: blob:`,
     `font-src 'self'`,
     `connect-src 'self' ${api}${dev ? ' ws:' : ''}`,
-    `frame-src 'none'`,
+    `frame-src blob:`, // inline previews of KYC documents the page fetched itself (never other sites)
     `frame-ancestors 'none'`,
     `object-src 'none'`,
     `base-uri 'none'`,

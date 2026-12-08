@@ -10,6 +10,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   TextField,
@@ -234,11 +235,17 @@ export function WaqfRegister({ embedded = false }: { embedded?: boolean }) {
                       <td className="num num-col">{formatNaira(a.total_distributed_kobo)}</td>
                       <td className="num num-col">{formatNaira(a.distributableIncomeKobo)}</td>
                       <td className="num-col">
-                        {can('islamic:waqf:create') && (
-                          <Button small variant="secondary" onClick={() => setTxnTarget(a)}>
-                            Record entry
-                          </Button>
-                        )}
+                        <RowActions
+                          title={a.name}
+                          sub={a.asset_code}
+                          actions={[
+                            {
+                              label: 'Record entry',
+                              hidden: !can('islamic:waqf:create'),
+                              onSelect: () => setTxnTarget(a),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

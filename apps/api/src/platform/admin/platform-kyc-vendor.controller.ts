@@ -16,6 +16,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
+  KYC_CRITERIA,
   kycCriterionSchema,
   moderateVendorReviewSchema,
   resolveVendorComplaintSchema,
@@ -107,6 +108,140 @@ export class PlatformKycVendorController {
     });
   }
 
+  /**
+   * The KYC queue by business: each one's progress across every criterion, plus the counts behind the tabs.
+   * tab: pending (something to review), rejected, expiring (approved, ends within 30 days), verified (all approved), all.
+   */
+  @Get('kyc/businesses')
+  async listKycBusinesses(
+    @Req() req: StaffRequest,
+    @Query('tab') rawTab = 'pending',
+    @Query('search') search?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    need(req.staff!, 'kyc:review');
+    const page = readPage(limit, offset);
+    const tabs = ['pending', 'rejected', 'expiring', 'verified', 'all'] as const;
+    const tab = (tabs as readonly string[]).includes(rawTab) ? rawTab : 'pending';
+    const total = KYC_CRITERIA.length;
+    const term = search?.trim() ? `%${search.trim().replace(/[\\%_]/g, (c) => '\\' + c)}%` : null;
+    const SUMMARY = `
+      WITH s AS (
+        SELECT k.tenant_id, t.name AS company_name,
+               count(*) FILTER (WHERE k.status = 'approved')::int AS approved,
+               count(*) FILTER (WHERE k.status = 'pending')::int AS pending,
+               count(*) FILTER (WHERE k.status IN ('rejected', 'revoked'))::int AS rejected,
+               count(*) FILTER (WHERE k.status = 'expired'
+                                   OR (k.status = 'approved' AND k.expires_at < current_date + 30))::int AS expiring,
+               min(k.submitted_at) FILTER (WHERE k.status = 'pending') AS oldest_pending_at,
+               max(k.submitted_at) AS last_submitted_at
+          FROM kyc_verifications k JOIN tenants t ON t.id = k.tenant_id
+         WHERE ($1::text IS NULL OR t.name ILIKE $1)
+         GROUP BY k.tenant_id, t.name
+      )`;
+    const where = {
+      pending: 's.pending > 0',
+      rejected: 's.rejected > 0',
+      expiring: 's.expiring > 0',
+      verified: `s.approved >= ${total}`,
+      all: 'true',
+    }[tab as (typeof tabs)[number]];
+    return this.pdb.tx(async (tx) => {
+      const { rows } = await tx.query(
+        `${SUMMARY}
+         SELECT count(*) OVER()::int AS total_count, s.tenant_id, s.company_name, s.approved, s.pending,
+                s.rejected, s.expiring, s.oldest_pending_at::text, s.last_submitted_at::text
+           FROM s WHERE ${where}
+          ORDER BY ${tab === 'pending' ? 's.oldest_pending_at ASC NULLS LAST' : 'lower(s.company_name)'}
+          ${pageSql(page)}`,
+        [term],
+      );
+      const counts = (
+        await tx.query(
+          `${SUMMARY}
+           SELECT count(*) FILTER (WHERE s.pending > 0)::int AS pending,
+                  count(*) FILTER (WHERE s.rejected > 0)::int AS rejected,
+                  count(*) FILTER (WHERE s.expiring > 0)::int AS expiring,
+                  count(*) FILTER (WHERE s.approved >= ${total})::int AS verified,
+                  count(*)::int AS all
+             FROM s`,
+          [term],
+        )
+      ).rows[0];
+      const pg = paged(rows, page);
+      return {
+        items: pg.rows.map((r) => ({
+          tenantId: r.tenant_id as string,
+          companyName: r.company_name as string,
+          approved: r.approved as number,
+          pending: r.pending as number,
+          rejected: r.rejected as number,
+          expiring: r.expiring as number,
+          totalCriteria: total,
+          oldestPendingAt: (r.oldest_pending_at as string | null) ?? null,
+          lastSubmittedAt: (r.last_submitted_at as string | null) ?? null,
+        })),
+        counts,
+        total: pg.total,
+        limit: pg.limit,
+        offset: pg.offset,
+      };
+    });
+  }
+
+  /** One business's KYC: every criterion (submitted or not) with its reference, notes, review and documents. */
+  @Get('kyc/businesses/:tenantId')
+  async kycBusiness(@Req() req: StaffRequest, @Param('tenantId', uuid) tenantId: string) {
+    need(req.staff!, 'kyc:review');
+    return this.pdb.tx(async (tx) => {
+      const company = (
+        await tx.query<{ id: string; name: string }>(`SELECT id, name FROM tenants WHERE id = $1`, [
+          tenantId,
+        ])
+      ).rows[0];
+      if (!company) throw new DomainError('NOT_FOUND', 404, 'Business not found.');
+      const { rows } = await tx.query(
+        `SELECT k.id, k.criterion, k.status, k.reference_no, k.evidence_note, k.review_reason,
+                k.submitted_at::text, k.reviewed_at::text, k.expires_at::text,
+                COALESCE((
+                  SELECT json_agg(json_build_object('id', a.id, 'fileName', a.file_name, 'mime', a.mime,
+                                                    'sizeBytes', a.size_bytes) ORDER BY a.uploaded_at DESC)
+                    FROM attachments a
+                   WHERE a.tenant_id = k.tenant_id AND a.entity_type = 'kyc'
+                     AND (a.entity_id = k.id OR (k.attachment_id IS NOT NULL AND a.id = k.attachment_id))
+                ), '[]'::json) AS documents
+           FROM kyc_verifications k
+          WHERE k.tenant_id = $1`,
+        [tenantId],
+      );
+      const byKey = new Map(rows.map((r) => [r.criterion as string, r]));
+      return {
+        company: { id: company.id, name: company.name },
+        checks: KYC_CRITERIA.map((c) => {
+          const r = byKey.get(c.key);
+          return {
+            criterion: c.key,
+            label: c.label,
+            mandatory: c.mandatory,
+            id: (r?.id as string | undefined) ?? null,
+            status: (r?.status as string | undefined) ?? 'not_submitted',
+            referenceNo: (r?.reference_no as string | null | undefined) ?? null,
+            evidenceNote: (r?.evidence_note as string | null | undefined) ?? null,
+            reviewReason: (r?.review_reason as string | null | undefined) ?? null,
+            submittedAt: (r?.submitted_at as string | null | undefined) ?? null,
+            reviewedAt: (r?.reviewed_at as string | null | undefined) ?? null,
+            expiresAt: (r?.expires_at as string | null | undefined) ?? null,
+            documents:
+              (r?.documents as
+                | Array<{ id: string; fileName: string; mime: string; sizeBytes: number }>
+                | undefined) ?? [],
+          };
+        }),
+      };
+    });
+  }
+
   @Get('kyc/:tenantId/:kycId/documents/:attId')
   async downloadKycDocument(
     @Req() req: StaffRequest,
@@ -156,9 +291,11 @@ export class PlatformKycVendorController {
     @Query('tier') tier = 'all',
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
+    @Query('search') search?: string,
   ) {
     const page = readPage(limit, offset);
     need(req.staff!, 'vendors:manage');
+    const term = search?.trim() ? `%${search.trim().replace(/[\\%_]/g, (c) => '\\' + c)}%` : null;
     return this.pdb.tx(async (tx) => {
       const { rows } = await tx.query<{
         id: string;
@@ -197,9 +334,10 @@ export class PlatformKycVendorController {
                  OR ($2 = 'featured' AND vp.featured = true)
                  OR ($2 = 'not_featured' AND vp.featured = false))
             AND ($3 = 'all' OR LOWER(vp.tier) = LOWER($3))
+            AND ($4::text IS NULL OR vp.trading_name ILIKE $4 OR t.name ILIKE $4 OR vp.vendor_code ILIKE $4)
           ORDER BY vp.created_at DESC
           ${pageSql(page)}`,
-        [status, featured, tier],
+        [status, featured, tier, term],
       );
       const pg = paged(rows, page);
       return { vendors: pg.rows, total: pg.total, limit: pg.limit, offset: pg.offset };
@@ -492,6 +630,8 @@ export class PlatformKycVendorController {
       const statsQ = await tx.query<{
         total_vendors: number;
         approved_vendors: number;
+        pending_vendors: number;
+        suspended_vendors: number;
         featured_vendors: number;
         total_products: number;
         synced_products: number;
@@ -502,6 +642,8 @@ export class PlatformKycVendorController {
         `SELECT
            (SELECT COUNT(*)::int FROM vendor_profiles) AS total_vendors,
            (SELECT COUNT(*)::int FROM vendor_profiles WHERE verification_status = 'approved') AS approved_vendors,
+           (SELECT COUNT(*)::int FROM vendor_profiles WHERE verification_status = 'pending') AS pending_vendors,
+           (SELECT COUNT(*)::int FROM vendor_profiles WHERE compliance_restricted = true) AS suspended_vendors,
            (SELECT COUNT(*)::int FROM vendor_profiles WHERE featured = true) AS featured_vendors,
            (SELECT COUNT(*)::int FROM vendor_products WHERE status = 'published') AS total_products,
            (SELECT COUNT(*)::int FROM vendor_products WHERE sync_from_inventory = true) AS synced_products,
@@ -510,6 +652,52 @@ export class PlatformKycVendorController {
            (SELECT COUNT(*)::int FROM vendor_enquiries) AS total_enquiries`,
       );
       return { analytics: statsQ.rows[0] };
+    });
+  }
+
+  /** One vendor for the review panel: profile, contact, policies, products, recent reviews and complaints. */
+  @Get('vendors/:vendorId')
+  async vendorDetail(@Req() req: StaffRequest, @Param('vendorId', uuid) vendorId: string) {
+    need(req.staff!, 'vendors:manage');
+    return this.pdb.tx(async (tx) => {
+      const profile = (
+        await tx.query(
+          `SELECT vp.id, vp.tenant_id, t.name AS company_name, vp.vendor_code, vp.trading_name, vp.business_type,
+                  vp.category, vp.description, vp.contact_phone, vp.whatsapp_phone, vp.contact_email, vp.website,
+                  vp.state, vp.lga, vp.address, vp.delivery_policy, vp.return_policy, vp.tier, vp.subscription_status,
+                  vp.subscription_ends_at::text, vp.verification_status, vp.compliance_restricted, vp.restriction_reason,
+                  vp.published, vp.featured, vp.rating_avg::text, vp.review_count, vp.profile_views,
+                  vp.created_at::text,
+                  (SELECT COUNT(*)::int FROM vendor_enquiries e WHERE e.vendor_id = vp.id) AS enquiry_count
+             FROM vendor_profiles vp JOIN tenants t ON t.id = vp.tenant_id
+            WHERE vp.id = $1`,
+          [vendorId],
+        )
+      ).rows[0];
+      if (!profile) throw new DomainError('NOT_FOUND', 404, 'Vendor not found.');
+      const [products, reviews, complaints] = await Promise.all([
+        tx.query(
+          `SELECT id, name, sku, category, unit_price::text, currency, available_qty::text, is_service, status
+             FROM vendor_products WHERE vendor_id = $1 ORDER BY name LIMIT 25`,
+          [vendorId],
+        ),
+        tx.query(
+          `SELECT id, overall_rating::text, comment, status, created_at::text
+             FROM vendor_reviews WHERE vendor_id = $1 ORDER BY created_at DESC LIMIT 5`,
+          [vendorId],
+        ),
+        tx.query(
+          `SELECT id, category, description, status, created_at::text
+             FROM vendor_complaints WHERE vendor_id = $1 ORDER BY created_at DESC LIMIT 10`,
+          [vendorId],
+        ),
+      ]);
+      return {
+        vendor: profile,
+        products: products.rows,
+        reviews: reviews.rows,
+        complaints: complaints.rows,
+      };
     });
   }
 }

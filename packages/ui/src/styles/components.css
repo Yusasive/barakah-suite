@@ -967,3 +967,18 @@ a.side-card:hover {
 .api-doc code {
   overflow-wrap: anywhere;
 }
+
+/* RowActions: one three-dot button per row; its box lists the row's actions as full-width buttons */
+.row-actions-btn {
+  inline-size: 34px;
+  block-size: 34px;
+  margin-inline-start: auto;
+}
+.row-actions-list {
+  display: grid;
+  gap: var(--s-2);
+}
+.row-actions-list .btn {
+  inline-size: 100%;
+  justify-content: flex-start;
+}

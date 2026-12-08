@@ -7,6 +7,7 @@ import {
   Icon,
   Modal,
   PageHead,
+  RowActions,
   Skeleton,
   TextField,
   useToast,
@@ -247,10 +248,13 @@ export default function HrSetupPage() {
                     </td>
                     <td className="num-col">{d.headcount}</td>
                     {canEdit && (
-                      <td className="num-col row-actions">
-                        <Button small variant="ghost" onClick={() => openEditDept(d)}>
-                          Edit
-                        </Button>
+                      <td className="num-col">
+                        <RowActions
+                          title={d.name}
+                          actions={[
+                            { label: 'Edit', icon: 'pencil', onSelect: () => openEditDept(d) },
+                          ]}
+                        />
                       </td>
                     )}
                   </tr>
@@ -297,10 +301,13 @@ export default function HrSetupPage() {
                     </td>
                     <td className="num-col">{d.headcount}</td>
                     {canEdit && (
-                      <td className="num-col row-actions">
-                        <Button small variant="ghost" onClick={() => openEditDesig(d)}>
-                          Edit
-                        </Button>
+                      <td className="num-col">
+                        <RowActions
+                          title={d.name}
+                          actions={[
+                            { label: 'Edit', icon: 'pencil', onSelect: () => openEditDesig(d) },
+                          ]}
+                        />
                       </td>
                     )}
                   </tr>
@@ -349,10 +356,13 @@ export default function HrSetupPage() {
                       </Badge>
                     </td>
                     {canEditLeave && (
-                      <td className="num-col row-actions">
-                        <Button small variant="ghost" onClick={() => openEditLt(t)}>
-                          Edit
-                        </Button>
+                      <td className="num-col">
+                        <RowActions
+                          title={t.name}
+                          actions={[
+                            { label: 'Edit', icon: 'pencil', onSelect: () => openEditLt(t) },
+                          ]}
+                        />
                       </td>
                     )}
                   </tr>
@@ -402,10 +412,13 @@ export default function HrSetupPage() {
                     </td>
                     <td className="num-col">{sh.graceMinutes}</td>
                     {canEditShift && (
-                      <td className="num-col row-actions">
-                        <Button small variant="ghost" onClick={() => openEditShift(sh)}>
-                          Edit
-                        </Button>
+                      <td className="num-col">
+                        <RowActions
+                          title={sh.name}
+                          actions={[
+                            { label: 'Edit', icon: 'pencil', onSelect: () => openEditShift(sh) },
+                          ]}
+                        />
                       </td>
                     )}
                   </tr>

@@ -13,6 +13,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   Stat,
@@ -867,35 +868,37 @@ export default function HalalFinanceFundingPage() {
                               <div className="small">{a.decisionNote ?? '—'}</div>
                             </td>
                             <td className="num-col">
-                              <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                                {(a.status === 'draft' || a.status === 'more_info_needed') &&
-                                  canCreateApp && (
-                                    <Button
-                                      small
-                                      disabled={!canApply}
-                                      onClick={() => {
-                                        setSubmitDraftTarget(a);
-                                        setDraftNoticeAck(false);
-                                        setDraftConsentAck(false);
-                                      }}
-                                    >
-                                      Submit
-                                    </Button>
-                                  )}
-                                {(a.status === 'draft' ||
-                                  a.status === 'submitted' ||
-                                  a.status === 'under_review' ||
-                                  a.status === 'more_info_needed') &&
-                                  canEditApp && (
-                                    <Button
-                                      small
-                                      variant="secondary"
-                                      onClick={() => withdrawApplication(a)}
-                                    >
-                                      Withdraw
-                                    </Button>
-                                  )}
-                              </div>
+                              <RowActions
+                                title={a.applicationNo ?? a.title}
+                                sub={a.title}
+                                actions={[
+                                  {
+                                    label: 'Submit',
+                                    disabled: !canApply,
+                                    hidden: !(
+                                      (a.status === 'draft' || a.status === 'more_info_needed') &&
+                                      canCreateApp
+                                    ),
+                                    onSelect: () => {
+                                      setSubmitDraftTarget(a);
+                                      setDraftNoticeAck(false);
+                                      setDraftConsentAck(false);
+                                    },
+                                  },
+                                  {
+                                    label: 'Withdraw',
+                                    danger: true,
+                                    hidden: !(
+                                      (a.status === 'draft' ||
+                                        a.status === 'submitted' ||
+                                        a.status === 'under_review' ||
+                                        a.status === 'more_info_needed') &&
+                                      canEditApp
+                                    ),
+                                    onSelect: () => withdrawApplication(a),
+                                  },
+                                ]}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -1003,15 +1006,16 @@ export default function HalalFinanceFundingPage() {
                                   </td>
                                   <td className="small">{r.paymentReference ?? '—'}</td>
                                   <td className="num-col">
-                                    {canCreateApp && (
-                                      <Button
-                                        small
-                                        variant="secondary"
-                                        onClick={() => openDisputeModal(f.id, r.id)}
-                                      >
-                                        Dispute
-                                      </Button>
-                                    )}
+                                    <RowActions
+                                      title={`Instalment ${r.instalmentNo}`}
+                                      actions={[
+                                        {
+                                          label: 'Dispute',
+                                          hidden: !canCreateApp,
+                                          onSelect: () => openDisputeModal(f.id, r.id),
+                                        },
+                                      ]}
+                                    />
                                   </td>
                                 </tr>
                               ))}

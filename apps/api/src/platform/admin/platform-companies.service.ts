@@ -794,25 +794,23 @@ export class PlatformCompaniesService {
             .catch(() => ({
               rows: [{ asset_count: 0, total_cost_kobo: '0', total_nbv_kobo: '0' }],
             })),
-          tx
-            .query<{
-              id: string;
-              period_year: number;
-              period_month: number;
-              status: string;
-              total_gross_kobo: string;
-              total_net_kobo: string;
-            }>(
-              `SELECT id, period_year, period_month, status,
+          tx.query<{
+            id: string;
+            period_year: number;
+            period_month: number;
+            status: string;
+            total_gross_kobo: string;
+            total_net_kobo: string;
+          }>(
+            `SELECT id, period_year, period_month, status,
                       COALESCE(total_gross, 0)::text AS total_gross_kobo,
                       COALESCE(total_net, 0)::text AS total_net_kobo
                  FROM payroll_runs
                 WHERE tenant_id = $1
                 ORDER BY period_year DESC, period_month DESC
                 LIMIT 12`,
-              [id],
-            )
-            .catch(() => ({ rows: [] })),
+            [id],
+          ),
         ]);
 
       // Compute P&L and Balance Sheet totals from trial balance

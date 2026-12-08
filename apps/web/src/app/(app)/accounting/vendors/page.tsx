@@ -9,6 +9,7 @@ import {
   Icon,
   Modal,
   PageHead,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -513,43 +514,33 @@ export default function VendorDatabasePage() {
                         <StatusBadge status={eq.status} />
                       </td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {eq.status === 'responded' && (
-                            <>
-                              <Button
-                                small
-                                loading={busyId === eq.id}
-                                onClick={() => updateOutgoing(eq, 'accepted')}
-                              >
-                                Accept
-                              </Button>
-                              <Button
-                                small
-                                variant="secondary"
-                                loading={busyId === eq.id}
-                                onClick={() => updateOutgoing(eq, 'declined')}
-                              >
-                                Decline
-                              </Button>
-                            </>
-                          )}
-                          {(eq.status === 'accepted' || eq.status === 'closed') && (
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() =>
+                        <RowActions
+                          title={eq.vendor_name}
+                          actions={[
+                            {
+                              label: 'Accept',
+                              hidden: eq.status !== 'responded',
+                              onSelect: () => updateOutgoing(eq, 'accepted'),
+                            },
+                            {
+                              label: 'Decline',
+                              danger: true,
+                              hidden: eq.status !== 'responded',
+                              onSelect: () => updateOutgoing(eq, 'declined'),
+                            },
+                            {
+                              label: 'Write review',
+                              hidden: eq.status !== 'accepted' && eq.status !== 'closed',
+                              onSelect: () =>
                                 setReviewTarget({
                                   vendorId: eq.vendor_id,
                                   vendorName: eq.vendor_name,
                                   sourceType: 'quotation',
                                   sourceId: eq.id,
-                                })
-                              }
-                            >
-                              Write Review
-                            </Button>
-                          )}
-                        </div>
+                                }),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

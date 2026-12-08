@@ -7,6 +7,7 @@ import {
   Card,
   Modal,
   PageHead,
+  RowActions,
   Skeleton,
   Stat,
   TextField,
@@ -87,20 +88,15 @@ export default function OrganizationKycPage() {
     }
     setBusy(true);
     try {
-      const res = await api<{ items: KycItem[] }>(`/amanah/kyc/${editing.criterion}`, {
+      await api<{ items: KycItem[] }>(`/amanah/kyc/${editing.criterion}`, {
         method: 'POST',
         body: {
           referenceNo: refNo.trim(),
           evidenceNote: note.trim() || undefined,
+          // sent with the submission, so the check is never saved without its evidence
+          document: file ? { name: file.name, dataBase64: await toBase64(file) } : undefined,
         },
       });
-      const saved = res.items.find((x) => x.criterion === editing.criterion);
-      if (file && saved?.id) {
-        await api(`/attachments/kyc/${saved.id}`, {
-          method: 'POST',
-          body: { name: file.name, dataBase64: await toBase64(file) },
-        });
-      }
       await invalidateApi(qc, '/amanah/summary');
       toast(`${editing.label} submitted for verification`, 'success');
       setEditing(null);
@@ -206,11 +202,16 @@ export default function OrganizationKycPage() {
                         <Badge tone={kycTone(item.status)}>{item.status.replace('_', ' ')}</Badge>
                       </td>
                       <td className="num-col">
-                        {can('org:settings:edit') && item.status !== 'approved' && (
-                          <Button small variant="secondary" onClick={() => openSubmit(item)}>
-                            {item.status === 'not_submitted' ? 'Submit' : 'Update'}
-                          </Button>
-                        )}
+                        <RowActions
+                          title={item.label}
+                          actions={[
+                            {
+                              label: item.status === 'not_submitted' ? 'Submit' : 'Update',
+                              hidden: !(can('org:settings:edit') && item.status !== 'approved'),
+                              onSelect: () => openSubmit(item),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

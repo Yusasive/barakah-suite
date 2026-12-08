@@ -12,6 +12,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   Stat,
@@ -690,14 +691,17 @@ export default function VendorDashboardPage() {
                         </Badge>
                       </td>
                       <td className="num-col">
-                        <Button
-                          small
-                          variant={it.publish_to_vendor_network ? 'secondary' : 'primary'}
-                          loading={busy}
-                          onClick={() => toggleInventoryPublish(it)}
-                        >
-                          {it.publish_to_vendor_network ? 'Unpublish' : 'Sync to Vendor'}
-                        </Button>
+                        <RowActions
+                          title={it.name}
+                          sub={it.sku ?? undefined}
+                          actions={[
+                            {
+                              label: it.publish_to_vendor_network ? 'Unpublish' : 'Sync to Vendor',
+                              danger: it.publish_to_vendor_network,
+                              onSelect: () => toggleInventoryPublish(it),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -749,40 +753,35 @@ export default function VendorDashboardPage() {
                         <StatusBadge status={eq.status} />
                       </td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {eq.status === 'new' && (
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() => updateEnquiryStatus(eq, 'viewed')}
-                            >
-                              Mark viewed
-                            </Button>
-                          )}
-                          {(eq.status === 'new' ||
-                            eq.status === 'viewed' ||
-                            eq.status === 'responded') && (
-                            <Button
-                              small
-                              onClick={() => {
+                        <RowActions
+                          title={eq.buyer_name}
+                          actions={[
+                            {
+                              label: 'Mark viewed',
+                              hidden: eq.status !== 'new',
+                              onSelect: () => updateEnquiryStatus(eq, 'viewed'),
+                            },
+                            {
+                              label: 'Respond',
+                              hidden: !(
+                                eq.status === 'new' ||
+                                eq.status === 'viewed' ||
+                                eq.status === 'responded'
+                              ),
+                              onSelect: () => {
                                 setRespondTarget(eq);
                                 setQuoteAmount('');
                                 setQuoteReply(eq.vendor_reply ?? '');
-                              }}
-                            >
-                              Respond
-                            </Button>
-                          )}
-                          {eq.status !== 'closed' && (
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() => updateEnquiryStatus(eq, 'closed')}
-                            >
-                              Close
-                            </Button>
-                          )}
-                        </div>
+                              },
+                            },
+                            {
+                              label: 'Close',
+                              danger: true,
+                              hidden: eq.status === 'closed',
+                              onSelect: () => updateEnquiryStatus(eq, 'closed'),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

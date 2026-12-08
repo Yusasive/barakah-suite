@@ -113,7 +113,8 @@ export function configureApp(app: INestApplication, env: Env): void {
   express.use((req: Request, res: Response, next: NextFunction) =>
     req.method === 'POST' && req.path.startsWith('/iclock/')
       ? deviceText(req, res, next)
-      : req.method === 'POST' && req.path.startsWith('/attachments/')
+      : req.method === 'POST' &&
+          (req.path.startsWith('/attachments/') || req.path.startsWith('/amanah/kyc/'))
         ? large(req, res, next)
         : req.method === 'POST' &&
             /^\/public\/careers\/[^/]+\/applications\/[^/]+\/files$/.test(req.path)

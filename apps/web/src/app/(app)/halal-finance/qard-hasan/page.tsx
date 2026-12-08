@@ -10,6 +10,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -218,11 +219,19 @@ export default function QardHasanPage() {
                           <StatusBadge status={l.status} />
                         </td>
                         <td className="num-col">
-                          {l.status === 'active' && can('islamic:qard_hasan:create') && (
-                            <Button small onClick={() => setRepayTarget(l)}>
-                              Record repayment
-                            </Button>
-                          )}
+                          <RowActions
+                            title={l.loan_no}
+                            sub={l.beneficiary_name}
+                            actions={[
+                              {
+                                label: 'Record repayment',
+                                hidden: !(
+                                  l.status === 'active' && can('islamic:qard_hasan:create')
+                                ),
+                                onSelect: () => setRepayTarget(l),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );

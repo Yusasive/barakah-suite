@@ -4,6 +4,7 @@ import {
   Card,
   EmptyState,
   Modal,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -128,17 +129,20 @@ export function DisputesTab({ onError }: { onError: OnError }) {
                       <StatusBadge status={d.status} />
                     </td>
                     <td className="num-col">
-                      <Button
-                        small
-                        variant="secondary"
-                        onClick={() => {
-                          setTarget(d);
-                          setOutcome('upheld');
-                          setNote(d.resolutionNote ?? '');
-                        }}
-                      >
-                        Resolve
-                      </Button>
+                      <RowActions
+                        title={d.facilityRef ?? d.companyName}
+                        sub={d.companyName}
+                        actions={[
+                          {
+                            label: 'Resolve',
+                            onSelect: () => {
+                              setTarget(d);
+                              setOutcome('upheld');
+                              setNote(d.resolutionNote ?? '');
+                            },
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

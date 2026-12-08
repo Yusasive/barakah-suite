@@ -6,6 +6,7 @@ import {
   Modal,
   MoneyField,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -122,14 +123,17 @@ export function PartnersTab({ onError }: { onError: OnError }) {
                       <StatusBadge status={p.status} />
                     </td>
                     <td className="num-col">
-                      <Button
-                        small
-                        variant="secondary"
-                        loading={busyId === p.id}
-                        onClick={() => void toggle(p)}
-                      >
-                        {p.status === 'active' ? 'Deactivate' : 'Activate'}
-                      </Button>
+                      <RowActions
+                        title={p.name}
+                        sub={p.code}
+                        actions={[
+                          {
+                            label: p.status === 'active' ? 'Deactivate' : 'Activate',
+                            danger: p.status === 'active',
+                            onSelect: () => toggle(p),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

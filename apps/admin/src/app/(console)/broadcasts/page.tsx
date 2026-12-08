@@ -6,9 +6,9 @@ import {
   Button,
   Card,
   EmptyState,
-  Icon,
   Modal,
   PageHead,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -203,10 +203,12 @@ export default function AdminBroadcastsPage() {
                     </td>
                     <td className="num-col">
                       {b.status === 'draft' ? (
-                        <Button small loading={busyId === b.id} onClick={() => openConfirm(b)}>
-                          <Icon name="send" size="sm" />
-                          Send…
-                        </Button>
+                        <RowActions
+                          title={b.title}
+                          actions={[
+                            { label: 'Send…', icon: 'send', onSelect: () => openConfirm(b) },
+                          ]}
+                        />
                       ) : (
                         <span className="small muted">
                           Sent{' '}

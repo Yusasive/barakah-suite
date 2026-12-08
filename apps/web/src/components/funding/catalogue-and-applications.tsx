@@ -4,12 +4,12 @@ import {
   Alert,
   Badge,
   Button,
-  buttonClass,
   Card,
   EmptyState,
   formatNaira,
   Icon,
   Modal,
+  RowActions,
   Skeleton,
   useToast,
 } from '@barakah/ui';
@@ -21,7 +21,6 @@ import {
   type FundingProductKey,
 } from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -180,6 +179,7 @@ export function MyFundingApplicationsCard({
   canApply: boolean;
   onOpenCatalogue: () => void;
 }) {
+  const router = useRouter();
   const appsQ = useApi<{ applications: FundingAppRow[] }>('/funding/applications');
 
   return (
@@ -237,16 +237,23 @@ export function MyFundingApplicationsCard({
                   </td>
                   <td>{a.submittedAt ? showDate(a.submittedAt) : showDate(a.createdAt)}</td>
                   <td className="num-col">
-                    <Link
-                      className={buttonClass('secondary')}
-                      href={`/halal-finance/funding/applications/${a.id}`}
-                    >
-                      {a.status === 'draft'
-                        ? 'Continue'
-                        : a.status === 'additional_info_required' || a.materialCorrectionPending
-                          ? 'Respond'
-                          : 'View'}
-                    </Link>
+                    <RowActions
+                      title={a.reference ?? 'Draft application'}
+                      sub={a.productName}
+                      actions={[
+                        {
+                          label:
+                            a.status === 'draft'
+                              ? 'Continue'
+                              : a.status === 'additional_info_required' ||
+                                  a.materialCorrectionPending
+                                ? 'Respond'
+                                : 'View',
+                          onSelect: () =>
+                            router.push(`/halal-finance/funding/applications/${a.id}`),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

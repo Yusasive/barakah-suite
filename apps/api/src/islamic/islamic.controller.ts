@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Inject,
   Param,
   ParseUUIDPipe,
@@ -160,6 +161,33 @@ export class IslamicController {
     const data = check(recordZakahPaymentSchema.safeParse(body ?? {}), 'Invalid Zakah payment.');
     const who = actor();
     return this.islamic.recordZakahPayment(who.tenantId, who.userId, id, data);
+  }
+
+  /** The Zakah calculator's working as a PDF or Word document; nothing is saved. */
+  @Post('zakah/calculator/export')
+  @HttpCode(200)
+  @RequirePermission('islamic:zakah:read')
+  async zakahCalculatorExport(@Body() body: unknown, @Res() res: Response) {
+    const data = check(
+      z
+        .object({
+          format: z.enum(['pdf', 'doc']),
+          standard: z.enum(['gold', 'silver']).optional(),
+          // kobo, as whole numbers
+          values: z.record(
+            z.string().max(20),
+            z.string().regex(/^\d{1,18}$/, 'Amounts must be whole kobo'),
+          ),
+        })
+        .strict()
+        .safeParse(body ?? {}),
+      'Invalid calculation.',
+    );
+    const file = await this.islamic.zakahCalculatorExport(actor().tenantId, data, data.format);
+    res.setHeader('Content-Type', file.mime);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(file.content);
   }
 
   @Get('zakah/assessments/:id/certificate.pdf')
