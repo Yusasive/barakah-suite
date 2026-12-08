@@ -42,7 +42,7 @@ export default function PayrollLayout({ children }: { children: ReactNode }) {
 
   const backFallback = (() => {
     if (path === '/payroll') return null;
-    if (can('payroll:run:read')) return { href: '/payroll', label: 'Back to payroll runs' };
+    if (can('payroll:run:read')) return { href: '/payroll', label: 'Back to Schedule' };
     return { href: '/dashboard', label: 'Back to dashboard' };
   })();
 

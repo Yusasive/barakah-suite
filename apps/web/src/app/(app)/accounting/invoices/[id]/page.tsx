@@ -75,12 +75,13 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
             title: `Invoice ${invObj.number ?? ''}`.trim(),
             text,
           });
+          return;
         } catch (e) {
           // closing the share sheet is not an error
           if (e instanceof DOMException && e.name === 'AbortError') return;
-          throw e;
+          // anything else (the browser refused, or the PDF took too long to fetch for it to count as
+          // the person's own tap): hand over the file to attach by hand instead
         }
-        return;
       }
       saveFile(f.blob, f.fileName);
       toast('PDF downloaded. Attach it to your message.');

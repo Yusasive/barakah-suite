@@ -27,6 +27,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
+import { ExportRows } from '@/components/list-export';
 
 interface DirectoryVendor {
   id: string;
@@ -278,21 +279,39 @@ export default function VendorDatabasePage() {
         title="Vendor Database"
         sub="Discover verified B2B suppliers across the Barakah Vendor Network, request quotations, and add trusted vendors directly to your Suppliers list."
         actions={
-          <div className="segmented">
-            <button
-              type="button"
-              aria-pressed={tab === 'directory'}
-              onClick={() => setTab('directory')}
-            >
-              Vendor Directory
-            </button>
-            <button
-              type="button"
-              aria-pressed={tab === 'quotations'}
-              onClick={() => setTab('quotations')}
-            >
-              My Quotations ({outgoing.length})
-            </button>
+          <div className="actions">
+            <ExportRows
+              fileName="vendor-directory"
+              rows={vendors}
+              columns={[
+                { title: 'Vendor', value: (r) => r.trading_name },
+                { title: 'Code', value: (r) => r.vendor_code },
+                { title: 'Category', value: (r) => r.category },
+                { title: 'State', value: (r) => r.state },
+                { title: 'Products', value: (r) => r.available_product_count },
+                { title: 'Rating', value: (r) => Number(r.rating_avg) || '' },
+                { title: 'Reviews', value: (r) => r.review_count },
+                { title: 'Phone', value: (r) => r.contact_phone },
+                { title: 'E-mail', value: (r) => r.contact_email },
+                { title: 'In my suppliers', value: (r) => (r.already_supplier ? 'Yes' : 'No') },
+              ]}
+            />
+            <div className="segmented">
+              <button
+                type="button"
+                aria-pressed={tab === 'directory'}
+                onClick={() => setTab('directory')}
+              >
+                Vendor Directory
+              </button>
+              <button
+                type="button"
+                aria-pressed={tab === 'quotations'}
+                onClick={() => setTab('quotations')}
+              >
+                My Quotations ({outgoing.length})
+              </button>
+            </div>
           </div>
         }
       />

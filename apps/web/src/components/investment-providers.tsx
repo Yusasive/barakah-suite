@@ -162,10 +162,17 @@ export function InvestmentProviders() {
                   <ul className="list small">
                     {p.products.map((x) => (
                       <li key={x.name}>
-                        <strong>{x.name}</strong>
-                        {x.type ? ` · ${x.type}` : ''}
-                        {x.minimumKobo ? ` · from ${formatNaira(x.minimumKobo)}` : ''}
-                        {x.note ? ` · ${x.note}` : ''}
+                        <span>
+                          <strong>{x.name}</strong>
+                          {[
+                            x.type,
+                            x.minimumKobo ? `from ${formatNaira(x.minimumKobo)}` : null,
+                            x.note,
+                          ]
+                            .filter(Boolean)
+                            .map((t) => ` · ${t}`)
+                            .join('')}
+                        </span>
                       </li>
                     ))}
                   </ul>

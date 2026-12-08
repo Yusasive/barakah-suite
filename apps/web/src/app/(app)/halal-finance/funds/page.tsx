@@ -21,6 +21,7 @@ import { useState, type FormEvent } from 'react';
 import { api, apiFile, saveFile } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 interface FundsOverview {
   funds: Array<{
@@ -179,6 +180,33 @@ export default function FundsAndDonationsPage() {
         sub="Manage restricted and unrestricted Islamic funds, donors, campaigns, and digital PDF receipts."
         actions={
           <div className="actions">
+            <ExportRows
+              label="Export funds"
+              fileName="funds"
+              rows={q.data?.funds}
+              columns={[
+                { title: 'Code', value: (r) => r.code },
+                { title: 'Fund', value: (r) => r.name },
+                { title: 'Type', value: (r) => r.fund_type },
+                { title: 'Purpose', value: (r) => r.purpose },
+                { title: 'Restricted', value: (r) => (r.restricted ? 'Yes' : 'No') },
+                { title: 'Opening balance', value: (r) => nairaCell(r.opening_balance_kobo) },
+                { title: 'Balance', value: (r) => nairaCell(r.current_balance_kobo) },
+              ]}
+            />
+            <ExportRows
+              label="Export donations"
+              fileName="donations"
+              rows={q.data?.donations}
+              columns={[
+                { title: 'Receipt', value: (r) => r.receipt_no },
+                { title: 'Date', value: (r) => r.donation_date },
+                { title: 'Donor', value: (r) => r.donor_name },
+                { title: 'Fund', value: (r) => r.fund_name },
+                { title: 'Method', value: (r) => r.method },
+                { title: 'Amount', value: (r) => nairaCell(r.amount_kobo) },
+              ]}
+            />
             {can('islamic:fund:create') && (
               <Button variant="secondary" onClick={() => setFundOpen(true)}>
                 New Fund

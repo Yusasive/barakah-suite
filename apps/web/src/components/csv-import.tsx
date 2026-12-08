@@ -79,6 +79,42 @@ const KINDS = {
     finalise: null,
     note: 'Receipts go straight into the books, so check the preview before confirming. Customers must already exist. A row naming an invoice is applied to it; otherwise the oldest unpaid invoices are settled first, and anything left over stays as the customer’s credit. Receipt Refs imported before are skipped.',
   },
+  supplierPayments: {
+    endpoint: '/accounting/imports/supplier-payments',
+    permission: 'accounting:payment:create',
+    title: 'Import supplier payments',
+    noun: ['payment', 'payments'],
+    template: TEMPLATES.supplierPayments,
+    finalise: null,
+    note: 'They come in as drafts and go through approval like any payment; nothing reaches the books until someone who may approve payments posts them. Suppliers must already exist. A row naming a bill is applied to it. Payment Refs imported before are skipped.',
+  },
+  warehouses: {
+    endpoint: '/inventory/warehouses/import',
+    permission: 'inventory:warehouse:create',
+    title: 'Import warehouses',
+    noun: ['warehouse', 'warehouses'],
+    template: TEMPLATES.warehouses,
+    finalise: null,
+    note: 'A warehouse whose code is already in use is skipped. Branch is optional: leave it blank for a warehouse that serves every branch.',
+  },
+  budgets: {
+    endpoint: '/budgeting/budgets/import',
+    permission: '',
+    title: 'Import budget lines',
+    noun: ['budget line', 'budget lines'],
+    template: TEMPLATES.budgets,
+    finalise: null,
+    note: 'The lines go into the period chosen on the page. Departments and account codes must already exist. A line the period already has (same department, account and category) is skipped.',
+  },
+  supplierBanks: {
+    endpoint: '/accounting/suppliers-bank/import',
+    permission: 'accounting:contact:create',
+    title: 'Import supplier bank details',
+    noun: ['bank account', 'bank accounts'],
+    template: TEMPLATES.supplierBanks,
+    finalise: null,
+    note: 'Suppliers must already exist on your Suppliers list. Account numbers already saved for a supplier are skipped.',
+  },
   journals: {
     endpoint: '/accounting/imports/journals',
     permission: 'accounting:journal:create',
@@ -100,9 +136,24 @@ const KINDS = {
 } as const;
 export type ImportKind = keyof typeof KINDS;
 
-const ROW_KINDS: ReadonlyArray<ImportKind> = ['items', 'assets'];
+const ROW_KINDS: ReadonlyArray<ImportKind> = [
+  'items',
+  'assets',
+  'warehouses',
+  'budgets',
+  'supplierBanks',
+];
 
-export function ImportCsv({ kind, label = 'Import CSV' }: { kind: ImportKind; label?: string }) {
+export function ImportCsv({
+  kind,
+  label = 'Import CSV',
+  extra,
+}: {
+  kind: ImportKind;
+  label?: string;
+  /** more fields the endpoint needs, such as the budget period the lines go into */
+  extra?: Record<string, string>;
+}) {
   const k = KINDS[kind];
   const { can } = useSession();
   const [open, setOpen] = useState(false);
@@ -112,12 +163,20 @@ export function ImportCsv({ kind, label = 'Import CSV' }: { kind: ImportKind; la
       <Button variant="secondary" onClick={() => setOpen(true)}>
         <Icon name="plus" size="sm" /> {label}
       </Button>
-      {open && <ImportDialog kind={kind} onClose={() => setOpen(false)} />}
+      {open && <ImportDialog kind={kind} extra={extra} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void }) {
+function ImportDialog({
+  kind,
+  extra,
+  onClose,
+}: {
+  kind: ImportKind;
+  extra?: Record<string, string>;
+  onClose: () => void;
+}) {
   const k = KINDS[kind];
   const { can } = useSession();
   const toast = useToast();
@@ -135,7 +194,8 @@ function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void
       setPreview(
         await api<Result>(k.endpoint, {
           method: 'POST',
-          body: { csv: text, commit: false, finalise: fin },
+          // only the imports that can post straight away take "finalise"; the others refuse unknown fields
+          body: { ...extra, csv: text, commit: false, ...(k.finalise ? { finalise: fin } : {}) },
         }),
       );
     });
@@ -154,7 +214,7 @@ function ImportDialog({ kind, onClose }: { kind: ImportKind; onClose: () => void
     void save.run(async () => {
       const r = await api<Result>(k.endpoint, {
         method: 'POST',
-        body: { csv, commit: true, finalise },
+        body: { ...extra, csv, commit: true, ...(k.finalise ? { finalise } : {}) },
       });
       await qc.invalidateQueries();
       setDone(r);

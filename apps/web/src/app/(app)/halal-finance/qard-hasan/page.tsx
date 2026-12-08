@@ -21,6 +21,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { ExportRows, nairaCell } from '@/components/list-export';
 
 interface QardData {
   loans: Array<{
@@ -133,16 +134,36 @@ export default function QardHasanPage() {
         title="Qard Hasan (Benevolent Lending)"
         sub="Zero-interest, zero-fee benevolent loans with clear repayment schedules."
         actions={
-          can('islamic:qard_hasan:create') && (
-            <Button
-              onClick={() => {
-                setBenId(bQ.data?.beneficiaries[0]?.id ?? '');
-                setLoanOpen(true);
-              }}
-            >
-              Issue Qard Hasan Loan
-            </Button>
-          )
+          <div className="actions">
+            <ExportRows
+              fileName="qard-hasan-loans"
+              rows={q.data?.loans}
+              columns={[
+                { title: 'Loan', value: (r) => r.loan_no },
+                { title: 'Beneficiary', value: (r) => r.beneficiary_name },
+                { title: 'Disbursed', value: (r) => r.disbursed_date },
+                { title: 'Tenure (months)', value: (r) => r.tenure_months },
+                { title: 'Principal', value: (r) => nairaCell(r.principal_kobo) },
+                { title: 'Repaid', value: (r) => nairaCell(r.repaid_kobo) },
+                {
+                  title: 'Outstanding',
+                  value: (r) => nairaCell(String(BigInt(r.principal_kobo) - BigInt(r.repaid_kobo))),
+                },
+                { title: 'Purpose', value: (r) => r.purpose },
+                { title: 'Status', value: (r) => r.status },
+              ]}
+            />
+            {can('islamic:qard_hasan:create') && (
+              <Button
+                onClick={() => {
+                  setBenId(bQ.data?.beneficiaries[0]?.id ?? '');
+                  setLoanOpen(true);
+                }}
+              >
+                Issue Qard Hasan Loan
+              </Button>
+            )}
+          </div>
         }
       />
 

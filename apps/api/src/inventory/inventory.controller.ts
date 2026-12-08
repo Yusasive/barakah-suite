@@ -35,6 +35,8 @@ import { actor } from '../org/org.guards.js';
 import { InventoryReportsService } from './inventory-reports.service.js';
 import { InventoryService } from './inventory.service.js';
 
+const importBody = z.object({ csv: z.string().min(1).max(500_000), commit: z.boolean() }).strict();
+
 const uuid = new ParseUUIDPipe();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const page = {
@@ -229,6 +231,13 @@ export class InventoryController {
   listWarehouses(@Query('active') active?: string) {
     const a = actor();
     return this.inv.listWarehouses(a.tenantId, active !== 'false', a.branchScope);
+  }
+
+  @Post('warehouses/import')
+  @HttpCode(200)
+  @RequirePermission('inventory:warehouse:create')
+  importWarehouses(@Body(new ZodValidationPipe(importBody)) body: z.infer<typeof importBody>) {
+    return this.inv.importWarehouses(actor(), body.csv, body.commit);
   }
 
   @Post('warehouses')

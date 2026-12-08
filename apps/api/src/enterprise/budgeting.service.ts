@@ -3,6 +3,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { DbService } from '../db/db.service.js';
+import { money, readTable } from '../accounting/imports.logic.js';
+import {
+  bad as badCsv,
+  empty as emptyResult,
+  finish as finishResult,
+  type ImportResult,
+} from '../accounting/imports.logic.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
 
@@ -210,6 +217,108 @@ export class BudgetingService {
       });
       return rows[0];
     });
+  }
+
+  /**
+   * Budget lines from a file into one period: department, account code, category and amount. A line the period
+   * already has (same department, account and category) is skipped.
+   */
+  async importBudgets(
+    tenantId: string,
+    userId: string,
+    periodId: string,
+    csv: string,
+    commit: boolean,
+  ): Promise<ImportResult> {
+    let t;
+    try {
+      t = readTable(
+        csv,
+        {
+          department: ['Department', 'Dept'],
+          account: ['Account Code', 'Account', 'GL code'],
+          category: ['Category', 'Budget line', 'Description'],
+          amount: ['Amount', 'Budget', 'Budget amount'],
+          notes: ['Notes', 'Memo'],
+        },
+        ['department', 'account', 'category', 'amount'],
+      );
+    } catch (e) {
+      throw badCsv(e);
+    }
+    const look = await this.db.forTenant(tenantId, async (tx) => {
+      const p = await tx.query(`SELECT id FROM budget_periods WHERE id=$1`, [periodId]);
+      if (!p.rowCount) throw fail('BUDGET_PERIOD_NOT_FOUND', 404, 'Budget period not found');
+      return {
+        departments: (await tx.query(`SELECT id, lower(btrim(name)) AS n FROM departments`)).rows,
+        accounts: (
+          await tx.query(`SELECT id, lower(btrim(code)) AS c FROM accounts WHERE is_active`)
+        ).rows,
+        existing: new Set(
+          (
+            await tx.query(
+              `SELECT department_id || ':' || account_id || ':' || lower(category_label) AS k
+                 FROM department_budgets WHERE period_id=$1`,
+              [periodId],
+            )
+          ).rows.map((r) => r.k as string),
+        ),
+      };
+    });
+    const out = emptyResult();
+    out.ignoredColumns = t.ignored;
+    const ready: Array<{ ref: string; input: Parameters<BudgetingService['createBudget']>[2] }> =
+      [];
+    for (const r of t.rows) {
+      const problems: string[] = [];
+      const dep = look.departments.find((d) => d.n === r.get('department').trim().toLowerCase());
+      if (!dep) problems.push(`No department is called "${r.get('department')}"`);
+      const acc = look.accounts.find((x) => x.c === r.get('account').trim().toLowerCase());
+      if (!acc) problems.push(`No active account has code "${r.get('account')}"`);
+      const category = r.get('category').trim();
+      if (category.length < 2) problems.push('Category is required');
+      const amt = money(r.get('amount'), 'Amount');
+      if (amt.error) problems.push(amt.error);
+      else if (amt.kobo === null || amt.kobo <= 0n) problems.push('Amount must be above zero');
+      const key = dep && acc ? `${dep.id}:${acc.id}:${category.toLowerCase()}` : '';
+      const dup = Boolean(key) && look.existing.has(key);
+      if (key) look.existing.add(key);
+      const status = problems.length ? 'invalid' : dup ? 'duplicate' : 'ok';
+      out.rows.push({
+        line: r.line,
+        label: `${r.get('department')} · ${r.get('account')} · ${category}`,
+        status,
+        reason: problems.length
+          ? problems.join('; ')
+          : dup
+            ? 'This period already has this line'
+            : null,
+      });
+      if (status === 'ok')
+        ready.push({
+          ref: `line ${r.line}`,
+          input: {
+            periodId,
+            departmentId: dep!.id as string,
+            accountId: acc!.id as string,
+            categoryLabel: category.slice(0, 120),
+            budgetAmountKobo: amt.kobo!.toString(),
+            ...(r.get('notes') ? { notes: r.get('notes').slice(0, 500) } : {}),
+          },
+        });
+    }
+    if (commit) {
+      for (const d of ready) {
+        try {
+          const made = (await this.createBudget(tenantId, userId, d.input)) as { id: string };
+          out.results.push({ ref: d.ref, id: made.id, number: null });
+        } catch (e) {
+          out.results.push({ ref: d.ref, error: (e as Error).message });
+        }
+      }
+      out.committed = true;
+    }
+    return finishResult(out);
   }
 
   async reviseBudget(

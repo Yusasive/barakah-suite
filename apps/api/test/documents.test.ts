@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { lagosDate } from '../src/accounting/shared.js';
 import { EmailSender, MemoryEmailSender } from '../src/auth/email-sender.js';
+import { DocumentsService } from '../src/accounting/documents.service.js';
 import { sha256Hex } from '../src/auth/crypto.js';
 import { TokenService } from '../src/auth/token.service.js';
 import { loadEnv } from '../src/config/env.js';
@@ -486,5 +487,75 @@ describe('share links', () => {
     const emailed = mail.last('notification', 'pay@customer.ng');
     expect(emailed?.subject).toContain(`Receipt ${rcpt.number}`);
     expect(emailed?.attachments?.[0]?.contentType).toBe('application/pdf');
+  });
+});
+
+describe('waybill QR scan confirmation', () => {
+  it('opens a dispatched waybill from its QR link, confirms delivery publicly, and rejects forged tokens', async () => {
+    const c = await company();
+    const k = await customer(c);
+    const wb = (
+      await http
+        .post('/accounting/waybills')
+        .set(bearer(c.token))
+        .send({
+          contactId: k.id,
+          deliveryAddress: '14 Broad Street, Lagos',
+          lines: [{ description: 'Cartons of flour', quantity: '8' }],
+        })
+        .expect(201)
+    ).body;
+
+    await http.post(`/accounting/waybills/${wb.id}/pack`).set(bearer(c.token)).send({}).expect(200);
+    await http
+      .post(`/accounting/waybills/${wb.id}/dispatch`)
+      .set(bearer(c.token))
+      .send({ driver: 'Bala Driver', vehicle: 'KNO-456-AB' })
+      .expect(200);
+
+    const docs = app.get(DocumentsService);
+    const url = docs.waybillConfirmUrl(c.tenantId, wb.id);
+    const token = url.split('/waybill/')[1]!;
+
+    // Forged and tampered tokens are refused with 404
+    await http.get('/public/waybills/not-a-valid-token').expect(404);
+    await http.get(`/public/waybills/${token.slice(0, -1)}X`).expect(404);
+
+    // Scanning the QR link shows the dispatched waybill without authentication
+    const pub = (await http.get(`/public/waybills/${token}`).expect(200)).body;
+    expect(pub).toMatchObject({
+      company: 'Documents Co',
+      status: 'dispatched',
+      customer: k.name,
+      driver: 'Bala Driver',
+      vehicle: 'KNO-456-AB',
+      receiver: null,
+    });
+    expect(pub.lines).toHaveLength(1);
+    expect(pub.lines[0]).toMatchObject({ description: 'Cartons of flour', quantityMilli: '8000' });
+
+    // Receiver confirms delivery on the scan page
+    const confirmed = (
+      await http
+        .post(`/public/waybills/${token}/confirm`)
+        .send({
+          receiverName: 'Amina Receiver',
+          receiverPhone: '08091112222',
+          lines: [{ lineNo: 1, delivered: '8' }],
+        })
+        .expect(200)
+    ).body;
+    expect(confirmed.status).toBe('delivered');
+    expect(confirmed.receiver?.name).toBe('Amina Receiver');
+    expect(confirmed.lines[0].deliveredMilli).toBe('8000');
+
+    // A second confirmation attempt on an already-delivered waybill is refused
+    await http
+      .post(`/public/waybills/${token}/confirm`)
+      .send({
+        receiverName: 'Duplicate Receiver',
+        lines: [{ lineNo: 1, delivered: '8' }],
+      })
+      .expect(409);
   });
 });

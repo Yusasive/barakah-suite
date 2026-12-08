@@ -20,6 +20,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { ExportRows, nairaCell } from '@/components/list-export';
+import { ImportCsv } from '@/components/csv-import';
 
 interface Period {
   id: string;
@@ -253,6 +254,7 @@ export default function BudgetingPage() {
             <Button variant="secondary" onClick={() => setPeriodOpen(true)}>
               New period
             </Button>
+            {periodId && <ImportCsv kind="budgets" extra={{ periodId }} />}
             <Button onClick={createBudget}>
               <Icon name="plus" size="sm" /> Create budget
             </Button>
@@ -343,14 +345,16 @@ export default function BudgetingPage() {
           {(tab === 'summary' || tab === 'budgets') && (
             <Card title="Department Allocations vs Actuals">
               {data.budgets.length === 0 ? (
-                <EmptyState title="No budget lines in this period">
-                  Create a budget to allocate money to a department and ledger account.
-                  <div style={{ marginBlockStart: 12 }}>
+                <>
+                  <EmptyState title="No budget lines in this period">
+                    Create a budget to allocate money to a department and ledger account.
+                  </EmptyState>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginBlockStart: 12 }}>
                     <Button onClick={createBudget}>
                       <Icon name="plus" size="sm" /> Create budget
                     </Button>
                   </div>
-                </EmptyState>
+                </>
               ) : (
                 <div className="table-wrap">
                   <table>

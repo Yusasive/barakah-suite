@@ -133,4 +133,12 @@ test.describe('requisitions and waybills', () => {
       await expectNoHorizontalScroll(page);
     }
   });
+
+  test('the public waybill scan page rejects invalid links cleanly on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/waybill/invalid-token-link');
+    await expect(page.getByRole('heading', { name: 'This link is not valid' })).toBeVisible();
+    await expectAccessible(page);
+    await expectNoHorizontalScroll(page);
+  });
 });

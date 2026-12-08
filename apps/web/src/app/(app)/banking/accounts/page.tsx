@@ -330,8 +330,9 @@ export default function BankingPage() {
                           style={{
                             display: 'flex',
                             gap: 8,
-                            flexWrap: 'wrap',
+                            alignItems: 'center',
                             justifyContent: 'flex-end',
+                            whiteSpace: 'nowrap',
                           }}
                         >
                           {can('reports:report:read') && (

@@ -30,6 +30,13 @@ import {
   type StockBalanceState,
 } from './inventory.logic.js';
 import { readInventoryCsv } from './inventory.import.js';
+import { readTable } from '../accounting/imports.logic.js';
+import {
+  bad as badCsv,
+  empty as emptyResult,
+  finish as finishResult,
+  type ImportResult,
+} from '../accounting/imports.logic.js';
 
 export interface InventoryActor {
   tenantId: string;
@@ -131,6 +138,84 @@ export class InventoryService {
         })),
       };
     });
+  }
+
+  /** Warehouses from a file: code, name, address and branch. Codes already in use are skipped. */
+  async importWarehouses(a: InventoryActor, csv: string, commit: boolean): Promise<ImportResult> {
+    let t;
+    try {
+      t = readTable(
+        csv,
+        {
+          code: ['Code', 'Warehouse code'],
+          name: ['Name', 'Warehouse', 'Warehouse name'],
+          address: ['Address', 'Location'],
+          branch: ['Branch', 'Branch name', 'Branch code'],
+        },
+        ['code', 'name'],
+      );
+    } catch (e) {
+      throw badCsv(e);
+    }
+    const look = await this.db.forTenant(a.tenantId, async (tx) => ({
+      codes: new Set(
+        (await tx.query(`SELECT upper(btrim(code)) AS c FROM warehouses WHERE is_active`)).rows.map(
+          (r) => r.c as string,
+        ),
+      ),
+      branches: (await tx.query(`SELECT id, lower(name) AS n, lower(code) AS c FROM branches`))
+        .rows,
+    }));
+    const out = emptyResult();
+    out.ignoredColumns = t.ignored;
+    const seen = new Set<string>();
+    const ready: Array<{ ref: string; input: z.infer<typeof warehouseSchema> }> = [];
+    for (const r of t.rows) {
+      const problems: string[] = [];
+      const code = r.get('code').trim().toUpperCase();
+      const name = r.get('name').trim();
+      if (!code) problems.push('Code is required');
+      else if (code.length > 30) problems.push('Code is longer than 30 characters');
+      if (name.length < 2) problems.push('Name is required');
+      if (code && seen.has(code)) problems.push('This code appears twice in the file');
+      seen.add(code);
+      let branchId: string | null = null;
+      if (r.get('branch')) {
+        const key = r.get('branch').trim().toLowerCase();
+        const b = look.branches.find((x) => x.n === key || x.c === key);
+        if (!b) problems.push(`No branch is called "${r.get('branch')}"`);
+        else branchId = b.id as string;
+      }
+      const dup = Boolean(code) && look.codes.has(code);
+      const status = problems.length ? 'invalid' : dup ? 'duplicate' : 'ok';
+      out.rows.push({
+        line: r.line,
+        label: `${code || '(no code)'} · ${name}`,
+        status,
+        reason: problems.length
+          ? problems.join('; ')
+          : dup
+            ? 'A warehouse already has this code'
+            : null,
+      });
+      if (status === 'ok')
+        ready.push({
+          ref: code,
+          input: { code, name, branchId, address: r.get('address').trim() || undefined },
+        });
+    }
+    if (commit) {
+      for (const d of ready) {
+        try {
+          const made = await this.createWarehouse(a, d.input);
+          out.results.push({ ref: d.ref, id: made.id, number: made.code });
+        } catch (e) {
+          out.results.push({ ref: d.ref, error: (e as Error).message });
+        }
+      }
+      out.committed = true;
+    }
+    return finishResult(out);
   }
 
   async createWarehouse(a: InventoryActor, i: z.infer<typeof warehouseSchema>) {

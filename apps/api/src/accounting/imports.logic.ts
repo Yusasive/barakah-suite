@@ -1,3 +1,4 @@
+import { DomainError } from '../common/domain-error.js';
 import { parseDate, parseMoney } from './banking.logic.js';
 
 export const IMPORT_MAX_ROWS = 2000;
@@ -132,4 +133,58 @@ export function groupBy<R extends { ref: string }>(rows: R[]): Array<{ ref: stri
   const map = new Map<string, R[]>();
   for (const r of rows) map.set(r.ref.toLowerCase(), [...(map.get(r.ref.toLowerCase()) ?? []), r]);
   return [...map.values()].map((rs) => ({ ref: rs[0]!.ref, rows: rs }));
+}
+
+// ----------------------------------------------------------------------------- the preview every import returns
+
+export interface ImportResult {
+  committed: boolean;
+  summary: {
+    rows: number;
+    ok: number;
+    invalid: number;
+    duplicate: number;
+    documents: number;
+    created: number;
+  };
+  ignoredColumns: string[];
+  rows: Array<{
+    line: number;
+    label: string;
+    status: 'ok' | 'invalid' | 'duplicate';
+    reason: string | null;
+  }>;
+
+  documents: Array<{
+    ref: string;
+    label: string;
+    lines: number;
+    total: string;
+    status: 'ok' | 'invalid' | 'duplicate';
+  }>;
+
+  results: Array<{ ref: string; id?: string; number?: string | null; error?: string }>;
+}
+
+export const bad = (e: unknown) => new DomainError('INVALID_CSV', 422, (e as Error).message);
+export const empty = (): ImportResult => ({
+  committed: false,
+  summary: { rows: 0, ok: 0, invalid: 0, duplicate: 0, documents: 0, created: 0 },
+  ignoredColumns: [],
+  rows: [],
+  documents: [],
+  results: [],
+});
+
+export function finish(out: ImportResult): ImportResult {
+  out.summary = {
+    rows: out.rows.length,
+    ok: out.rows.filter((r) => r.status === 'ok').length,
+    invalid: out.rows.filter((r) => r.status === 'invalid').length,
+    duplicate: out.rows.filter((r) => r.status === 'duplicate').length,
+    documents: out.documents.length,
+    created: out.results.filter((r) => r.id).length,
+  };
+  out.rows.sort((x, y) => x.line - y.line);
+  return out;
 }

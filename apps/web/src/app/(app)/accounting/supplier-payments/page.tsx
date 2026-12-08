@@ -1,5 +1,6 @@
 'use client';
 import { methodName } from '@/components/payment-method-select';
+import { ImportCsv } from '@/components/csv-import';
 import { ExportCsv } from '@/components/list-export';
 import {
   Alert,
@@ -42,6 +43,7 @@ export default function SupplierPaymentsPage() {
         actions={
           <div className="actions">
             <ExportCsv preset="supplierPayments" query={{ search: term }} />
+            <ImportCsv kind="supplierPayments" />
             {can('accounting:payment:create') && (
               <Link className={buttonClass('primary')} href="/accounting/supplier-payments/new">
                 New payment

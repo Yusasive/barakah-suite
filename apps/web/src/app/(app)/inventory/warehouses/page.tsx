@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm';
+import { ImportCsv } from '@/components/csv-import';
 import { api } from '@/lib/api';
 import type { Warehouse } from '@/lib/inventory-types';
 import { useApi } from '@/lib/queries';
@@ -126,6 +127,7 @@ export default function WarehousesPage() {
                 { title: 'Stock value', value: (r) => nairaCell(r.totalValue) },
               ]}
             />
+            <ImportCsv kind="warehouses" />
             {canCreate && (
               <Button onClick={openNew}>
                 <Icon name="plus" size="sm" /> Add warehouse

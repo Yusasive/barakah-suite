@@ -369,6 +369,71 @@ export const TEMPLATES = {
       ],
     ],
   },
+  supplierPayments: {
+    fileName: 'supplier-payments-template.csv',
+    columns: [
+      { title: 'Payment Ref', required: true, note: '(your own number; used to skip repeats)' },
+      { title: 'Supplier', required: true, note: '(exactly as on your supplier list)' },
+      { title: 'Date', required: true, note: '(YYYY-MM-DD)' },
+      { title: 'Amount', required: true, note: '(naira)' },
+      {
+        title: 'Method',
+        note: '(cash, bank transfer, cheque, card, POS, mobile money; blank: bank transfer)',
+      },
+      { title: 'Paid from', note: '(bank account name; blank: your main account)' },
+      { title: 'Payment reference', note: '(transfer reference or cheque number)' },
+      { title: 'Bill', note: '(bill number or the supplier’s invoice number, to apply it to)' },
+      { title: 'Notes' },
+    ],
+    example: [
+      [
+        'OLD-P-210',
+        'Adeola Properties',
+        '2026-11-05',
+        '350000',
+        'bank transfer',
+        '',
+        'FT2611050044',
+        'RNT-0410',
+        'From the old system',
+      ],
+    ],
+  },
+  warehouses: {
+    fileName: 'warehouses-template.csv',
+    columns: [
+      { title: 'Code', required: true, note: '(short, e.g. KANO-1)' },
+      { title: 'Name', required: true },
+      { title: 'Address' },
+      { title: 'Branch', note: '(branch name or code; blank: all branches)' },
+    ],
+    example: [['KANO-1', 'Kano Store', '12 Bello Road, Kano', '']],
+  },
+  budgets: {
+    fileName: 'budget-lines-template.csv',
+    columns: [
+      { title: 'Department', required: true, note: '(exactly as in HR)' },
+      { title: 'Account Code', required: true, note: '(from your chart of accounts)' },
+      { title: 'Category', required: true, note: '(what the money is for)' },
+      { title: 'Amount', required: true, note: '(naira, for the whole period)' },
+      { title: 'Notes' },
+    ],
+    example: [['Finance', '6200', 'Office rent', '2400000', '']],
+  },
+  supplierBanks: {
+    fileName: 'supplier-bank-details-template.csv',
+    columns: [
+      { title: 'Supplier', required: true, note: '(exactly as on your supplier list)' },
+      { title: 'Bank', required: true, note: '(e.g. Jaiz Bank)' },
+      { title: 'Account name', required: true },
+      { title: 'Account number', required: true, note: '(10-digit NUBAN)' },
+      { title: 'Bank code', note: '(optional, e.g. 301)' },
+      { title: 'Preferred', note: '(Yes or No; blank: No)' },
+    ],
+    example: [
+      ['Adeola Properties', 'Jaiz Bank', 'Adeola Properties Ltd', '0001234567', '301', 'Yes'],
+    ],
+  },
   bills: {
     fileName: 'bills-template.csv',
     columns: [
