@@ -25,7 +25,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
-import { useApi } from '@/lib/queries';
+import { invalidateApi, useApi } from '@/lib/queries';
 
 interface VendorProduct {
   id: string;
@@ -201,9 +201,9 @@ export default function VendorDashboardPage() {
 
   const refreshAll = async () => {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: ['/vendor/me'] }),
-      qc.invalidateQueries({ queryKey: ['/vendor/subscription'] }),
-      qc.invalidateQueries({ queryKey: ['/vendor/analytics'] }),
+      invalidateApi(qc, '/vendor/me'),
+      invalidateApi(qc, '/vendor/subscription'),
+      invalidateApi(qc, '/vendor/analytics'),
     ]);
   };
 

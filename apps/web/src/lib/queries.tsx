@@ -2,6 +2,7 @@
 import {
   QueryClient,
   QueryClientProvider,
+  type QueryClient as QC,
   useQuery,
   type UseQueryResult,
 } from '@tanstack/react-query';
@@ -41,4 +42,12 @@ export function useApi<T>(
     refetchInterval: opts.refetchMs,
     staleTime: opts.staleTime,
   });
+}
+
+/**
+ * Refetch every useApi query for these paths. useApi keys are [tenant, path, query], so a plain
+ * invalidateQueries({ queryKey: [path] }) matches nothing (the first key part is the tenant).
+ */
+export function invalidateApi(qc: QC, ...paths: string[]): Promise<void> {
+  return qc.invalidateQueries({ predicate: (q) => paths.includes(q.queryKey[1] as string) });
 }

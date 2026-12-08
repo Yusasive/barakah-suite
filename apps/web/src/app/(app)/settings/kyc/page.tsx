@@ -18,7 +18,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Attachments, MAX_ATTACHMENT_BYTES, toBase64 } from '@/components/attachments';
 import { api } from '@/lib/api';
-import { useApi } from '@/lib/queries';
+import { invalidateApi, useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
 interface KycItem {
@@ -92,7 +92,7 @@ export default function OrganizationKycPage() {
           body: { name: file.name, dataBase64: await toBase64(file) },
         });
       }
-      await qc.invalidateQueries({ queryKey: ['/amanah/summary'] });
+      await invalidateApi(qc, '/amanah/summary');
       toast(`${editing.label} submitted for verification`, 'success');
       setEditing(null);
       setFile(null);

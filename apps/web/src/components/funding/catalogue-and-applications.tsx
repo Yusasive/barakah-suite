@@ -26,7 +26,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
-import { useApi } from '@/lib/queries';
+import { invalidateApi, useApi } from '@/lib/queries';
 
 interface FundingAppRow {
   id: string;
@@ -71,7 +71,7 @@ export function FundingCatalogueModal({ open, onClose }: { open: boolean; onClos
         method: 'POST',
         body: { productKey: selectedProduct },
       });
-      await qc.invalidateQueries({ queryKey: ['/funding/applications'] });
+      await invalidateApi(qc, '/funding/applications');
       onClose();
       router.push(`/halal-finance/funding/applications/${res.application.id}`);
     } catch (e) {
