@@ -231,10 +231,11 @@ export class FundingService {
 
   private async assertEligible(tenantId: string) {
     const summary = await this.amanah.getSummary(tenantId);
-    if (summary.score.effectiveScore < 75 || !summary.score.eligibleToApply) {
+    // the thresholds live in the scoring (FUNDING_MIN_* settings); eligibleToApply already reflects them
+    if (!summary.score.eligibleToApply) {
       const reasons = summary.score.lockReasons.length
         ? summary.score.lockReasons.join(' ')
-        : 'Requires Barakah Amanah Index 75+ and active eligibility.';
+        : 'Your business does not yet meet the funding eligibility requirements.';
       throw fail('FUNDING_NOT_ELIGIBLE', 403, reasons);
     }
     return summary;

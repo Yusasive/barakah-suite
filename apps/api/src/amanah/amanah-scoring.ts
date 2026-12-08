@@ -28,8 +28,25 @@ export interface ComplianceInput {
   manualDeductionOverride?: number | null;
 }
 
+/** The thresholds a business must meet before it may apply for funding. */
+export interface FundingGate {
+  minScore: number;
+  minHistoryDays: number;
+  minStreakDays: number;
+}
+
+/** The rules as specified. Lowered per environment with FUNDING_MIN_* (see config/env.ts). */
+export const DEFAULT_FUNDING_GATE: FundingGate = {
+  minScore: 75,
+  minHistoryDays: 90,
+  minStreakDays: 30,
+};
+
 export interface AmanahScoreInput {
   asOfDate: string;
+
+  /** Defaults to DEFAULT_FUNDING_GATE. */
+  gate?: FundingGate;
 
   activeHistoryDays: number;
 
@@ -222,8 +239,9 @@ export function calculateAmanahIndex(input: AmanahScoreInput): AmanahScoreResult
     lockReasons.push(`Post-arrears recovery period active until ${compliance.recoveryEndsAt}.`);
   }
 
+  const gate = input.gate ?? DEFAULT_FUNDING_GATE;
   const meetsDailyQualification =
-    effectiveScore >= 75 &&
+    effectiveScore >= gate.minScore &&
     mandatoryKycComplete &&
     !compliance.confirmedDefault &&
     compliance.maxActiveOverdueDays === 0 &&
@@ -231,17 +249,17 @@ export function calculateAmanahIndex(input: AmanahScoreInput): AmanahScoreResult
 
   const qualifyingStreakDays = meetsDailyQualification ? input.previousQualifyingStreakDays + 1 : 0;
 
-  if (input.activeHistoryDays < 90) {
+  if (input.activeHistoryDays < gate.minHistoryDays) {
     lockReasons.push(
-      `Minimum 90 days of genuine activity required (${input.activeHistoryDays}/90 days).`,
+      `Minimum ${gate.minHistoryDays} days of genuine activity required (${input.activeHistoryDays}/${gate.minHistoryDays} days).`,
     );
   }
-  if (effectiveScore < 75) {
-    lockReasons.push('Effective Amanah Index must be at least 75.');
+  if (effectiveScore < gate.minScore) {
+    lockReasons.push(`Effective Amanah Index must be at least ${gate.minScore}.`);
   }
-  if (qualifyingStreakDays < 30) {
+  if (qualifyingStreakDays < gate.minStreakDays) {
     lockReasons.push(
-      `Must maintain an effective score of 75+ for 30 consecutive days (${qualifyingStreakDays}/30 days).`,
+      `Must maintain an effective score of ${gate.minScore}+ for ${gate.minStreakDays} consecutive days (${qualifyingStreakDays}/${gate.minStreakDays} days).`,
     );
   }
 

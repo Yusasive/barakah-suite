@@ -204,7 +204,7 @@ export function MyFundingApplicationsCard({
         <EmptyState icon="hand-coins" title="No financing applications yet">
           {canApply
             ? 'Click Apply for Funding to browse available Shari’ah-compliant products.'
-            : 'Reach a Barakah Amanah Index of 75+ and satisfy eligibility requirements to apply.'}
+            : 'Meet the funding eligibility requirements (see your Amanah Index) to apply.'}
         </EmptyState>
       ) : (
         <div className="table-wrap stack">

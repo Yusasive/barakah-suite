@@ -13,6 +13,7 @@ import {
 import type { PoolClient } from 'pg';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
+import { type Env, ENV } from '../config/env.js';
 import { DbService } from '../db/db.service.js';
 import {
   deriveComplianceInput,
@@ -73,6 +74,7 @@ export class AmanahService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async getSummary(tenantId: string): Promise<AmanahSummaryResponse> {
@@ -502,6 +504,11 @@ export class AmanahService {
 
     const result = calculateAmanahIndex({
       asOfDate,
+      gate: {
+        minScore: this.env.FUNDING_MIN_AMANAH_SCORE,
+        minHistoryDays: this.env.FUNDING_MIN_HISTORY_DAYS,
+        minStreakDays: this.env.FUNDING_MIN_STREAK_DAYS,
+      },
       activeHistoryDays,
       previousQualifyingStreakDays,
       incomeQualifyingWeeks: weeksQ.rows[0]?.inc_weeks ?? 0,

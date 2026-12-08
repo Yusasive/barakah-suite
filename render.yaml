@@ -43,6 +43,13 @@ services:
         value: zeptomail # an HTTPS API: Render's free plan blocks SMTP. Resend also works: set this to resend and add a RESEND_API_KEY entry
       - key: JOBS_ENABLED
         value: 'true'
+      # Funding gate opened for testing. Remove these three (or set 75 / 90 / 30) to restore the real rules.
+      - key: FUNDING_MIN_AMANAH_SCORE
+        value: '0'
+      - key: FUNDING_MIN_HISTORY_DAYS
+        value: '0'
+      - key: FUNDING_MIN_STREAK_DAYS
+        value: '0'
       - key: COOKIE_SAMESITE
         value: none # demo on *.onrender.com only (web and API are different sites). Remove once all services share your own domain
       - key: TRUST_PROXY_HOPS
