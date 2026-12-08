@@ -7,6 +7,7 @@ import {
   Card,
   Modal,
   PageHead,
+  RowActions,
   Skeleton,
   Stat,
   TextField,
@@ -18,7 +19,7 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Attachments, MAX_ATTACHMENT_BYTES, toBase64 } from '@/components/attachments';
 import { api } from '@/lib/api';
-import { useApi } from '@/lib/queries';
+import { invalidateApi, useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
 interface KycItem {
@@ -72,27 +73,31 @@ export default function OrganizationKycPage() {
   const submitKyc = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    if (refNo.trim().length < 2) {
+      toast('Enter the reference or registration number', 'danger');
+      return;
+    }
+    // a first submission needs evidence; an update keeps the documents already uploaded
+    if (!editing.id && !file) {
+      toast('Upload a supporting document', 'danger');
+      return;
+    }
     if (file && file.size > MAX_ATTACHMENT_BYTES) {
       toast('Supporting document must be under 10 MB', 'danger');
       return;
     }
     setBusy(true);
     try {
-      const res = await api<{ items: KycItem[] }>(`/amanah/kyc/${editing.criterion}`, {
+      await api<{ items: KycItem[] }>(`/amanah/kyc/${editing.criterion}`, {
         method: 'POST',
         body: {
-          referenceNo: refNo.trim() || undefined,
+          referenceNo: refNo.trim(),
           evidenceNote: note.trim() || undefined,
+          // sent with the submission, so the check is never saved without its evidence
+          document: file ? { name: file.name, dataBase64: await toBase64(file) } : undefined,
         },
       });
-      const saved = res.items.find((x) => x.criterion === editing.criterion);
-      if (file && saved?.id) {
-        await api(`/attachments/kyc/${saved.id}`, {
-          method: 'POST',
-          body: { name: file.name, dataBase64: await toBase64(file) },
-        });
-      }
-      await qc.invalidateQueries({ queryKey: ['/amanah/summary'] });
+      await invalidateApi(qc, '/amanah/summary');
       toast(`${editing.label} submitted for verification`, 'success');
       setEditing(null);
       setFile(null);
@@ -197,11 +202,16 @@ export default function OrganizationKycPage() {
                         <Badge tone={kycTone(item.status)}>{item.status.replace('_', ' ')}</Badge>
                       </td>
                       <td className="num-col">
-                        {can('org:settings:edit') && item.status !== 'approved' && (
-                          <Button small variant="secondary" onClick={() => openSubmit(item)}>
-                            {item.status === 'not_submitted' ? 'Submit' : 'Update'}
-                          </Button>
-                        )}
+                        <RowActions
+                          title={item.label}
+                          actions={[
+                            {
+                              label: item.status === 'not_submitted' ? 'Submit' : 'Update',
+                              hidden: !(can('org:settings:edit') && item.status !== 'approved'),
+                              onSelect: () => openSubmit(item),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -236,6 +246,9 @@ export default function OrganizationKycPage() {
             value={refNo}
             onChange={(e) => setRefNo(e.target.value)}
             placeholder="e.g. RC-1489203, TIN, NIN, or account reference"
+            required
+            minLength={2}
+            maxLength={120}
           />
           <TextField
             label="Verification Notes / Evidence Details"
@@ -247,12 +260,14 @@ export default function OrganizationKycPage() {
           <div className="field">
             <label htmlFor="kyc-doc-file">
               Upload supporting document (PDF, PNG, JPG — max 10 MB)
+              {editing?.id ? ' — optional, your earlier documents are kept' : ''}
             </label>
             <input
               id="kyc-doc-file"
               className="input"
               type="file"
               accept=".pdf,.png,.jpg,.jpeg"
+              required={!editing?.id}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               style={{ paddingBlock: 8 }}
             />

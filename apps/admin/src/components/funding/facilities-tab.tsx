@@ -9,6 +9,7 @@ import {
   Modal,
   MoneyField,
   parseNairaToKobo,
+  RowActions,
   Skeleton,
   StatusBadge,
   TextAreaField,
@@ -236,21 +237,24 @@ export function FacilitiesTab({ onError }: { onError: OnError }) {
                               </td>
                               <td className="small">{r.paymentReference ?? '—'}</td>
                               <td className="num-col">
-                                {r.status !== 'paid' && r.status !== 'waived' && (
-                                  <Button
-                                    small
-                                    onClick={() => {
-                                      const rem =
-                                        BigInt(r.amountDueKobo) - BigInt(r.amountPaidKobo);
-                                      setVerifyTarget({ facility: f, repayment: r });
-                                      setPaidAmount((rem / 100n).toString());
-                                      setPaidDate(today());
-                                      setPaidRef('');
-                                    }}
-                                  >
-                                    Verify payment
-                                  </Button>
-                                )}
+                                <RowActions
+                                  title={`${f.facilityRef} · instalment ${r.instalmentNo}`}
+                                  sub={f.companyName}
+                                  actions={[
+                                    {
+                                      label: 'Verify payment',
+                                      hidden: r.status === 'paid' || r.status === 'waived',
+                                      onSelect: () => {
+                                        const rem =
+                                          BigInt(r.amountDueKobo) - BigInt(r.amountPaidKobo);
+                                        setVerifyTarget({ facility: f, repayment: r });
+                                        setPaidAmount((rem / 100n).toString());
+                                        setPaidDate(today());
+                                        setPaidRef('');
+                                      },
+                                    },
+                                  ]}
+                                />
                               </td>
                             </tr>
                           ))}

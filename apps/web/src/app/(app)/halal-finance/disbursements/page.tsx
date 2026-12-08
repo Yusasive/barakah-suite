@@ -9,6 +9,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -219,34 +220,38 @@ export default function DisbursementsPage() {
                           <StatusBadge status={row.status} />
                         </td>
                         <td className="num-col">
-                          <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                            {row.status === 'pending_approval' &&
-                              can('islamic:disbursement:approve') &&
-                              row.requested_by !== userId && (
-                                <>
-                                  <Button
-                                    small
-                                    loading={busy}
-                                    onClick={() => decide(row.id, 'approved')}
-                                  >
-                                    Approve
-                                  </Button>
-                                  <Button
-                                    small
-                                    variant="danger"
-                                    loading={busy}
-                                    onClick={() => decide(row.id, 'rejected')}
-                                  >
-                                    Reject
-                                  </Button>
-                                </>
-                              )}
-                            {row.status === 'approved' && can('islamic:disbursement:approve') && (
-                              <Button small loading={busy} onClick={() => pay(row.id)}>
-                                Pay
-                              </Button>
-                            )}
-                          </div>
+                          <RowActions
+                            title={row.disbursement_no}
+                            sub={row.beneficiary_name}
+                            actions={[
+                              {
+                                label: 'Approve',
+                                hidden: !(
+                                  row.status === 'pending_approval' &&
+                                  can('islamic:disbursement:approve') &&
+                                  row.requested_by !== userId
+                                ),
+                                onSelect: () => decide(row.id, 'approved'),
+                              },
+                              {
+                                label: 'Reject',
+                                danger: true,
+                                hidden: !(
+                                  row.status === 'pending_approval' &&
+                                  can('islamic:disbursement:approve') &&
+                                  row.requested_by !== userId
+                                ),
+                                onSelect: () => decide(row.id, 'rejected'),
+                              },
+                              {
+                                label: 'Pay',
+                                hidden: !(
+                                  row.status === 'approved' && can('islamic:disbursement:approve')
+                                ),
+                                onSelect: () => pay(row.id),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     ))}

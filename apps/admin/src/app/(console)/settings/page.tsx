@@ -11,6 +11,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -377,32 +378,29 @@ export default function AdminSettingsPage() {
                       </td>
                       <td className="small">{s.last_login_at?.slice(0, 10) ?? 'Never'}</td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {s.id !== myId && (
-                            <Button
-                              small
-                              variant="secondary"
-                              loading={busy}
-                              onClick={() =>
-                                s.status === 'invited' ? resendInvite(s) : setResetting(s)
-                              }
-                            >
-                              <Icon name="send" size="sm" /> Resend invitation
-                            </Button>
-                          )}
-                          <Button
-                            small
-                            variant="secondary"
-                            loading={busy}
-                            onClick={() => toggleStaff(s)}
-                          >
-                            {s.status === 'invited'
-                              ? 'Cancel invitation'
-                              : s.status === 'active'
-                                ? 'Disable'
-                                : 'Enable'}
-                          </Button>
-                        </div>
+                        <RowActions
+                          title={s.name}
+                          sub={s.email}
+                          actions={[
+                            {
+                              label: 'Resend invitation',
+                              icon: 'send',
+                              hidden: s.id === myId,
+                              onSelect: () =>
+                                s.status === 'invited' ? resendInvite(s) : setResetting(s),
+                            },
+                            {
+                              label:
+                                s.status === 'invited'
+                                  ? 'Cancel invitation'
+                                  : s.status === 'active'
+                                    ? 'Disable'
+                                    : 'Enable',
+                              danger: s.status !== 'disabled',
+                              onSelect: () => toggleStaff(s),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

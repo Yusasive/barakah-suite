@@ -1959,7 +1959,7 @@ export class HrService implements OnModuleInit {
       if (audience === 'all') {
         const res = await tx.query(
           `SELECT DISTINCT u.id AS user_id, u.email
-             FROM tenant_memberships tm
+             FROM tenant_users tm
              JOIN users u ON u.id = tm.user_id
             WHERE tm.tenant_id = $1 AND tm.status = 'active' AND u.id <> $2`,
           [a.tenantId, a.userId],

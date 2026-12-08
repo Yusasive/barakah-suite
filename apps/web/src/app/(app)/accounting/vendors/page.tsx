@@ -9,6 +9,7 @@ import {
   Icon,
   Modal,
   PageHead,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -26,7 +27,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
-import { useApi } from '@/lib/queries';
+import { invalidateApi, useApi } from '@/lib/queries';
 import { ExportRows } from '@/components/list-export';
 
 interface DirectoryVendor {
@@ -158,7 +159,7 @@ export default function VendorDatabasePage() {
       const res = await api<{ alreadyLinked: boolean }>(`/vendor/directory/${v.id}/add-supplier`, {
         method: 'POST',
       });
-      await qc.invalidateQueries({ queryKey: ['/vendor/directory'] });
+      await invalidateApi(qc, '/vendor/directory');
       toast(
         res.alreadyLinked
           ? `${v.trading_name} is already in your Suppliers list`
@@ -186,7 +187,7 @@ export default function VendorDatabasePage() {
           message,
         },
       });
-      await qc.invalidateQueries({ queryKey: ['/vendor/enquiries'] });
+      await invalidateApi(qc, '/vendor/enquiries');
       toast(`Quotation request sent to ${quoteVendor.trading_name}`, 'success');
       setQuoteVendor(null);
       setQuoteProduct(null);
@@ -208,7 +209,7 @@ export default function VendorDatabasePage() {
         method: 'PATCH',
         body: { status },
       });
-      await qc.invalidateQueries({ queryKey: ['/vendor/enquiries'] });
+      await invalidateApi(qc, '/vendor/enquiries');
       toast(`Quotation ${status}`, 'success');
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -235,7 +236,7 @@ export default function VendorDatabasePage() {
           comment: revComment,
         },
       });
-      await qc.invalidateQueries({ queryKey: ['/vendor/directory'] });
+      await invalidateApi(qc, '/vendor/directory');
       toast(`Verified review published for ${reviewTarget.vendorName}`, 'success');
       setReviewTarget(null);
       setRevComment('');
@@ -513,43 +514,33 @@ export default function VendorDatabasePage() {
                         <StatusBadge status={eq.status} />
                       </td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {eq.status === 'responded' && (
-                            <>
-                              <Button
-                                small
-                                loading={busyId === eq.id}
-                                onClick={() => updateOutgoing(eq, 'accepted')}
-                              >
-                                Accept
-                              </Button>
-                              <Button
-                                small
-                                variant="secondary"
-                                loading={busyId === eq.id}
-                                onClick={() => updateOutgoing(eq, 'declined')}
-                              >
-                                Decline
-                              </Button>
-                            </>
-                          )}
-                          {(eq.status === 'accepted' || eq.status === 'closed') && (
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() =>
+                        <RowActions
+                          title={eq.vendor_name}
+                          actions={[
+                            {
+                              label: 'Accept',
+                              hidden: eq.status !== 'responded',
+                              onSelect: () => updateOutgoing(eq, 'accepted'),
+                            },
+                            {
+                              label: 'Decline',
+                              danger: true,
+                              hidden: eq.status !== 'responded',
+                              onSelect: () => updateOutgoing(eq, 'declined'),
+                            },
+                            {
+                              label: 'Write review',
+                              hidden: eq.status !== 'accepted' && eq.status !== 'closed',
+                              onSelect: () =>
                                 setReviewTarget({
                                   vendorId: eq.vendor_id,
                                   vendorName: eq.vendor_name,
                                   sourceType: 'quotation',
                                   sourceId: eq.id,
-                                })
-                              }
-                            >
-                              Write Review
-                            </Button>
-                          )}
-                        </div>
+                                }),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

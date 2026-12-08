@@ -55,9 +55,9 @@ export class PlatformStaffPerformanceService {
           commission_bps: number;
           is_active: boolean;
         }>(
-          `SELECT id, name, email, role, department, sales_code, commission_bps, is_active
+          `SELECT id, name, email, role, department, sales_code, commission_bps, (status = 'active') AS is_active
              FROM platform_users
-            WHERE is_active = true
+            WHERE status = 'active'
               AND ($1::uuid IS NULL OR id = $1)
               AND ($2::text IS NULL OR department = $2)
             ORDER BY name ASC`,
@@ -77,7 +77,7 @@ export class PlatformStaffPerformanceService {
         }>(
           `SELECT id, name, email, role, department, sales_code, commission_bps
              FROM platform_users
-            WHERE is_active = true
+            WHERE status = 'active'
             ORDER BY name ASC`,
         )
       ).rows;
@@ -149,7 +149,7 @@ export class PlatformStaffPerformanceService {
                                WHERE c.staff_id = pu.id AND c.status = 'paid'
                                  AND c.created_at::date BETWEEN $1::date AND $2::date), 0)::text AS comm_paid_kobo
                FROM platform_users pu
-              WHERE pu.is_active = true`,
+              WHERE pu.status = 'active'`,
             [fromDate, toDate],
           )
         ).rows.map((r) => [r.staff_id, r]),
@@ -250,7 +250,7 @@ export class PlatformStaffPerformanceService {
                       WHERE st.assigned_to = pu.id AND st.satisfaction_rating IS NOT NULL
                         AND st.created_at::date BETWEEN $1::date AND $2::date) AS avg_csat
                FROM platform_users pu
-              WHERE pu.is_active = true`,
+              WHERE pu.status = 'active'`,
             [fromDate, toDate],
           )
         ).rows.map((r) => [r.staff_id, r]),
@@ -394,8 +394,7 @@ export class PlatformStaffPerformanceService {
           `UPDATE platform_users
               SET department = COALESCE($2, department),
                   sales_code = CASE WHEN $3::boolean THEN $4 ELSE sales_code END,
-                  commission_bps = COALESCE($5, commission_bps),
-                  updated_at = now()
+                  commission_bps = COALESCE($5, commission_bps)
             WHERE id = $1
             RETURNING id, name`,
           [
@@ -589,7 +588,7 @@ export class PlatformStaffPerformanceService {
       if (!staffId && code) {
         const match = (
           await tx.query<{ id: string }>(
-            `SELECT id FROM platform_users WHERE is_active = true AND UPPER(sales_code) = UPPER($1) LIMIT 1`,
+            `SELECT id FROM platform_users WHERE status = 'active' AND UPPER(sales_code) = UPPER($1) LIMIT 1`,
             [code.trim()],
           )
         ).rows[0];
@@ -605,7 +604,7 @@ export class PlatformStaffPerformanceService {
 
       const sp = (
         await tx.query<{ commission_bps: number }>(
-          `SELECT commission_bps FROM platform_users WHERE id = $1 AND is_active = true`,
+          `SELECT commission_bps FROM platform_users WHERE id = $1 AND status = 'active'`,
           [staffId],
         )
       ).rows[0];

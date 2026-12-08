@@ -7,6 +7,7 @@ import {
   EmptyState,
   formatNaira,
   Modal,
+  RowActions,
   SelectField,
   Skeleton,
   TextAreaField,
@@ -35,6 +36,9 @@ import {
 const FILTERS = ['all', 'submitted', 'under_review', 'approved', 'disbursed', 'rejected'] as const;
 
 /** AFCR disbursements: review financing applications and disburse the approved ones (ADM-07). */
+
+const reviewable = (status: string) =>
+  status === 'submitted' || status === 'under_review' || status === 'more_info_needed';
 export function DisbursementsTab({ onError }: { onError: OnError }) {
   const { busyId, run } = useFundingAction();
   const { partners } = usePartners(onError);
@@ -188,57 +192,45 @@ export function DisbursementsTab({ onError }: { onError: OnError }) {
                       <Badge tone={APP_TONE[a.status]}>{a.status.replace(/_/g, ' ')}</Badge>
                     </td>
                     <td className="num-col">
-                      <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                        {a.status === 'submitted' && (
-                          <Button
-                            small
-                            variant="secondary"
-                            loading={busyId === a.id}
-                            onClick={() => void review(a, 'start_review')}
-                          >
-                            Start review
-                          </Button>
-                        )}
-                        {(a.status === 'submitted' ||
-                          a.status === 'under_review' ||
-                          a.status === 'more_info_needed') && (
-                          <>
-                            <Button
-                              small
-                              loading={busyId === a.id}
-                              onClick={() => void review(a, 'approve')}
-                            >
-                              Approve
-                            </Button>
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() => {
-                                setInfoTarget(a);
-                                setNote('');
-                              }}
-                            >
-                              Request info
-                            </Button>
-                            <Button
-                              small
-                              variant="danger"
-                              onClick={() => {
-                                setRejectTarget(a);
-                                setRejectCategory('partner_policy');
-                                setNote('');
-                              }}
-                            >
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                        {a.status === 'approved' && (
-                          <Button small onClick={() => setDisburseTarget(a)}>
-                            Disburse facility
-                          </Button>
-                        )}
-                      </div>
+                      <RowActions
+                        title={a.applicationNo}
+                        sub={a.companyName}
+                        actions={[
+                          {
+                            label: 'Start review',
+                            hidden: a.status !== 'submitted',
+                            onSelect: () => review(a, 'start_review'),
+                          },
+                          {
+                            label: 'Approve',
+                            hidden: !reviewable(a.status),
+                            onSelect: () => review(a, 'approve'),
+                          },
+                          {
+                            label: 'Request info',
+                            hidden: !reviewable(a.status),
+                            onSelect: () => {
+                              setInfoTarget(a);
+                              setNote('');
+                            },
+                          },
+                          {
+                            label: 'Reject',
+                            danger: true,
+                            hidden: !reviewable(a.status),
+                            onSelect: () => {
+                              setRejectTarget(a);
+                              setRejectCategory('partner_policy');
+                              setNote('');
+                            },
+                          },
+                          {
+                            label: 'Disburse facility',
+                            hidden: a.status !== 'approved',
+                            onSelect: () => setDisburseTarget(a),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

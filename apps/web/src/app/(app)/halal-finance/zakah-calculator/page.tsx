@@ -1,16 +1,20 @@
 'use client';
 import {
   Alert,
+  Button,
   Card,
   formatNaira,
+  Icon,
   PageHead,
   parseNairaToKobo,
   SelectField,
   Skeleton,
   TextField,
+  useToast,
 } from '@barakah/ui';
 import Link from 'next/link';
 import { useState } from 'react';
+import { apiFile, saveFile } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
 
@@ -49,6 +53,8 @@ export default function ZakahCalculatorPage() {
   const q = useApi<Rates>('/islamic/zakah');
   const [vals, setVals] = useState<Partial<Record<Key, string>>>({});
   const [standard, setStandard] = useState<'gold' | 'silver' | null>(null);
+  const [exporting, setExporting] = useState<'pdf' | 'doc' | null>(null);
+  const toast = useToast();
 
   if (q.isPending) return <Skeleton lines={6} />;
   if (q.isError) return <Alert tone="danger">{q.error.message}</Alert>;
@@ -72,6 +78,26 @@ export default function ZakahCalculatorPage() {
   const nisabKobo = nisab ? BigInt(nisab.nisab_kobo) : null;
   const reaches = nisabKobo !== null && base >= nisabKobo;
   const due = reaches ? (base * BigInt(rate) + 5000n) / 10000n : 0n;
+  const anyBad = [...ASSETS, ...LIABILITIES].some(([key]) => bad(key));
+
+  /** The same working as a document to keep, print or share. The server works it through again. */
+  const exportAs = async (format: 'pdf' | 'doc') => {
+    setExporting(format);
+    try {
+      const values = Object.fromEntries(
+        [...ASSETS, ...LIABILITIES].map(([key]) => [key, k(key).toString()]),
+      );
+      const f = await apiFile('/islamic/zakah/calculator/export', {
+        method: 'POST',
+        body: { format, standard: std, values },
+      });
+      saveFile(f.blob, f.fileName);
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const field = ([key, label]: readonly [Key, string]) => (
     <TextField
@@ -89,7 +115,7 @@ export default function ZakahCalculatorPage() {
     <>
       <PageHead
         title="Zakah calculator"
-        sub="Work out Zakah from what you hold and owe today. Nothing is saved; to record an assessment from your books, use the Zakah tab."
+        sub="Work out Zakah from what you hold and owe today, and download the working as a PDF or Word document. Nothing is saved; to record an assessment from your books, use the Zakah tab."
       />
       <div className="cols-3-1">
         <div style={{ display: 'grid', gap: 16 }}>
@@ -140,6 +166,24 @@ export default function ZakahCalculatorPage() {
                 : `Below the nisab by ${formatNaira((nisabKobo - base).toString())}, so no Zakah is due on this.`}
             </Alert>
           )}
+          <div className="actions">
+            <Button
+              variant="secondary"
+              loading={exporting === 'pdf'}
+              disabled={anyBad || exporting !== null}
+              onClick={() => void exportAs('pdf')}
+            >
+              <Icon name="download" size="sm" /> Download PDF
+            </Button>
+            <Button
+              variant="secondary"
+              loading={exporting === 'doc'}
+              disabled={anyBad || exporting !== null}
+              onClick={() => void exportAs('doc')}
+            >
+              <Icon name="file-text" size="sm" /> Download Word
+            </Button>
+          </div>
           <p className="muted small">
             A guide, not a ruling: ask a scholar about anything particular to your situation.{' '}
             <Link className="link" href="/halal-finance/zakah">

@@ -1,6 +1,7 @@
 import { FREE_PLAN_KEY } from './plans.js';
+import { ErrorReporter } from '../monitoring/error-reporter.js';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { redact } from '../audit/redact.js';
 import { Clock } from '../common/clock.js';
@@ -78,6 +79,7 @@ export class BillingService {
     @Inject(Clock) private readonly clock: Clock,
     @Inject(Logger) private readonly log: Logger,
     @Inject(ENV) private readonly env: Env,
+    @Optional() @Inject(ErrorReporter) private readonly reporter?: ErrorReporter,
   ) {}
 
   // ================================================================== plans
@@ -497,7 +499,16 @@ export class BillingService {
     });
     if (outcome.outcome === 'applied' && settledEv) {
       for (const listener of this.paymentListeners) {
-        await listener(settledEv).catch(() => undefined);
+        // a listener (commissions, partner ledgers) must never fail the payment, but its failure must be seen
+        await listener(settledEv).catch((e: unknown) => {
+          this.log.error({ err: e, tenantId }, 'payment listener failed');
+          this.reporter?.capture({
+            source: 'api',
+            error: e,
+            location: 'billing payment listener',
+            companyId: tenantId,
+          });
+        });
       }
     }
     return outcome;

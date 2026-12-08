@@ -4,6 +4,7 @@ export * from './components/basics';
 export * from './components/forms';
 export { ToastProvider, useDismissToast, useToast, useToastWhen } from './components/toast';
 export { Modal } from './components/modal';
+export { RowActions, type RowAction } from './components/row-actions';
 export { ThemePicker, ThemeToggle, useTheme } from './components/theme';
 export { ThemeScript } from './components/theme-script';
 export {

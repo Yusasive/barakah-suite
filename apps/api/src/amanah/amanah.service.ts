@@ -14,6 +14,8 @@ import type { PoolClient } from 'pg';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
 import { type Env, ENV } from '../config/env.js';
+import { checkUpload } from '../files/upload-policy.js';
+import { AttachmentsService } from '../attachments/attachments.service.js';
 import { DbService } from '../db/db.service.js';
 import {
   deriveComplianceInput,
@@ -75,6 +77,7 @@ export class AmanahService {
     @Inject(DbService) private readonly db: DbService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(ENV) private readonly env: Env,
+    @Inject(AttachmentsService) private readonly attachments: AttachmentsService,
   ) {}
 
   async getSummary(tenantId: string): Promise<AmanahSummaryResponse> {
@@ -111,7 +114,29 @@ export class AmanahService {
     criterion: KycCriterionKey,
     input: SubmitKycInput,
   ): Promise<KycCriterionView[]> {
-    return this.db.forTenant(tenantId, async (tx) => {
+    // A check is only worth reviewing with evidence: the first submission must carry a document, a resubmission may
+    // rely on the ones already uploaded. Check the file before anything is saved, so a bad file leaves nothing behind.
+    if (input.document) {
+      const content = Buffer.from(input.document.dataBase64, 'base64');
+      checkUpload('attachment', { name: input.document.name, size: content.length, content });
+    } else {
+      const has = await this.db.forTenant(tenantId, (tx) =>
+        tx.query(
+          `SELECT 1 FROM kyc_verifications k
+            WHERE k.criterion = $1
+              AND (k.attachment_id IS NOT NULL
+                   OR EXISTS (SELECT 1 FROM attachments a WHERE a.entity_type = 'kyc' AND a.entity_id = k.id))`,
+          [criterion],
+        ),
+      );
+      if (!has.rowCount)
+        throw new DomainError(
+          'KYC_DOCUMENT_REQUIRED',
+          422,
+          'Upload a supporting document with this verification',
+        );
+    }
+    const views = await this.db.forTenant(tenantId, async (tx) => {
       const inserted = await tx.query<{ id: string }>(
         `INSERT INTO kyc_verifications
            (tenant_id, criterion, status, reference_no, evidence_note, attachment_id, submitted_by, submitted_at, review_reason, updated_at)
@@ -148,8 +173,11 @@ export class AmanahService {
         },
       });
       await this.computeAndPersistSnapshot(tx, tenantId, todayIso());
-      return this.loadKycViews(tx);
+      return { id: inserted.rows[0]!.id, views: await this.loadKycViews(tx) };
     });
+    if (!input.document) return views.views;
+    await this.attachments.addFor({ tenantId, userId }, 'kyc', views.id, input.document);
+    return this.db.forTenant(tenantId, (tx) => this.loadKycViews(tx));
   }
 
   async reviewKyc(

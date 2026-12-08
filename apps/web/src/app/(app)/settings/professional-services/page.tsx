@@ -8,6 +8,7 @@ import {
   EmptyState,
   Modal,
   PageHead,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -250,16 +251,17 @@ export default function ProfessionalServicesPage() {
                     </td>
                     <td className="small">{new Date(r.created_at).toLocaleDateString()}</td>
                     <td className="num-col">
-                      {r.status === 'pending' && (
-                        <Button
-                          small
-                          variant="secondary"
-                          loading={busy}
-                          onClick={() => void cancel(r.id, r.reference)}
-                        >
-                          Cancel
-                        </Button>
-                      )}
+                      <RowActions
+                        title={r.reference}
+                        actions={[
+                          {
+                            label: 'Cancel request',
+                            danger: true,
+                            hidden: r.status !== 'pending',
+                            onSelect: () => cancel(r.id, r.reference),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

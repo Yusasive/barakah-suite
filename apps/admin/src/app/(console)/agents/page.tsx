@@ -11,6 +11,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -342,14 +343,17 @@ export default function AdminAgentsPage() {
                         <StatusBadge status={a.status} />
                       </td>
                       <td className="num-col">
-                        <Button
-                          small
-                          variant="secondary"
-                          loading={busy}
-                          onClick={() => toggleAgentStatus(a)}
-                        >
-                          {a.status === 'active' ? 'Suspend' : 'Activate'}
-                        </Button>
+                        <RowActions
+                          title={a.name}
+                          sub={a.referral_code}
+                          actions={[
+                            {
+                              label: a.status === 'active' ? 'Suspend' : 'Activate',
+                              danger: a.status === 'active',
+                              onSelect: () => toggleAgentStatus(a),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -392,22 +396,23 @@ export default function AdminAgentsPage() {
                         <StatusBadge status={c.status} />
                       </td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {c.status === 'pending' && (
-                            <Button small onClick={() => setCommissionStatus(c.id, 'approved')}>
-                              Approve
-                            </Button>
-                          )}
-                          {c.status !== 'reversed' && (
-                            <Button
-                              small
-                              variant="danger"
-                              onClick={() => setCommissionStatus(c.id, 'reversed')}
-                            >
-                              Reverse
-                            </Button>
-                          )}
-                        </div>
+                        <RowActions
+                          title={c.agent_name}
+                          sub={c.company_name}
+                          actions={[
+                            {
+                              label: 'Approve',
+                              hidden: c.status !== 'pending',
+                              onSelect: () => setCommissionStatus(c.id, 'approved'),
+                            },
+                            {
+                              label: 'Reverse',
+                              danger: true,
+                              hidden: c.status === 'reversed',
+                              onSelect: () => setCommissionStatus(c.id, 'reversed'),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -449,34 +454,31 @@ export default function AdminAgentsPage() {
                         <StatusBadge status={p.status} />
                       </td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {p.status === 'pending' && (
-                            <>
-                              <Button small onClick={() => decidePayout(p.id, 'approved')}>
-                                Approve
-                              </Button>
-                              <Button
-                                small
-                                variant="danger"
-                                onClick={() => decidePayout(p.id, 'rejected')}
-                              >
-                                Reject
-                              </Button>
-                            </>
-                          )}
-                          {(p.status === 'pending' || p.status === 'approved') && (
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() => {
+                        <RowActions
+                          title={p.agent_name}
+                          sub={p.referral_code}
+                          actions={[
+                            {
+                              label: 'Approve',
+                              hidden: p.status !== 'pending',
+                              onSelect: () => decidePayout(p.id, 'approved'),
+                            },
+                            {
+                              label: 'Reject',
+                              danger: true,
+                              hidden: p.status !== 'pending',
+                              onSelect: () => decidePayout(p.id, 'rejected'),
+                            },
+                            {
+                              label: 'Mark paid',
+                              hidden: p.status !== 'pending' && p.status !== 'approved',
+                              onSelect: () => {
                                 setSettleTarget(p);
                                 setBankRef('');
-                              }}
-                            >
-                              Mark paid
-                            </Button>
-                          )}
-                        </div>
+                              },
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

@@ -8,6 +8,7 @@ import {
   EmptyState,
   Modal,
   PageHead,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -364,32 +365,31 @@ export default function AdminProfessionalServicesPage() {
                         <StatusBadge status={STATUS_LABELS[r.status]} />
                       </td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          <Button
-                            small
-                            onClick={() => {
-                              setAssignTarget(r);
-                              const first = (professionals ?? []).find(
-                                (p) => p.is_active && p.role_type === r.professional_type,
-                              );
-                              setAssignProfId(r.assigned_professional_id ?? first?.id ?? '');
-                              setAssignNotes(r.admin_notes ?? '');
-                            }}
-                          >
-                            {r.assigned_professional_id ? 'Reassign' : 'Assign'}
-                          </Button>
-                          <Button
-                            small
-                            variant="secondary"
-                            onClick={() => {
-                              setStatusTarget(r);
-                              setNextStatus(r.status);
-                              setStatusNotes(r.admin_notes ?? '');
-                            }}
-                          >
-                            Status
-                          </Button>
-                        </div>
+                        <RowActions
+                          title={r.contact_name}
+                          sub={r.service_type}
+                          actions={[
+                            {
+                              label: r.assigned_professional_id ? 'Reassign' : 'Assign',
+                              onSelect: () => {
+                                setAssignTarget(r);
+                                const first = (professionals ?? []).find(
+                                  (p) => p.is_active && p.role_type === r.professional_type,
+                                );
+                                setAssignProfId(r.assigned_professional_id ?? first?.id ?? '');
+                                setAssignNotes(r.admin_notes ?? '');
+                              },
+                            },
+                            {
+                              label: 'Change status',
+                              onSelect: () => {
+                                setStatusTarget(r);
+                                setNextStatus(r.status);
+                                setStatusNotes(r.admin_notes ?? '');
+                              },
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -450,14 +450,17 @@ export default function AdminProfessionalServicesPage() {
                         </Badge>
                       </td>
                       <td className="num-col">
-                        <Button
-                          small
-                          variant="secondary"
-                          loading={busy}
-                          onClick={() => void toggleProfessional(p)}
-                        >
-                          {p.is_active ? 'Deactivate' : 'Activate'}
-                        </Button>
+                        <RowActions
+                          title={p.full_name}
+                          sub={p.firm_name ?? undefined}
+                          actions={[
+                            {
+                              label: p.is_active ? 'Deactivate' : 'Activate',
+                              danger: p.is_active,
+                              onSelect: () => toggleProfessional(p),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

@@ -51,13 +51,12 @@ export class ProcurementService {
             `SELECT id, name, email, phone FROM contacts WHERE is_supplier = true AND is_active = true ORDER BY name ASC`,
           ),
           tx.query(`SELECT id, name FROM warehouses WHERE is_active = true ORDER BY name ASC`),
-          tx
-            .query(
-              `SELECT id, number, title, status, estimated_total::text, required_date::text
-             FROM purchase_requisitions
-            ORDER BY created_at DESC LIMIT 20`,
-            )
-            .catch(() => ({ rows: [] as Record<string, unknown>[] })),
+          tx.query(
+            `SELECT r.id, r.number, r.title, w.state AS status, r.amount::text AS estimated_total,
+                    r.needed_by::text AS required_date
+               FROM requisitions r JOIN workflow_instances w ON w.id = r.workflow_id
+              ORDER BY r.created_at DESC LIMIT 20`,
+          ),
         ]);
 
       return {

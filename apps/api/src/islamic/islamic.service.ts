@@ -72,6 +72,141 @@ async function buildSimplePdf(title: string, lines: Array<[string, string]>): Pr
   });
 }
 
+/** What a Zakah calculator export holds: the lines typed in, the totals, and the nisab used. */
+export const ZAKAH_CALC_ASSETS = [
+  ['cash', 'Cash in hand and in the bank'],
+  ['gold', 'Gold and silver (value today)'],
+  ['stock', 'Stock held for sale (value at today’s selling price)'],
+  ['receivables', 'Money owed to you that you expect to be paid'],
+  ['investments', 'Shares and investments held for trading'],
+  ['other', 'Other zakatable assets'],
+] as const;
+export const ZAKAH_CALC_LIABILITIES = [
+  ['payables', 'Debts due within the year (suppliers, bills)'],
+  ['wages', 'Wages, taxes and rent due now'],
+] as const;
+
+interface ZakahWorking {
+  company: string;
+  preparedOn: string;
+  standard: 'gold' | 'silver';
+  nisab: {
+    kobo: bigint;
+    grams: string;
+    pricePerGramKobo: bigint;
+    effectiveDate: string;
+    source: string;
+  } | null;
+  rateBps: number;
+  assets: Array<[string, bigint]>;
+  liabilities: Array<[string, bigint]>;
+  totalAssets: bigint;
+  totalOwed: bigint;
+  base: bigint;
+  reaches: boolean | null;
+  due: bigint;
+}
+
+const DISCLAIMER =
+  'A guide, not a ruling: ask a scholar about anything particular to your situation. Zakah is due once wealth at or above the nisab has been held for a lunar year (hawl).';
+
+function zakahWorkingPdf(w: ZakahWorking): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 48 });
+    const chunks: Buffer[] = [];
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    const left = 48;
+    const right = doc.page.width - 48;
+    const row = (label: string, value: string, bold = false) => {
+      const y = doc.y;
+      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10);
+      doc.text(label, left, y, { width: right - left - 160 });
+      const h = doc.y;
+      doc.text(value, right - 160, y, { width: 160, align: 'right' });
+      doc.y = Math.max(h, doc.y) + 4;
+    };
+    const heading = (t: string) => {
+      doc.moveDown(0.6);
+      doc.font('Helvetica-Bold').fontSize(12).text(t, left);
+      doc
+        .moveTo(left, doc.y + 2)
+        .lineTo(right, doc.y + 2)
+        .strokeColor('#cccccc')
+        .stroke();
+      doc.moveDown(0.5);
+    };
+    doc.font('Helvetica-Bold').fontSize(18).text('Zakah calculation', left);
+    doc.font('Helvetica').fontSize(10).fillColor('#555555');
+    doc.text(`${w.company} · prepared ${w.preparedOn}`);
+    doc.fillColor('#000000');
+
+    heading('What you hold');
+    for (const [l, v] of w.assets) row(l, formatKoboLabel(v));
+    row('Zakatable assets', formatKoboLabel(w.totalAssets), true);
+    heading('What you owe now');
+    for (const [l, v] of w.liabilities) row(l, formatKoboLabel(v));
+    row('Debts taken off', formatKoboLabel(w.totalOwed), true);
+
+    heading('Result');
+    row('Net zakatable wealth', formatKoboLabel(w.base), true);
+    if (w.nisab) {
+      row(
+        `Nisab (${w.standard === 'gold' ? 'gold' : 'silver'}, ${w.nisab.grams} g at ${formatKoboLabel(w.nisab.pricePerGramKobo)} a gram, ${w.nisab.effectiveDate})`,
+        formatKoboLabel(w.nisab.kobo),
+      );
+      row('Reaches the nisab', w.reaches ? 'Yes' : 'No');
+    } else {
+      row('Nisab', `No ${w.standard} price is set, so the nisab was not checked`);
+    }
+    row(`Zakah due (${(w.rateBps / 100).toFixed(1)}%)`, formatKoboLabel(w.due), true);
+
+    doc.moveDown(1.2);
+    doc
+      .font('Helvetica')
+      .fontSize(9)
+      .fillColor('#555555')
+      .text(DISCLAIMER, left, doc.y, {
+        width: right - left,
+      });
+    if (w.nisab?.source) doc.text(`Nisab source: ${w.nisab.source}`, { width: right - left });
+    doc.end();
+  });
+}
+
+const esc = (s: string) =>
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+  );
+
+/** A Word document (HTML that Word and Google Docs open as a .doc). */
+function zakahWorkingDoc(w: ZakahWorking): Buffer {
+  const tr = (l: string, v: string, bold = false) =>
+    `<tr${bold ? ' class="b"' : ''}><td>${esc(l)}</td><td class="n">${esc(v)}</td></tr>`;
+  const section = (title: string, rows: string) => `<h2>${esc(title)}</h2><table>${rows}</table>`;
+  const html = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Zakah calculation</title>
+<style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt}h1{font-size:20pt;margin:0}h2{font-size:13pt;margin:18pt 0 4pt;border-bottom:1px solid #ccc}table{width:100%;border-collapse:collapse}td{padding:3pt 0}td.n{text-align:right;white-space:nowrap}tr.b td{font-weight:bold;border-top:1px solid #ccc}.m{color:#555;font-size:9pt}</style></head><body>
+<h1>Zakah calculation</h1><p class="m">${esc(w.company)} · prepared ${esc(w.preparedOn)}</p>
+${section('What you hold', w.assets.map(([l, v]) => tr(l, formatKoboLabel(v))).join('') + tr('Zakatable assets', formatKoboLabel(w.totalAssets), true))}
+${section('What you owe now', w.liabilities.map(([l, v]) => tr(l, formatKoboLabel(v))).join('') + tr('Debts taken off', formatKoboLabel(w.totalOwed), true))}
+${section(
+  'Result',
+  tr('Net zakatable wealth', formatKoboLabel(w.base), true) +
+    (w.nisab
+      ? tr(
+          `Nisab (${w.standard}, ${w.nisab.grams} g at ${formatKoboLabel(w.nisab.pricePerGramKobo)} a gram, ${w.nisab.effectiveDate})`,
+          formatKoboLabel(w.nisab.kobo),
+        ) + tr('Reaches the nisab', w.reaches ? 'Yes' : 'No')
+      : tr('Nisab', `No ${w.standard} price is set, so the nisab was not checked`)) +
+    tr(`Zakah due (${(w.rateBps / 100).toFixed(1)}%)`, formatKoboLabel(w.due), true),
+)}
+<p class="m">${esc(DISCLAIMER)}</p>${w.nisab?.source ? `<p class="m">Nisab source: ${esc(w.nisab.source)}</p>` : ''}
+</body></html>`;
+  return Buffer.from(html, 'utf8');
+}
+
 @Injectable()
 export class IslamicService {
   constructor(
@@ -689,6 +824,101 @@ export class IslamicService {
 
       return { id: payId, status: nextStatus, entryId };
     });
+  }
+
+  /**
+   * The Zakah calculator's working as a PDF or Word document. Nothing is saved: the figures typed in are worked
+   * through here again, with today's nisab and the business's rate, so the document matches the rules, not the browser.
+   */
+  async zakahCalculatorExport(
+    tenantId: string,
+    input: { standard?: 'gold' | 'silver'; values: Record<string, string> },
+    format: 'pdf' | 'doc',
+  ): Promise<{ content: Buffer; mime: string; fileName: string }> {
+    const ctx = await this.db.forTenant(tenantId, async (tx) => {
+      const settings = (
+        await tx.query<{ nisab_standard: 'gold' | 'silver'; rate_bps: number }>(
+          `SELECT nisab_standard, rate_bps FROM zakah_settings WHERE tenant_id = $1`,
+          [tenantId],
+        )
+      ).rows[0];
+      const standard = input.standard ?? settings?.nisab_standard ?? 'gold';
+      const nisab = (
+        await tx.query<{
+          weight_grams: string;
+          price_per_gram_kobo: string;
+          nisab_kobo: string;
+          effective_date: string;
+          source_note: string;
+        }>(
+          `SELECT weight_grams::text, price_per_gram_kobo::text, nisab_kobo::text, effective_date::text, source_note
+             FROM zakah_nisab_rates WHERE standard = $1
+            ORDER BY effective_date DESC, created_at DESC LIMIT 1`,
+          [standard],
+        )
+      ).rows[0];
+      const company = (
+        await tx.query<{ name: string }>(`SELECT name FROM tenants WHERE id = $1`, [tenantId])
+      ).rows[0]?.name;
+      return {
+        standard,
+        rateBps: settings?.rate_bps || 250,
+        nisab,
+        company: company ?? 'Your business',
+      };
+    });
+    const amount = (key: string) => {
+      const raw = input.values[key];
+      return raw && /^\d+$/.test(raw) ? BigInt(raw) : 0n;
+    };
+    const assets = ZAKAH_CALC_ASSETS.map(([k, l]) => [l, amount(k)] as [string, bigint]);
+    const liabilities = ZAKAH_CALC_LIABILITIES.map(([k, l]) => [l, amount(k)] as [string, bigint]);
+    const totalAssets = assets.reduce((s, [, v]) => s + v, 0n);
+    const totalOwed = liabilities.reduce((s, [, v]) => s + v, 0n);
+    const base = totalAssets > totalOwed ? totalAssets - totalOwed : 0n;
+    const nisabKobo = ctx.nisab ? BigInt(ctx.nisab.nisab_kobo) : null;
+    const reaches = nisabKobo === null ? null : base >= nisabKobo;
+    const due = reaches ? (base * BigInt(ctx.rateBps) + 5000n) / 10000n : 0n;
+    const preparedOn = new Date().toLocaleDateString('en-NG', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'Africa/Lagos',
+    });
+    const w: ZakahWorking = {
+      company: ctx.company,
+      preparedOn,
+      standard: ctx.standard,
+      nisab: ctx.nisab
+        ? {
+            kobo: BigInt(ctx.nisab.nisab_kobo),
+            grams: ctx.nisab.weight_grams,
+            pricePerGramKobo: BigInt(ctx.nisab.price_per_gram_kobo),
+            effectiveDate: ctx.nisab.effective_date,
+            source: ctx.nisab.source_note,
+          }
+        : null,
+      rateBps: ctx.rateBps,
+      assets,
+      liabilities,
+      totalAssets,
+      totalOwed,
+      base,
+      reaches,
+      due,
+    };
+    const stamp = new Date().toISOString().slice(0, 10);
+    return format === 'pdf'
+      ? {
+          content: await zakahWorkingPdf(w),
+          mime: 'application/pdf',
+          fileName: `zakah-calculation-${stamp}.pdf`,
+        }
+      : {
+          content: zakahWorkingDoc(w),
+          mime: 'application/msword',
+          fileName: `zakah-calculation-${stamp}.doc`,
+        };
   }
 
   async zakahCertificatePdf(tenantId: string, assessmentId: string): Promise<Buffer> {

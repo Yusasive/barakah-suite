@@ -10,6 +10,7 @@ import {
   MoneyField,
   PageHead,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -339,34 +340,34 @@ export default function ZakahPage() {
                           <StatusBadge status={a.status} />
                         </td>
                         <td className="num-col">
-                          <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                            {a.status === 'draft' && canApprove && (
-                              <Button small loading={busy} onClick={() => approve(a.id)}>
-                                Approve
-                              </Button>
-                            )}
-                            {(a.status === 'approved' || a.status === 'partly_paid') &&
-                              canCreate && (
-                                <Button
-                                  small
-                                  onClick={() => {
-                                    const rem = BigInt(a.zakah_due_kobo) - BigInt(a.paid_kobo);
-                                    setPayTarget(a);
-                                    setPayAmount((rem / 100n).toString());
-                                    setPayRecipient('');
-                                  }}
-                                >
-                                  Record payment
-                                </Button>
-                              )}
-                            <Button
-                              small
-                              variant="secondary"
-                              onClick={() => downloadCert(a.id, a.assessment_no)}
-                            >
-                              Certificate PDF
-                            </Button>
-                          </div>
+                          <RowActions
+                            title={a.assessment_no}
+                            actions={[
+                              {
+                                label: 'Approve',
+                                hidden: !(a.status === 'draft' && canApprove),
+                                onSelect: () => approve(a.id),
+                              },
+                              {
+                                label: 'Record payment',
+                                hidden: !(
+                                  (a.status === 'approved' || a.status === 'partly_paid') &&
+                                  canCreate
+                                ),
+                                onSelect: () => {
+                                  const rem = BigInt(a.zakah_due_kobo) - BigInt(a.paid_kobo);
+                                  setPayTarget(a);
+                                  setPayAmount((rem / 100n).toString());
+                                  setPayRecipient('');
+                                },
+                              },
+                              {
+                                label: 'Certificate PDF',
+                                icon: 'file-text',
+                                onSelect: () => downloadCert(a.id, a.assessment_no),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     ))}

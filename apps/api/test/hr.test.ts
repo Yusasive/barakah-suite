@@ -286,4 +286,23 @@ describe('HR module (M4-S2)', () => {
     expect(listB.map((e: { id: string }) => e.id)).not.toContain(empA.id);
     expect(listB).toHaveLength(1);
   });
+
+  it('an announcement to all staff reaches every other active member', async () => {
+    const c = await company();
+    const colleague = await secondUser(c.tenantId);
+    const created = await post(c, '/hr/announcements', {
+      title: 'Office closed Friday',
+      body: 'The office is closed for the public holiday.',
+      audience: 'all',
+    });
+    expect(created.status, JSON.stringify(created.body)).toBeLessThan(300);
+    const notes = await db.forTenant(c.tenantId, (tx) =>
+      tx.query(`SELECT user_id FROM notifications WHERE user_id = ANY($1::uuid[])`, [
+        [colleague.userId, c.userId],
+      ]),
+    );
+    const to = notes.rows.map((r) => r.user_id);
+    expect(to).toContain(colleague.userId);
+    expect(to).not.toContain(c.userId); // not the author
+  });
 });

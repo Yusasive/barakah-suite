@@ -9,6 +9,7 @@ import {
   formatNaira,
   Modal,
   PageHead,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -647,41 +648,34 @@ export default function AdminPartnersPage() {
                       <td className="num num-col">{formatNaira(p.balances.pendingKobo)}</td>
                       <td className="num num-col">{formatNaira(p.balances.availableKobo)}</td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          <Button
-                            small
-                            variant={p.kyc_status === 'submitted' ? 'primary' : 'secondary'}
-                            onClick={() => {
-                              setKycTarget(p);
-                              setKycDecision('approved');
-                              setKycNotes(p.kyc_notes ?? '');
-                            }}
-                          >
-                            KYC
-                          </Button>
-                          {p.onboarding_stage !== 'active' && (
-                            <Button
-                              small
-                              variant="secondary"
-                              loading={busy}
-                              onClick={() => onActivatePartner(p)}
-                            >
-                              Activate
-                            </Button>
-                          )}
-                          <Button
-                            small
-                            variant="secondary"
-                            onClick={() => {
-                              setCtrlTarget(p);
-                              setCtrlCategory(p.category);
-                              setCtrlLifecycle(p.lifecycle_status);
-                              setCtrlCertified(p.is_certified);
-                            }}
-                          >
-                            Manage
-                          </Button>
-                        </div>
+                        <RowActions
+                          title={p.name}
+                          sub={p.organization_name ?? p.referral_code}
+                          actions={[
+                            {
+                              label: p.kyc_status === 'submitted' ? 'Review KYC' : 'KYC',
+                              onSelect: () => {
+                                setKycTarget(p);
+                                setKycDecision('approved');
+                                setKycNotes(p.kyc_notes ?? '');
+                              },
+                            },
+                            {
+                              label: 'Activate',
+                              hidden: p.onboarding_stage === 'active',
+                              onSelect: () => onActivatePartner(p),
+                            },
+                            {
+                              label: 'Manage',
+                              onSelect: () => {
+                                setCtrlTarget(p);
+                                setCtrlCategory(p.category);
+                                setCtrlLifecycle(p.lifecycle_status);
+                                setCtrlCertified(p.is_certified);
+                              },
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -740,11 +734,16 @@ export default function AdminPartnersPage() {
                         <StatusBadge status={b.status} />
                       </td>
                       <td className="num-col">
-                        {b.status === 'draft' && (
-                          <Button small loading={busy} onClick={() => onApproveSettlement(b.id)}>
-                            Approve & Release
-                          </Button>
-                        )}
+                        <RowActions
+                          title={`Settlement ${b.period_month}/${b.period_year}`}
+                          actions={[
+                            {
+                              label: 'Approve & Release',
+                              hidden: b.status !== 'draft',
+                              onSelect: () => onApproveSettlement(b.id),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -786,39 +785,36 @@ export default function AdminPartnersPage() {
                         <StatusBadge status={p.status} />
                       </td>
                       <td className="num-col">
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          {p.status === 'pending' && (
-                            <Button small loading={busy} onClick={() => onApprovePayout(p.id)}>
-                              Approve
-                            </Button>
-                          )}
-                          {(p.status === 'pending' || p.status === 'approved') && (
-                            <>
-                              <Button
-                                small
-                                variant="secondary"
-                                onClick={() => {
-                                  setPayTarget(p);
-                                  setPayDecision('paid');
-                                  setPayRef('');
-                                }}
-                              >
-                                Confirm paid
-                              </Button>
-                              <Button
-                                small
-                                variant="danger"
-                                onClick={() => {
-                                  setPayTarget(p);
-                                  setPayDecision('rejected');
-                                  setPayRef('');
-                                }}
-                              >
-                                Reject / Release
-                              </Button>
-                            </>
-                          )}
-                        </div>
+                        <RowActions
+                          title={p.agent_name}
+                          sub={p.referral_code}
+                          actions={[
+                            {
+                              label: 'Approve',
+                              hidden: p.status !== 'pending',
+                              onSelect: () => onApprovePayout(p.id),
+                            },
+                            {
+                              label: 'Confirm paid',
+                              hidden: p.status !== 'pending' && p.status !== 'approved',
+                              onSelect: () => {
+                                setPayTarget(p);
+                                setPayDecision('paid');
+                                setPayRef('');
+                              },
+                            },
+                            {
+                              label: 'Reject / Release',
+                              danger: true,
+                              hidden: p.status !== 'pending' && p.status !== 'approved',
+                              onSelect: () => {
+                                setPayTarget(p);
+                                setPayDecision('rejected');
+                                setPayRef('');
+                              },
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -915,18 +911,21 @@ export default function AdminPartnersPage() {
                         <StatusBadge status={d.status} />
                       </td>
                       <td className="num-col">
-                        {d.status === 'open' && (
-                          <Button
-                            small
-                            onClick={() => {
-                              setDispTarget(d);
-                              setDispDecision('approved');
-                              setDispNotes('');
-                            }}
-                          >
-                            Review
-                          </Button>
-                        )}
+                        <RowActions
+                          title={d.company_name}
+                          sub={d.requesting_partner_name}
+                          actions={[
+                            {
+                              label: 'Review',
+                              hidden: d.status !== 'open',
+                              onSelect: () => {
+                                setDispTarget(d);
+                                setDispDecision('approved');
+                                setDispNotes('');
+                              },
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -976,17 +975,20 @@ export default function AdminPartnersPage() {
                         <StatusBadge status={tk.status} />
                       </td>
                       <td className="num-col">
-                        <Button
-                          small
-                          variant="secondary"
-                          onClick={() => {
-                            setTkTarget(tk);
-                            setTkStatus('resolved');
-                            setTkReply(tk.admin_reply ?? '');
-                          }}
-                        >
-                          Reply
-                        </Button>
+                        <RowActions
+                          title={tk.subject}
+                          sub={tk.partner_name}
+                          actions={[
+                            {
+                              label: 'Reply',
+                              onSelect: () => {
+                                setTkTarget(tk);
+                                setTkStatus('resolved');
+                                setTkReply(tk.admin_reply ?? '');
+                              },
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

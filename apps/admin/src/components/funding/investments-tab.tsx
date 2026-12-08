@@ -8,6 +8,7 @@ import {
   Modal,
   MoneyField,
   parseNairaToKobo,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -181,39 +182,31 @@ export function InvestmentsTab({ onError }: { onError: OnError }) {
                       <StatusBadge status={l.status} />
                     </td>
                     <td className="num-col">
-                      <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                        {!l.regulatory_signed_off && (
-                          <Button
-                            small
-                            variant="secondary"
-                            onClick={() => {
+                      <RowActions
+                        title={l.title}
+                        sub={l.issuer}
+                        actions={[
+                          {
+                            label: 'Sign off',
+                            hidden: l.regulatory_signed_off,
+                            onSelect: () => {
                               setSignOff(l);
                               setSignOffRef('');
-                            }}
-                          >
-                            Sign off
-                          </Button>
-                        )}
-                        {l.status === 'draft' && l.regulatory_signed_off && (
-                          <Button
-                            small
-                            loading={busyId === l.id}
-                            onClick={() => void listingAction(l.id, 'publish')}
-                          >
-                            Publish
-                          </Button>
-                        )}
-                        {l.status === 'open' && (
-                          <Button
-                            small
-                            variant="secondary"
-                            loading={busyId === l.id}
-                            onClick={() => void listingAction(l.id, 'close')}
-                          >
-                            Close
-                          </Button>
-                        )}
-                      </div>
+                            },
+                          },
+                          {
+                            label: 'Publish',
+                            hidden: !(l.status === 'draft' && l.regulatory_signed_off),
+                            onSelect: () => listingAction(l.id, 'publish'),
+                          },
+                          {
+                            label: 'Close',
+                            danger: true,
+                            hidden: l.status !== 'open',
+                            onSelect: () => listingAction(l.id, 'close'),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -252,25 +245,23 @@ export function InvestmentsTab({ onError }: { onError: OnError }) {
                       <StatusBadge status={a.status} />
                     </td>
                     <td className="num-col">
-                      {(a.status === 'submitted' || a.status === 'under_review') && (
-                        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                          <Button
-                            small
-                            loading={busyId === a.id}
-                            onClick={() => void reviewApp(a.id, 'approved')}
-                          >
-                            Approve
-                          </Button>
-                          <Button
-                            small
-                            variant="danger"
-                            loading={busyId === a.id}
-                            onClick={() => void reviewApp(a.id, 'rejected')}
-                          >
-                            Reject
-                          </Button>
-                        </div>
-                      )}
+                      <RowActions
+                        title={a.company_name}
+                        sub={a.listing_title}
+                        actions={[
+                          {
+                            label: 'Approve',
+                            hidden: a.status !== 'submitted' && a.status !== 'under_review',
+                            onSelect: () => reviewApp(a.id, 'approved'),
+                          },
+                          {
+                            label: 'Reject',
+                            danger: true,
+                            hidden: a.status !== 'submitted' && a.status !== 'under_review',
+                            onSelect: () => reviewApp(a.id, 'rejected'),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

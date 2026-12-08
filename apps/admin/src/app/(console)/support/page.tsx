@@ -9,6 +9,7 @@ import {
   Icon,
   Modal,
   PageHead,
+  RowActions,
   SelectField,
   Skeleton,
   StatusBadge,
@@ -344,9 +345,11 @@ export default function AdminSupportPage() {
                       </td>
                       <td className="num num-col">{t.message_count}</td>
                       <td className="num-col">
-                        <Button small variant="secondary" onClick={() => openThread(t)}>
-                          Open thread
-                        </Button>
+                        <RowActions
+                          title={t.subject}
+                          sub={`${t.ticket_no} · ${t.company_name}`}
+                          actions={[{ label: 'Open thread', onSelect: () => openThread(t) }]}
+                        />
                       </td>
                     </tr>
                   ))}

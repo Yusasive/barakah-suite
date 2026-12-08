@@ -282,4 +282,55 @@ describe('M5-S4 & M5-S5: Vendor Network Subscriptions, Inventory Sync, Quotation
     expect(upg.body.vendorOnly).toBe(false);
     expect(upg.body.preservedVendorId).toBe(vendorId);
   });
+
+  it('finds vendors by name, counts them for the summary, and shows one in full for review', async () => {
+    const staff = await P.staff('super_admin', 'Vendor Desk');
+    const seller = await P.business(`Desk Seller ${P.stamp}`, { confirm: true });
+    const token = await loginTenant(seller.email);
+    const trading = `Zainab Fabrics ${P.stamp}`;
+    const vendorId = (
+      await P.post(token, '/vendor/onboard', {
+        tradingName: trading,
+        category: 'Textiles',
+        state: 'Lagos',
+        tier: 'standard',
+        vendorOnly: true,
+      }).expect(201)
+    ).body.id as string;
+
+    const found = (
+      await P.get(
+        staff.token,
+        `/admin/vendors?search=${encodeURIComponent('zainab fabrics')}`,
+      ).expect(200)
+    ).body.vendors as Array<{ id: string }>;
+    expect(found.map((v) => v.id)).toContain(vendorId);
+    const none = (await P.get(staff.token, '/admin/vendors?search=no-such-vendor-xyz').expect(200))
+      .body;
+    expect(none.total).toBe(0);
+
+    const an = (await P.get(staff.token, '/admin/vendors/analytics').expect(200)).body.analytics;
+    expect(an.pending_vendors).toBeGreaterThanOrEqual(1);
+    expect(an.suspended_vendors).toBeGreaterThanOrEqual(0);
+
+    const detail = (await P.get(staff.token, `/admin/vendors/${vendorId}`).expect(200)).body;
+    expect(detail.vendor).toMatchObject({ id: vendorId, trading_name: trading, state: 'Lagos' });
+    expect(Array.isArray(detail.products)).toBe(true);
+    expect(Array.isArray(detail.reviews)).toBe(true);
+    expect(Array.isArray(detail.complaints)).toBe(true);
+    await P.get(staff.token, '/admin/vendors/00000000-0000-4000-8000-000000000000').expect(404);
+    // the fixed paths still win over /vendors/:vendorId
+    await P.get(staff.token, '/admin/vendors/complaints').expect(200);
+
+    // bulk feature then suspend run per vendor through the review endpoint
+    await P.post(staff.token, `/admin/vendors/${vendorId}/review`, { action: 'feature' }).expect(
+      200,
+    );
+    await P.post(staff.token, `/admin/vendors/${vendorId}/review`, {
+      action: 'suspend',
+      reason: 'Under investigation',
+    }).expect(200);
+    const after = (await P.get(staff.token, `/admin/vendors/${vendorId}`).expect(200)).body.vendor;
+    expect(after).toMatchObject({ featured: true, compliance_restricted: true });
+  });
 });
