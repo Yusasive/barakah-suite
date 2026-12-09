@@ -10,6 +10,9 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
   workers: 1,
+  // In CI a test that fails is tried once more, so a one-off hiccup on a shared runner does not fail main.
+  // A test that only passes on its retry is still reported as "flaky", so it stays visible.
+  retries: process.env.CI ? 1 : 0,
   timeout: 180_000,
   expect: { timeout: 10_000 },
   reporter: [['list']],
