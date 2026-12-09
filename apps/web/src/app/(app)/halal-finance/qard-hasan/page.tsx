@@ -62,6 +62,7 @@ export default function QardHasanPage() {
   const [principal, setPrincipal] = useState('');
   const [monthly, setMonthly] = useState('');
   const [viaPayroll, setViaPayroll] = useState(true);
+  const [paidOutBy, setPaidOutBy] = useState<'bank_transfer' | 'cash'>('bank_transfer');
   const [disbursedDate, setDisbursedDate] = useState(today());
   const [firstDueDate, setFirstDueDate] = useState(today());
   const [purpose, setPurpose] = useState('');
@@ -116,6 +117,7 @@ export default function QardHasanPage() {
           firstDueDate,
           purpose,
           deductViaPayroll: viaPayroll,
+          disbursementMethod: paidOutBy,
         },
       });
       await refresh();
@@ -343,6 +345,14 @@ export default function QardHasanPage() {
               onChange={(e) => setFirstDueDate(e.target.value)}
             />
           </div>
+          <SelectField
+            label="Paid out by"
+            value={paidOutBy}
+            onChange={(e) => setPaidOutBy(e.target.value as 'bank_transfer' | 'cash')}
+          >
+            <option value="bank_transfer">Bank transfer</option>
+            <option value="cash">Cash</option>
+          </SelectField>
           <label className="check">
             <input
               type="checkbox"

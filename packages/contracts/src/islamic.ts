@@ -230,6 +230,8 @@ export const createQardHasanLoanSchema = z
     purpose: z.string().trim().min(3).max(500),
     /** For a staff loan: deduct repayments from payroll automatically. Defaults to true. */
     deductViaPayroll: z.boolean().optional(),
+    /** How a staff loan was paid out, for the ledger: cash, or the default bank account. Defaults to bank transfer. */
+    disbursementMethod: z.enum(['cash', 'bank_transfer']).optional(),
   })
   .strict()
   .refine((v) => Boolean(v.employeeId || v.beneficiaryId), {

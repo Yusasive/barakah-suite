@@ -20,6 +20,7 @@ import {
   type updateZakahSettingsSchema,
 } from '@barakah/contracts';
 import PDFDocument from 'pdfkit';
+import { ensureQardStaffReceivable } from '../accounting/shared.js';
 import { AuditService } from '../audit/audit.service.js';
 import { safeEqual } from '../auth/crypto.js';
 import { DomainError } from '../common/domain-error.js';
@@ -1641,7 +1642,30 @@ export class IslamicService {
           Boolean(input.employeeId) && input.deductViaPayroll !== false,
         ],
       );
-      return { id, loanNo, schedule, tenureMonths, monthlyRepaymentKobo: monthly };
+
+      // A loan to staff is money the business is owed: DR 'Qard Hasan loans to staff', CR cash or bank. Payroll
+      // deductions and direct repayments credit the same account back.
+      let entryId: string | null = null;
+      if (input.employeeId) {
+        entryId = await this.tryPost(tx, tenantId, {
+          entryDate: input.disbursedDate,
+          sourceType: 'qard_hasan_disbursement',
+          sourceId: id,
+          currency: 'NGN',
+          memo: `Qard Hasan loan ${loanNo} to staff`,
+          postedBy: userId,
+          lines: [
+            { accountCode: await ensureQardStaffReceivable(tx, tenantId), debit: principal },
+            {
+              accountKey: this.cashOrBankKey(input.disbursementMethod ?? 'bank_transfer'),
+              credit: principal,
+            },
+          ],
+        });
+        if (entryId)
+          await tx.query(`UPDATE qard_hasan_loans SET entry_id = $2 WHERE id = $1`, [id, entryId]);
+      }
+      return { id, loanNo, schedule, tenureMonths, monthlyRepaymentKobo: monthly, entryId };
     });
   }
 
@@ -1654,11 +1678,14 @@ export class IslamicService {
     return this.db.forTenant(tenantId, async (tx) => {
       const q = await tx.query<{
         id: string;
+        loan_no: string;
+        employee_id: string | null;
         principal_kobo: string;
         repaid_kobo: string;
         status: string;
       }>(
-        `SELECT id, principal_kobo::text, repaid_kobo::text, status FROM qard_hasan_loans WHERE id = $1 FOR UPDATE`,
+        `SELECT id, loan_no, employee_id, principal_kobo::text, repaid_kobo::text, status
+           FROM qard_hasan_loans WHERE id = $1 FOR UPDATE`,
         [loanId],
       );
       const loan = q.rows[0];
@@ -1673,9 +1700,27 @@ export class IslamicService {
       }
 
       const id = randomUUID();
+      // a staff member repaying directly: DR cash or bank, CR 'Qard Hasan loans to staff'
+      const entryId = loan.employee_id
+        ? await this.tryPost(tx, tenantId, {
+            entryDate: input.paidDate,
+            sourceType: 'qard_hasan_repayment',
+            sourceId: id,
+            currency: 'NGN',
+            memo: `Qard Hasan repayment ${loan.loan_no}`,
+            postedBy: userId,
+            lines: [
+              { accountKey: this.cashOrBankKey(input.method), debit: BigInt(input.amountKobo) },
+              {
+                accountCode: await ensureQardStaffReceivable(tx, tenantId),
+                credit: BigInt(input.amountKobo),
+              },
+            ],
+          })
+        : null;
       await tx.query(
-        `INSERT INTO qard_hasan_repayments (id, tenant_id, loan_id, amount_kobo, paid_date, method, reference, created_by)
-         VALUES ($1, $2, $3, $4::bigint, $5::date, $6, $7, $8)`,
+        `INSERT INTO qard_hasan_repayments (id, tenant_id, loan_id, amount_kobo, paid_date, method, reference, created_by, entry_id)
+         VALUES ($1, $2, $3, $4::bigint, $5::date, $6, $7, $8, $9)`,
         [
           id,
           tenantId,
@@ -1685,6 +1730,7 @@ export class IslamicService {
           input.method,
           input.reference ?? null,
           userId,
+          entryId,
         ],
       );
 
