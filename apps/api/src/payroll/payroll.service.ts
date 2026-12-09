@@ -13,7 +13,13 @@ import type {
   updateSalaryComponentSchema,
   updateSalaryStructureSchema,
 } from '@barakah/contracts';
-import { fail, lagosDate, nextNumber } from '../accounting/shared.js';
+import {
+  ensureEmployeePayable,
+  ensureQardStaffReceivable,
+  fail,
+  lagosDate,
+  nextNumber,
+} from '../accounting/shared.js';
 import { AuditService } from '../audit/audit.service.js';
 import { decrypt } from '../auth/crypto.js';
 import { EmailSender } from '../auth/email-sender.js';
@@ -1130,7 +1136,46 @@ export class PayrollService implements OnModuleInit {
       adjsByEmp.set(eid, arr);
     }
 
+    // Qard Hasan loans to staff, repaid through payroll: from the month repayment starts, each regular run deducts
+    // the loan's monthly repayment, capped at what is still owed after deductions sitting in other unapproved runs.
+    // A loan is deducted once per period: a second regular run for the same month leaves it alone.
+    const qardByEmp = new Map<string, Array<{ loanId: string; loanNo: string; amount: bigint }>>();
+    if (run.run_type === 'regular') {
+      const qardRes = await tx.query(
+        `SELECT q.id, q.loan_no, q.employee_id,
+                (q.principal_kobo - q.repaid_kobo)::text AS outstanding,
+                q.monthly_repayment_kobo::text AS monthly,
+                COALESCE((SELECT SUM(d.amount_kobo) FROM payroll_qard_deductions d
+                            JOIN payroll_runs r ON r.id = d.run_id
+                           WHERE d.loan_id = q.id AND d.run_id <> $1
+                             AND r.status NOT IN ('posted', 'paid', 'cancelled')), 0)::text AS pending,
+                EXISTS (SELECT 1 FROM payroll_qard_deductions d
+                          JOIN payroll_runs r ON r.id = d.run_id
+                         WHERE d.loan_id = q.id AND d.run_id <> $1 AND r.status <> 'cancelled'
+                           AND r.period_year = $2 AND r.period_month = $3) AS taken_this_period
+           FROM qard_hasan_loans q
+          WHERE q.status = 'active' AND q.deduct_via_payroll
+            AND q.employee_id = ANY($4::uuid[])
+            AND q.first_due_date <= $5::date
+            AND q.monthly_repayment_kobo IS NOT NULL
+          ORDER BY q.first_due_date, q.loan_no`,
+        [runId, run.period_year, run.period_month, empRes.rows.map((e) => e.id as string), endDate],
+      );
+      for (const q of qardRes.rows) {
+        if (q.taken_this_period) continue;
+        const left = BigInt(q.outstanding) - BigInt(q.pending);
+        const monthly = BigInt(q.monthly);
+        const amount = left < monthly ? left : monthly;
+        if (amount <= 0n) continue;
+        const eid = q.employee_id as string;
+        const arr = qardByEmp.get(eid) ?? [];
+        arr.push({ loanId: q.id as string, loanNo: q.loan_no as string, amount });
+        qardByEmp.set(eid, arr);
+      }
+    }
+
     await tx.query(`DELETE FROM payroll_run_items WHERE run_id=$1`, [runId]);
+    await tx.query(`DELETE FROM payroll_qard_deductions WHERE run_id=$1`, [runId]);
 
     let totalGross = 0n;
     let totalDeductions = 0n;
@@ -1141,14 +1186,45 @@ export class PayrollService implements OnModuleInit {
     let totalNhf = 0n;
 
     for (const emp of empRes.rows) {
-      const slip = calculatePayslip({
-        baseSalary: BigInt(emp.base_salary),
-        runType: run.run_type as 'regular' | 'thirteenth_month' | 'bonus',
-        components: compsByStruct.get(emp.structure_id as string) ?? [],
-        adjustments: adjsByEmp.get(emp.id as string) ?? [],
-        statutory: stat.rule,
-        annualRentKobo: emp.annual_rent_kobo ? BigInt(emp.annual_rent_kobo) : 0n,
-      });
+      const qard = (qardByEmp.get(emp.id as string) ?? []).map((q) => ({ ...q }));
+      const slipFor = () =>
+        calculatePayslip({
+          baseSalary: BigInt(emp.base_salary),
+          runType: run.run_type as 'regular' | 'thirteenth_month' | 'bonus',
+          components: compsByStruct.get(emp.structure_id as string) ?? [],
+          adjustments: [
+            ...(adjsByEmp.get(emp.id as string) ?? []),
+            ...qard
+              .filter((q) => q.amount > 0n)
+              .map((q) => ({
+                kind: 'deduction' as const,
+                label: `Qard Hasan repayment (${q.loanNo})`,
+                amount: q.amount,
+                isTaxable: false,
+              })),
+          ],
+          statutory: stat.rule,
+          annualRentKobo: emp.annual_rent_kobo ? BigInt(emp.annual_rent_kobo) : 0n,
+        });
+      let slip = slipFor();
+      // A Qard repayment never takes pay below zero: take less this month and the rest stays owed.
+      if (slip.netPay < 0n && qard.length) {
+        let short = -slip.netPay;
+        for (let k = qard.length - 1; k >= 0 && short > 0n; k--) {
+          const cut = qard[k]!.amount < short ? qard[k]!.amount : short;
+          qard[k]!.amount -= cut;
+          short -= cut;
+        }
+        slip = slipFor();
+      }
+      for (const q of qard) {
+        if (q.amount <= 0n) continue;
+        await tx.query(
+          `INSERT INTO payroll_qard_deductions (tenant_id, run_id, employee_id, loan_id, amount_kobo)
+           VALUES ($1, $2, $3, $4, $5::bigint)`,
+          [tenantId, runId, emp.id, q.loanId, q.amount.toString()],
+        );
+      }
       if (slip.netPay < 0n) {
         throw fail(
           'DEDUCTIONS_EXCEED_GROSS',
@@ -1491,10 +1567,29 @@ export class PayrollService implements OnModuleInit {
         memo: `NHF payable — ${run.number}`,
       });
     }
-    if (otherDed > 0n) {
+    const qardDeds = (
+      await tx.query(
+        `SELECT loan_id, amount_kobo::text AS amount FROM payroll_qard_deductions WHERE run_id=$1`,
+        [runId],
+      )
+    ).rows as Array<{ loan_id: string; amount: string }>;
+    const qardTotal = qardDeds.reduce((t, d) => t + BigInt(d.amount), 0n);
+    if (qardTotal > 0n) {
+      lines.push({
+        accountCode: await ensureQardStaffReceivable(tx, tenantId),
+        credit: qardTotal,
+        branchId,
+        memo: `Qard Hasan repayments from staff — ${run.number}`,
+      });
+    }
+    const otherNonQard = otherDed - qardTotal;
+    if (otherNonQard > 0n) {
+      // EMP_PAYABLE is mapped on first use (the expense-claim path does the same); a tenant that has never had a
+      // claim owed to staff has no mapping yet, and posting would fail with "No account is mapped for EMP_PAYABLE".
+      await ensureEmployeePayable(tx, tenantId);
       lines.push({
         accountKey: 'EMP_PAYABLE',
-        credit: otherDed,
+        credit: otherNonQard,
         branchId,
         memo: `Other payroll deductions — ${run.number}`,
       });
@@ -1521,6 +1616,33 @@ export class PayrollService implements OnModuleInit {
         WHERE id=$1`,
       [runId, journalId, actorId],
     );
+
+    // Each Qard deduction becomes a repayment on its loan; a loan paid off by it is marked repaid.
+    const payDate = periodEndDate(Number(run.period_year), Number(run.period_month));
+    for (const d of qardDeds) {
+      const loan = (
+        await tx.query(
+          `SELECT principal_kobo::text AS principal, repaid_kobo::text AS repaid, status
+             FROM qard_hasan_loans WHERE id=$1 FOR UPDATE`,
+          [d.loan_id],
+        )
+      ).rows[0];
+      if (!loan || loan.status !== 'active') continue;
+      const owed = BigInt(loan.principal) - BigInt(loan.repaid);
+      const amt = BigInt(d.amount) < owed ? BigInt(d.amount) : owed;
+      if (amt <= 0n) continue;
+      await tx.query(
+        `INSERT INTO qard_hasan_repayments (tenant_id, loan_id, amount_kobo, paid_date, method, reference, entry_id, created_by)
+         VALUES ($1, $2, $3::bigint, $4::date, 'payroll_deduction', $5, $6, $7)`,
+        [tenantId, d.loan_id, amt.toString(), payDate, run.number, journalId, actorId],
+      );
+      const repaid = BigInt(loan.repaid) + amt;
+      await tx.query(`UPDATE qard_hasan_loans SET repaid_kobo=$2::bigint, status=$3 WHERE id=$1`, [
+        d.loan_id,
+        repaid.toString(),
+        repaid >= BigInt(loan.principal) ? 'repaid' : 'active',
+      ]);
+    }
 
     if (run.workflow_id) {
       await this.workflow.transitionSystem(tx, tenantId, run.workflow_id as string, 'post');

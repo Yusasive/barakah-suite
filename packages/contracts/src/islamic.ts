@@ -218,15 +218,51 @@ export const createQardHasanLoanSchema = z
     beneficiaryId: z.string().uuid().optional(),
     fundId: z.string().uuid().optional(),
     principalKobo: kobo.refine((v) => BigInt(v) > 0n, 'Principal must be positive'),
-    tenureMonths: z.coerce.number().int().min(1).max(120),
+    /** Months to repay over. Optional when a monthly repayment is given: the tenure then follows from it. */
+    tenureMonths: z.coerce.number().int().min(1).max(120).optional(),
+    /** The repayment rate: what is repaid each month (for staff, deducted from each regular payroll run). */
+    monthlyRepaymentKobo: kobo
+      .refine((v) => BigInt(v) > 0n, 'Monthly repayment must be positive')
+      .optional(),
     disbursedDate: isoDate,
+    /** When repayment starts: the first instalment's due date, and for staff the first payroll month deducted. */
     firstDueDate: isoDate,
     purpose: z.string().trim().min(3).max(500),
+    /** For a staff loan: deduct repayments from payroll automatically. Defaults to true. */
+    deductViaPayroll: z.boolean().optional(),
   })
   .strict()
   .refine((v) => Boolean(v.employeeId || v.beneficiaryId), {
     message: 'Select a staff member or beneficiary',
     path: ['employeeId'],
+  })
+  .refine((v) => v.tenureMonths !== undefined || v.monthlyRepaymentKobo !== undefined, {
+    message: 'Give a monthly repayment or a tenure',
+    path: ['monthlyRepaymentKobo'],
+  })
+  .refine(
+    (v) =>
+      v.monthlyRepaymentKobo === undefined ||
+      BigInt(v.monthlyRepaymentKobo) <= BigInt(v.principalKobo),
+    {
+      message: 'Monthly repayment cannot be more than the amount lent',
+      path: ['monthlyRepaymentKobo'],
+    },
+  )
+  .refine(
+    (v) =>
+      v.monthlyRepaymentKobo === undefined ||
+      (BigInt(v.principalKobo) + BigInt(v.monthlyRepaymentKobo) - 1n) /
+        BigInt(v.monthlyRepaymentKobo) <=
+        120n,
+    {
+      message: 'At this monthly repayment the loan would take more than 120 months',
+      path: ['monthlyRepaymentKobo'],
+    },
+  )
+  .refine((v) => v.firstDueDate >= v.disbursedDate, {
+    message: 'Repayment cannot start before the loan is given',
+    path: ['firstDueDate'],
   });
 
 export const recordQardHasanRepaymentSchema = z
