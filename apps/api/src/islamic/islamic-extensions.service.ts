@@ -23,7 +23,7 @@ export class IslamicExtensionsService {
     return this.db.forTenant(tenantId, async (tx) => {
       const { rows } = await tx.query(
         `SELECT id, name, registration_no, email, phone, bank_name, bank_account_no, bank_account_name, status,
-                focus, description, location, website, is_featured, (tenant_id IS NOT NULL) AS on_barakah
+                focus, description, location, website, is_featured, (organisation_tenant_id IS NOT NULL) AS on_barakah
            FROM zakah_foundations WHERE status = 'active'
           ORDER BY is_featured DESC, featured_at DESC NULLS LAST, name ASC`,
       );

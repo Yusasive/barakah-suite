@@ -4,8 +4,10 @@
 -- which adds or refreshes its zakah_foundations entry. A listed foundation can ask to be featured; featured
 -- foundations are shown first. The Admin Console can also feature or unfeature any foundation directly.
 
+-- organisation_tenant_id, not tenant_id: the listing is the platform's record about an organisation, read by every
+-- business, not a row the organisation owns (tenant_id would put it under tenant RLS).
 ALTER TABLE zakah_foundations
-  ADD COLUMN IF NOT EXISTS tenant_id   UUID REFERENCES tenants(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS organisation_tenant_id UUID REFERENCES tenants(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS focus       TEXT NOT NULL DEFAULT 'zakah'
     CHECK (focus IN ('zakah', 'waqf', 'zakah_waqf')),
   ADD COLUMN IF NOT EXISTS description TEXT,
@@ -17,8 +19,8 @@ ALTER TABLE zakah_foundations
   ADD COLUMN IF NOT EXISTS approved_by UUID REFERENCES platform_users(id);
 
 -- one listing per organisation
-CREATE UNIQUE INDEX IF NOT EXISTS zakah_foundations_tenant_uidx
-  ON zakah_foundations (tenant_id) WHERE tenant_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS zakah_foundations_organisation_uidx
+  ON zakah_foundations (organisation_tenant_id) WHERE organisation_tenant_id IS NOT NULL;
 
 -- What an organisation has asked for: to be accredited (listed), or to be featured. Owned by the organisation;
 -- decided by the platform. The decision's effect lives in zakah_foundations, which only the platform writes, so a

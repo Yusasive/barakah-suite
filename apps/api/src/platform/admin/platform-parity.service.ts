@@ -523,9 +523,9 @@ export class PlatformParityService {
       const { rows } = await tx.query(
         `SELECT f.id, f.name, f.registration_no, f.email, f.phone, f.bank_name, f.bank_account_no,
                 f.bank_account_name, f.status, f.created_at::text, f.focus, f.description, f.location, f.website,
-                f.is_featured, f.featured_at::text, f.approved_at::text, f.tenant_id, t.name AS organisation_name
+                f.is_featured, f.featured_at::text, f.approved_at::text, f.organisation_tenant_id AS tenant_id, t.name AS organisation_name
            FROM zakah_foundations f
-           LEFT JOIN tenants t ON t.id = f.tenant_id
+           LEFT JOIN tenants t ON t.id = f.organisation_tenant_id
           ORDER BY f.is_featured DESC, f.name ASC`,
       );
       return { foundations: rows };
@@ -622,7 +622,7 @@ export class PlatformParityService {
                 f.id AS foundation_id, f.status AS foundation_status, f.is_featured
            FROM foundation_listing_requests r
            JOIN tenants t ON t.id = r.tenant_id
-           LEFT JOIN zakah_foundations f ON f.tenant_id = r.tenant_id
+           LEFT JOIN zakah_foundations f ON f.organisation_tenant_id = r.tenant_id
           WHERE ($1::text IS NULL OR r.status = $1)
           ORDER BY (r.status = 'pending') DESC, r.created_at DESC
           LIMIT 200`,
@@ -685,7 +685,7 @@ export class PlatformParityService {
                 SET name=$1, registration_no=$2, email=$3, phone=$4, bank_name=$5, bank_account_no=$6,
                     bank_account_name=$7, focus=$8, description=$9, location=$10, website=$11,
                     status='active', approved_at=now(), approved_by=$12
-              WHERE tenant_id=$13 RETURNING id`,
+              WHERE organisation_tenant_id=$13 RETURNING id`,
             vals,
           );
           foundationId =
@@ -694,7 +694,7 @@ export class PlatformParityService {
               await tx.query<{ id: string }>(
                 `INSERT INTO zakah_foundations
                    (name, registration_no, email, phone, bank_name, bank_account_no, bank_account_name, focus,
-                    description, location, website, status, approved_at, approved_by, tenant_id)
+                    description, location, website, status, approved_at, approved_by, organisation_tenant_id)
                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'active',now(),$12,$13) RETURNING id`,
                 vals,
               )
@@ -703,7 +703,7 @@ export class PlatformParityService {
           const f = await tx.query<{ id: string }>(
             `UPDATE zakah_foundations
                 SET is_featured = true, featured_at = COALESCE(featured_at, now())
-              WHERE tenant_id = $1 AND status = 'active' RETURNING id`,
+              WHERE organisation_tenant_id = $1 AND status = 'active' RETURNING id`,
             [req.tenant_id],
           );
           if (!f.rowCount)

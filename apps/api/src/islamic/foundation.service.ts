@@ -817,7 +817,7 @@ export class FoundationService {
             `SELECT id, name, registration_no, email, phone, focus, description, location, website,
                     bank_name, bank_account_no, bank_account_name, status, is_featured,
                     featured_at::text, approved_at::text
-               FROM zakah_foundations WHERE tenant_id = $1`,
+               FROM zakah_foundations WHERE organisation_tenant_id = $1`,
             [tenantId],
           )
         ).rows[0] ?? null;
@@ -851,9 +851,10 @@ export class FoundationService {
   async requestFeature(tenantId: string, userId: string, note?: string) {
     return this.db.forTenant(tenantId, async (tx) => {
       const f = (
-        await tx.query(`SELECT status, is_featured FROM zakah_foundations WHERE tenant_id = $1`, [
-          tenantId,
-        ])
+        await tx.query(
+          `SELECT status, is_featured FROM zakah_foundations WHERE organisation_tenant_id = $1`,
+          [tenantId],
+        )
       ).rows[0];
       if (!f || f.status !== 'active')
         throw fail(
