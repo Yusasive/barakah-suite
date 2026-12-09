@@ -16,6 +16,18 @@ export type StaffDepartment =
   | 'operations'
   | 'executive';
 
+/**
+ * platform_users.department as one of the StaffDepartment values. The column came first from the staff profile
+ * (0071: free text, nullable), so 0096's NOT NULL DEFAULT 'operations' CHECK never applied: a staff member may have
+ * no department, or one typed by hand ("Customer Service"). Those read as the matching value, else 'operations'.
+ */
+const DEPT_SQL = `(CASE
+    WHEN lower(replace(btrim(department), ' ', '_')) IN
+      ('sales', 'implementation', 'customer_service', 'finance', 'compliance', 'operations', 'executive')
+    THEN lower(replace(btrim(department), ' ', '_'))
+    ELSE 'operations'
+  END)`;
+
 export interface PerformanceFilters {
   staffId?: string;
   department?: string;
@@ -55,11 +67,11 @@ export class PlatformStaffPerformanceService {
           commission_bps: number;
           is_active: boolean;
         }>(
-          `SELECT id, name, email, role, department, sales_code, commission_bps, (status = 'active') AS is_active
+          `SELECT id, name, email, role, ${DEPT_SQL} AS department, sales_code, commission_bps, (status = 'active') AS is_active
              FROM platform_users
             WHERE status = 'active'
               AND ($1::uuid IS NULL OR id = $1)
-              AND ($2::text IS NULL OR department = $2)
+              AND ($2::text IS NULL OR ${DEPT_SQL} = $2)
             ORDER BY name ASC`,
           [filters.staffId || null, filters.department || null],
         )
@@ -75,7 +87,7 @@ export class PlatformStaffPerformanceService {
           sales_code: string | null;
           commission_bps: number;
         }>(
-          `SELECT id, name, email, role, department, sales_code, commission_bps
+          `SELECT id, name, email, role, ${DEPT_SQL} AS department, sales_code, commission_bps
              FROM platform_users
             WHERE status = 'active'
             ORDER BY name ASC`,

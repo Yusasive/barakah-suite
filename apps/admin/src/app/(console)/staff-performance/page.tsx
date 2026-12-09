@@ -33,6 +33,11 @@ type Dept =
   | 'operations'
   | 'executive';
 
+/** A department for display. Older staff records can come back without one, so never assume a string. */
+function deptLabel(d: Dept | null | undefined): string {
+  return d ? d.replace(/_/g, ' ') : 'no department';
+}
+
 interface StaffOption {
   id: string;
   name: string;
@@ -341,7 +346,7 @@ export default function StaffPerformancePage() {
             <option value="">All staff</option>
             {(data?.staffList ?? []).map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ({s.department.replace('_', ' ')})
+                {s.name} ({deptLabel(s.department)})
               </option>
             ))}
           </SelectField>
@@ -652,7 +657,7 @@ export default function StaffPerformancePage() {
                           <div className="small muted">{s.email}</div>
                         </td>
                         <td>
-                          <Badge tone="neutral">{s.department.replace('_', ' ')}</Badge>
+                          <Badge tone="neutral">{deptLabel(s.department)}</Badge>
                         </td>
                         <td>{s.sales_code ? <code>{s.sales_code}</code> : '—'}</td>
                         <td className="num num-col">{(s.commission_bps / 100).toFixed(2)}%</td>
@@ -665,7 +670,7 @@ export default function StaffPerformancePage() {
                                 label: 'Configure',
                                 onSelect: () => {
                                   setCfgTarget(s);
-                                  setCfgDept(s.department);
+                                  setCfgDept(s.department ?? 'operations');
                                   setCfgCode(s.sales_code ?? '');
                                   setCfgBps(String(s.commission_bps));
                                 },
@@ -785,7 +790,7 @@ export default function StaffPerformancePage() {
           >
             {(data?.staffList ?? []).map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ({s.department.replace('_', ' ')})
+                {s.name} ({deptLabel(s.department)})
               </option>
             ))}
           </SelectField>
