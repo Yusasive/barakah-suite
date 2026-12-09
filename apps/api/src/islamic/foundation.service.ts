@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import type {
   createFundAllocationSchema,
+  foundationAccreditationSchema,
   IslamicFundType,
   updateBeneficiarySchema,
   updateIslamicDonorSchema,
@@ -803,6 +804,128 @@ export class FoundationService {
       const r = await tx.query<{ d: string }>(`SELECT ${TODAY}::text AS d`);
       return r.rows[0]!.d;
     });
+  }
+
+  // ---------------------------------------------------------------- Accreditation & featuring
+
+  /** This organisation's place among the accredited foundations, and its open or last requests. */
+  async listing(tenantId: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const foundation =
+        (
+          await tx.query(
+            `SELECT id, name, registration_no, email, phone, focus, description, location, website,
+                    bank_name, bank_account_no, bank_account_name, status, is_featured,
+                    featured_at::text, approved_at::text
+               FROM zakah_foundations WHERE tenant_id = $1`,
+            [tenantId],
+          )
+        ).rows[0] ?? null;
+      const requests = (
+        await tx.query(
+          `SELECT DISTINCT ON (kind) id, kind, status, details, note, decision_note,
+                  reviewed_at::text, created_at::text
+             FROM foundation_listing_requests
+            ORDER BY kind, created_at DESC`,
+        )
+      ).rows;
+      const org = (await tx.query(`SELECT name FROM tenants WHERE id = $1`, [tenantId])).rows[0];
+      return {
+        foundation,
+        accreditation: requests.find((r) => r.kind === 'accreditation') ?? null,
+        feature: requests.find((r) => r.kind === 'feature') ?? null,
+        organisationName: (org?.name as string | undefined) ?? '',
+      };
+    });
+  }
+
+  async applyForAccreditation(
+    tenantId: string,
+    userId: string,
+    input: z.infer<typeof foundationAccreditationSchema>,
+  ) {
+    const { note, ...details } = input;
+    return this.openRequest(tenantId, userId, 'accreditation', details, note);
+  }
+
+  async requestFeature(tenantId: string, userId: string, note?: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const f = (
+        await tx.query(`SELECT status, is_featured FROM zakah_foundations WHERE tenant_id = $1`, [
+          tenantId,
+        ])
+      ).rows[0];
+      if (!f || f.status !== 'active')
+        throw fail(
+          'NOT_ACCREDITED',
+          409,
+          'Only an accredited foundation can ask to be featured. Apply for accreditation first.',
+        );
+      if (f.is_featured)
+        throw fail('ALREADY_FEATURED', 409, 'Your foundation is already featured.');
+      return this.insertRequest(tx, tenantId, userId, 'feature', {}, note);
+    });
+  }
+
+  async withdrawListingRequest(tenantId: string, id: string) {
+    return this.db.forTenant(tenantId, async (tx) => {
+      const r = await tx.query(
+        `UPDATE foundation_listing_requests SET status = 'withdrawn', updated_at = now()
+          WHERE id = $1 AND status = 'pending' RETURNING id`,
+        [id],
+      );
+      if (!r.rowCount) throw fail('NOT_FOUND', 404, 'No open request to withdraw.');
+      return { id, status: 'withdrawn' };
+    });
+  }
+
+  private async openRequest(
+    tenantId: string,
+    userId: string,
+    kind: 'accreditation' | 'feature',
+    details: Record<string, unknown>,
+    note?: string,
+  ) {
+    return this.db.forTenant(tenantId, (tx) =>
+      this.insertRequest(tx, tenantId, userId, kind, details, note),
+    );
+  }
+
+  private async insertRequest(
+    tx: Tx,
+    tenantId: string,
+    userId: string,
+    kind: 'accreditation' | 'feature',
+    details: Record<string, unknown>,
+    note?: string,
+  ) {
+    const open = await tx.query(
+      `SELECT 1 FROM foundation_listing_requests WHERE kind = $1 AND status = 'pending'`,
+      [kind],
+    );
+    if (open.rowCount)
+      throw fail(
+        'REQUEST_PENDING',
+        409,
+        kind === 'feature'
+          ? 'Your request to be featured is already with the Barakah team.'
+          : 'Your accreditation request is already with the Barakah team.',
+      );
+    const id = randomUUID();
+    await tx.query(
+      `INSERT INTO foundation_listing_requests (id, tenant_id, kind, details, note, created_by)
+       VALUES ($1, $2, $3, $4::jsonb, $5, $6)`,
+      [id, tenantId, kind, JSON.stringify(details), note || null, userId],
+    );
+    await this.audit.record(tx, {
+      module: 'islamic',
+      action: `foundation.${kind}_requested`,
+      category: 'data',
+      entityType: 'foundation_listing_request',
+      entityId: id,
+      changes: { status: { to: 'pending' } },
+    });
+    return { id, kind, status: 'pending' };
   }
 }
 

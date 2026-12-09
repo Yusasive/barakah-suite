@@ -87,8 +87,20 @@ const updateFoundationBody = z
     status: z.enum(['active', 'inactive']).optional(),
     bankName: z.string().trim().min(2).max(100).optional(),
     bankAccountNo: z.string().trim().min(6).max(20).optional(),
+    isFeatured: z.boolean().optional(),
   })
   .strict();
+
+const decideFoundationRequestBody = z
+  .object({
+    decision: z.enum(['approved', 'declined']),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((v) => v.decision === 'approved' || Boolean(v.note), {
+    message: 'Say why the request is declined',
+    path: ['note'],
+  });
 
 const decideRemittanceBody = z
   .object({
@@ -259,6 +271,23 @@ export class PlatformParityController {
   ) {
     need(req.staff!, 'funding:review');
     return this.parity.updateZakahFoundation(req.staff!, id, body, req.ip);
+  }
+
+  @Get('foundation-requests')
+  listFoundationRequests(@Req() req: StaffRequest, @Query('status') status?: string) {
+    need(req.staff!, 'funding:review');
+    return this.parity.listFoundationRequests(status);
+  }
+
+  @Post('foundation-requests/:id/decision')
+  decideFoundationRequest(
+    @Req() req: StaffRequest,
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(decideFoundationRequestBody))
+    body: z.infer<typeof decideFoundationRequestBody>,
+  ) {
+    need(req.staff!, 'funding:review');
+    return this.parity.decideFoundationRequest(req.staff!, id, body, req.ip);
   }
 
   @Get('zakah-remittances')

@@ -325,3 +325,43 @@ export const foundationPeriodSchema = z
     to: isoDate.optional(),
   })
   .strict();
+
+// ---------------------------------------------------------------- Foundation accreditation & featuring
+
+export const FOUNDATION_FOCUS = ['zakah', 'waqf', 'zakah_waqf'] as const;
+
+/** A Zakah & Waqf organisation asking to be listed among the accredited foundations businesses remit to. */
+export const foundationAccreditationSchema = z
+  .object({
+    name: z.string().trim().min(3).max(180),
+    registrationNo: z.string().trim().min(3).max(60),
+    email: z.string().trim().email().max(180),
+    phone: z.string().trim().max(40).optional(),
+    focus: z.enum(FOUNDATION_FOCUS),
+    description: z.string().trim().min(20).max(1000),
+    location: z.string().trim().max(160).optional(),
+    website: z.string().trim().url().max(200).optional(),
+    bankName: z.string().trim().min(2).max(120),
+    bankAccountNo: z
+      .string()
+      .trim()
+      .regex(/^\d{10}$/, 'Account number is 10 digits'),
+    bankAccountName: z.string().trim().min(2).max(180),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const foundationFeatureRequestSchema = z
+  .object({ note: z.string().trim().max(500).optional() })
+  .strict();
+
+export const foundationRequestDecisionSchema = z
+  .object({
+    decision: z.enum(['approved', 'declined']),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((v) => v.decision === 'approved' || Boolean(v.note), {
+    message: 'Say why the request is declined',
+    path: ['note'],
+  });

@@ -300,7 +300,52 @@ export interface ZakahFoundationRow {
   bank_account_no: string;
   bank_account_name: string;
   status: 'active' | 'inactive';
+  phone?: string | null;
+  focus?: 'zakah' | 'waqf' | 'zakah_waqf';
+  description?: string | null;
+  location?: string | null;
+  website?: string | null;
+  is_featured?: boolean;
+  featured_at?: string | null;
+  approved_at?: string | null;
+  tenant_id?: string | null;
+  organisation_name?: string | null;
 }
+
+/** An organisation's request to be accredited (listed) or featured. */
+export interface FoundationRequestRow {
+  id: string;
+  tenant_id: string;
+  organisation_name: string;
+  kind: 'accreditation' | 'feature';
+  status: 'pending' | 'approved' | 'declined' | 'withdrawn';
+  details: {
+    name?: string;
+    registrationNo?: string;
+    email?: string;
+    phone?: string;
+    focus?: 'zakah' | 'waqf' | 'zakah_waqf';
+    description?: string;
+    location?: string;
+    website?: string;
+    bankName?: string;
+    bankAccountNo?: string;
+    bankAccountName?: string;
+  };
+  note: string | null;
+  decision_note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+  foundation_id: string | null;
+  foundation_status: string | null;
+  is_featured: boolean | null;
+}
+
+export const FOUNDATION_FOCUS_LABEL: Record<string, string> = {
+  zakah: 'Zakah',
+  waqf: 'Waqf',
+  zakah_waqf: 'Zakah & Waqf',
+};
 
 export interface TakafulProviderRow {
   id: string;

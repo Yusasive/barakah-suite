@@ -11,6 +11,8 @@ import {
 } from '@nestjs/common';
 import {
   createFundAllocationSchema,
+  foundationAccreditationSchema,
+  foundationFeatureRequestSchema,
   foundationPeriodSchema,
   ISLAMIC_FUND_TYPES,
   type IslamicFundType,
@@ -180,5 +182,38 @@ export class FoundationController {
         'The start date must be on or before the end date.',
       );
     return this.svc.reports(tenantId, seesAnonymousDonors(), period);
+  }
+
+  // ---------------------------------------------------------------- Accreditation & featuring
+
+  @Get('listing')
+  @RequirePermission('islamic:fund:read')
+  listing() {
+    return this.svc.listing(actor().tenantId);
+  }
+
+  @Post('listing/accreditation')
+  @RequirePermission('org:settings:edit')
+  applyForAccreditation(@Body() body: unknown) {
+    const who = actor();
+    const data = check(
+      foundationAccreditationSchema.safeParse(body),
+      'Invalid accreditation details.',
+    );
+    return this.svc.applyForAccreditation(who.tenantId, who.userId, data);
+  }
+
+  @Post('listing/feature')
+  @RequirePermission('org:settings:edit')
+  requestFeature(@Body() body: unknown) {
+    const who = actor();
+    const data = check(foundationFeatureRequestSchema.safeParse(body ?? {}), 'Invalid request.');
+    return this.svc.requestFeature(who.tenantId, who.userId, data.note);
+  }
+
+  @Post('listing/requests/:id/withdraw')
+  @RequirePermission('org:settings:edit')
+  withdrawListingRequest(@Param('id', uuid) id: string) {
+    return this.svc.withdrawListingRequest(actor().tenantId, id);
   }
 }
