@@ -414,7 +414,7 @@ export class DocumentsService {
           ]
             .filter(Boolean)
             .join('\n') || null,
-        signatures: ['Dispatched by', 'Received by (name, signature, date)'],
+        signatures: ['Inventory officer', 'Driver', 'Customer'],
       };
     });
   }

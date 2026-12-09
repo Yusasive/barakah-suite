@@ -20,6 +20,7 @@ import {
   type updateZakahSettingsSchema,
 } from '@barakah/contracts';
 import PDFDocument from 'pdfkit';
+import { ensureQardStaffReceivable } from '../accounting/shared.js';
 import { AuditService } from '../audit/audit.service.js';
 import { safeEqual } from '../auth/crypto.js';
 import { DomainError } from '../common/domain-error.js';
@@ -33,6 +34,7 @@ import {
   computeFundMovement,
   computeWaqfDistributableIncome,
   generateQardHasanSchedule,
+  generateQardHasanScheduleByRate,
   gregorianToHijri,
 } from './islamic-logic.js';
 
@@ -1569,7 +1571,8 @@ export class IslamicService {
                   COALESCE(e.full_name, b.name) AS beneficiary_name,
                   e.full_name AS employee_name, e.staff_no,
                   q.principal_kobo::text, q.repaid_kobo::text, q.tenure_months,
-                  q.disbursed_date::text, q.first_due_date::text, q.schedule, q.purpose, q.status
+                  q.disbursed_date::text, q.first_due_date::text, q.schedule, q.purpose, q.status,
+                  q.monthly_repayment_kobo::text, q.deduct_via_payroll
              FROM qard_hasan_loans q
              LEFT JOIN employees e ON e.id = q.employee_id AND e.tenant_id = q.tenant_id
              LEFT JOIN islamic_beneficiaries b ON b.id = q.beneficiary_id
@@ -1596,17 +1599,31 @@ export class IslamicService {
     return this.db.forTenant(tenantId, async (tx) => {
       const id = randomUUID();
       const loanNo = refNo('QH');
-      const schedule = generateQardHasanSchedule({
-        principalKobo: BigInt(input.principalKobo),
-        tenureMonths: input.tenureMonths,
-        firstDueDate: input.firstDueDate,
-      });
+      const principal = BigInt(input.principalKobo);
+      // The repayment rate wins when given; otherwise the tenure splits the principal evenly.
+      const schedule = input.monthlyRepaymentKobo
+        ? generateQardHasanScheduleByRate({
+            principalKobo: principal,
+            monthlyKobo: BigInt(input.monthlyRepaymentKobo),
+            firstDueDate: input.firstDueDate,
+          })
+        : generateQardHasanSchedule({
+            principalKobo: principal,
+            tenureMonths: input.tenureMonths!,
+            firstDueDate: input.firstDueDate,
+          });
+      const tenureMonths = schedule.length;
+      const monthly = input.monthlyRepaymentKobo ?? schedule[0]!.amountDueKobo;
+      if (input.employeeId) {
+        const emp = await tx.query(`SELECT 1 FROM employees WHERE id = $1`, [input.employeeId]);
+        if (!emp.rowCount) throw fail('NOT_FOUND', 404, 'Staff member not found.');
+      }
 
       await tx.query(
         `INSERT INTO qard_hasan_loans (
            id, tenant_id, loan_no, employee_id, beneficiary_id, fund_id, principal_kobo, tenure_months,
-           disbursed_date, first_due_date, schedule, purpose, created_by
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7::bigint, $8, $9::date, $10::date, $11::jsonb, $12, $13)`,
+           disbursed_date, first_due_date, schedule, purpose, created_by, monthly_repayment_kobo, deduct_via_payroll
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7::bigint, $8, $9::date, $10::date, $11::jsonb, $12, $13, $14::bigint, $15)`,
         [
           id,
           tenantId,
@@ -1615,15 +1632,40 @@ export class IslamicService {
           input.beneficiaryId ?? null,
           input.fundId ?? null,
           input.principalKobo,
-          input.tenureMonths,
+          tenureMonths,
           input.disbursedDate,
           input.firstDueDate,
           JSON.stringify(schedule),
           input.purpose,
           userId,
+          monthly,
+          Boolean(input.employeeId) && input.deductViaPayroll !== false,
         ],
       );
-      return { id, loanNo, schedule };
+
+      // A loan to staff is money the business is owed: DR 'Qard Hasan loans to staff', CR cash or bank. Payroll
+      // deductions and direct repayments credit the same account back.
+      let entryId: string | null = null;
+      if (input.employeeId) {
+        entryId = await this.tryPost(tx, tenantId, {
+          entryDate: input.disbursedDate,
+          sourceType: 'qard_hasan_disbursement',
+          sourceId: id,
+          currency: 'NGN',
+          memo: `Qard Hasan loan ${loanNo} to staff`,
+          postedBy: userId,
+          lines: [
+            { accountCode: await ensureQardStaffReceivable(tx, tenantId), debit: principal },
+            {
+              accountKey: this.cashOrBankKey(input.disbursementMethod ?? 'bank_transfer'),
+              credit: principal,
+            },
+          ],
+        });
+        if (entryId)
+          await tx.query(`UPDATE qard_hasan_loans SET entry_id = $2 WHERE id = $1`, [id, entryId]);
+      }
+      return { id, loanNo, schedule, tenureMonths, monthlyRepaymentKobo: monthly, entryId };
     });
   }
 
@@ -1636,11 +1678,14 @@ export class IslamicService {
     return this.db.forTenant(tenantId, async (tx) => {
       const q = await tx.query<{
         id: string;
+        loan_no: string;
+        employee_id: string | null;
         principal_kobo: string;
         repaid_kobo: string;
         status: string;
       }>(
-        `SELECT id, principal_kobo::text, repaid_kobo::text, status FROM qard_hasan_loans WHERE id = $1 FOR UPDATE`,
+        `SELECT id, loan_no, employee_id, principal_kobo::text, repaid_kobo::text, status
+           FROM qard_hasan_loans WHERE id = $1 FOR UPDATE`,
         [loanId],
       );
       const loan = q.rows[0];
@@ -1655,9 +1700,27 @@ export class IslamicService {
       }
 
       const id = randomUUID();
+      // a staff member repaying directly: DR cash or bank, CR 'Qard Hasan loans to staff'
+      const entryId = loan.employee_id
+        ? await this.tryPost(tx, tenantId, {
+            entryDate: input.paidDate,
+            sourceType: 'qard_hasan_repayment',
+            sourceId: id,
+            currency: 'NGN',
+            memo: `Qard Hasan repayment ${loan.loan_no}`,
+            postedBy: userId,
+            lines: [
+              { accountKey: this.cashOrBankKey(input.method), debit: BigInt(input.amountKobo) },
+              {
+                accountCode: await ensureQardStaffReceivable(tx, tenantId),
+                credit: BigInt(input.amountKobo),
+              },
+            ],
+          })
+        : null;
       await tx.query(
-        `INSERT INTO qard_hasan_repayments (id, tenant_id, loan_id, amount_kobo, paid_date, method, reference, created_by)
-         VALUES ($1, $2, $3, $4::bigint, $5::date, $6, $7, $8)`,
+        `INSERT INTO qard_hasan_repayments (id, tenant_id, loan_id, amount_kobo, paid_date, method, reference, created_by, entry_id)
+         VALUES ($1, $2, $3, $4::bigint, $5::date, $6, $7, $8, $9)`,
         [
           id,
           tenantId,
@@ -1667,6 +1730,7 @@ export class IslamicService {
           input.method,
           input.reference ?? null,
           userId,
+          entryId,
         ],
       );
 

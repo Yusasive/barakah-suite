@@ -24,6 +24,33 @@ describe('staff performance analytics', () => {
     }
   });
 
+  it('keeps the performance department apart from the free-text profile department', async () => {
+    const { token } = await P.staff('super_admin');
+    const { s: rep } = await P.staff('super_admin', 'Profile Department');
+    // the profile's department is free text and may be empty; neither breaks staff performance
+    await P.pool.query(`UPDATE platform_users SET department = NULL WHERE id = $1`, [rep.id]);
+    let res = await P.get(token, '/admin/staff-performance').expect(200);
+    const dept = () =>
+      (res.body.staffList as Array<{ id: string; department: string }>).find((x) => x.id === rep.id)
+        ?.department;
+    expect(dept()).toBe('operations');
+
+    await P.http
+      .patch(`/admin/staff-performance/staff/${rep.id}`)
+      .set({ Authorization: `Bearer ${token}` })
+      .send({ department: 'customer_service' })
+      .expect(200);
+    await P.pool.query(`UPDATE platform_users SET department = 'Head Office' WHERE id = $1`, [
+      rep.id,
+    ]);
+    res = await P.get(token, '/admin/staff-performance?department=customer_service').expect(200);
+    expect(dept()).toBe('customer_service');
+    const profile = (
+      await P.pool.query(`SELECT department FROM platform_users WHERE id = $1`, [rep.id])
+    ).rows[0];
+    expect(profile.department).toBe('Head Office');
+  });
+
   it('exports to Excel and PDF', async () => {
     const { token } = await P.staff('super_admin');
     for (const kind of ['xlsx', 'pdf']) {

@@ -59,6 +59,7 @@ describe('navigation by plan', () => {
       'Payroll',
       'Halal Finance',
       'Reports',
+      'Accreditation and listing',
       'Finance and accounts',
     ])
       expect(nav).toContain(l);

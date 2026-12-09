@@ -218,15 +218,53 @@ export const createQardHasanLoanSchema = z
     beneficiaryId: z.string().uuid().optional(),
     fundId: z.string().uuid().optional(),
     principalKobo: kobo.refine((v) => BigInt(v) > 0n, 'Principal must be positive'),
-    tenureMonths: z.coerce.number().int().min(1).max(120),
+    /** Months to repay over. Optional when a monthly repayment is given: the tenure then follows from it. */
+    tenureMonths: z.coerce.number().int().min(1).max(120).optional(),
+    /** The repayment rate: what is repaid each month (for staff, deducted from each regular payroll run). */
+    monthlyRepaymentKobo: kobo
+      .refine((v) => BigInt(v) > 0n, 'Monthly repayment must be positive')
+      .optional(),
     disbursedDate: isoDate,
+    /** When repayment starts: the first instalment's due date, and for staff the first payroll month deducted. */
     firstDueDate: isoDate,
     purpose: z.string().trim().min(3).max(500),
+    /** For a staff loan: deduct repayments from payroll automatically. Defaults to true. */
+    deductViaPayroll: z.boolean().optional(),
+    /** How a staff loan was paid out, for the ledger: cash, or the default bank account. Defaults to bank transfer. */
+    disbursementMethod: z.enum(['cash', 'bank_transfer']).optional(),
   })
   .strict()
   .refine((v) => Boolean(v.employeeId || v.beneficiaryId), {
     message: 'Select a staff member or beneficiary',
     path: ['employeeId'],
+  })
+  .refine((v) => v.tenureMonths !== undefined || v.monthlyRepaymentKobo !== undefined, {
+    message: 'Give a monthly repayment or a tenure',
+    path: ['monthlyRepaymentKobo'],
+  })
+  .refine(
+    (v) =>
+      v.monthlyRepaymentKobo === undefined ||
+      BigInt(v.monthlyRepaymentKobo) <= BigInt(v.principalKobo),
+    {
+      message: 'Monthly repayment cannot be more than the amount lent',
+      path: ['monthlyRepaymentKobo'],
+    },
+  )
+  .refine(
+    (v) =>
+      v.monthlyRepaymentKobo === undefined ||
+      (BigInt(v.principalKobo) + BigInt(v.monthlyRepaymentKobo) - 1n) /
+        BigInt(v.monthlyRepaymentKobo) <=
+        120n,
+    {
+      message: 'At this monthly repayment the loan would take more than 120 months',
+      path: ['monthlyRepaymentKobo'],
+    },
+  )
+  .refine((v) => v.firstDueDate >= v.disbursedDate, {
+    message: 'Repayment cannot start before the loan is given',
+    path: ['firstDueDate'],
   });
 
 export const recordQardHasanRepaymentSchema = z
@@ -289,3 +327,43 @@ export const foundationPeriodSchema = z
     to: isoDate.optional(),
   })
   .strict();
+
+// ---------------------------------------------------------------- Foundation accreditation & featuring
+
+export const FOUNDATION_FOCUS = ['zakah', 'waqf', 'zakah_waqf'] as const;
+
+/** A Zakah & Waqf organisation asking to be listed among the accredited foundations businesses remit to. */
+export const foundationAccreditationSchema = z
+  .object({
+    name: z.string().trim().min(3).max(180),
+    registrationNo: z.string().trim().min(3).max(60),
+    email: z.string().trim().email().max(180),
+    phone: z.string().trim().max(40).optional(),
+    focus: z.enum(FOUNDATION_FOCUS),
+    description: z.string().trim().min(20).max(1000),
+    location: z.string().trim().max(160).optional(),
+    website: z.string().trim().url().max(200).optional(),
+    bankName: z.string().trim().min(2).max(120),
+    bankAccountNo: z
+      .string()
+      .trim()
+      .regex(/^\d{10}$/, 'Account number is 10 digits'),
+    bankAccountName: z.string().trim().min(2).max(180),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const foundationFeatureRequestSchema = z
+  .object({ note: z.string().trim().max(500).optional() })
+  .strict();
+
+export const foundationRequestDecisionSchema = z
+  .object({
+    decision: z.enum(['approved', 'declined']),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((v) => v.decision === 'approved' || Boolean(v.note), {
+    message: 'Say why the request is declined',
+    path: ['note'],
+  });

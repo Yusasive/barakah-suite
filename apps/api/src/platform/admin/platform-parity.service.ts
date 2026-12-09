@@ -521,8 +521,12 @@ export class PlatformParityService {
   async listZakahFoundations() {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query(
-        `SELECT id, name, registration_no, email, phone, bank_name, bank_account_no, bank_account_name, status, created_at::text
-           FROM zakah_foundations ORDER BY name ASC`,
+        `SELECT f.id, f.name, f.registration_no, f.email, f.phone, f.bank_name, f.bank_account_no,
+                f.bank_account_name, f.status, f.created_at::text, f.focus, f.description, f.location, f.website,
+                f.is_featured, f.featured_at::text, f.approved_at::text, f.organisation_tenant_id AS tenant_id, t.name AS organisation_name
+           FROM zakah_foundations f
+           LEFT JOIN tenants t ON t.id = f.organisation_tenant_id
+          ORDER BY f.is_featured DESC, f.name ASC`,
       );
       return { foundations: rows };
     });
@@ -569,7 +573,12 @@ export class PlatformParityService {
   async updateZakahFoundation(
     staff: StaffProfile,
     id: string,
-    input: { status?: 'active' | 'inactive'; bankAccountNo?: string; bankName?: string },
+    input: {
+      status?: 'active' | 'inactive';
+      bankAccountNo?: string;
+      bankName?: string;
+      isFeatured?: boolean;
+    },
     ip?: string,
   ) {
     return this.db.tx(async (tx) => {
@@ -577,13 +586,18 @@ export class PlatformParityService {
         `UPDATE zakah_foundations
             SET status = COALESCE($2, status),
                 bank_account_no = COALESCE($3, bank_account_no),
-                bank_name = COALESCE($4, bank_name)
+                bank_name = COALESCE($4, bank_name),
+                is_featured = COALESCE($5, is_featured),
+                featured_at = CASE WHEN $5::boolean IS TRUE AND NOT is_featured THEN now()
+                                   WHEN $5::boolean IS FALSE THEN NULL
+                                   ELSE featured_at END
           WHERE id = $1 RETURNING id`,
         [
           id,
           input.status ?? null,
           input.bankAccountNo?.trim() ?? null,
           input.bankName?.trim() ?? null,
+          input.isFeatured ?? null,
         ],
       );
       if (r.rowCount === 0) throw fail('NOT_FOUND', 404, 'Zakah foundation not found.');
@@ -595,6 +609,127 @@ export class PlatformParityService {
         ip,
       });
       return { ok: true };
+    });
+  }
+
+  /** Accreditation and feature requests from Zakah & Waqf organisations, open ones first. */
+  async listFoundationRequests(status?: string) {
+    const st = status && status !== 'all' ? status : null;
+    return this.db.tx(async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT r.id, r.tenant_id, t.name AS organisation_name, r.kind, r.status, r.details, r.note,
+                r.decision_note, r.created_at::text, r.reviewed_at::text,
+                f.id AS foundation_id, f.status AS foundation_status, f.is_featured
+           FROM foundation_listing_requests r
+           JOIN tenants t ON t.id = r.tenant_id
+           LEFT JOIN zakah_foundations f ON f.organisation_tenant_id = r.tenant_id
+          WHERE ($1::text IS NULL OR r.status = $1)
+          ORDER BY (r.status = 'pending') DESC, r.created_at DESC
+          LIMIT 200`,
+        [st],
+      );
+      return { requests: rows };
+    });
+  }
+
+  /**
+   * Approving accreditation lists the organisation (or refreshes its listing) with the details it sent; approving
+   * a feature request features its listing. Declining changes nothing but the request.
+   */
+  async decideFoundationRequest(
+    staff: StaffProfile,
+    id: string,
+    input: { decision: 'approved' | 'declined'; note?: string },
+    ip?: string,
+  ) {
+    return this.db.tx(async (tx) => {
+      const req = (
+        await tx.query<{
+          id: string;
+          tenant_id: string;
+          kind: 'accreditation' | 'feature';
+          status: string;
+          details: Record<string, string | undefined>;
+        }>(
+          `SELECT id, tenant_id, kind, status, details FROM foundation_listing_requests WHERE id = $1 FOR UPDATE`,
+          [id],
+        )
+      ).rows[0];
+      if (!req) throw fail('NOT_FOUND', 404, 'Request not found.');
+      if (req.status !== 'pending')
+        throw fail('INVALID_STATE', 409, `This request is already ${req.status}.`);
+
+      let foundationId: string | null = null;
+      if (input.decision === 'approved') {
+        if (req.kind === 'accreditation') {
+          const d = req.details;
+          if (!d.name || !d.bankName || !d.bankAccountNo || !d.bankAccountName)
+            throw fail('INVALID_REQUEST', 422, 'The request is missing its name or bank details.');
+          const vals = [
+            d.name,
+            d.registrationNo ?? null,
+            d.email ?? null,
+            d.phone ?? null,
+            d.bankName,
+            d.bankAccountNo,
+            d.bankAccountName,
+            d.focus ?? 'zakah',
+            d.description ?? null,
+            d.location ?? null,
+            d.website ?? null,
+            staff.id,
+            req.tenant_id,
+          ];
+          const up = await tx.query<{ id: string }>(
+            `UPDATE zakah_foundations
+                SET name=$1, registration_no=$2, email=$3, phone=$4, bank_name=$5, bank_account_no=$6,
+                    bank_account_name=$7, focus=$8, description=$9, location=$10, website=$11,
+                    status='active', approved_at=now(), approved_by=$12
+              WHERE organisation_tenant_id=$13 RETURNING id`,
+            vals,
+          );
+          foundationId =
+            up.rows[0]?.id ??
+            (
+              await tx.query<{ id: string }>(
+                `INSERT INTO zakah_foundations
+                   (name, registration_no, email, phone, bank_name, bank_account_no, bank_account_name, focus,
+                    description, location, website, status, approved_at, approved_by, organisation_tenant_id)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'active',now(),$12,$13) RETURNING id`,
+                vals,
+              )
+            ).rows[0]!.id;
+        } else {
+          const f = await tx.query<{ id: string }>(
+            `UPDATE zakah_foundations
+                SET is_featured = true, featured_at = COALESCE(featured_at, now())
+              WHERE organisation_tenant_id = $1 AND status = 'active' RETURNING id`,
+            [req.tenant_id],
+          );
+          if (!f.rowCount)
+            throw fail(
+              'NOT_ACCREDITED',
+              409,
+              'This organisation is not an active accredited foundation, so it cannot be featured.',
+            );
+          foundationId = f.rows[0]!.id;
+        }
+      }
+
+      await tx.query(
+        `UPDATE foundation_listing_requests
+            SET status=$2, decision_note=$3, reviewed_by=$4, reviewed_at=now(), updated_at=now()
+          WHERE id=$1`,
+        [id, input.decision, input.note?.trim() || null, staff.id],
+      );
+      await this.audit.record(tx, staff, {
+        action: `foundation_${req.kind}.${input.decision}`,
+        entityType: 'foundation_listing_request',
+        entityId: id,
+        summary: `${input.decision === 'approved' ? 'Approved' : 'Declined'} ${req.kind} request ${id}.`,
+        ip,
+      });
+      return { id, status: input.decision, foundationId };
     });
   }
 

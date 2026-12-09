@@ -104,6 +104,12 @@ export class AdminPartnersController {
     return this.svc.overview();
   }
 
+  @Get('leaderboard')
+  leaderboard(@Req() req: StaffRequest) {
+    needAny(req.staff!, ['partners:read', 'partners:manage', 'agents:manage']);
+    return this.svc.leaderboard();
+  }
+
   @Get('partners')
   listPartners(
     @Req() req: StaffRequest,

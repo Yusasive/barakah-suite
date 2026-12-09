@@ -317,7 +317,7 @@ export function VatSummary({ d }: { d: Json }) {
         <p className="muted small">
           No PAYE, pension, NHF or withholding tax was recorded in this period.
           {d.whtAccounts === 0 &&
-            ' To track withholding tax, add a ledger account named for it (for example "WHT payable") in the chart of accounts and post to it.'}
+            ' Withholding tax shows here once it has its own ledger account. In Accounting, Chart of accounts, add an account with "WHT" or "Withholding" in its name: a liability such as "WHT payable" for tax you deduct from suppliers, or an asset such as "WHT receivable" for tax your customers deduct from you. Then record the WHT against that account, and this summary shows what was deducted, paid and is still owed.'}
         </p>
       ) : (
         <div className="table-wrap" tabIndex={0} role="region" aria-label="Other taxes">

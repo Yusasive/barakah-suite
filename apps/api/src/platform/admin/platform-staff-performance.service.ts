@@ -16,6 +16,9 @@ export type StaffDepartment =
   | 'operations'
   | 'executive';
 
+/** A staff member's performance department: its own column (0103), apart from the profile's free-text department. */
+const DEPT_SQL = 'performance_department';
+
 export interface PerformanceFilters {
   staffId?: string;
   department?: string;
@@ -55,11 +58,11 @@ export class PlatformStaffPerformanceService {
           commission_bps: number;
           is_active: boolean;
         }>(
-          `SELECT id, name, email, role, department, sales_code, commission_bps, (status = 'active') AS is_active
+          `SELECT id, name, email, role, ${DEPT_SQL} AS department, sales_code, commission_bps, (status = 'active') AS is_active
              FROM platform_users
             WHERE status = 'active'
               AND ($1::uuid IS NULL OR id = $1)
-              AND ($2::text IS NULL OR department = $2)
+              AND ($2::text IS NULL OR ${DEPT_SQL} = $2)
             ORDER BY name ASC`,
           [filters.staffId || null, filters.department || null],
         )
@@ -75,7 +78,7 @@ export class PlatformStaffPerformanceService {
           sales_code: string | null;
           commission_bps: number;
         }>(
-          `SELECT id, name, email, role, department, sales_code, commission_bps
+          `SELECT id, name, email, role, ${DEPT_SQL} AS department, sales_code, commission_bps
              FROM platform_users
             WHERE status = 'active'
             ORDER BY name ASC`,
@@ -392,7 +395,7 @@ export class PlatformStaffPerformanceService {
       try {
         const res = await tx.query<{ id: string; name: string }>(
           `UPDATE platform_users
-              SET department = COALESCE($2, department),
+              SET performance_department = COALESCE($2, performance_department),
                   sales_code = CASE WHEN $3::boolean THEN $4 ELSE sales_code END,
                   commission_bps = COALESCE($5, commission_bps)
             WHERE id = $1

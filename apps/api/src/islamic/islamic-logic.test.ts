@@ -4,6 +4,7 @@ import {
   computeFundMovement,
   computeWaqfDistributableIncome,
   generateQardHasanSchedule,
+  generateQardHasanScheduleByRate,
   gregorianToHijri,
   hijriToGregorian,
 } from './islamic-logic.js';
@@ -74,5 +75,27 @@ describe('islamic-logic (PRD Module 13 pure calculations)', () => {
     expect(total).toBe(1_000_000n);
     expect(schedule[1]!.dueDate).toBe('2027-01-31');
     expect(schedule[2]!.dueDate).toBe('2027-02-28');
+  });
+});
+
+describe('generateQardHasanScheduleByRate', () => {
+  it('repays the monthly amount until the principal is covered, the last instalment taking the rest', () => {
+    const s = generateQardHasanScheduleByRate({
+      principalKobo: 25_000_000n,
+      monthlyKobo: 10_000_000n,
+      firstDueDate: '2027-01-31',
+    });
+    expect(s.map((x) => x.amountDueKobo)).toEqual(['10000000', '10000000', '5000000']);
+    expect(s.map((x) => x.dueDate)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
+    expect(s.reduce((t, x) => t + BigInt(x.amountDueKobo), 0n)).toBe(25_000_000n);
+  });
+
+  it('is one instalment when the rate covers the whole loan', () => {
+    const s = generateQardHasanScheduleByRate({
+      principalKobo: 500_000n,
+      monthlyKobo: 500_000n,
+      firstDueDate: '2027-01-15',
+    });
+    expect(s).toEqual([{ instalmentNo: 1, dueDate: '2027-01-15', amountDueKobo: '500000' }]);
   });
 });

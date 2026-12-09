@@ -99,6 +99,47 @@ export async function ensureEmployeePayable(tx: Tx, tenantId: string): Promise<v
   );
 }
 
+/**
+ * The ledger account Qard Hasan loans to staff are held in, created on first use: payroll deductions that repay
+ * them are credited here. Returns its code.
+ */
+export async function ensureQardStaffReceivable(tx: Tx, tenantId: string): Promise<string> {
+  const found = (
+    await tx.query(
+      `SELECT code FROM accounts WHERE subtype='qard_staff_receivable' ORDER BY code LIMIT 1`,
+    )
+  ).rows[0]?.code as string | undefined;
+  if (found) return found;
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`qard-staff:${tenantId}`]);
+  const again = (
+    await tx.query(
+      `SELECT code FROM accounts WHERE subtype='qard_staff_receivable' ORDER BY code LIMIT 1`,
+    )
+  ).rows[0]?.code as string | undefined;
+  if (again) return again;
+  // 1250 by default; the next free code after it when a tenant already used 1250 for something else
+  const used = new Set(
+    (await tx.query(`SELECT code FROM accounts WHERE code BETWEEN '1250' AND '1299'`)).rows.map(
+      (r) => r.code as string,
+    ),
+  );
+  let code = 1250;
+  while (used.has(String(code)) && code < 1299) code++;
+  if (used.has(String(code)))
+    throw fail(
+      'NO_ACCOUNT_CODE',
+      422,
+      'No free account code for staff Qard Hasan loans (1250-1299)',
+    );
+  const parent = (await tx.query(`SELECT id FROM accounts WHERE code='1000'`)).rows[0]?.id ?? null;
+  await tx.query(
+    `INSERT INTO accounts (id, tenant_id, code, name, type, subtype, parent_id, is_system)
+     VALUES ($1,$2,$3,'Qard Hasan loans to staff','asset','qard_staff_receivable',$4,true)`,
+    [randomUUID(), tenantId, String(code), parent],
+  );
+  return String(code);
+}
+
 export async function costAccount(
   tx: Tx,
   accountId: string,

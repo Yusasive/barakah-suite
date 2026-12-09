@@ -76,13 +76,13 @@ function ApplyForm() {
               onChange={(e) => setCategory(e.target.value as 'referral' | 'strategic' | 'channel')}
             >
               <option value="referral">
-                Referral — Introduces prospects & supports registration
+                Referral partner — for individuals who refer businesses
               </option>
               <option value="strategic">
-                Strategic — Accountants, consultants, associations & cooperatives
+                Strategic partner — for influencers and community voices
               </option>
               <option value="channel">
-                Channel — Formal distribution & implementation arrangements
+                Channel partner — for companies, such as accounting firms
               </option>
             </SelectField>
             <TextField
@@ -92,7 +92,10 @@ function ApplyForm() {
               required
             />
             <TextField
-              label="Organisation / Practice name (optional)"
+              label={
+                category === 'channel' ? 'Company name' : 'Organisation / Practice name (optional)'
+              }
+              required={category === 'channel'}
               value={organizationName}
               onChange={(e) => setOrganizationName(e.target.value)}
             />

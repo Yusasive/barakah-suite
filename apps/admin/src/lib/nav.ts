@@ -154,17 +154,6 @@ export const SECTIONS: Section[] = [
     will: [],
   },
   {
-    key: 'agents',
-    permission: 'agents:manage',
-    group: 'Partners',
-    label: 'Agents (legacy)',
-    short: 'Legacy Agents',
-    icon: 'users',
-    built: true,
-    summary: 'Legacy agent onboarding and commission view.',
-    will: [],
-  },
-  {
     key: 'support',
     permission: 'support:tickets',
     group: 'Operations',

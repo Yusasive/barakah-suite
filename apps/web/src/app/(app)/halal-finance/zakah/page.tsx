@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Badge,
   Alert,
   Button,
   Card,
@@ -63,6 +64,7 @@ interface ZakahFoundation {
   bank_name: string;
   bank_account_no: string;
   bank_account_name: string;
+  is_featured?: boolean;
 }
 
 interface ZakahRemittance {
@@ -407,7 +409,8 @@ export default function ZakahPage() {
                       padding: '8px 12px',
                     }}
                   >
-                    <strong>{f.name}</strong>
+                    <strong>{f.name}</strong>{' '}
+                    {f.is_featured && <Badge tone="warning">Featured</Badge>}
                     <div className="small muted">
                       {f.bank_name} · <code>{f.bank_account_no}</code> ({f.bank_account_name})
                     </div>
@@ -588,6 +591,7 @@ export default function ZakahPage() {
             {(fq.data?.foundations ?? []).map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
+                {f.is_featured ? ' (Featured)' : ''}
               </option>
             ))}
           </SelectField>

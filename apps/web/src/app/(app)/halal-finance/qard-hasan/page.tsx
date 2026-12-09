@@ -36,6 +36,9 @@ interface QardData {
     repaid_kobo: string;
     tenure_months: number;
     disbursed_date: string;
+    first_due_date: string;
+    monthly_repayment_kobo: string | null;
+    deduct_via_payroll: boolean;
     purpose: string;
     status: string;
   }>;
@@ -57,10 +60,20 @@ export default function QardHasanPage() {
   const [loanOpen, setLoanOpen] = useState(false);
   const [employeeId, setEmployeeId] = useState('');
   const [principal, setPrincipal] = useState('');
-  const [tenure, setTenure] = useState('6');
+  const [monthly, setMonthly] = useState('');
+  const [viaPayroll, setViaPayroll] = useState(true);
+  const [paidOutBy, setPaidOutBy] = useState<'bank_transfer' | 'cash'>('bank_transfer');
   const [disbursedDate, setDisbursedDate] = useState(today());
   const [firstDueDate, setFirstDueDate] = useState(today());
   const [purpose, setPurpose] = useState('');
+
+  // How many months the repayment rate takes to cover the principal, shown as the user types.
+  const principalKobo = parseNairaToKobo(principal);
+  const monthlyKobo = parseNairaToKobo(monthly);
+  const months =
+    principalKobo && monthlyKobo && monthlyKobo > 0n
+      ? Number((principalKobo + monthlyKobo - 1n) / monthlyKobo)
+      : null;
 
   const [repayTarget, setRepayTarget] = useState<QardData['loans'][number] | null>(null);
   const [repayAmt, setRepayAmt] = useState('');
@@ -76,6 +89,22 @@ export default function QardHasanPage() {
       toast('Enter a valid principal amount.', 'danger');
       return;
     }
+    if (!monthlyKobo || monthlyKobo <= 0n) {
+      toast('Enter the monthly repayment.', 'danger');
+      return;
+    }
+    if (monthlyKobo > kobo) {
+      toast('The monthly repayment cannot be more than the amount lent.', 'danger');
+      return;
+    }
+    if (months !== null && months > 120) {
+      toast('At this monthly repayment the loan would take more than 120 months.', 'danger');
+      return;
+    }
+    if (firstDueDate < disbursedDate) {
+      toast('Repayment cannot start before the loan is given.', 'danger');
+      return;
+    }
     setBusy(true);
     try {
       await api('/islamic/qard-hasan', {
@@ -83,16 +112,20 @@ export default function QardHasanPage() {
         body: {
           employeeId: employeeId || q.data?.staff[0]?.id,
           principalKobo: kobo.toString(),
-          tenureMonths: Number(tenure) || 6,
+          monthlyRepaymentKobo: monthlyKobo.toString(),
           disbursedDate,
           firstDueDate,
           purpose,
+          deductViaPayroll: viaPayroll,
+          disbursementMethod: paidOutBy,
         },
       });
       await refresh();
       toast('Qard Hasan loan created with 0% profit', 'success');
       setLoanOpen(false);
       setPrincipal('');
+      setMonthly('');
+      setViaPayroll(true);
       setPurpose('');
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -147,6 +180,13 @@ export default function QardHasanPage() {
                 { title: 'Staff', value: (r) => r.beneficiary_name },
                 { title: 'Disbursed', value: (r) => r.disbursed_date },
                 { title: 'Tenure (months)', value: (r) => r.tenure_months },
+                {
+                  title: 'Monthly repayment',
+                  value: (r) =>
+                    r.monthly_repayment_kobo ? nairaCell(r.monthly_repayment_kobo) : '',
+                },
+                { title: 'Repayment starts', value: (r) => r.first_due_date },
+                { title: 'Payroll deduction', value: (r) => (r.deduct_via_payroll ? 'Yes' : 'No') },
                 { title: 'Principal', value: (r) => nairaCell(r.principal_kobo) },
                 { title: 'Repaid', value: (r) => nairaCell(r.repaid_kobo) },
                 {
@@ -173,7 +213,8 @@ export default function QardHasanPage() {
 
       <Alert tone="info">
         Qard Hasan carries strictly 0% interest and zero administrative fees; only the principal is
-        repayable.
+        repayable. For staff, the monthly repayment is deducted from each regular payroll run from
+        the month repayment starts, and recorded against the loan when the run is approved.
       </Alert>
 
       {q.isLoading && (
@@ -194,6 +235,8 @@ export default function QardHasanPage() {
                     <th>Loan #</th>
                     <th>Staff</th>
                     <th className="num-col">Principal</th>
+                    <th className="num-col">Monthly</th>
+                    <th>Starts</th>
                     <th className="num-col">Repaid</th>
                     <th className="num-col">Outstanding</th>
                     <th>Status</th>
@@ -213,6 +256,15 @@ export default function QardHasanPage() {
                           <div className="small muted">{l.purpose}</div>
                         </td>
                         <td className="num num-col">{formatNaira(l.principal_kobo)}</td>
+                        <td className="num num-col">
+                          {l.monthly_repayment_kobo ? formatNaira(l.monthly_repayment_kobo) : ''}
+                          {l.employee_id && (
+                            <div className="small muted">
+                              {l.deduct_via_payroll ? 'From payroll' : 'Paid directly'}
+                            </div>
+                          )}
+                        </td>
+                        <td>{l.first_due_date}</td>
                         <td className="num num-col">{formatNaira(l.repaid_kobo)}</td>
                         <td className="num num-col">{formatNaira(out)}</td>
                         <td>
@@ -268,14 +320,12 @@ export default function QardHasanPage() {
               value={principal}
               onChange={(e) => setPrincipal(e.target.value)}
             />
-            <TextField
-              label="Tenure (months)"
-              type="number"
-              min={1}
-              max={120}
+            <MoneyField
+              label="Monthly repayment"
               required
-              value={tenure}
-              onChange={(e) => setTenure(e.target.value)}
+              value={monthly}
+              onChange={(e) => setMonthly(e.target.value)}
+              hint={months ? `Repaid in ${months} month${months === 1 ? '' : 's'}` : undefined}
             />
           </div>
           <div className="form-row">
@@ -287,13 +337,31 @@ export default function QardHasanPage() {
               onChange={(e) => setDisbursedDate(e.target.value)}
             />
             <TextField
-              label="First due date"
+              label="Repayment start date"
               type="date"
               required
+              min={disbursedDate}
               value={firstDueDate}
               onChange={(e) => setFirstDueDate(e.target.value)}
             />
           </div>
+          <SelectField
+            label="Paid out by"
+            value={paidOutBy}
+            onChange={(e) => setPaidOutBy(e.target.value as 'bank_transfer' | 'cash')}
+          >
+            <option value="bank_transfer">Bank transfer</option>
+            <option value="cash">Cash</option>
+          </SelectField>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={viaPayroll}
+              onChange={(e) => setViaPayroll(e.target.checked)}
+            />{' '}
+            Deduct the monthly repayment from this staff member&apos;s payroll, starting the month
+            repayment starts
+          </label>
           <TextField
             label="Purpose"
             required

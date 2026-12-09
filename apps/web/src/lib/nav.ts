@@ -282,6 +282,14 @@ export const FOUNDATION_NAV: NavEntry[] = [
     match: '/foundation/reports',
   },
   {
+    label: 'Accreditation and listing',
+    href: '/foundation/listing',
+    icon: 'shield-check',
+    module: 'foundation',
+    permission: 'islamic:fund:read',
+    match: '/foundation/listing',
+  },
+  {
     label: 'Finance and accounts',
     href: '/accounting/receipts',
     icon: 'calculator',

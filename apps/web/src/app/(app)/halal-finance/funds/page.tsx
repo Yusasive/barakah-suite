@@ -34,7 +34,17 @@ interface ZakahFoundation {
   bank_account_no: string;
   bank_account_name: string;
   status: string;
+  focus?: 'zakah' | 'waqf' | 'zakah_waqf';
+  description?: string | null;
+  location?: string | null;
+  is_featured?: boolean;
 }
+
+const FOCUS_LABEL: Record<string, string> = {
+  zakah: 'Zakah',
+  waqf: 'Waqf',
+  zakah_waqf: 'Zakah & Waqf',
+};
 
 interface ZakahRemittance {
   id: string;
@@ -165,8 +175,18 @@ export default function ChooseFoundationPage() {
                     }}
                   >
                     <strong>{f.name}</strong>
-                    <Badge tone="success">Accredited</Badge>
+                    <span className="actions" style={{ gap: 6 }}>
+                      {f.is_featured && <Badge tone="warning">Featured</Badge>}
+                      <Badge tone="success">Accredited</Badge>
+                    </span>
                   </div>
+                  {f.focus && (
+                    <div className="small muted">
+                      {FOCUS_LABEL[f.focus]}
+                      {f.location ? ` · ${f.location}` : ''}
+                    </div>
+                  )}
+                  {f.description && <div className="small">{f.description}</div>}
                   {f.registration_no && (
                     <div className="small muted">CAC / Reg: {f.registration_no}</div>
                   )}

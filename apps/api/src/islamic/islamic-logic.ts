@@ -130,6 +130,30 @@ export function computeWaqfDistributableIncome(params: {
   return net > 0n ? net : 0n;
 }
 
+/**
+ * The schedule for a fixed monthly repayment: that amount each month from firstDueDate until the principal is
+ * covered, the last instalment taking whatever is left.
+ */
+export function generateQardHasanScheduleByRate(params: {
+  principalKobo: bigint;
+  monthlyKobo: bigint;
+  firstDueDate: string;
+}): Array<{ instalmentNo: number; dueDate: string; amountDueKobo: string }> {
+  if (params.monthlyKobo <= 0n) throw new Error('monthlyKobo must be positive');
+  const out: Array<{ instalmentNo: number; dueDate: string; amountDueKobo: string }> = [];
+  let left = params.principalKobo;
+  for (let i = 0; left > 0n; i++) {
+    const amt = left < params.monthlyKobo ? left : params.monthlyKobo;
+    out.push({
+      instalmentNo: i + 1,
+      dueDate: addMonthsClamped(params.firstDueDate, i),
+      amountDueKobo: amt.toString(),
+    });
+    left -= amt;
+  }
+  return out;
+}
+
 export function generateQardHasanSchedule(params: {
   principalKobo: bigint;
   tenureMonths: number;
