@@ -16,17 +16,8 @@ export type StaffDepartment =
   | 'operations'
   | 'executive';
 
-/**
- * platform_users.department as one of the StaffDepartment values. The column came first from the staff profile
- * (0071: free text, nullable), so 0096's NOT NULL DEFAULT 'operations' CHECK never applied: a staff member may have
- * no department, or one typed by hand ("Customer Service"). Those read as the matching value, else 'operations'.
- */
-const DEPT_SQL = `(CASE
-    WHEN lower(replace(btrim(department), ' ', '_')) IN
-      ('sales', 'implementation', 'customer_service', 'finance', 'compliance', 'operations', 'executive')
-    THEN lower(replace(btrim(department), ' ', '_'))
-    ELSE 'operations'
-  END)`;
+/** A staff member's performance department: its own column (0103), apart from the profile's free-text department. */
+const DEPT_SQL = 'performance_department';
 
 export interface PerformanceFilters {
   staffId?: string;
@@ -404,7 +395,7 @@ export class PlatformStaffPerformanceService {
       try {
         const res = await tx.query<{ id: string; name: string }>(
           `UPDATE platform_users
-              SET department = COALESCE($2, department),
+              SET performance_department = COALESCE($2, performance_department),
                   sales_code = CASE WHEN $3::boolean THEN $4 ELSE sales_code END,
                   commission_bps = COALESCE($5, commission_bps)
             WHERE id = $1
