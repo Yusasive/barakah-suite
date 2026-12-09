@@ -137,11 +137,59 @@ interface TicketRow {
   created_at: string;
 }
 
-type Tab = 'partners' | 'settlements' | 'payouts' | 'rates' | 'disputes' | 'tickets';
+type Tab =
+  | 'partners'
+  | 'leaderboard'
+  | 'settlements'
+  | 'payouts'
+  | 'rates'
+  | 'disputes'
+  | 'tickets';
+
+type PartnerCategory = 'referral' | 'strategic' | 'channel';
+
+interface LeaderRow {
+  rank: number;
+  id: string;
+  name: string;
+  organization_name: string | null;
+  tier: string;
+  referral_code: string;
+  referred_companies: number;
+  paying_customers: number;
+  earned_kobo: string;
+}
+
+const LEADER_CATEGORIES: Array<{
+  key: PartnerCategory;
+  title: string;
+  short: string;
+  who: string;
+}> = [
+  {
+    key: 'referral',
+    title: 'Top referral partners',
+    short: 'referral partners',
+    who: 'Individuals who refer businesses.',
+  },
+  {
+    key: 'strategic',
+    title: 'Top strategic partners',
+    short: 'strategic partners',
+    who: 'Influencers and community voices.',
+  },
+  {
+    key: 'channel',
+    title: 'Top channel partners',
+    short: 'channel partners',
+    who: 'Companies such as accounting firms that bring their clients.',
+  },
+];
 
 export default function AdminPartnersPage() {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('partners');
+  const [leaders, setLeaders] = useState<Record<PartnerCategory, LeaderRow[]> | null>(null);
   const [catFilter, setCatFilter] = useState<'all' | 'referral' | 'strategic' | 'channel'>('all');
   const [kycFilter, setKycFilter] = useState('');
   const [kpis, setKpis] = useState<OverviewKpis | null>(null);
@@ -218,7 +266,7 @@ export default function AdminPartnersPage() {
       if (kycFilter) pQs.set('kycStatus', kycFilter);
       const pUrl = `/admin/partner-hub/partners${pQs.toString() ? `?${pQs.toString()}` : ''}`;
 
-      const [ov, pr, st, pa, rt, dp, tk] = await Promise.all([
+      const [ov, pr, st, pa, rt, dp, tk, lb] = await Promise.all([
         get<{ kpis: OverviewKpis }>('/admin/partner-hub/overview'),
         get<{ partners: PartnerRow[] }>(pUrl),
         get<{ batches: SettlementBatch[] }>('/admin/partner-hub/settlements'),
@@ -228,7 +276,9 @@ export default function AdminPartnersPage() {
         get<{ rates: RateRow[] }>('/admin/partner-hub/rates'),
         get<{ disputes: DisputeRow[] }>('/admin/partner-hub/disputes'),
         get<{ tickets: TicketRow[] }>('/admin/partner-hub/tickets'),
+        get<Record<PartnerCategory, LeaderRow[]>>('/admin/partner-hub/leaderboard'),
       ]);
+      setLeaders(lb);
       setKpis(ov.kpis);
       setPartners(pr.partners);
       setBatches(st.batches);
@@ -536,6 +586,7 @@ export default function AdminPartnersPage() {
         onChange={setTab}
         items={[
           { key: 'partners', label: 'Partners & KYC', icon: 'users', count: partners?.length },
+          { key: 'leaderboard', label: 'Leaderboard', icon: 'trending-up' },
           { key: 'settlements', label: 'Settlements', icon: 'check-check', count: batches?.length },
           { key: 'payouts', label: 'Payouts', icon: 'banknote', count: kpis?.pending_payouts },
           { key: 'rates', label: 'Commission Rates', icon: 'coins', count: rates?.length },
@@ -997,6 +1048,59 @@ export default function AdminPartnersPage() {
             </div>
           )}
         </Card>
+      )}
+
+      {tab === 'leaderboard' && (
+        <div className="stack">
+          {!leaders ? (
+            <Card>
+              <Skeleton lines={4} />
+            </Card>
+          ) : (
+            LEADER_CATEGORIES.map((c) => (
+              <Card key={c.key} title={c.title}>
+                <p className="small muted">{c.who}</p>
+                {leaders[c.key].length === 0 ? (
+                  <EmptyState icon="trending-up" title={`No active ${c.short} yet`} />
+                ) : (
+                  <div className="table-wrap">
+                    <table className="table">
+                      <caption className="visually-hidden">{c.title}</caption>
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Partner</th>
+                          <th>Tier</th>
+                          <th className="num-col">Companies referred</th>
+                          <th className="num-col">Paying customers</th>
+                          <th className="num-col">Commission earned</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {leaders[c.key].map((l) => (
+                          <tr key={l.id}>
+                            <td className="num">{l.rank}</td>
+                            <td>
+                              <strong>{l.name}</strong>
+                              <div className="small muted">
+                                {l.organization_name ? `${l.organization_name} · ` : ''}
+                                {l.referral_code}
+                              </div>
+                            </td>
+                            <td style={{ textTransform: 'capitalize' }}>{l.tier}</td>
+                            <td className="num num-col">{l.referred_companies}</td>
+                            <td className="num num-col">{l.paying_customers}</td>
+                            <td className="num num-col">{formatNaira(l.earned_kobo)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            ))
+          )}
+        </div>
       )}
 
       {/* KYC Review Modal */}

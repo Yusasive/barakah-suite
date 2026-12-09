@@ -44,6 +44,54 @@ export class AdminPartnersService {
     });
   }
 
+  /**
+   * The best performing partners in each category (referral, strategic, channel), ranked by commission earned,
+   * then paying customers, then companies referred. Earned is accruals less reversals in the commission ledger.
+   */
+  async leaderboard(limit = 10) {
+    return this.db.tx(async (tx) => {
+      const { rows } = await tx.query<{
+        category: 'referral' | 'strategic' | 'channel';
+        rank: number;
+        id: string;
+        name: string;
+        organization_name: string | null;
+        tier: string;
+        referral_code: string;
+        referred_companies: number;
+        paying_customers: number;
+        earned_kobo: string;
+      }>(
+        `WITH stats AS (
+           SELECT a.id, a.name, a.organization_name, a.tier, a.category, a.referral_code,
+                  (SELECT COUNT(DISTINCT t.id)::int FROM tenants t
+                    WHERE UPPER(COALESCE(t.referral_code,'')) = UPPER(a.referral_code)) AS referred_companies,
+                  (SELECT COUNT(DISTINCT t.id)::int FROM tenants t
+                     JOIN subscriptions s ON s.tenant_id = t.id
+                    WHERE UPPER(COALESCE(t.referral_code,'')) = UPPER(a.referral_code)
+                      AND s.status = 'active') AS paying_customers,
+                  COALESCE((SELECT SUM(l.amount_kobo) FROM partner_commission_ledger l
+                             WHERE l.partner_id = a.id AND l.entry_type IN ('accrual', 'reversal')), 0) AS earned
+             FROM platform_agents a
+            WHERE a.status = 'active'
+         ), ranked AS (
+           SELECT stats.*,
+                  ROW_NUMBER() OVER (PARTITION BY category
+                                     ORDER BY earned DESC, paying_customers DESC, referred_companies DESC, name)::int AS rank
+             FROM stats
+         )
+         SELECT category, rank, id, name, organization_name, tier, referral_code,
+                referred_companies, paying_customers, earned::text AS earned_kobo
+           FROM ranked
+          WHERE rank <= $1
+          ORDER BY category, rank`,
+        [limit],
+      );
+      const by = (c: string) => rows.filter((r) => r.category === c);
+      return { referral: by('referral'), strategic: by('strategic'), channel: by('channel') };
+    });
+  }
+
   async listPartners(filters?: { stage?: string; kycStatus?: string; category?: string }) {
     return this.db.tx(async (tx) => {
       const conds: string[] = [];
