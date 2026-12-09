@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectAccessible, expectNoHorizontalScroll, signUpAndLogIn, totp } from './helpers';
 
 const ADMIN = 'http://localhost:3103';
@@ -26,6 +26,22 @@ function createStaff(email: string, name = 'Sade Platform') {
   return { email, password, secret };
 }
 let n = 0;
+/** A table row's actions sit behind its three-dot button: open it and press the action. */
+async function rowAction(page: Page, row: Locator, action: string) {
+  await row.getByRole('button', { name: /^Actions:/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click();
+}
+
+/** Whether a row offers an action: open its menu, look, close it again. */
+async function expectRowAction(page: Page, row: Locator, action: string) {
+  await row.getByRole('button', { name: /^Actions:/ }).click();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: action, exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
 const staffEmail = () => `staff.${Date.now()}.${++n}@barakah.test`;
 
 async function signIn(page: Page, s: { email: string; password: string; secret: string }) {
@@ -387,15 +403,16 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
   await inv.getByRole('button', { name: 'Create draft listing' }).click();
   await expect(page.getByText('Investment listing created as draft')).toBeVisible();
   const listing = page.getByRole('row', { name: new RegExp(title) });
-  await listing.getByRole('button', { name: 'Sign off' }).click();
+  await rowAction(page, listing, 'Sign off');
   await page.getByLabel('Securities / Shariah compliance sign-off reference').fill(`SEC-${code}`);
   await page.getByRole('button', { name: 'Confirm compliance sign-off' }).click();
-  await expect(listing.getByRole('button', { name: 'Publish' })).toBeVisible();
+  await expectRowAction(page, listing, 'Publish');
 
   await tab('Foundations');
   await expect(
-    page.getByRole('heading', { name: 'Accredited Zakah Foundations', exact: true }),
+    page.getByRole('heading', { name: 'Accredited Zakah & Waqf foundations', exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Requests from organisations/ })).toBeVisible();
   await noError();
 
   await tab('Takaful');
@@ -404,7 +421,7 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
 
   // back on Partners, switching it off reloads only that tab
   await tab('Partners');
-  await partnerRow.getByRole('button', { name: 'Deactivate' }).click();
-  await expect(partnerRow.getByRole('button', { name: 'Activate' })).toBeVisible();
+  await rowAction(page, partnerRow, 'Deactivate');
+  await expectRowAction(page, partnerRow, 'Activate');
   await expectAccessible(page);
 });
