@@ -16,10 +16,13 @@ import {
 } from '@barakah/ui';
 import {
   computeMurabahaEstimatedCost,
+  FUNDING_DOCUMENT_FIELDS,
   type FundingConfig,
+  type FundingDocumentRef,
   type FundingProductKey,
 } from '@barakah/contracts';
 import { useState, type FormEvent } from 'react';
+import { DocumentField } from '@/components/funding/document-field';
 import { api } from '@/lib/api';
 
 export interface VerifiedVendorProduct {
@@ -100,6 +103,22 @@ export function ProductForm({
   const setField = (key: string, val: unknown) => {
     onChange({ ...answers, [key]: val });
   };
+
+  /** The product's document questions (business plan, projections, ...), as upload fields. */
+  const documentFields = (keys?: string[]) =>
+    (FUNDING_DOCUMENT_FIELDS[productKey] ?? [])
+      .filter((f) => !keys || keys.includes(f.key))
+      .map((f) => (
+        <DocumentField
+          key={f.key}
+          label={f.label}
+          accept={f.accept}
+          applicationId={applicationId}
+          readOnly={readOnly}
+          value={answers[f.key] as FundingDocumentRef | undefined}
+          onChange={(ref) => setField(f.key, ref)}
+        />
+      ));
 
   const setMoneyField = (key: string, raw: string) => {
     setMoneyDrafts((prev) => ({ ...prev, [key]: raw }));
@@ -849,6 +868,7 @@ export function ProductForm({
           value={String(answers.businessPerformanceSummary ?? '')}
           onChange={(e) => setField('businessPerformanceSummary', e.target.value)}
         />
+        <div className="cols-2">{documentFields()}</div>
         <TextAreaField
           label="Supporting notes"
           rows={2}
@@ -927,64 +947,13 @@ export function ProductForm({
       </div>
 
       <TextAreaField
-        label="Breakdown of how funds will be used"
+        label="Existing business performance (where applicable)"
         rows={3}
-        required
         disabled={readOnly}
-        value={String(answers.useOfFundsBreakdown ?? '')}
-        onChange={(e) => setField('useOfFundsBreakdown', e.target.value)}
+        value={String(answers.existingPerformanceSummary ?? '')}
+        onChange={(e) => setField('existingPerformanceSummary', e.target.value)}
       />
-      <div className="cols-2">
-        <TextAreaField
-          label="Management experience"
-          rows={3}
-          required
-          disabled={readOnly}
-          value={String(answers.managementExperience ?? '')}
-          onChange={(e) => setField('managementExperience', e.target.value)}
-        />
-        <TextAreaField
-          label="Existing business performance (where applicable)"
-          rows={3}
-          disabled={readOnly}
-          value={String(answers.existingPerformanceSummary ?? '')}
-          onChange={(e) => setField('existingPerformanceSummary', e.target.value)}
-        />
-      </div>
-      <TextAreaField
-        label="Business plan summary"
-        rows={3}
-        required
-        disabled={readOnly}
-        value={String(answers.businessPlanSummary ?? '')}
-        onChange={(e) => setField('businessPlanSummary', e.target.value)}
-      />
-      <TextAreaField
-        label="Financial projections"
-        rows={3}
-        required
-        disabled={readOnly}
-        value={String(answers.financialProjections ?? '')}
-        onChange={(e) => setField('financialProjections', e.target.value)}
-      />
-      <div className="cols-2">
-        <TextAreaField
-          label="Execution timeline"
-          rows={2}
-          required
-          disabled={readOnly}
-          value={String(answers.timeline ?? '')}
-          onChange={(e) => setField('timeline', e.target.value)}
-        />
-        <TextAreaField
-          label="Key assumptions"
-          rows={2}
-          required
-          disabled={readOnly}
-          value={String(answers.keyAssumptions ?? '')}
-          onChange={(e) => setField('keyAssumptions', e.target.value)}
-        />
-      </div>
+      <div className="cols-2">{documentFields()}</div>
       <TextAreaField
         label="Supporting notes"
         rows={2}

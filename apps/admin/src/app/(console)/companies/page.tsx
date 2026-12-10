@@ -117,7 +117,18 @@ function CompaniesList() {
   const [ownerPhone, setOwnerPhone] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
   const [planKey, setPlanKey] = useState('');
+  const [partnerCode, setPartnerCode] = useState('');
+  const [partnerOpts, setPartnerOpts] = useState<PartnerOption[] | null>(null);
   const [adding, setAdding] = useState(false);
+
+  // the partners a new business can be credited to, fetched when the form opens
+  useEffect(() => {
+    if (!addOpen) return;
+    get<{ partners: PartnerOption[] }>('/admin/onboarding/partner-options')
+      .then((d) => setPartnerOpts(d.partners))
+      .catch(() => setPartnerOpts([]));
+  }, [addOpen]);
+  const pickedPartner = partnerOpts?.find((o) => o.referralCode === partnerCode);
 
   useEffect(() => {
     get<Facets>('/admin/companies/facets')
@@ -174,8 +185,14 @@ function CompaniesList() {
         phone: ownerPhone.trim(),
         password: ownerPassword,
         planKey: planKey.trim() || undefined,
+        referralCode: partnerCode || undefined,
       });
-      toast(`Onboarded "${bizName.trim()}"`, 'success');
+      toast(
+        pickedPartner
+          ? `Onboarded "${bizName.trim()}" for ${pickedPartner.name}`
+          : `Onboarded "${bizName.trim()}"`,
+        'success',
+      );
       setAddOpen(false);
       setBizName('');
       setOwnerName('');
@@ -183,6 +200,7 @@ function CompaniesList() {
       setOwnerPhone('');
       setOwnerPassword('');
       setPlanKey('');
+      setPartnerCode('');
       setReloadKey((k) => k + 1);
     } catch (e) {
       toast((e as Error).message, 'danger');
@@ -624,6 +642,25 @@ function CompaniesList() {
             value={planKey}
             onChange={(e) => setPlanKey(e.target.value)}
           />
+          <SelectField
+            label="Partner (optional)"
+            value={partnerCode}
+            onChange={(e) => setPartnerCode(e.target.value)}
+            disabled={!partnerOpts}
+          >
+            <option value="">{partnerOpts ? 'No partner' : 'Loading partners…'}</option>
+            {partnerOpts?.map((o) => (
+              <option key={o.id} value={o.referralCode}>
+                {o.name}
+                {o.organizationName ? ` · ${o.organizationName}` : ''} ({o.referralCode})
+              </option>
+            ))}
+          </SelectField>
+          <p className="small muted" style={{ margin: '-6px 0 0' }}>
+            {pickedPartner && !pickedPartner.activated
+              ? `${pickedPartner.name} is still onboarding: this business is credited to them now, and commission starts once they are activated.`
+              : 'The partner who brought this business in. They earn commission on its subscription payments.'}
+          </p>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setAddOpen(false)}>
               Cancel
@@ -636,6 +673,15 @@ function CompaniesList() {
       </Modal>
     </>
   );
+}
+
+interface PartnerOption {
+  id: string;
+  name: string;
+  organizationName: string | null;
+  referralCode: string;
+  category: string;
+  activated: boolean;
 }
 
 export default function CompaniesPage() {

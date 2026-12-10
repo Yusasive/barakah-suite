@@ -51,6 +51,9 @@ export function SiteFooter() {
                 <Link href="/developers">API for developers</Link>
               </li>
               <li>
+                <Link href="/funding-terms">Funding terms</Link>
+              </li>
+              <li>
                 <a href={`${APP_URL}/login`}>Log in</a>
               </li>
               <li>

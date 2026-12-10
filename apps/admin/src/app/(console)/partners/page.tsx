@@ -13,6 +13,7 @@ import {
   SelectField,
   Skeleton,
   StatusBadge,
+  TextAreaField,
   TextField,
   useToast,
 } from '@barakah/ui';
@@ -39,7 +40,7 @@ interface PartnerRow {
   name: string;
   email: string;
   phone: string | null;
-  category: 'referral' | 'strategic' | 'channel';
+  category: string;
   organization_name: string | null;
   location_state: string | null;
   location_city: string | null;
@@ -146,8 +147,6 @@ type Tab =
   | 'disputes'
   | 'tickets';
 
-type PartnerCategory = 'referral' | 'strategic' | 'channel';
-
 interface LeaderRow {
   rank: number;
   id: string;
@@ -160,37 +159,21 @@ interface LeaderRow {
   earned_kobo: string;
 }
 
-const LEADER_CATEGORIES: Array<{
-  key: PartnerCategory;
-  title: string;
-  short: string;
-  who: string;
-}> = [
-  {
-    key: 'referral',
-    title: 'Top referral partners',
-    short: 'referral partners',
-    who: 'Individuals who refer businesses.',
-  },
-  {
-    key: 'strategic',
-    title: 'Top strategic partners',
-    short: 'strategic partners',
-    who: 'Influencers and community voices.',
-  },
-  {
-    key: 'channel',
-    title: 'Top channel partners',
-    short: 'channel partners',
-    who: 'Companies such as accounting firms that bring their clients.',
-  },
-];
+interface CategoryRow {
+  key: string;
+  label: string;
+  description: string | null;
+  isActive: boolean;
+  partnerCount: number;
+}
 
 export default function AdminPartnersPage() {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('partners');
-  const [leaders, setLeaders] = useState<Record<PartnerCategory, LeaderRow[]> | null>(null);
-  const [catFilter, setCatFilter] = useState<'all' | 'referral' | 'strategic' | 'channel'>('all');
+  const [leaders, setLeaders] = useState<Record<string, LeaderRow[]> | null>(null);
+  const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [catFilter, setCatFilter] = useState('all');
+  const catLabel = (key: string) => categories.find((c) => c.key === key)?.label ?? key;
   const [kycFilter, setKycFilter] = useState('');
   const [kpis, setKpis] = useState<OverviewKpis | null>(null);
   const [partners, setPartners] = useState<PartnerRow[] | null>(null);
@@ -213,9 +196,17 @@ export default function AdminPartnersPage() {
 
   // Partner Controls modal
   const [ctrlTarget, setCtrlTarget] = useState<PartnerRow | null>(null);
-  const [ctrlCategory, setCtrlCategory] = useState<'referral' | 'strategic' | 'channel'>(
-    'referral',
-  );
+  const [ctrlCategory, setCtrlCategory] = useState('referral');
+
+  // Categories modal
+  const [catsOpen, setCatsOpen] = useState(false);
+  const [newCatLabel, setNewCatLabel] = useState('');
+  const [newCatDesc, setNewCatDesc] = useState('');
+
+  // Suspend / delete confirmations
+  const [suspendTarget, setSuspendTarget] = useState<PartnerRow | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<PartnerRow | null>(null);
+  const [removeReason, setRemoveReason] = useState('');
   const [ctrlLifecycle, setCtrlLifecycle] = useState('active');
   const [ctrlCertified, setCtrlCertified] = useState(false);
 
@@ -233,7 +224,7 @@ export default function AdminPartnersPage() {
 
   // New rate modal
   const [rateOpen, setRateOpen] = useState(false);
-  const [rCat, setRCat] = useState<'all' | 'referral' | 'strategic' | 'channel'>('all');
+  const [rCat, setRCat] = useState('all');
   const [rL1Y1, setRL1Y1] = useState('1000');
   const [rL1Later, setRL1Later] = useState('500');
   const [rL2Y1, setRL2Y1] = useState('300');
@@ -266,7 +257,7 @@ export default function AdminPartnersPage() {
       if (kycFilter) pQs.set('kycStatus', kycFilter);
       const pUrl = `/admin/partner-hub/partners${pQs.toString() ? `?${pQs.toString()}` : ''}`;
 
-      const [ov, pr, st, pa, rt, dp, tk, lb] = await Promise.all([
+      const [ov, pr, st, pa, rt, dp, tk, lb, cats] = await Promise.all([
         get<{ kpis: OverviewKpis }>('/admin/partner-hub/overview'),
         get<{ partners: PartnerRow[] }>(pUrl),
         get<{ batches: SettlementBatch[] }>('/admin/partner-hub/settlements'),
@@ -276,9 +267,11 @@ export default function AdminPartnersPage() {
         get<{ rates: RateRow[] }>('/admin/partner-hub/rates'),
         get<{ disputes: DisputeRow[] }>('/admin/partner-hub/disputes'),
         get<{ tickets: TicketRow[] }>('/admin/partner-hub/tickets'),
-        get<Record<PartnerCategory, LeaderRow[]>>('/admin/partner-hub/leaderboard'),
+        get<Record<string, LeaderRow[]>>('/admin/partner-hub/leaderboard'),
+        get<{ categories: CategoryRow[] }>('/admin/partner-hub/categories'),
       ]);
       setLeaders(lb);
+      setCategories(cats.categories);
       setKpis(ov.kpis);
       setPartners(pr.partners);
       setBatches(st.batches);
@@ -333,6 +326,80 @@ export default function AdminPartnersPage() {
       });
       toast('Partner controls updated', 'success');
       setCtrlTarget(null);
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onAddCategory(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const made = await act<{ label: string }>('POST', '/admin/partner-hub/categories', {
+        label: newCatLabel.trim(),
+        description: newCatDesc.trim() || undefined,
+      });
+      toast(`Category "${made.label}" added`, 'success');
+      setNewCatLabel('');
+      setNewCatDesc('');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onToggleCategory(c: CategoryRow) {
+    setBusy(true);
+    try {
+      await act('PATCH', `/admin/partner-hub/categories/${c.key}`, { isActive: !c.isActive });
+      toast(c.isActive ? `"${c.label}" retired` : `"${c.label}" restored`, 'success');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setSuspended(p: PartnerRow, suspend: boolean) {
+    setBusy(true);
+    try {
+      await act('PATCH', `/admin/partner-hub/partners/${p.id}/control`, {
+        lifecycleStatus: suspend ? 'suspended' : 'active',
+      });
+      toast(suspend ? `${p.name} suspended` : `${p.name} reinstated`, 'success');
+      setSuspendTarget(null);
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onRemovePartner(e: FormEvent) {
+    e.preventDefault();
+    if (!removeTarget) return;
+    setBusy(true);
+    try {
+      const res = await act<{ outcome: 'deleted' | 'archived' }>(
+        'DELETE',
+        `/admin/partner-hub/partners/${removeTarget.id}`,
+        { reason: removeReason.trim() },
+      );
+      toast(
+        res.outcome === 'deleted'
+          ? `${removeTarget.name} deleted`
+          : `${removeTarget.name} archived: their commission history is kept`,
+        'success',
+      );
+      setRemoveTarget(null);
+      setRemoveReason('');
       await load();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -617,14 +684,17 @@ export default function AdminPartnersPage() {
             }}
           >
             <div className="segmented" aria-label="Filter partners by category">
-              {(['all', 'referral', 'strategic', 'channel'] as const).map((cat) => (
+              {[
+                { key: 'all', label: 'All categories' },
+                ...categories.filter((c) => c.isActive || c.partnerCount > 0),
+              ].map((cat) => (
                 <button
-                  key={cat}
+                  key={cat.key}
                   type="button"
-                  aria-pressed={catFilter === cat}
-                  onClick={() => setCatFilter(cat)}
+                  aria-pressed={catFilter === cat.key}
+                  onClick={() => setCatFilter(cat.key)}
                 >
-                  {cat === 'all' ? 'All categories' : cat[0]!.toUpperCase() + cat.slice(1)}
+                  {cat.label}
                 </button>
               ))}
             </div>
@@ -641,6 +711,11 @@ export default function AdminPartnersPage() {
                 <option value="correction_requested">Correction requested</option>
                 <option value="rejected">Rejected</option>
               </SelectField>
+            </div>
+            <div style={{ marginLeft: 'auto' }}>
+              <Button small variant="secondary" onClick={() => setCatsOpen(true)}>
+                Manage categories
+              </Button>
             </div>
           </div>
           {!partners ? (
@@ -682,8 +757,9 @@ export default function AdminPartnersPage() {
                         </div>
                       </td>
                       <td>
-                        <div style={{ textTransform: 'capitalize' }}>
-                          {p.category} · <strong>{p.tier}</strong>
+                        <div>
+                          {catLabel(p.category)} ·{' '}
+                          <strong style={{ textTransform: 'capitalize' }}>{p.tier}</strong>
                         </div>
                         <div className="small muted">{p.lifecycle_status.replace('_', ' ')}</div>
                       </td>
@@ -723,6 +799,25 @@ export default function AdminPartnersPage() {
                                 setCtrlCategory(p.category);
                                 setCtrlLifecycle(p.lifecycle_status);
                                 setCtrlCertified(p.is_certified);
+                              },
+                            },
+                            {
+                              label: 'Reinstate',
+                              hidden: p.lifecycle_status !== 'suspended',
+                              onSelect: () => setSuspended(p, false),
+                            },
+                            {
+                              label: 'Suspend',
+                              danger: true,
+                              hidden: p.lifecycle_status === 'suspended',
+                              onSelect: () => setSuspendTarget(p),
+                            },
+                            {
+                              label: 'Delete',
+                              danger: true,
+                              onSelect: () => {
+                                setRemoveTarget(p);
+                                setRemoveReason('');
                               },
                             },
                           ]}
@@ -1057,48 +1152,59 @@ export default function AdminPartnersPage() {
               <Skeleton lines={4} />
             </Card>
           ) : (
-            LEADER_CATEGORIES.map((c) => (
-              <Card key={c.key} title={c.title}>
-                <p className="small muted">{c.who}</p>
-                {leaders[c.key].length === 0 ? (
-                  <EmptyState icon="trending-up" title={`No active ${c.short} yet`} />
-                ) : (
-                  <div className="table-wrap">
-                    <table className="table">
-                      <caption className="visually-hidden">{c.title}</caption>
-                      <thead>
-                        <tr>
-                          <th>#</th>
-                          <th>Partner</th>
-                          <th>Tier</th>
-                          <th className="num-col">Companies referred</th>
-                          <th className="num-col">Paying customers</th>
-                          <th className="num-col">Commission earned</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {leaders[c.key].map((l) => (
-                          <tr key={l.id}>
-                            <td className="num">{l.rank}</td>
-                            <td>
-                              <strong>{l.name}</strong>
-                              <div className="small muted">
-                                {l.organization_name ? `${l.organization_name} · ` : ''}
-                                {l.referral_code}
-                              </div>
-                            </td>
-                            <td style={{ textTransform: 'capitalize' }}>{l.tier}</td>
-                            <td className="num num-col">{l.referred_companies}</td>
-                            <td className="num num-col">{l.paying_customers}</td>
-                            <td className="num num-col">{formatNaira(l.earned_kobo)}</td>
+            categories
+              .filter((c) => leaders[c.key])
+              .map((c) => ({
+                key: c.key,
+                title: `Top ${c.label.toLowerCase()} partners`,
+                who: c.description,
+                rows: leaders[c.key]!,
+              }))
+              .map((c) => (
+                <Card key={c.key} title={c.title}>
+                  {c.who && <p className="small muted">{c.who}</p>}
+                  {c.rows.length === 0 ? (
+                    <EmptyState
+                      icon="trending-up"
+                      title="No active partners in this category yet"
+                    />
+                  ) : (
+                    <div className="table-wrap">
+                      <table className="table">
+                        <caption className="visually-hidden">{c.title}</caption>
+                        <thead>
+                          <tr>
+                            <th>#</th>
+                            <th>Partner</th>
+                            <th>Tier</th>
+                            <th className="num-col">Companies referred</th>
+                            <th className="num-col">Paying customers</th>
+                            <th className="num-col">Commission earned</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </Card>
-            ))
+                        </thead>
+                        <tbody>
+                          {c.rows.map((l) => (
+                            <tr key={l.id}>
+                              <td className="num">{l.rank}</td>
+                              <td>
+                                <strong>{l.name}</strong>
+                                <div className="small muted">
+                                  {l.organization_name ? `${l.organization_name} · ` : ''}
+                                  {l.referral_code}
+                                </div>
+                              </td>
+                              <td style={{ textTransform: 'capitalize' }}>{l.tier}</td>
+                              <td className="num num-col">{l.referred_companies}</td>
+                              <td className="num num-col">{l.paying_customers}</td>
+                              <td className="num num-col">{formatNaira(l.earned_kobo)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Card>
+              ))
           )}
         </div>
       )}
@@ -1165,13 +1271,16 @@ export default function AdminPartnersPage() {
           <SelectField
             label="Partner Category"
             value={ctrlCategory}
-            onChange={(e) =>
-              setCtrlCategory(e.target.value as 'referral' | 'strategic' | 'channel')
-            }
+            onChange={(e) => setCtrlCategory(e.target.value)}
           >
-            <option value="referral">Referral</option>
-            <option value="strategic">Strategic</option>
-            <option value="channel">Channel</option>
+            {categories
+              .filter((c) => c.isActive || c.key === ctrlCategory)
+              .map((c) => (
+                <option key={c.key} value={c.key} disabled={!c.isActive}>
+                  {c.label}
+                  {c.isActive ? '' : ' (retired)'}
+                </option>
+              ))}
           </SelectField>
           <SelectField
             label="Lifecycle Status"
@@ -1265,6 +1374,130 @@ export default function AdminPartnersPage() {
         </form>
       </Modal>
 
+      {/* Partner categories */}
+      <Modal open={catsOpen} title="Partner categories" onClose={() => setCatsOpen(false)}>
+        <div className="stack">
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th className="num-col">Partners</th>
+                  <th className="num-col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {categories.map((c) => (
+                  <tr key={c.key}>
+                    <td>
+                      <strong>{c.label}</strong>{' '}
+                      {!c.isActive && <Badge tone="neutral">Retired</Badge>}
+                      {c.description && <div className="small muted">{c.description}</div>}
+                    </td>
+                    <td className="num num-col">{c.partnerCount}</td>
+                    <td className="num-col">
+                      <Button
+                        small
+                        variant={c.isActive ? 'danger' : 'secondary'}
+                        disabled={busy}
+                        onClick={() => onToggleCategory(c)}
+                      >
+                        {c.isActive ? 'Retire' : 'Restore'}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>
+            A retired category is no longer offered to applicants or to partners being moved.
+            Partners already in it keep it.
+          </p>
+          <form onSubmit={onAddCategory} className="stack-form">
+            <TextField
+              label="New category name"
+              value={newCatLabel}
+              onChange={(e) => setNewCatLabel(e.target.value)}
+              placeholder="e.g. Faith-based organisations"
+              required
+              minLength={2}
+              maxLength={60}
+            />
+            <TextField
+              label="Who it is for (optional)"
+              value={newCatDesc}
+              onChange={(e) => setNewCatDesc(e.target.value)}
+              placeholder="Shown to applicants on the Partner Hub"
+              maxLength={300}
+            />
+            <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <Button type="submit" loading={busy}>
+                Add category
+              </Button>
+            </div>
+          </form>
+        </div>
+      </Modal>
+
+      {/* Suspend partner */}
+      <Modal
+        open={Boolean(suspendTarget)}
+        title={`Suspend ${suspendTarget?.name ?? ''}?`}
+        onClose={() => setSuspendTarget(null)}
+      >
+        <div className="stack">
+          <p style={{ margin: 0 }}>
+            They are signed out of the Partner Hub straight away and cannot sign back in. Their
+            referral code stops earning commission until you reinstate them. Nothing is deleted.
+          </p>
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setSuspendTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={() => suspendTarget && setSuspended(suspendTarget, true)}
+            >
+              Suspend partner
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Delete partner */}
+      <Modal
+        open={Boolean(removeTarget)}
+        title={`Delete ${removeTarget?.name ?? ''}?`}
+        onClose={() => setRemoveTarget(null)}
+      >
+        <form onSubmit={onRemovePartner} className="stack-form">
+          <p style={{ margin: 0 }}>
+            A partner with no commissions, payouts, recruits or referred businesses is deleted for
+            good. If they have any of these, they are archived instead: removed from this list and
+            locked out, with their commission history kept for the records.
+          </p>
+          <TextAreaField
+            label="Reason (kept in the audit log)"
+            value={removeReason}
+            onChange={(e) => setRemoveReason(e.target.value)}
+            required
+            minLength={4}
+            maxLength={400}
+            rows={3}
+          />
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <Button type="button" variant="secondary" onClick={() => setRemoveTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={busy}>
+              Delete partner
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       {/* New Rate Version Modal */}
       <Modal
         open={rateOpen}
@@ -1272,17 +1505,15 @@ export default function AdminPartnersPage() {
         onClose={() => setRateOpen(false)}
       >
         <form onSubmit={onCreateRate} className="stack-form">
-          <SelectField
-            label="Category"
-            value={rCat}
-            onChange={(e) =>
-              setRCat(e.target.value as 'all' | 'referral' | 'strategic' | 'channel')
-            }
-          >
+          <SelectField label="Category" value={rCat} onChange={(e) => setRCat(e.target.value)}>
             <option value="all">All categories</option>
-            <option value="referral">Referral</option>
-            <option value="strategic">Strategic</option>
-            <option value="channel">Channel</option>
+            {categories
+              .filter((c) => c.isActive)
+              .map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
           </SelectField>
           <TextField
             label="L1 Year 1 (bps, 1000 = 10%)"

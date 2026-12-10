@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DomainError } from '../common/domain-error.js';
 import { PlatformAuditService } from '../platform/admin/platform-audit.service.js';
 import type { StaffProfile } from '../platform/admin/platform-auth.service.js';
-import { PlatformDbService } from '../platform/admin/platform-db.service.js';
+import { PlatformDbService, type PTx } from '../platform/admin/platform-db.service.js';
 import { PartnerCommissionService } from './partner-commission.service.js';
 
 @Injectable()
@@ -29,9 +29,9 @@ export class AdminPartnersService {
           paid_total_kobo: string;
         }>(
           `SELECT
-             (SELECT COUNT(*)::int FROM platform_agents) AS total_partners,
-             (SELECT COUNT(*)::int FROM platform_agents WHERE status = 'active' AND onboarding_stage = 'active') AS active_partners,
-             (SELECT COUNT(*)::int FROM platform_agents WHERE kyc_status = 'submitted') AS pending_kyc,
+             (SELECT COUNT(*)::int FROM platform_agents WHERE archived_at IS NULL) AS total_partners,
+             (SELECT COUNT(*)::int FROM platform_agents WHERE archived_at IS NULL AND status = 'active' AND onboarding_stage = 'active') AS active_partners,
+             (SELECT COUNT(*)::int FROM platform_agents WHERE archived_at IS NULL AND kyc_status = 'submitted') AS pending_kyc,
              (SELECT COUNT(*)::int FROM partner_attribution_disputes WHERE status = 'open') AS open_disputes,
              (SELECT COUNT(*)::int FROM partner_tickets WHERE status IN ('open', 'in_progress')) AS open_tickets,
              (SELECT COUNT(*)::int FROM agent_payouts WHERE status IN ('pending', 'approved')) AS pending_payouts,
@@ -45,13 +45,13 @@ export class AdminPartnersService {
   }
 
   /**
-   * The best performing partners in each category (referral, strategic, channel), ranked by commission earned,
+   * The best performing partners in each category staff have set up, ranked by commission earned,
    * then paying customers, then companies referred. Earned is accruals less reversals in the commission ledger.
    */
   async leaderboard(limit = 10) {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query<{
-        category: 'referral' | 'strategic' | 'channel';
+        category: string;
         rank: number;
         id: string;
         name: string;
@@ -73,7 +73,7 @@ export class AdminPartnersService {
                   COALESCE((SELECT SUM(l.amount_kobo) FROM partner_commission_ledger l
                              WHERE l.partner_id = a.id AND l.entry_type IN ('accrual', 'reversal')), 0) AS earned
              FROM platform_agents a
-            WHERE a.status = 'active'
+            WHERE a.status = 'active' AND a.archived_at IS NULL
          ), ranked AS (
            SELECT stats.*,
                   ROW_NUMBER() OVER (PARTITION BY category
@@ -87,14 +87,19 @@ export class AdminPartnersService {
           ORDER BY category, rank`,
         [limit],
       );
-      const by = (c: string) => rows.filter((r) => r.category === c);
-      return { referral: by('referral'), strategic: by('strategic'), channel: by('channel') };
+      // every category gets a list, even an empty one, so the console can show each heading
+      const cats = await tx.query<{ key: string }>(
+        `SELECT key FROM partner_categories ORDER BY is_active DESC, label`,
+      );
+      return Object.fromEntries(
+        cats.rows.map((c) => [c.key, rows.filter((r) => r.category === c.key)]),
+      ) as Record<string, typeof rows>;
     });
   }
 
   async listPartners(filters?: { stage?: string; kycStatus?: string; category?: string }) {
     return this.db.tx(async (tx) => {
-      const conds: string[] = [];
+      const conds: string[] = ['a.archived_at IS NULL'];
       const params: unknown[] = [];
       if (filters?.stage) {
         params.push(filters.stage);
@@ -108,7 +113,7 @@ export class AdminPartnersService {
         params.push(filters.category);
         conds.push(`a.category = $${params.length}`);
       }
-      const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+      const where = `WHERE ${conds.join(' AND ')}`;
       const { rows } = await tx.query<{
         id: string;
         name: string;
@@ -273,7 +278,7 @@ export class AdminPartnersService {
     staff: StaffProfile,
     partnerId: string,
     input: {
-      category?: 'referral' | 'strategic' | 'channel';
+      category?: string;
       lifecycleStatus?:
         | 'active'
         | 'underperforming'
@@ -289,11 +294,12 @@ export class AdminPartnersService {
     return this.db.tx(async (tx) => {
       const cur = (
         await tx.query<{ id: string; name: string }>(
-          `SELECT id, name FROM platform_agents WHERE id = $1 FOR UPDATE`,
+          `SELECT id, name FROM platform_agents WHERE id = $1 AND archived_at IS NULL FOR UPDATE`,
           [partnerId],
         )
       ).rows[0];
       if (!cur) throw new DomainError('NOT_FOUND', 404, 'Partner not found.');
+      if (input.category) await this.assertCategory(tx, input.category, true);
 
       const statusFromLifecycle =
         input.lifecycleStatus === 'suspended' || input.lifecycleStatus === 'terminated'
@@ -323,6 +329,9 @@ export class AdminPartnersService {
         ],
       );
 
+      // a suspended or terminated partner is signed out everywhere, not just refused next request
+      if (statusFromLifecycle === 'suspended') await this.revokeSessions(tx, partnerId);
+
       await this.audit.record(tx, staff, {
         action: 'partner.updated',
         entityType: 'platform_agent',
@@ -332,6 +341,205 @@ export class AdminPartnersService {
       });
 
       return { ok: true };
+    });
+  }
+
+  // ---- Partner categories ----
+
+  /** Throws unless the category exists (and, for assigning one, is still in use). */
+  private async assertCategory(tx: PTx, key: string, mustBeActive: boolean) {
+    const row = (
+      await tx.query<{ is_active: boolean }>(
+        `SELECT is_active FROM partner_categories WHERE key = $1`,
+        [key],
+      )
+    ).rows[0];
+    if (!row)
+      throw new DomainError('VALIDATION_ERROR', 400, 'That partner category does not exist.');
+    if (mustBeActive && !row.is_active) {
+      throw new DomainError('VALIDATION_ERROR', 400, 'That partner category has been retired.');
+    }
+  }
+
+  async listCategories() {
+    return this.db.tx(async (tx) => {
+      const { rows } = await tx.query<{
+        key: string;
+        label: string;
+        description: string | null;
+        is_active: boolean;
+        partner_count: number;
+      }>(
+        `SELECT c.key, c.label, c.description, c.is_active,
+                (SELECT COUNT(*)::int FROM platform_agents a
+                  WHERE a.category = c.key AND a.archived_at IS NULL) AS partner_count
+           FROM partner_categories c
+          ORDER BY c.is_active DESC, c.created_at, c.label`,
+      );
+      return {
+        categories: rows.map((r) => ({
+          key: r.key,
+          label: r.label,
+          description: r.description,
+          isActive: r.is_active,
+          partnerCount: r.partner_count,
+        })),
+      };
+    });
+  }
+
+  async createCategory(
+    staff: StaffProfile,
+    input: { label: string; description?: string },
+    ip?: string,
+  ) {
+    const label = input.label.trim();
+    const key = categoryKey(label);
+    if (key.length < 2 || key === 'all') {
+      throw new DomainError(
+        'VALIDATION_ERROR',
+        400,
+        'Give the category a name of at least two letters.',
+      );
+    }
+    return this.db.tx(async (tx) => {
+      const clash = await tx.query(
+        `SELECT 1 FROM partner_categories WHERE key = $1 OR lower(btrim(label)) = lower($2)`,
+        [key, label],
+      );
+      if (clash.rowCount) {
+        throw new DomainError('CONFLICT', 409, `There is already a "${label}" category.`);
+      }
+      await tx.query(
+        `INSERT INTO partner_categories (key, label, description, created_by) VALUES ($1, $2, $3, $4)`,
+        [key, label, input.description?.trim() || null, staff.id],
+      );
+      await this.audit.record(tx, staff, {
+        action: 'partner.category_created',
+        entityType: 'partner_category',
+        entityId: key,
+        summary: `Added partner category "${label}"`,
+        ip,
+      });
+      return { key, label };
+    });
+  }
+
+  /** Renames a category, or retires / restores it. Retired categories cannot be given to partners. */
+  async updateCategory(
+    staff: StaffProfile,
+    key: string,
+    input: { label?: string; description?: string | null; isActive?: boolean },
+    ip?: string,
+  ) {
+    return this.db.tx(async (tx) => {
+      const cur = (
+        await tx.query<{ label: string }>(
+          `SELECT label FROM partner_categories WHERE key = $1 FOR UPDATE`,
+          [key],
+        )
+      ).rows[0];
+      if (!cur) throw new DomainError('NOT_FOUND', 404, 'Partner category not found.');
+      const label = input.label?.trim();
+      if (label) {
+        const clash = await tx.query(
+          `SELECT 1 FROM partner_categories WHERE key <> $1 AND lower(btrim(label)) = lower($2)`,
+          [key, label],
+        );
+        if (clash.rowCount) {
+          throw new DomainError('CONFLICT', 409, `There is already a "${label}" category.`);
+        }
+      }
+      await tx.query(
+        `UPDATE partner_categories
+            SET label = COALESCE($2, label),
+                description = CASE WHEN $3::boolean THEN $4 ELSE description END,
+                is_active = COALESCE($5, is_active),
+                updated_at = now()
+          WHERE key = $1`,
+        [
+          key,
+          label || null,
+          input.description !== undefined,
+          input.description?.trim() || null,
+          input.isActive ?? null,
+        ],
+      );
+      const what =
+        input.isActive === false ? 'Retired' : input.isActive === true ? 'Restored' : 'Updated';
+      await this.audit.record(tx, staff, {
+        action: 'partner.category_updated',
+        entityType: 'partner_category',
+        entityId: key,
+        summary: `${what} partner category "${label || cur.label}"`,
+        ip,
+      });
+      return { ok: true };
+    });
+  }
+
+  // ---- Removing partners ----
+
+  private async revokeSessions(tx: PTx, partnerId: string) {
+    await tx.query(
+      `UPDATE partner_sessions SET revoked_at = now() WHERE partner_id = $1 AND revoked_at IS NULL`,
+      [partnerId],
+    );
+  }
+
+  /**
+   * Removes a partner. One with no commissions, payouts, recruits or referred businesses is deleted
+   * outright. Otherwise the money trail must survive, so the partner is archived instead: hidden
+   * from the console, signed out, unable to sign in, and earning no further commission.
+   */
+  async removePartner(staff: StaffProfile, partnerId: string, reason: string, ip?: string) {
+    return this.db.tx(async (tx) => {
+      const cur = (
+        await tx.query<{ name: string; referral_code: string }>(
+          `SELECT name, referral_code FROM platform_agents
+            WHERE id = $1 AND archived_at IS NULL FOR UPDATE`,
+          [partnerId],
+        )
+      ).rows[0];
+      if (!cur) throw new DomainError('NOT_FOUND', 404, 'Partner not found.');
+
+      const history = (
+        await tx.query<{ has: boolean }>(
+          `SELECT EXISTS (SELECT 1 FROM agent_commissions WHERE agent_id = $1 OR source_partner_id = $1)
+               OR EXISTS (SELECT 1 FROM partner_commission_ledger WHERE partner_id = $1 OR source_partner_id = $1)
+               OR EXISTS (SELECT 1 FROM agent_payouts WHERE agent_id = $1)
+               OR EXISTS (SELECT 1 FROM platform_agents WHERE recruited_by_partner_id = $1)
+               OR EXISTS (SELECT 1 FROM tenants WHERE UPPER(COALESCE(referral_code, '')) = UPPER($2))
+               AS has`,
+          [partnerId, cur.referral_code],
+        )
+      ).rows[0]!.has;
+
+      let outcome: 'deleted' | 'archived';
+      if (history) {
+        await tx.query(
+          `UPDATE platform_agents
+              SET archived_at = now(), archived_by = $2, status = 'suspended',
+                  lifecycle_status = 'terminated', updated_at = now()
+            WHERE id = $1`,
+          [partnerId, staff.id],
+        );
+        await this.revokeSessions(tx, partnerId);
+        outcome = 'archived';
+      } else {
+        // sessions, prospects, tickets, alerts and disputes go with the partner
+        await tx.query(`DELETE FROM platform_agents WHERE id = $1`, [partnerId]);
+        outcome = 'deleted';
+      }
+
+      await this.audit.record(tx, staff, {
+        action: outcome === 'deleted' ? 'partner.deleted' : 'partner.archived',
+        entityType: 'platform_agent',
+        entityId: partnerId,
+        summary: `${outcome === 'deleted' ? 'Deleted' : 'Archived'} partner ${cur.name} (${cur.referral_code}): ${reason}`,
+        ip,
+      });
+      return { outcome };
     });
   }
 
@@ -354,7 +562,7 @@ export class AdminPartnersService {
   async createRateVersion(
     staff: StaffProfile,
     input: {
-      category: 'all' | 'referral' | 'strategic' | 'channel';
+      category: string;
       l1Year1Bps: number;
       l1LaterBps: number;
       l2Year1Bps: number;
@@ -366,6 +574,7 @@ export class AdminPartnersService {
     ip?: string,
   ) {
     return this.db.tx(async (tx) => {
+      if (input.category !== 'all') await this.assertCategory(tx, input.category, false);
       const verRes = await tx.query<{ max_ver: number }>(
         `SELECT COALESCE(MAX(version), 0)::int AS max_ver FROM partner_commission_rates WHERE category = $1`,
         [input.category],
@@ -908,4 +1117,16 @@ export class AdminPartnersService {
       return { id };
     });
   }
+}
+
+/** "Faith-based Orgs" -> "faith_based_orgs": the stored key for a new category. */
+export function categoryKey(label: string): string {
+  return label
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '') // accents off: "Ālim" -> "alim"
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^[^a-z]+|_+$/g, '')
+    .slice(0, 40)
+    .replace(/_+$/, '');
 }

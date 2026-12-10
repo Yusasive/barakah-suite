@@ -9,6 +9,8 @@ import {
   productMetaOf,
   requestedAmountForProduct,
   validateProductAnswers,
+  FUNDING_DOCUMENT_FIELDS,
+  type FundingDocumentRef,
   type FundingApplicationStatus,
   type FundingConfig,
   type FundingProductKey,
@@ -909,6 +911,23 @@ export class FundingService {
           422,
           validated.errors[0] ?? 'Please complete all required fields.',
         );
+      }
+
+      // a question answered with a document must point at a file uploaded to this application
+      for (const f of FUNDING_DOCUMENT_FIELDS[app.product_key] ?? []) {
+        const ref = validated.data[f.key] as FundingDocumentRef;
+        const found = await tx.query(
+          `SELECT 1 FROM attachments
+            WHERE id = $1 AND entity_type = 'funding_application' AND entity_id = $2`,
+          [ref.attachmentId, applicationId],
+        );
+        if (!found.rowCount) {
+          throw fail(
+            'VALIDATION_ERROR',
+            422,
+            `Upload the ${f.label.toLowerCase()} document again.`,
+          );
+        }
       }
 
       const cntRow = (
@@ -1882,13 +1901,65 @@ export class FundingService {
     });
   }
 
-  async setFinancialConsent(
-    tenantId: string,
-    userId: string,
-    granted: boolean,
-    version = '2026.12-funding-tc',
-  ) {
-    return this.db.forTenant(tenantId, async (tx) => {
+  // ---- Funding Terms and Conditions (published by staff in the Admin Console) ----
+
+  private async termsRow(version?: string) {
+    return this.db.withoutTenant(async (tx) => {
+      const r = await tx.query<{
+        version: string;
+        title: string;
+        lead: string | null;
+        body: string;
+        published_at: string;
+        status: string;
+      }>(
+        `SELECT version, title, lead, body, published_at::text, status
+           FROM funding_terms_versions
+          WHERE ${version ? 'version = $1' : "status = 'published'"}`,
+        version ? [version] : [],
+      );
+      return r.rows[0] ?? null;
+    });
+  }
+
+  /** The terms in force, or a past version by name: for the public terms page. */
+  async publishedTerms(version?: string) {
+    const r = await this.termsRow(version);
+    if (!r || r.status === 'draft') {
+      throw fail('NOT_FOUND', 404, 'Those funding terms were not found.');
+    }
+    return {
+      version: r.version,
+      title: r.title,
+      lead: r.lead,
+      body: r.body,
+      publishedAt: r.published_at,
+      current: r.status === 'published',
+    };
+  }
+
+  /**
+   * The version a business is agreeing to. The consent window says which version it shows; if
+   * staff published a new one while it was open, the business has to read that one first.
+   */
+  async termsVersionToAgree(shown?: string): Promise<string> {
+    const current = (await this.termsRow())?.version;
+    if (!current) {
+      throw fail('TERMS_UNAVAILABLE', 503, 'The funding terms are not available right now.');
+    }
+    if (shown && shown !== current) {
+      throw fail(
+        'TERMS_CHANGED',
+        409,
+        'The funding terms were updated while you were reading them. Please review the new version and agree again.',
+      );
+    }
+    return current;
+  }
+
+  async setFinancialConsent(tenantId: string, userId: string, granted: boolean, version?: string) {
+    if (granted && !version) version = await this.termsVersionToAgree();
+    await this.db.forTenant(tenantId, async (tx) => {
       if (granted) {
         await tx.query(
           `UPDATE tenants
@@ -1921,7 +1992,8 @@ export class FundingService {
           ? `Accepted Funding Terms & Conditions (${version}) and enabled Admin Console financial records visibility`
           : 'Revoked Admin Console financial records visibility',
       });
-      return this.getFinancialConsent(tenantId);
     });
+    // read back after the change is committed: a read inside would see the old state
+    return this.getFinancialConsent(tenantId);
   }
 }

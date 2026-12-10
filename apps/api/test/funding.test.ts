@@ -364,6 +364,44 @@ describe('Funding Application Flow (Sections 1-5)', () => {
         .expect(201)
     ).body;
 
+    // the CV, business plan, projections and timeline are uploaded documents
+    const upload = async (appId: string, name: string) =>
+      (
+        await ctx.http
+          .post(`/attachments/funding_application/${appId}`)
+          .set({ Authorization: `Bearer ${b.token}` })
+          .send({ name, dataBase64: tinyPdfBase64 })
+          .expect(201)
+      ).body as { id: string; fileName: string };
+    const ref = (a: { id: string; fileName: string }) => ({
+      attachmentId: a.id,
+      fileName: a.fileName,
+    });
+    const mudDocs = {
+      managementExperienceDocument: ref(await upload(mudDraft.application.id, 'cv.pdf')),
+      businessPlanDocument: ref(await upload(mudDraft.application.id, 'plan.pdf')),
+      financialProjectionsDocument: ref(await upload(mudDraft.application.id, 'projections.pdf')),
+      executionTimelineDocument: ref(await upload(mudDraft.application.id, 'timeline.pdf')),
+    };
+
+    // a missing document is refused, by name
+    const { businessPlanDocument: _plan, ...withoutPlan } = mudDocs;
+    const mudNoPlan = await ctx.http
+      .post(`/funding/applications/${mudDraft.application.id}/submit`)
+      .set({ Authorization: `Bearer ${b.token}` })
+      .send({
+        answers: {
+          businessProfileSummary: 'Agro-processing company in Kaduna',
+          businessActivity: 'Grain milling',
+          applicantManagesBusinessConfirmed: true,
+          financingPurpose: 'Working capital pool',
+          capitalRequiredKobo: 200_000_000,
+          ...withoutPlan,
+        },
+      });
+    expect(mudNoPlan.status).toBe(422);
+    expect(JSON.stringify(mudNoPlan.body)).toContain('Upload your business plan');
+
     const mudMissingConfirm = await ctx.http
       .post(`/funding/applications/${mudDraft.application.id}/submit`)
       .set({ Authorization: `Bearer ${b.token}` })
@@ -374,12 +412,7 @@ describe('Funding Application Flow (Sections 1-5)', () => {
           applicantManagesBusinessConfirmed: false,
           financingPurpose: 'Working capital pool',
           capitalRequiredKobo: 200_000_000,
-          useOfFundsBreakdown: '60% grain, 40% logistics',
-          managementExperience: '8 years sector operations',
-          businessPlanSummary: 'Supply regional supermarkets',
-          financialProjections: '24% gross margin over 12 months',
-          timeline: 'Q1-Q4 2027',
-          keyAssumptions: 'Stable grid tariff',
+          ...mudDocs,
         },
       });
     expect(mudMissingConfirm.status).toBe(422);
@@ -394,12 +427,7 @@ describe('Funding Application Flow (Sections 1-5)', () => {
           applicantManagesBusinessConfirmed: true,
           financingPurpose: 'Working capital pool',
           capitalRequiredKobo: 200_000_000,
-          useOfFundsBreakdown: '60% grain, 40% logistics',
-          managementExperience: '8 years sector operations',
-          businessPlanSummary: 'Supply regional supermarkets',
-          financialProjections: '24% gross margin over 12 months',
-          timeline: 'Q1-Q4 2027',
-          keyAssumptions: 'Stable grid tariff',
+          ...mudDocs,
         },
       })
       .expect(200);
@@ -516,6 +544,26 @@ describe('Funding Application Flow (Sections 1-5)', () => {
         .send({ productKey: 'musharakah' })
         .expect(201)
     ).body;
+    // a document uploaded to a different application does not count
+    const borrowed = await ctx.http
+      .post(`/funding/applications/${mushDraft.application.id}/submit`)
+      .set({ Authorization: `Bearer ${b.token}` })
+      .send({
+        answers: {
+          businessProfileSummary: 'Logistics venture',
+          businessActivity: 'Haulage',
+          partnershipPurpose: 'Fleet expansion',
+          totalProjectCostKobo: 1_000_000_000,
+          applicantCapitalContributionKobo: 400_000_000,
+          fundingRequestedKobo: 600_000_000,
+          useOfFundsBreakdown: '2 trucks',
+          businessPerformanceSummary: 'Profitable over 24 months',
+          businessPlanDocument: mudDocs.businessPlanDocument,
+          financialProjectionsDocument: mudDocs.financialProjectionsDocument,
+        },
+      });
+    expect(borrowed.status).toBe(422);
+
     const mushOk = await ctx.http
       .post(`/funding/applications/${mushDraft.application.id}/submit`)
       .set({ Authorization: `Bearer ${b.token}` })
@@ -529,6 +577,8 @@ describe('Funding Application Flow (Sections 1-5)', () => {
           fundingRequestedKobo: 600_000_000,
           useOfFundsBreakdown: '2 trucks',
           businessPerformanceSummary: 'Profitable over 24 months',
+          businessPlanDocument: ref(await upload(mushDraft.application.id, 'plan.pdf')),
+          financialProjectionsDocument: ref(await upload(mushDraft.application.id, 'proj.pdf')),
         },
       })
       .expect(200);

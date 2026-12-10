@@ -23,6 +23,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Attachments } from '@/components/attachments';
 import { BackLink } from '@/components/back-link';
+import { FundingConsentDialog } from '@/components/funding/consent-dialog';
 import { ProductForm, type VerifiedVendorOption } from '@/components/funding/product-form';
 import { api } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
@@ -96,6 +97,7 @@ export default function FundingApplicationDetailPage() {
   const [hydrated, setHydrated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [consentOpen, setConsentOpen] = useState(false);
   const [responseText, setResponseText] = useState('');
   const [responding, setResponding] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -135,13 +137,14 @@ export default function FundingApplicationDetailPage() {
     }
   };
 
-  const submitApplication = async () => {
+  const submitApplication = async (termsVersion: string) => {
     setSubmitting(true);
     try {
       const res = await api<FundingDetailPayload>(`/funding/applications/${id}/submit`, {
         method: 'POST',
-        body: { answers },
+        body: { answers, termsVersion },
       });
+      setConsentOpen(false);
       await refresh();
       toast(`Application submitted (${res.application.reference})`, 'success');
     } catch (e) {
@@ -335,13 +338,20 @@ export default function FundingApplicationDetailPage() {
               <Button variant="secondary" loading={saving} onClick={saveDraft}>
                 Save Draft
               </Button>
-              <Button loading={submitting} onClick={submitApplication}>
+              <Button loading={submitting} onClick={() => setConsentOpen(true)}>
                 <Icon name="send" size="sm" /> Submit Application
               </Button>
             </div>
           </div>
         </Card>
       )}
+
+      <FundingConsentDialog
+        open={consentOpen}
+        busy={submitting}
+        onClose={() => setConsentOpen(false)}
+        onAgree={(v) => void submitApplication(v)}
+      />
 
       <Card>
         <div className="card-head">

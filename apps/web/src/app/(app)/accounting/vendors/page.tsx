@@ -25,7 +25,7 @@ import {
   type VendorSortOption,
 } from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { invalidateApi, useApi } from '@/lib/queries';
 import { ExportRows } from '@/components/list-export';
@@ -89,6 +89,11 @@ export default function VendorDatabasePage() {
   const toast = useToast();
   const qc = useQueryClient();
   const [tab, setTab] = useState<'directory' | 'quotations'>('directory');
+  // a notification links straight to the quotations: /accounting/vendors?tab=quotations
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'quotations')
+      setTab('quotations');
+  }, []);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [stateLoc, setStateLoc] = useState('');

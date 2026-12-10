@@ -42,6 +42,8 @@ const updateDraftSchema = z
 const submitSchema = z
   .object({
     answers: z.record(z.string(), z.unknown()).optional(),
+    /** the version of the Funding Terms the consent window showed */
+    termsVersion: z.string().trim().max(60).optional(),
   })
   .strict();
 
@@ -170,10 +172,13 @@ export class FundingController {
         parsedAfcr.error.issues[0]?.message ?? 'Invalid financing application.',
       );
     }
+    const consenting = parsedAfcr.data.submit && parsedAfcr.data.consentGranted;
+    // checked before anything is saved: never submit on terms the business did not see
+    const version = consenting
+      ? await this.funding.termsVersionToAgree(parsedAfcr.data.termsVersion)
+      : undefined;
     const res = await this.afcr.createApplication(a.tenantId, a.userId, parsedAfcr.data);
-    if (parsedAfcr.data.consentGranted) {
-      await this.funding.setFinancialConsent(a.tenantId, a.userId, true);
-    }
+    if (version) await this.funding.setFinancialConsent(a.tenantId, a.userId, true, version);
     return res;
   }
 
@@ -217,8 +222,9 @@ export class FundingController {
           parsed.error.issues[0]?.message ?? 'Invalid submission payload.',
         );
       }
+      const version = await this.funding.termsVersionToAgree(parsed.data.termsVersion);
       const res = await this.funding.submit(a.tenantId, a.userId, id, parsed.data.answers);
-      await this.funding.setFinancialConsent(a.tenantId, a.userId, true);
+      await this.funding.setFinancialConsent(a.tenantId, a.userId, true, version);
       return res;
     }
     const parsedAfcr = submitFundingApplicationSchema.safeParse(raw ?? {});
@@ -229,10 +235,9 @@ export class FundingController {
         parsedAfcr.error.issues[0]?.message ?? 'Notice acknowledgement and consent are required.',
       );
     }
+    const version = await this.funding.termsVersionToAgree(parsedAfcr.data.termsVersion);
     const res = await this.afcr.submitApplication(a.tenantId, a.userId, id, parsedAfcr.data);
-    if (parsedAfcr.data.consentGranted) {
-      await this.funding.setFinancialConsent(a.tenantId, a.userId, true);
-    }
+    await this.funding.setFinancialConsent(a.tenantId, a.userId, true, version);
     return res;
   }
 
@@ -245,7 +250,7 @@ export class FundingController {
   @Post('financial-consent')
   @HttpCode(200)
   @RequirePermission('funding:application:create')
-  setFinancialConsent(
+  async setFinancialConsent(
     @Body(
       new ZodValidationPipe(
         z.object({ granted: z.boolean(), version: z.string().max(60).optional() }).strict(),
@@ -257,7 +262,8 @@ export class FundingController {
     },
   ) {
     const a = actor();
-    return this.funding.setFinancialConsent(a.tenantId, a.userId, body.granted, body.version);
+    const version = body.granted ? await this.funding.termsVersionToAgree(body.version) : undefined;
+    return this.funding.setFinancialConsent(a.tenantId, a.userId, body.granted, version);
   }
 
   @Post('applications/:id/respond')

@@ -10,7 +10,9 @@ import type {
 } from '@barakah/contracts';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainError } from '../common/domain-error.js';
-import { DbService } from '../db/db.service.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { membersWithPermission, type Recipient, userById } from '../notifications/recipients.js';
 import { syncInventoryItemToVendor } from './vendor-inventory-sync.js';
 import {
   calculateVendorSubscriptionPrice,
@@ -80,7 +82,44 @@ export class VendorService {
   constructor(
     @Inject(DbService) private readonly db: DbService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
   ) {}
+
+  /**
+   * Tells people in one business about a quotation. Runs as that business, after the change that
+   * caused it has been saved, and never fails the request: a lost notification is not worth undoing
+   * a quotation over.
+   */
+  private async notifyQuotation(
+    tenantId: string,
+    pick: (tx: Tx) => Promise<Recipient[]>,
+    n: { title: string; body: string; link: string; enquiryId: string },
+  ) {
+    await this.db
+      .forTenant(tenantId, async (tx) => {
+        for (const to of await pick(tx)) {
+          await this.notifications.create(tx, tenantId, {
+            userId: to.userId,
+            email: to.email,
+            category: 'invoices',
+            title: n.title,
+            body: n.body,
+            link: n.link,
+            data: { enquiryId: n.enquiryId },
+          });
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  /** The vendor's team: everyone who can open the vendor workspace and its enquiries. */
+  private sellerTeam = (tx: Tx) => membersWithPermission(tx, 'dashboard:overview:read');
+
+  /** The person who asked for the quote, or, if they have left, the buyer's purchasing team. */
+  private buyerContact = (userId: string | null) => async (tx: Tx) => {
+    const who = userId ? await userById(tx, userId) : undefined;
+    return who ? [who] : membersWithPermission(tx, 'accounting:contact:create');
+  };
 
   async getMyVendor(tenantId: string) {
     return this.db.forTenant(tenantId, async (tx) => {
@@ -746,11 +785,12 @@ export class VendorService {
     vendorId: string,
     input: { quantity: number; deliveryLocation?: string; message: string; productId?: string },
   ) {
-    return this.db.forTenant(buyerTenantId, async (tx) => {
-      const { rows: vendors } = await tx.query<{ id: string; tenant_id: string }>(
-        `SELECT id, tenant_id FROM vendor_profiles WHERE id = $1`,
-        [vendorId],
-      );
+    const made = await this.db.forTenant(buyerTenantId, async (tx) => {
+      const { rows: vendors } = await tx.query<{
+        id: string;
+        tenant_id: string;
+        trading_name: string;
+      }>(`SELECT id, tenant_id, trading_name FROM vendor_profiles WHERE id = $1`, [vendorId]);
       const v = vendors[0];
       if (!v) throw new DomainError('NOT_FOUND', 404, 'Vendor not found.');
       if (v.tenant_id === buyerTenantId) {
@@ -785,8 +825,28 @@ export class VendorService {
           userId,
         ],
       );
-      return rows[0]!;
+      return {
+        enquiry: rows[0]!,
+        vendorTenantId: v.tenant_id,
+        vendorName: v.trading_name,
+        buyerName: org?.name ?? 'A Barakah business',
+      };
     });
+
+    const qty = Math.max(1, Math.floor(input.quantity || 1));
+    await this.notifyQuotation(made.vendorTenantId, this.sellerTeam, {
+      title: `New quotation request from ${made.buyerName}`,
+      body: `${made.buyerName} asked for a quotation (quantity ${qty}): ${input.message.trim()}`,
+      link: '/vendor?tab=enquiries',
+      enquiryId: made.enquiry.id,
+    });
+    await this.notifyQuotation(buyerTenantId, this.buyerContact(userId), {
+      title: `Quotation request sent to ${made.vendorName}`,
+      body: `We will let you know when ${made.vendorName} sends their quotation.`,
+      link: '/accounting/vendors?tab=quotations',
+      enquiryId: made.enquiry.id,
+    });
+    return made.enquiry;
   }
 
   async listEnquiries(tenantId: string) {
@@ -852,9 +912,16 @@ export class VendorService {
           buyer_tenant_id: string;
           vendor_tenant_id: string;
           status: string;
+          buyer_name: string;
+          created_by: string | null;
+          vendor_name: string;
         }>(
-          `SELECT id, buyer_tenant_id, vendor_tenant_id, status
-           FROM vendor_enquiries WHERE id = $1 FOR UPDATE`,
+          `SELECT e.id, e.buyer_tenant_id, e.vendor_tenant_id, e.status, e.buyer_name,
+                  e.created_by, vp.trading_name AS vendor_name
+             FROM vendor_enquiries e
+             JOIN vendor_profiles vp ON vp.id = e.vendor_id
+            WHERE e.id = $1
+              FOR UPDATE OF e`,
           [enquiryId],
         );
         const row = q.rows[0];
@@ -913,12 +980,34 @@ export class VendorService {
           WHERE id = $1`,
           [enquiryId, input.status, input.quotedAmountKobo ?? null, input.reply ?? null],
         );
-        return { id: enquiryId, status: input.status, vendorTenantId: row.vendor_tenant_id };
+        return {
+          id: enquiryId,
+          status: input.status,
+          vendorTenantId: row.vendor_tenant_id,
+          row,
+          quoted: input.quotedAmountKobo ?? null,
+        };
       })
       .then(async (res) => {
         await this.db.forTenant(res.vendorTenantId, async (sellerTx) => {
           await this.refreshVendorBadges(sellerTx, res.vendorTenantId);
         });
+        if (res.status === 'responded') {
+          const { row } = res;
+          const amount = res.quoted ? ` for ${nairaOf(res.quoted)}` : '';
+          await this.notifyQuotation(row.buyer_tenant_id, this.buyerContact(row.created_by), {
+            title: `${row.vendor_name} sent you a quotation${amount}`,
+            body: input.reply?.trim() || 'Open it to accept or decline.',
+            link: '/accounting/vendors?tab=quotations',
+            enquiryId: res.id,
+          });
+          await this.notifyQuotation(row.vendor_tenant_id, this.sellerTeam, {
+            title: `Quotation sent to ${row.buyer_name}${amount}`,
+            body: `${row.buyer_name} has been told and can now accept or decline it.`,
+            link: '/vendor?tab=enquiries',
+            enquiryId: res.id,
+          });
+        }
         return { id: res.id, status: res.status };
       });
   }
@@ -1326,4 +1415,12 @@ export class VendorService {
       [vp.id, badges],
     );
   }
+}
+
+/** ₦1,234.50 from a kobo amount, for notification text. */
+function nairaOf(kobo: string | number | bigint): string {
+  const k = BigInt(kobo);
+  const naira = k / 100n;
+  const rest = (k < 0n ? -k : k) % 100n;
+  return `₦${naira.toLocaleString('en-NG')}.${rest.toString().padStart(2, '0')}`;
 }

@@ -177,6 +177,35 @@ describe('M5-S4 & M5-S5: Vendor Network Subscriptions, Inventory Sync, Quotation
       .send({ status: 'responded', quotedAmountKobo: '102000000', reply: 'NGN 51,000 per bag.' })
       .expect(200);
 
+    // Both sides were told when the quote was asked for and when it was sent
+    const titles = async (tenantId: string, userId: string) =>
+      (
+        await P.asBusiness(tenantId, (tx) =>
+          tx.query<{ title: string; link: string }>(
+            `SELECT title, link FROM notifications WHERE user_id = $1 AND data->>'enquiryId' = $2 ORDER BY created_at`,
+            [userId, enquiryId],
+          ),
+        )
+      ).rows;
+    expect(await titles(seller.id, seller.userId)).toEqual([
+      expect.objectContaining({
+        title: expect.stringContaining('New quotation request from Hilal Retail'),
+        link: '/vendor?tab=enquiries',
+      }),
+      expect.objectContaining({
+        title: expect.stringMatching(/^Quotation sent to Hilal Retail .* for ₦1,020,000\.00$/),
+      }),
+    ]);
+    expect(await titles(buyer.id, buyer.userId)).toEqual([
+      expect.objectContaining({
+        title: 'Quotation request sent to Al-Noor Grain Distributors',
+        link: '/accounting/vendors?tab=quotations',
+      }),
+      expect.objectContaining({
+        title: 'Al-Noor Grain Distributors sent you a quotation for ₦1,020,000.00',
+      }),
+    ]);
+
     // Buyer accepts quotation
     await P.http
       .patch(`/vendor/enquiries/${enquiryId}`)

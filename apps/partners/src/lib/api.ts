@@ -18,7 +18,7 @@ export interface PartnerProfile {
   name: string;
   email: string;
   phone: string | null;
-  category: 'referral' | 'strategic' | 'channel';
+  category: string;
   organizationName: string | null;
   locationState: string | null;
   locationCity: string | null;

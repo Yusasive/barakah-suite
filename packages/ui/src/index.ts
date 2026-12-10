@@ -16,3 +16,10 @@ export {
   type ThemeChoice,
 } from './theme';
 export { ErrorScreen, reportError, useErrorReporting } from './error-reporting';
+export {
+  LegalText,
+  parseLegalText,
+  parseLegalInline,
+  type LegalBlock,
+  type LegalInline,
+} from './legal-text';
