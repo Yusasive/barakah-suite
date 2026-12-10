@@ -47,7 +47,10 @@ jobs:
   # The browser tests, split across three machines that run at the same time. Each has its own database, and every
   # spec file stays whole on one machine, so the files do not depend on each other.
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: the browser's system libraries come from apt, and Playwright knows the package names of the Ubuntu
+    # releases it supports. ubuntu-latest moved to 26.04 before Playwright supported it, and install-deps failed.
+    # Move this on when Playwright lists the newer release.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -87,7 +90,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+          key: playwright-ubuntu-24.04-${{ steps.pw.outputs.version }}
       - name: Install the browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @barakah/web exec playwright install --with-deps chromium
