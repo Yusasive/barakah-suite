@@ -20,8 +20,12 @@ test.describe('journey 1: from sign-up to a paid, shared invoice', () => {
     await expectAccessible(page);
 
     // a customer, and the duplicate warning
-    await page.getByRole('link', { name: 'Accounting' }).click();
-    await page.getByRole('link', { name: 'Customers' }).click();
+    // wait for each page before reaching for the next link: on a slow runner the dashboard is still showing, and its
+    // Receivables card ("owed to you by customers") would answer to a loose 'Customers'
+    await page.getByRole('link', { name: 'Accounting', exact: true }).click();
+    await expect(page).toHaveURL(/\/accounting\/invoices/);
+    await page.getByRole('link', { name: 'Customers', exact: true }).click();
+    await expect(page).toHaveURL(/\/accounting\/customers/);
     await page.getByRole('button', { name: 'Add customer' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Kano Grain Co.');
     await page.getByLabel('Phone').fill('0803 111 2222');
