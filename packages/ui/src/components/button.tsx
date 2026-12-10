@@ -1,6 +1,7 @@
 'use client';
+import { useUiText } from './ui-text';
 import { type ButtonHTMLAttributes, createContext, type ReactNode, useContext } from 'react';
-import { type ButtonVariant as Variant, buttonClass, READ_ONLY_REASON } from './button-class';
+import { type ButtonVariant as Variant, buttonClass } from './button-class';
 
 const ReadOnly = createContext(false);
 
@@ -26,13 +27,14 @@ export function Button({
   allowReadOnly?: boolean;
 }) {
   const locked = useContext(ReadOnly) && !allowReadOnly;
+  const text = useUiText();
   return (
     <button
       {...rest}
       className={`${buttonClass(variant, small)}${locked ? ' btn-locked' : ''}`}
       disabled={disabled || loading || locked}
       aria-busy={loading || undefined}
-      title={locked ? READ_ONLY_REASON : title}
+      title={locked ? text.readOnly : title}
     >
       {loading && <span className="spinner" aria-hidden="true" />}
       {children}

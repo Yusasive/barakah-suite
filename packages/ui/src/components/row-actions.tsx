@@ -1,4 +1,5 @@
 'use client';
+import { useUiText } from './ui-text';
 import { useState } from 'react';
 import { Button } from './button';
 import { Icon } from './icon';
@@ -27,7 +28,7 @@ export function RowActions({
   title,
   sub,
   actions,
-  label = 'Actions',
+  label,
 }: {
   /** what the box is about, e.g. the row's name */
   title: string;
@@ -36,6 +37,7 @@ export function RowActions({
   /** accessible name of the three-dot button */
   label?: string;
 }) {
+  const text = useUiText();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export function RowActions({
       await shown[i]!.onSelect();
       setOpen(false);
     } catch (e) {
-      setError((e as Error)?.message || 'That did not work. Try again.');
+      setError((e as Error)?.message || text.actionFailed);
     } finally {
       setBusy(null);
     }
@@ -65,9 +67,9 @@ export function RowActions({
       <button
         type="button"
         className="icon-btn row-actions-btn"
-        aria-label={`${label}: ${title}`}
+        aria-label={`${label ?? text.actions}: ${title}`}
         aria-haspopup="dialog"
-        title={label}
+        title={label ?? text.actions}
         onClick={() => setOpen(true)}
       >
         <Icon name="more-horizontal" />

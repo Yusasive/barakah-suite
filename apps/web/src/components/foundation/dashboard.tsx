@@ -5,6 +5,7 @@ import {
   Button,
   buttonClass,
   Card,
+  formatNaira,
   Icon,
   Money,
   PageHead,
@@ -14,10 +15,11 @@ import {
   useToast,
 } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
-import { fundTypeLabel, percentOf, showDate, today } from '@/lib/foundation';
+import { percentOf, showDate, today } from '@/lib/foundation';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { DisbursementModal, DonationModal } from './forms';
@@ -88,6 +90,11 @@ export function FoundationDashboard({
   banner?: ReactNode;
 }) {
   const { can } = useSession();
+  const t = useTranslations('charity');
+  const fundType = (f: string) => {
+    const k = `fundTypes.${f}` as Parameters<typeof t>[0];
+    return t.has(k) ? t(k) : f;
+  };
   const toast = useToast();
   const qc = useQueryClient();
   const canFunds = can('islamic:fund:read');
@@ -103,9 +110,7 @@ export function FoundationDashboard({
       const r = await api<{ created: string[] }>('/foundation/setup', { method: 'POST' });
       await qc.invalidateQueries();
       toast(
-        r.created.length
-          ? `Created: ${r.created.join(', ')}`
-          : 'Your standard funds are already set up',
+        r.created.length ? t('created', { list: r.created.join(', ') }) : t('alreadySetUp'),
         'success',
       );
     } catch (e) {
@@ -117,38 +122,42 @@ export function FoundationDashboard({
 
   const quick = [
     can('islamic:donation:create') && {
-      label: 'Record donation',
+      label: t('recordDonation'),
       icon: 'hand-coins',
       onClick: () => setGive(true),
     },
     can('islamic:disbursement:create') && {
-      label: 'Request disbursement',
+      label: t('requestDisbursement'),
       icon: 'send',
       onClick: () => setPay(true),
     },
-    can('islamic:donation:read') && { label: 'Donors', icon: 'users', href: '/foundation/donors' },
+    can('islamic:donation:read') && {
+      label: t('donors'),
+      icon: 'users',
+      href: '/foundation/donors',
+    },
     can('islamic:disbursement:read') && {
-      label: 'Beneficiaries',
+      label: t('beneficiaries'),
       icon: 'heart-handshake',
       href: '/foundation/beneficiaries',
     },
-    canFunds && { label: 'Reports', icon: 'file-check', href: '/foundation/reports' },
+    canFunds && { label: t('reports'), icon: 'file-check', href: '/foundation/reports' },
   ].filter(Boolean) as Array<{ label: string; icon: string; href?: string; onClick?: () => void }>;
 
   const steps = d && [
     {
       done: d.setup.funds > 0 && d.setup.hasZakahFund,
-      label: 'Set up your Zakah, Waqf, Sadaqah and general funds',
+      label: t('steps.funds'),
     },
-    { done: d.setup.donors > 0, label: 'Add your donors', href: '/foundation/donors' },
+    { done: d.setup.donors > 0, label: t('steps.donors'), href: '/foundation/donors' },
     {
       done: d.setup.donations > 0,
-      label: 'Record a donation and download its receipt',
+      label: t('steps.donation'),
       href: '/foundation/donations',
     },
     {
       done: d.setup.beneficiaries > 0,
-      label: 'Register the beneficiaries you support',
+      label: t('steps.beneficiaries'),
       href: '/foundation/beneficiaries',
     },
   ];
@@ -157,19 +166,19 @@ export function FoundationDashboard({
   return (
     <>
       <PageHead
-        title={`Assalamu alaikum, ${name}`}
-        sub={`Here is where ${org} stands on ${showDate(today())}.`}
+        title={t('greeting', { name })}
+        sub={t('standing', { org, date: showDate(today()) })}
         actions={
           can('islamic:donation:create') && (
             <Button onClick={() => setGive(true)}>
-              <Icon name="plus" size="sm" /> Record donation
+              <Icon name="plus" size="sm" /> {t('recordDonation')}
             </Button>
           )
         }
       />
       {banner}
       {quick.length > 0 && (
-        <nav className="quick-actions" aria-label="Quick actions">
+        <nav className="quick-actions" aria-label={t('quickActions')}>
           {quick.map((it) =>
             it.href ? (
               <Link key={it.label} href={it.href} className="quick-action">
@@ -188,10 +197,7 @@ export function FoundationDashboard({
 
       {!canFunds && (
         <Card>
-          <p className="small muted">
-            Your role does not include fund figures. Use the menu for the work you are responsible
-            for.
-          </p>
+          <p className="small muted">{t('noFigures')}</p>
         </Card>
       )}
       {canFunds && q.isLoading && <Skeleton />}
@@ -200,14 +206,14 @@ export function FoundationDashboard({
         <Card>
           <div className="card-head">
             <div>
-              <h2>Getting started</h2>
+              <h2>{t('gettingStarted')}</h2>
               <p className="small muted">
-                {steps.length - stepsLeft} of {steps.length} done
+                {t('progress', { done: steps.length - stepsLeft, total: steps.length })}
               </p>
             </div>
             {!d.setup.hasZakahFund && can('islamic:fund:create') && (
               <Button loading={busy} onClick={setUp}>
-                Set up standard funds
+                {t('setUpFunds')}
               </Button>
             )}
           </div>
@@ -218,7 +224,7 @@ export function FoundationDashboard({
                   <Icon name={s.done ? 'circle-check' : 'circle'} size="sm" />
                   {s.href && !s.done ? <Link href={s.href}>{s.label}</Link> : s.label}
                 </span>
-                {s.done && <Badge tone="success">Done</Badge>}
+                {s.done && <Badge tone="success">{t('done')}</Badge>}
               </li>
             ))}
           </ul>
@@ -230,37 +236,37 @@ export function FoundationDashboard({
           <div className="stats">
             <Link className="stat-link" href="/foundation/donations">
               <Stat
-                label="Received this month"
+                label={t('receivedMonth')}
                 icon="hand-coins"
                 chip="gold"
                 value={<Money kobo={d.receivedThisMonthKobo} />}
-                hint={`${d.donationsThisMonth} donation${d.donationsThisMonth === 1 ? '' : 's'} · ${d.donors} donors in total`}
+                hint={t('receivedHint', { donations: d.donationsThisMonth, donors: d.donors })}
               />
             </Link>
             <Link className="stat-link" href="/foundation/zakah">
               <Stat
-                label="Zakah held"
+                label={t('zakahHeld')}
                 icon="moon"
                 value={<Money kobo={d.zakahBalanceKobo} />}
-                hint="To be distributed to the asnaf"
+                hint={t('zakahHint')}
               />
             </Link>
             <Link className="stat-link" href="/foundation/waqf">
               <Stat
-                label="Waqf endowment"
+                label={t('waqf')}
                 icon="landmark"
                 value={
                   <Money kobo={(BigInt(d.waqfCashKobo) + BigInt(d.waqfCapitalKobo)).toString()} />
                 }
-                hint={`Cash Waqf and ${d.waqfAssets} endowed asset${d.waqfAssets === 1 ? '' : 's'}`}
+                hint={t('waqfHint', { count: d.waqfAssets })}
               />
             </Link>
             <Link className="stat-link" href="/foundation/disbursements">
               <Stat
-                label="Distributed this year"
+                label={t('distributedYear')}
                 icon="send"
                 value={<Money kobo={d.distributedThisYearKobo} />}
-                hint={`${d.beneficiariesReachedThisYear} beneficiar${d.beneficiariesReachedThisYear === 1 ? 'y' : 'ies'} reached`}
+                hint={t('distributedHint', { count: d.beneficiariesReachedThisYear })}
               />
             </Link>
           </div>
@@ -269,21 +275,22 @@ export function FoundationDashboard({
             <Card>
               <div className="card-head">
                 <div>
-                  <h2>Waiting on you</h2>
+                  <h2>{t('waiting')}</h2>
                   <p className="small muted">
-                    {d.pendingApprovalCount} to approve (<Money kobo={d.pendingApprovalKobo} />) ·{' '}
-                    {d.awaitingPaymentCount} approved and to pay (
-                    <Money kobo={d.awaitingPaymentKobo} />)
+                    {t('waitingSummary', {
+                      approve: d.pendingApprovalCount,
+                      approveAmount: formatNaira(d.pendingApprovalKobo),
+                      pay: d.awaitingPaymentCount,
+                      payAmount: formatNaira(d.awaitingPaymentKobo),
+                    })}
                   </p>
                 </div>
                 <Link className={buttonClass('secondary')} href="/foundation/disbursements">
-                  Open disbursements
+                  {t('openDisbursements')}
                 </Link>
               </div>
               {d.awaiting.length === 0 ? (
-                <p className="small muted">
-                  Nothing waiting. Every request has been decided and paid.
-                </p>
+                <p className="small muted">{t('nothingWaiting')}</p>
               ) : (
                 <ul className="list">
                   {d.awaiting.map((a) => (
@@ -304,19 +311,19 @@ export function FoundationDashboard({
                 </ul>
               )}
             </Card>
-            <Card title="Funds">
+            <Card title={t('funds')}>
               {d.funds.length === 0 ? (
-                <p className="small muted">No funds yet.</p>
+                <p className="small muted">{t('noFunds')}</p>
               ) : (
                 <ul className="list">
                   {d.funds.map((f) => (
                     <li key={f.fundType}>
-                      <span>{fundTypeLabel(f.fundType)}</span>
+                      <span>{fundType(f.fundType)}</span>
                       <Money kobo={f.balanceKobo} />
                     </li>
                   ))}
                   <li>
-                    <strong>Total held</strong>
+                    <strong>{t('totalHeld')}</strong>
                     <strong>
                       <Money kobo={d.totalBalanceKobo} />
                     </strong>
@@ -324,15 +331,15 @@ export function FoundationDashboard({
                 </ul>
               )}
               <p className="small" style={{ marginBlockStart: 12 }}>
-                <Link href="/foundation/allocation">Allocation and distribution</Link>
+                <Link href="/foundation/allocation">{t('allocation')}</Link>
               </p>
             </Card>
           </div>
 
           <div className="cols-2">
-            <Card title="Latest donations">
+            <Card title={t('latestDonations')}>
               {d.recentDonations.length === 0 ? (
-                <p className="small muted">No donations recorded yet.</p>
+                <p className="small muted">{t('noDonations')}</p>
               ) : (
                 <ul className="list">
                   {d.recentDonations.map((r) => (
@@ -350,11 +357,12 @@ export function FoundationDashboard({
                 </ul>
               )}
             </Card>
-            <Card title="Active appeals">
+            <Card title={t('appeals')}>
               {d.appeals.length === 0 ? (
                 <p className="small muted">
-                  No active appeal. Start one from{' '}
-                  <Link href="/foundation/donations">Donations received</Link>.
+                  {t.rich('noAppeals', {
+                    link: (c) => <Link href="/foundation/donations">{c}</Link>,
+                  })}
                 </p>
               ) : (
                 <ul className="list">
@@ -372,8 +380,11 @@ export function FoundationDashboard({
                         />
                       </div>
                       <span className="small muted">
-                        <Money kobo={a.raised_kobo} /> of <Money kobo={a.target_amount_kobo} />
-                        {a.end_date ? ` · ends ${showDate(a.end_date)}` : ''}
+                        {t('raised', {
+                          raised: formatNaira(a.raised_kobo),
+                          target: formatNaira(a.target_amount_kobo),
+                        })}
+                        {a.end_date ? t('ends', { date: showDate(a.end_date) }) : ''}
                       </span>
                     </li>
                   ))}

@@ -1,9 +1,11 @@
 'use client';
+import type { Locale } from '@barakah/contracts';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
+import { api } from '@/lib/api';
 import { setDisplayLocale } from '@/lib/display-locale';
 import { type ErrorsT, setErrorTranslator } from '@/lib/messages';
-import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { chosenLocale, useChangeLocale } from './use-change-locale';
 
@@ -25,19 +27,44 @@ export function I18nBridge() {
 export function LocaleSync() {
   const { state } = useSession();
   const { current, apply } = useChangeLocale();
+  const path = usePathname();
   const ready = state.status === 'ready' && !state.me.support;
   const saved = state.status === 'ready' ? state.me.locale : undefined;
+
+  // Signing in can bring a saved language. The page change that follows sign-in cancels the re-render in it, so it is
+  // tried again as the page settles, a few times at most (a browser that refuses the cookie must not keep refreshing).
+  // Only that arrival sets a target: a switch the person makes here is theirs, and is never undone.
+  const target = useRef<Locale | null>(null);
+  const tries = useRef(0);
+  const sent = useRef(false);
+
   useEffect(() => {
-    if (!ready) return;
-    if (saved) {
-      if (saved !== current) apply(saved);
-      return;
-    }
-    const chosen = chosenLocale();
-    if (chosen)
-      void api('/me', { method: 'PATCH', body: { locale: chosen } }).catch(() => undefined);
-    // only when the account or its saved language changes, not on every render in a new language
+    if (!ready || !saved) return;
+    target.current = saved === current ? null : saved;
+    tries.current = 0;
+    // only when the account's language arrives or changes, not when the page's language does
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, saved]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const want = target.current;
+    if (want) {
+      if (want === current) target.current = null;
+      else if (tries.current < 3) {
+        tries.current += 1;
+        apply(want);
+      }
+      return;
+    }
+    // no language on the account yet: a choice made on this device before signing in is saved to it, once
+    const chosen = chosenLocale();
+    if (!saved && chosen && !sent.current) {
+      sent.current = true;
+      void api('/me', { method: 'PATCH', body: { locale: chosen } }).catch(() => undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, saved, current, path]);
+
   return null;
 }

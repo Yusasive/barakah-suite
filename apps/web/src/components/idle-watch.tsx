@@ -1,5 +1,6 @@
 'use client';
 import { Button } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // real input only: browsers fire mousemove on their own when the page redraws under a still cursor
@@ -17,6 +18,7 @@ export function IdleWatch({
   minutes: number | null | undefined;
   onIdle: () => void;
 }) {
+  const t = useTranslations('idle');
   const last = useRef(Date.now());
   const [left, setLeft] = useState<number | null>(null);
 
@@ -62,10 +64,7 @@ export function IdleWatch({
   if (left === null) return null;
   return (
     <div className="alert alert-warning" role="alert">
-      <span>
-        You will be signed out in {left} second{left === 1 ? '' : 's'} because there has been no
-        activity. Your company signs people out when they are away.
-      </span>
+      <span>{t('warning', { count: left })}</span>
       <Button
         small
         variant="secondary"
@@ -74,7 +73,7 @@ export function IdleWatch({
           setLeft(null);
         }}
       >
-        Stay signed in
+        {t('stay')}
       </Button>
     </div>
   );

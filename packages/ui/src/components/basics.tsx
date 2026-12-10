@@ -27,34 +27,7 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
-const STATUS: Record<string, [Tone, string]> = {
-  draft: ['neutral', 'Draft'],
-  submitted: ['info', 'Submitted'],
-  open: ['info', 'Open'],
-  partially_paid: ['warning', 'Partially paid'],
-  paid: ['success', 'Paid'],
-  overdue: ['danger', 'Overdue'],
-  cancelled: ['neutral', 'Cancelled'],
-  issued: ['info', 'Issued'],
-  posted: ['success', 'Posted'],
-  pending_approval: ['warning', 'Pending approval'],
-  approved: ['success', 'Approved'],
-  rejected: ['danger', 'Rejected'],
-  under_review: ['info', 'Under review'],
-  changes_requested: ['warning', 'Changes requested'],
-  trialing: ['info', 'Trial'],
-  active: ['success', 'Active'],
-  past_due: ['warning', 'Past due'],
-  expired: ['danger', 'Expired'],
-  packed: ['warning', 'Packed'],
-  dispatched: ['info', 'Dispatched'],
-  partially_delivered: ['warning', 'Partly delivered'],
-  delivered: ['success', 'Delivered'],
-};
-export function StatusBadge({ status }: { status: string }) {
-  const [tone, label] = STATUS[status] ?? ['neutral', status.replace(/_/g, ' ')];
-  return <Badge tone={tone}>{label}</Badge>;
-}
+export { StatusBadge } from './status-badge';
 
 export { buttonClass, READ_ONLY_REASON } from './button-class';
 export { Button, ReadOnlyProvider, useReadOnly } from './button';

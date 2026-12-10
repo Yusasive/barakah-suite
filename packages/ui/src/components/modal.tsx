@@ -1,4 +1,5 @@
 'use client';
+import { useUiText } from './ui-text';
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Alert } from './basics';
 import { Icon } from './icon';
@@ -30,6 +31,7 @@ export function Modal({
   // toasts raised while this is open show inside it, above its backdrop
   useToastLayer(el, open);
   const id = useId();
+  const text = useUiText();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -56,7 +58,12 @@ export function Modal({
               <h2 id={id}>{title}</h2>
               {sub && <p className="muted small">{sub}</p>}
             </div>
-            <button type="button" className="icon-btn modal-x" aria-label="Close" onClick={onClose}>
+            <button
+              type="button"
+              className="icon-btn modal-x"
+              aria-label={text.close}
+              onClick={onClose}
+            >
               <Icon name="x" />
             </button>
           </div>

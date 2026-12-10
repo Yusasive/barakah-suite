@@ -1,15 +1,28 @@
 'use client';
 import { Button, Icon, Skeleton } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { ago, CATEGORY, ICON, TONE } from '@/lib/notification-ui';
+import { formatLagosTime } from '@/lib/display-locale';
+import { ICON, TONE } from '@/lib/notification-ui';
 import { useApi } from '@/lib/queries';
 import type { NotificationPage } from '@/lib/types';
 
 export function NotificationBell({ unread }: { unread: number }) {
+  const t = useTranslations('bell');
+  const ago = (iso: string) => {
+    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+    if (mins < 1) return t('justNow');
+    if (mins < 60) return t('minAgo', { count: mins });
+    return formatLagosTime(iso);
+  };
+  const category = (c: string) => {
+    const key = `categories.${c}` as Parameters<typeof t>[0];
+    return t.has(key) ? t(key) : c;
+  };
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const path = usePathname();
@@ -54,7 +67,7 @@ export function NotificationBell({ unread }: { unread: number }) {
         className="icon-btn"
         aria-expanded={open}
         aria-controls="bell-panel"
-        aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
+        aria-label={unread ? t('labelUnread', { count: unread }) : t('label')}
         onClick={() => setOpen((o) => !o)}
       >
         <Icon name="bell" />
@@ -65,11 +78,11 @@ export function NotificationBell({ unread }: { unread: number }) {
         )}
       </button>
       {open && (
-        <div className="bell-panel" id="bell-panel" role="dialog" aria-label="Latest notifications">
+        <div className="bell-panel" id="bell-panel" role="dialog" aria-label={t('panel')}>
           <div className="bell-head">
-            <strong>Notifications</strong>
+            <strong>{t('label')}</strong>
             <Button variant="ghost" small disabled={!unread} onClick={() => void markAll()}>
-              Mark all as read
+              {t('markAll')}
             </Button>
           </div>
           {latest.isPending ? (
@@ -77,9 +90,9 @@ export function NotificationBell({ unread }: { unread: number }) {
               <Skeleton lines={3} />
             </div>
           ) : latest.isError ? (
-            <p className="bell-empty">Could not load notifications.</p>
+            <p className="bell-empty">{t('loadFailed')}</p>
           ) : latest.data.data.length === 0 ? (
-            <p className="bell-empty">Nothing yet. Approvals, payments and reminders show here.</p>
+            <p className="bell-empty">{t('empty')}</p>
           ) : (
             <ul className="notif-list bell-list">
               {latest.data.data.map((n) => (
@@ -94,11 +107,11 @@ export function NotificationBell({ unread }: { unread: number }) {
                     </span>
                     <span className="notif-body">
                       <span className="notif-title">
-                        {!n.read && <span className="visually-hidden">Unread: </span>}
+                        {!n.read && <span className="visually-hidden">{t('unread')} </span>}
                         {n.title}
                       </span>
                       <span className="notif-meta">
-                        <span className="notif-cat">{CATEGORY[n.category] ?? n.category}</span>
+                        <span className="notif-cat">{category(n.category)}</span>
                         <time dateTime={n.createdAt}>{ago(n.createdAt)}</time>
                       </span>
                     </span>
@@ -109,7 +122,7 @@ export function NotificationBell({ unread }: { unread: number }) {
             </ul>
           )}
           <Link className="bell-foot" href="/notifications">
-            View all notifications
+            {t('viewAll')}
             <Icon name="chevron-right" />
           </Link>
         </div>

@@ -1,5 +1,6 @@
 'use client';
-import { ToastProvider, useErrorReporting } from '@barakah/ui';
+import { ToastProvider, UiTextProvider, useErrorReporting } from '@barakah/ui';
+import { useMessages } from 'next-intl';
 import { API_URL } from '@/lib/api';
 import { type ReactNode, useEffect } from 'react';
 import { OfflineProvider } from '@/lib/offline';
@@ -15,15 +16,19 @@ export function Providers({ children }: { children: ReactNode }) {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator)
       void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   }, []);
+  // the shared components' own words (status badges, Close, Show/Hide...) in the page's language
+  const ui = useMessages().ui;
   return (
-    <ToastProvider>
-      <I18nBridge />
-      <SessionProvider>
-        <LocaleSync />
-        <QueryProvider>
-          <OfflineProvider>{children}</OfflineProvider>
-        </QueryProvider>
-      </SessionProvider>
-    </ToastProvider>
+    <UiTextProvider value={ui}>
+      <ToastProvider>
+        <I18nBridge />
+        <SessionProvider>
+          <LocaleSync />
+          <QueryProvider>
+            <OfflineProvider>{children}</OfflineProvider>
+          </QueryProvider>
+        </SessionProvider>
+      </ToastProvider>
+    </UiTextProvider>
   );
 }
