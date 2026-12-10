@@ -982,3 +982,11 @@ a.side-card:hover {
   inline-size: 100%;
   justify-content: flex-start;
 }
+
+/* a logo with a label under it (the partner hub's "Partner Hub" pill): stacked, so the label never squeezes the logo */
+.sidebar .brand.brand-stacked,
+.auth-side .logo.partner-logo {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+}

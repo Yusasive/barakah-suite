@@ -4,16 +4,18 @@ import { Badge, Button, Icon, ThemeToggle } from '@barakah/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
+import { PartnerBadge } from '@/components/partner-badge';
+import { words } from '@/lib/format';
 import { usePartnerSession } from '@/lib/session';
 
 const NAV = [
   { key: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
-  { key: 'onboarding', label: 'Onboarding & KYC', icon: 'shield-check' },
-  { key: 'pipeline', label: 'My Customers / Pipeline', icon: 'users' },
-  { key: 'referrals', label: 'Referral Tools & QR', icon: 'handshake' },
-  { key: 'network', label: 'Partner Network (L2)', icon: 'trending-up' },
-  { key: 'commissions', label: 'Commissions & Payouts', icon: 'banknote' },
-  { key: 'support', label: 'Support & Alerts', icon: 'life-buoy' },
+  { key: 'onboarding', label: 'Account setup', icon: 'shield-check' },
+  { key: 'pipeline', label: 'My customers', icon: 'users' },
+  { key: 'referrals', label: 'Referral tools', icon: 'handshake' },
+  { key: 'network', label: 'Partners I recruited', icon: 'trending-up' },
+  { key: 'commissions', label: 'Commissions & payouts', icon: 'banknote' },
+  { key: 'support', label: 'Messages & help', icon: 'life-buoy' },
 ] as const;
 
 export default function PartnerHubLayout({ children }: { children: ReactNode }) {
@@ -45,23 +47,9 @@ export default function PartnerHubLayout({ children }: { children: ReactNode }) 
   return (
     <div className={`shell${open ? ' open' : ''}`}>
       <aside className="sidebar admin" aria-label="Partner Hub navigation">
-        <div className="brand">
+        <div className="brand brand-stacked">
           <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
-          <span
-            style={{
-              fontSize: '0.625rem',
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              padding: '2px 7px',
-              borderRadius: '999px',
-              background: 'rgba(16, 185, 129, 0.2)',
-              border: '1px solid rgba(16, 185, 129, 0.45)',
-              color: '#6ee7b7',
-            }}
-          >
-            Partner Hub
-          </span>
+          <PartnerBadge />
         </div>
 
         <div className="sidebar-nav">
@@ -99,7 +87,7 @@ export default function PartnerHubLayout({ children }: { children: ReactNode }) 
       )}
 
       <div style={{ minInlineSize: 0 }}>
-        <header className="topbar">
+        <header className="topbar ph-topbar">
           <div className="topbar-left">
             <button
               className="btn btn-ghost btn-sm menu-btn"
@@ -116,19 +104,29 @@ export default function PartnerHubLayout({ children }: { children: ReactNode }) 
             </nav>
           </div>
           <div className="topbar-right">
-            <Badge tone={partner.onboardingStage === 'active' ? 'success' : 'warning'}>
-              {partner.onboardingStage === 'active'
-                ? 'Active Partner'
-                : partner.onboardingStage.replace('_', ' ')}
-            </Badge>
-            {partner.isCertified && <Badge tone="success">Certified</Badge>}
+            <span className="ph-stage">
+              <Badge tone={partner.onboardingStage === 'active' ? 'success' : 'warning'}>
+                {partner.onboardingStage === 'active'
+                  ? 'Active partner'
+                  : `Setup: ${words(partner.onboardingStage)}`}
+              </Badge>
+            </span>
+            {partner.isCertified && (
+              <span className="ph-stage">
+                <Badge tone="success">Certified</Badge>
+              </span>
+            )}
             <ThemeToggle />
             <Button
               small
               variant="secondary"
+              aria-label="Sign out"
               onClick={() => void logout().then(() => router.replace('/login'))}
             >
-              Sign out
+              <span className="ph-signout-icon" aria-hidden="true">
+                <Icon name="log-out" size="sm" />
+              </span>
+              <span className="ph-signout-text">Sign out</span>
             </Button>
           </div>
         </header>

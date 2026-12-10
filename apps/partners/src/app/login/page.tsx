@@ -1,19 +1,25 @@
 'use client';
 
-import { Alert, Button, Card, TextField } from '@barakah/ui';
+import { Alert, Button, Icon, TextField } from '@barakah/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { PartnerAside } from '@/components/partner-aside';
 import { type PartnerSession, postPublic } from '@/lib/api';
 import { usePartnerSession } from '@/lib/session';
 
 export default function PartnerLoginPage() {
   const router = useRouter();
-  const { accept } = usePartnerSession();
+  const { state, accept } = usePartnerSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // already signed in (a second tab, or the back button): straight to the hub
+  useEffect(() => {
+    if (state.status === 'ready') router.replace('/dashboard');
+  }, [state.status, router]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -34,54 +40,54 @@ export default function PartnerLoginPage() {
   }
 
   return (
-    <main
-      id="main"
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: 24,
-      }}
-    >
-      <div style={{ width: '100%', maxWidth: 440 }}>
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <h1 style={{ margin: 0, fontSize: '1.6rem' }}>Barakah Partner Hub</h1>
-          <p className="small muted" style={{ marginTop: 6 }}>
-            Connect Businesses. Create Value. Grow Together.
-          </p>
-        </div>
-
-        <Card title="Sign in to your Partner account">
+    <div className="auth">
+      <PartnerAside />
+      <main className="auth-main" id="main">
+        <div className="auth-card">
+          <div>
+            <span className="auth-icon" aria-hidden="true">
+              <Icon name="handshake" />
+            </span>
+            <h1>Welcome back, partner</h1>
+            <p className="sub">Sign in to see your referrals, commissions and payouts.</p>
+          </div>
           {error && <Alert tone="danger">{error}</Alert>}
-          <form onSubmit={onSubmit} className="stack-form">
+          <form method="post" onSubmit={onSubmit} noValidate>
             <TextField
               label="Email address"
+              name="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              autoComplete="email"
+              autoComplete="username"
             />
             <TextField
               label="Password"
+              name="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               autoComplete="current-password"
             />
-            <Button type="submit" loading={busy} style={{ width: '100%' }}>
+            <Button type="submit" loading={busy}>
               Sign in
             </Button>
           </form>
-          <div className="small muted" style={{ marginTop: 16, textAlign: 'center' }}>
-            New to the Barakah Suite Partner Programme?{' '}
-            <Link className="link" href="/apply">
-              <strong>Apply to become a Partner</strong>
-            </Link>
-          </div>
-        </Card>
-      </div>
-    </main>
+          <p className="auth-foot">
+            New to the Partner Programme? <Link href="/apply">Apply to become a partner</Link>
+          </p>
+          <p className="muted small" style={{ textAlign: 'center', margin: 0 }}>
+            Forgotten your password? Write to{' '}
+            <a className="link" href="mailto:support@barakahsuite.com">
+              support@barakahsuite.com
+            </a>
+            .
+          </p>
+          <small className="auth-legal">© 2026 Barakah Suite</small>
+        </div>
+      </main>
+    </div>
   );
 }

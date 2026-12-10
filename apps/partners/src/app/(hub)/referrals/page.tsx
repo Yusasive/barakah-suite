@@ -5,16 +5,20 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   Modal,
   PageHead,
   Skeleton,
   StatusBadge,
+  TextAreaField,
   TextField,
   useToast,
 } from '@barakah/ui';
+import Link from 'next/link';
 import QRCode from 'qrcode';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { act, get } from '@/lib/api';
+import { showDate } from '@/lib/format';
 
 interface ReferralToolsData {
   activated: boolean;
@@ -42,6 +46,71 @@ interface DisputeRow {
   created_at: string;
 }
 
+/** one link to share: its code, the address, a QR code, and the ways to pass it on */
+function ShareCard({
+  title,
+  lead,
+  code,
+  link,
+  qr,
+  message,
+  file,
+  onCopy,
+}: {
+  title: string;
+  lead: string;
+  code: string;
+  link: string;
+  qr: string | null;
+  message: string;
+  file: string;
+  onCopy: (text: string, what: string) => void;
+}) {
+  return (
+    <Card>
+      <div className="card-head">
+        <div>
+          <h2>{title}</h2>
+          <p className="small muted" style={{ margin: 0 }}>
+            {lead}
+          </p>
+        </div>
+      </div>
+      <div className="ph-share">
+        {qr && (
+          <figure className="ph-qr">
+            <img src={qr} alt={`QR code for ${link}`} width={148} height={148} />
+            <a className="link small" href={qr} download={file}>
+              <Icon name="download" size="sm" /> Save QR code
+            </a>
+          </figure>
+        )}
+        <div className="ph-share-body">
+          <span className="small muted">Your code</span>
+          <code className="ph-code">{code}</code>
+          <span className="small muted ph-link">{link}</span>
+          <div className="actions">
+            <Button small onClick={() => onCopy(link, 'Link')}>
+              <Icon name="copy" size="sm" /> Copy link
+            </Button>
+            <a
+              className="btn btn-secondary btn-sm"
+              href={`https://wa.me/?text=${encodeURIComponent(`${message} ${link}`)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Icon name="send" size="sm" /> Share on WhatsApp
+            </a>
+            <Button small variant="ghost" onClick={() => onCopy(code, 'Code')}>
+              Copy code only
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export default function PartnerReferralsPage() {
   const toast = useToast();
   const [data, setData] = useState<ReferralToolsData | null>(null);
@@ -63,12 +132,10 @@ export default function PartnerReferralsPage() {
       ]);
       setData(r);
       setDisputes(d.disputes);
-      if (r.customerLink) {
-        setCustQr(await QRCode.toDataURL(r.customerLink, { width: 180, margin: 1 }));
-      }
-      if (r.partnerLink) {
-        setPartQr(await QRCode.toDataURL(r.partnerLink, { width: 180, margin: 1 }));
-      }
+      // printed on white, with a quiet margin, so phones read it in light and dark mode alike
+      const opts = { width: 296, margin: 2, color: { dark: '#0b1f15', light: '#ffffff' } };
+      if (r.customerLink) setCustQr(await QRCode.toDataURL(r.customerLink, opts));
+      if (r.partnerLink) setPartQr(await QRCode.toDataURL(r.partnerLink, opts));
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -79,9 +146,14 @@ export default function PartnerReferralsPage() {
     void load();
   }, [load]);
 
-  function copy(text: string, label: string) {
-    void navigator.clipboard?.writeText(text);
-    toast(`${label} copied to clipboard`, 'success');
+  async function copy(text: string, what: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`${what} copied. Paste it wherever you like.`, 'success');
+    } catch {
+      // some browsers refuse the clipboard (an in-app browser, an insecure page): show it to copy by hand
+      toast(`Copy did not work here. Your ${what.toLowerCase()} is: ${text}`, 'info');
+    }
   }
 
   async function onCreateDispute(e: FormEvent) {
@@ -92,7 +164,7 @@ export default function PartnerReferralsPage() {
         companyEmailOrId: companyRef.trim(),
         reason: reason.trim(),
       });
-      toast('Attribution dispute submitted for Admin review', 'success');
+      toast('Sent. Our team will look into it and reply here.', 'success');
       setDispOpen(false);
       setCompanyRef('');
       setReason('');
@@ -107,133 +179,95 @@ export default function PartnerReferralsPage() {
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!data) return <Skeleton lines={6} />;
 
+  const reasonShort = reason.trim().length > 0 && reason.trim().length < 10;
+
   return (
     <>
       <PageHead
-        title="Referral Tools & Attribution"
-        sub="Separate customer and partner referral links, codes, and QR assets. First valid attributable referral wins."
+        title="Referral tools"
+        sub="Share your links. Businesses and partners who join through them are credited to you."
         actions={
           <Button variant="secondary" onClick={() => setDispOpen(true)}>
-            Raise attribution dispute
+            A business was not credited to me
           </Button>
         }
       />
 
       {!data.activated ? (
-        <Alert tone="warning">
-          Your unique customer and partner referral codes, links, and QR codes are issued only after
-          KYC approval, agreement signing, and activation.
-        </Alert>
+        <Card>
+          <EmptyState
+            icon="lock"
+            title="Your links switch on after setup"
+            action={
+              <Link className="btn btn-primary" href="/onboarding">
+                Finish setup
+              </Link>
+            }
+          >
+            Once your identity is verified, the agreement is signed and the short training is done,
+            your personal links and QR codes appear here.
+          </EmptyState>
+        </Card>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: 16,
-            marginBottom: 20,
-          }}
-        >
-          <Card title="Customer Referral Link (L1 — 10% Y1 / 5% Renewals)">
-            <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-              {custQr && (
-                <img
-                  src={custQr}
-                  alt="Customer referral QR"
-                  style={{ width: 140, height: 140, borderRadius: 8, border: '1px solid #e5e7eb' }}
-                />
-              )}
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <div className="small muted">Customer Code</div>
-                <div style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: 8 }}>
-                  <code>{data.customerCode}</code>
-                </div>
-                <div className="small muted" style={{ wordBreak: 'break-all', marginBottom: 12 }}>
-                  {data.customerLink}
-                </div>
-                <div className="actions">
-                  <Button small onClick={() => copy(data.customerLink!, 'Customer link')}>
-                    Copy link
-                  </Button>
-                  <Button
-                    small
-                    variant="secondary"
-                    onClick={() => copy(data.customerCode!, 'Customer code')}
-                  >
-                    Copy code
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          <Card title="Partner Recruitment Link (L2 — 3% Y1 / 1.5% Override)">
-            <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-              {partQr && (
-                <img
-                  src={partQr}
-                  alt="Partner recruitment QR"
-                  style={{ width: 140, height: 140, borderRadius: 8, border: '1px solid #e5e7eb' }}
-                />
-              )}
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <div className="small muted">Partner Recruitment Code</div>
-                <div style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: 8 }}>
-                  <code>{data.partnerCode}</code>
-                </div>
-                <div className="small muted" style={{ wordBreak: 'break-all', marginBottom: 12 }}>
-                  {data.partnerLink}
-                </div>
-                <div className="actions">
-                  <Button small onClick={() => copy(data.partnerLink!, 'Partner link')}>
-                    Copy link
-                  </Button>
-                  <Button
-                    small
-                    variant="secondary"
-                    onClick={() => copy(data.partnerCode!, 'Partner code')}
-                  >
-                    Copy code
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </Card>
+        <div className="ph-cols">
+          {data.customerCode && data.customerLink && (
+            <ShareCard
+              title="Invite a business"
+              lead="For businesses to sign up for Barakah Suite. You earn on what they pay."
+              code={data.customerCode}
+              link={data.customerLink}
+              qr={custQr}
+              message="Run your business on Barakah Suite: accounting, stock, staff and zakah in one place. Start your free trial here:"
+              file={`barakah-business-invite-${data.customerCode}.png`}
+              onCopy={(t, w) => void copy(t, w)}
+            />
+          )}
+          {data.partnerCode && data.partnerLink && (
+            <ShareCard
+              title="Invite a partner"
+              lead="For people who want to refer businesses too. You earn on the businesses they bring."
+              code={data.partnerCode}
+              link={data.partnerLink}
+              qr={partQr}
+              message="Join me as a Barakah Suite partner and earn by introducing businesses. Apply here:"
+              file={`barakah-partner-invite-${data.partnerCode}.png`}
+              onCopy={(t, w) => void copy(t, w)}
+            />
+          )}
         </div>
       )}
 
-      <Card title="Attributed Customers (Status, Plan & Renewal)">
+      <Card title="Businesses credited to you">
         {data.attributionHistory.length === 0 ? (
-          <EmptyState icon="handshake" title="No attributed customers yet">
-            Businesses that sign up with your customer referral code appear here automatically.
+          <EmptyState icon="handshake" title="None yet">
+            When a business signs up with your link or code, it appears here with its plan and
+            renewal date.
           </EmptyState>
         ) : (
           <div className="table-wrap stack">
             <table className="table">
+              <caption className="visually-hidden">Businesses credited to you</caption>
               <thead>
                 <tr>
                   <th>Business</th>
                   <th>Plan</th>
                   <th>Status</th>
-                  <th>Registered</th>
-                  <th>Next Renewal</th>
+                  <th>Joined</th>
+                  <th>Renews</th>
                 </tr>
               </thead>
               <tbody>
                 {data.attributionHistory.map((c) => (
                   <tr key={c.tenant_id}>
-                    <td>
+                    <td data-label="Business">
                       <strong>{c.company_name}</strong>
                     </td>
-                    <td>{c.plan_name ?? 'Trial'}</td>
-                    <td>
+                    <td data-label="Plan">{c.plan_name ?? 'Free trial'}</td>
+                    <td data-label="Status">
                       <StatusBadge status={c.subscription_status ?? 'trialing'} />
                     </td>
-                    <td className="small">{new Date(c.registered_at).toLocaleDateString()}</td>
-                    <td className="small">
-                      {c.current_period_end
-                        ? new Date(c.current_period_end).toLocaleDateString()
-                        : '—'}
-                    </td>
+                    <td data-label="Joined">{showDate(c.registered_at)}</td>
+                    <td data-label="Renews">{showDate(c.current_period_end)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -243,62 +277,75 @@ export default function PartnerReferralsPage() {
       </Card>
 
       {disputes.length > 0 && (
-        <div style={{ marginTop: 16 }}>
-          <Card title="My Attribution Disputes">
-            <div className="table-wrap stack">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Business</th>
-                    <th>Reason</th>
-                    <th>Status</th>
-                    <th>Admin Resolution</th>
+        <Card title="Your credit requests">
+          <div className="table-wrap stack">
+            <table className="table">
+              <caption className="visually-hidden">Your credit requests</caption>
+              <thead>
+                <tr>
+                  <th>Business</th>
+                  <th>Sent</th>
+                  <th>Status</th>
+                  <th>Our answer</th>
+                </tr>
+              </thead>
+              <tbody>
+                {disputes.map((d) => (
+                  <tr key={d.id}>
+                    <td data-label="Business">
+                      <strong>{d.company_name}</strong>
+                      <div className="small muted">{d.reason}</div>
+                    </td>
+                    <td data-label="Sent">{showDate(d.created_at)}</td>
+                    <td data-label="Status">
+                      <StatusBadge status={d.status} />
+                    </td>
+                    <td data-label="Our answer" className="small">
+                      {d.resolution_notes ?? <span className="muted">Not answered yet</span>}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {disputes.map((d) => (
-                    <tr key={d.id}>
-                      <td>
-                        <strong>{d.company_name}</strong>
-                      </td>
-                      <td className="small">{d.reason}</td>
-                      <td>
-                        <StatusBadge status={d.status} />
-                      </td>
-                      <td className="small muted">{d.resolution_notes ?? 'Under review'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
 
       <Modal
         open={dispOpen}
-        title="Raise Customer Attribution Dispute"
+        title="A business was not credited to you"
         onClose={() => setDispOpen(false)}
       >
-        <form onSubmit={onCreateDispute} className="stack-form">
+        <form onSubmit={onCreateDispute} className="stack-form" noValidate>
+          <p className="small muted" style={{ marginBlockStart: 0 }}>
+            If a business you introduced signed up without your code, tell us. The first valid
+            referral counts, and our team checks every request.
+          </p>
           <TextField
-            label="Business Name or Tenant ID"
+            label="The business's name or e-mail address"
             value={companyRef}
             onChange={(e) => setCompanyRef(e.target.value)}
             required
           />
-          <TextField
-            label="Evidence / Reason for attribution claim"
+          <TextAreaField
+            label="What happened"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             required
+            maxLength={1000}
+            hint="For example: when you met them, and when you sent your link."
+            error={reasonShort ? 'Please write a little more (at least 10 characters).' : undefined}
           />
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setDispOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" loading={busy}>
-              Submit dispute
+            <Button
+              type="submit"
+              loading={busy}
+              disabled={companyRef.trim().length < 2 || reason.trim().length < 10}
+            >
+              Send to our team
             </Button>
           </div>
         </form>

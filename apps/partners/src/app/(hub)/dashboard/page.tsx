@@ -2,18 +2,19 @@
 
 import {
   Alert,
-  Badge,
-  Button,
   Card,
   EmptyState,
   formatNaira,
+  Icon,
   PageHead,
   Skeleton,
+  Stat,
   StatusBadge,
 } from '@barakah/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { get, type PartnerProfile } from '@/lib/api';
+import { count, pct, showDate, showMonth } from '@/lib/format';
 
 interface DashboardData {
   partner: PartnerProfile;
@@ -50,14 +51,22 @@ interface DashboardData {
   };
 }
 
-const TIER_TARGETS: Record<string, { next: string; need: number }> = {
-  registered: { next: 'Bronze', need: 1 },
-  bronze: { next: 'Silver', need: 11 },
-  silver: { next: 'Gold', need: 26 },
-  gold: { next: 'Platinum', need: 51 },
-  platinum: { next: 'Elite', need: 101 },
-  elite: { next: 'Elite (Top Tier)', need: 101 },
-};
+/** paying businesses needed to reach each tier, from the one below it */
+const TIERS: Array<{ key: PartnerProfile['tier']; label: string; from: number }> = [
+  { key: 'registered', label: 'Registered', from: 0 },
+  { key: 'bronze', label: 'Bronze', from: 1 },
+  { key: 'silver', label: 'Silver', from: 11 },
+  { key: 'gold', label: 'Gold', from: 26 },
+  { key: 'platinum', label: 'Platinum', from: 51 },
+  { key: 'elite', label: 'Elite', from: 101 },
+];
+
+/** the onboarding steps, in order, as the account moves through them */
+const STEPS: Array<{ stage: PartnerProfile['onboardingStage']; label: string }> = [
+  { stage: 'kyc_review', label: 'Verify your identity and bank' },
+  { stage: 'agreement_pending', label: 'Sign the partner agreement' },
+  { stage: 'training_pending', label: 'Complete the short training' },
+];
 
 export default function PartnerDashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -73,128 +82,215 @@ export default function PartnerDashboardPage() {
   if (!data) return <Skeleton lines={8} />;
 
   const { partner, balances, stats, monthlyEarnings, upcomingRenewals, activeRate } = data;
-  const target = TIER_TARGETS[partner.tier] ?? TIER_TARGETS.registered!;
+  const firstName = partner.name.split(' ')[0] ?? partner.name;
+  const active = partner.onboardingStage === 'active';
+
+  // tier progress: paying businesses so far, against the next tier's threshold
+  const at = Math.max(
+    0,
+    TIERS.findIndex((t) => t.key === partner.tier),
+  );
+  const tier = TIERS[at]!;
+  const next = TIERS[at + 1];
+  const toGo = next ? Math.max(0, next.from - stats.activeSubscribers) : 0;
+  const progress = next
+    ? Math.min(
+        100,
+        Math.round(((stats.activeSubscribers - tier.from) / (next.from - tier.from)) * 100),
+      )
+    : 100;
+  const stepsDone = STEPS.filter(
+    (s) => STEPS.findIndex((x) => x.stage === partner.onboardingStage) > STEPS.indexOf(s),
+  ).length;
+  const canWithdraw = BigInt(balances.availableKobo) > 0n;
 
   return (
     <>
       <PageHead
-        title={`Welcome back, ${partner.name}`}
-        sub="Track your referrals, active subscribers, commission balances, renewals, and tier progress."
+        title={`Welcome back, ${firstName}`}
+        sub="How your referrals and commissions are doing today."
         actions={
           <div className="actions">
             <Link className="btn btn-secondary" href="/referrals">
-              Referral links & QR
+              <Icon name="handshake" size="sm" /> Share your link
             </Link>
-            <Link className="btn btn-primary" href="/commissions">
-              Withdraw commissions
-            </Link>
+            {canWithdraw && (
+              <Link className="btn btn-primary" href="/commissions">
+                <Icon name="banknote" size="sm" /> Withdraw {formatNaira(balances.availableKobo)}
+              </Link>
+            )}
           </div>
         }
       />
 
-      {partner.onboardingStage !== 'active' && (
-        <Alert tone="warning">
-          Your partner account is currently in{' '}
-          <strong>{partner.onboardingStage.replace('_', ' ')}</strong> stage. Complete KYC,
-          agreement signing, and onboarding training to activate your customer &amp; partner
-          referral codes.{' '}
-          <Link className="link" href="/onboarding">
-            <strong>Continue onboarding →</strong>
-          </Link>
-        </Alert>
+      {!active && partner.onboardingStage !== 'rejected' && (
+        <Card className="ph-onboard">
+          <div className="ph-onboard-head">
+            <div>
+              <h2>Finish setting up to start earning</h2>
+              <p className="small muted">
+                Your referral links switch on once these steps are done. {stepsDone} of{' '}
+                {STEPS.length} complete.
+              </p>
+            </div>
+            <Link className="btn btn-primary" href="/onboarding">
+              Continue setup <Icon name="arrow-right" size="sm" />
+            </Link>
+          </div>
+          <ol className="ph-steps">
+            {STEPS.map((s, i) => {
+              const done = i < stepsDone;
+              const now = i === stepsDone;
+              return (
+                <li key={s.stage} className={done ? 'done' : now ? 'now' : undefined}>
+                  <span className="ph-step-mark" aria-hidden="true">
+                    {done ? <Icon name="check" size="sm" /> : i + 1}
+                  </span>
+                  <span>
+                    {s.label}
+                    <span className="visually-hidden">
+                      {done ? ' (done)' : now ? ' (next)' : ' (to do)'}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
       )}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
-          gap: 12,
-          marginBottom: 20,
-        }}
-      >
+      <div className="stats">
+        <Link className="stat-link" href="/referrals">
+          <Stat
+            label="Businesses referred"
+            icon="users"
+            value={stats.totalReferrals}
+            hint={`${stats.activeSubscribers} paying now`}
+          />
+        </Link>
+        <Link className="stat-link" href="/commissions">
+          <Stat
+            label="Waiting to be settled"
+            icon="hourglass"
+            chip="gold"
+            value={formatNaira(balances.pendingKobo)}
+            hint="Moves to available after the monthly review"
+          />
+        </Link>
+        <Link className="stat-link" href="/commissions">
+          <Stat
+            label="Available to withdraw"
+            icon="wallet"
+            value={formatNaira(balances.availableKobo)}
+            hint={
+              BigInt(balances.reservedKobo) > 0n
+                ? `${formatNaira(balances.reservedKobo)} on its way to your bank`
+                : 'Ready for your bank account'
+            }
+          />
+        </Link>
+        <Link className="stat-link" href="/commissions">
+          <Stat
+            label="Paid to you so far"
+            icon="banknote"
+            chip="blue"
+            value={formatNaira(balances.paidKobo)}
+            hint={`${formatNaira(balances.totalEarnedKobo)} earned in total`}
+          />
+        </Link>
+      </div>
+
+      <div className="ph-cols">
         <Card>
-          <div className="small muted">Total Referrals</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: 4 }}>
-            {stats.totalReferrals}
+          <div className="card-head">
+            <h2>Your tier</h2>
+            <span className="ph-tier-name">
+              <Icon name="star" size="sm" /> {tier.label}
+            </span>
           </div>
-          <div className="small muted">{stats.activeSubscribers} active paying</div>
+          {next ? (
+            <>
+              <div
+                className="progress"
+                role="progressbar"
+                aria-label={`Progress to ${next.label}`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress}
+              >
+                <i style={{ inlineSize: `${Math.max(progress, 3)}%` }} />
+              </div>
+              <p className="small muted" style={{ marginBlockEnd: 0 }}>
+                {toGo === 0
+                  ? `You have reached ${next.label}: it applies from the next review.`
+                  : `${count(toGo, 'more paying business', 'more paying businesses')} to reach ${next.label}.`}
+              </p>
+            </>
+          ) : (
+            <p className="small muted">You are at the top tier. Thank you for all you do.</p>
+          )}
         </Card>
+
         <Card>
-          <div className="small muted">Pending Commissions</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: 4 }}>
-            {formatNaira(balances.pendingKobo)}
+          <div className="card-head">
+            <h2>At a glance</h2>
           </div>
-          <div className="small muted">Awaiting monthly settlement</div>
-        </Card>
-        <Card>
-          <div className="small muted">Available to Withdraw</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: 4 }}>
-            {formatNaira(balances.availableKobo)}
-          </div>
-          <div className="small muted">Reserved: {formatNaira(balances.reservedKobo)}</div>
-        </Card>
-        <Card>
-          <div className="small muted">Total Paid Out</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: 4 }}>
-            {formatNaira(balances.paidKobo)}
-          </div>
-          <div className="small muted">
-            Lifetime earned: {formatNaira(balances.totalEarnedKobo)}
-          </div>
-        </Card>
-        <Card>
-          <div className="small muted">Current Tier</div>
-          <div
-            style={{
-              fontSize: '1.45rem',
-              fontWeight: 700,
-              marginTop: 4,
-              textTransform: 'capitalize',
-            }}
-          >
-            {partner.tier}
-          </div>
-          <div className="small muted">
-            Next: {target.next} ({Math.max(0, target.need - stats.activeSubscribers)} more)
-          </div>
-        </Card>
-        <Card>
-          <div className="small muted">Network &amp; Pipeline</div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: 4 }}>
-            {stats.directRecruits} L2 · {stats.openProspects} leads
-          </div>
-          <div className="small muted">{stats.renewing30d} renewals in 30 days</div>
+          <ul className="ph-glance">
+            <li>
+              <Link href="/pipeline">
+                <Icon name="users" size="sm" />
+                <span>Leads you are working on</span>
+                <strong>{stats.openProspects}</strong>
+              </Link>
+            </li>
+            <li>
+              <Link href="/network">
+                <Icon name="trending-up" size="sm" />
+                <span>Partners you recruited</span>
+                <strong>{stats.directRecruits}</strong>
+              </Link>
+            </li>
+            <li>
+              <Link href="/referrals">
+                <Icon name="calendar" size="sm" />
+                <span>Renewals in the next 30 days</span>
+                <strong>{stats.renewing30d}</strong>
+              </Link>
+            </li>
+            <li>
+              <Link href="/support">
+                <Icon name="bell" size="sm" />
+                <span>Unread messages</span>
+                <strong className={stats.unreadAlerts > 0 ? 'ph-unread' : undefined}>
+                  {stats.unreadAlerts}
+                </strong>
+              </Link>
+            </li>
+          </ul>
         </Card>
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: 16,
-        }}
-      >
-        <Card title="Monthly Earnings (Last 6 Months)">
+      <div className="ph-cols">
+        <Card title="Earnings, last 6 months">
           {monthlyEarnings.length === 0 ? (
-            <EmptyState icon="trending-up" title="No commission accruals yet">
-              Commissions accrue automatically as your referred customers complete verified
-              subscription payments.
+            <EmptyState icon="trending-up" title="No earnings yet">
+              You earn when a business you referred pays for its subscription. Each payment shows
+              here, month by month.
             </EmptyState>
           ) : (
             <div className="table-wrap stack">
               <table className="table">
+                <caption className="visually-hidden">Earnings by month</caption>
                 <thead>
                   <tr>
                     <th>Month</th>
-                    <th className="num-col">Net Accrued</th>
+                    <th className="num-col">Earned</th>
                   </tr>
                 </thead>
                 <tbody>
                   {monthlyEarnings.map((m) => (
                     <tr key={m.month}>
-                      <td>
-                        <strong>{m.month}</strong>
-                      </td>
+                      <td>{showMonth(m.month)}</td>
                       <td className="num num-col">{formatNaira(m.earned_kobo)}</td>
                     </tr>
                   ))}
@@ -204,20 +300,30 @@ export default function PartnerDashboardPage() {
           )}
         </Card>
 
-        <Card title="Upcoming Customer Renewals">
+        <Card title="Coming up for renewal">
           {upcomingRenewals.length === 0 ? (
-            <EmptyState icon="users" title="No active subscribers yet">
-              Share your customer referral link to onboard businesses and track renewals here.
+            <EmptyState
+              icon="calendar"
+              title="Nothing to renew yet"
+              action={
+                <Link className="btn btn-secondary btn-sm" href="/referrals">
+                  Get your referral link
+                </Link>
+              }
+            >
+              Once businesses you referred are paying, their renewal dates show here so you can
+              check in before they are due.
             </EmptyState>
           ) : (
             <div className="table-wrap stack">
               <table className="table">
+                <caption className="visually-hidden">Renewals coming up</caption>
                 <thead>
                   <tr>
                     <th>Business</th>
                     <th>Plan</th>
                     <th>Status</th>
-                    <th>Renewal Date</th>
+                    <th>Renews on</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -230,11 +336,7 @@ export default function PartnerDashboardPage() {
                       <td>
                         <StatusBadge status={r.status} />
                       </td>
-                      <td className="small">
-                        {r.current_period_end
-                          ? new Date(r.current_period_end).toLocaleDateString()
-                          : '—'}
-                      </td>
+                      <td>{showDate(r.current_period_end)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -244,27 +346,36 @@ export default function PartnerDashboardPage() {
         </Card>
       </div>
 
-      <div style={{ marginTop: 16 }}>
-        <Card title="Active Commission Schedule">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
-            <Badge tone="neutral">Schedule v{activeRate.version}</Badge>
-            <span className="small">
-              <strong>Direct (L1):</strong> {(activeRate.l1Year1Bps / 100).toFixed(1)}% Year 1 ·{' '}
-              {(activeRate.l1LaterBps / 100).toFixed(1)}% Renewals
+      <Card>
+        <div className="card-head">
+          <h2>How you earn</h2>
+          <span className="muted small">Rates, version {activeRate.version}</span>
+        </div>
+        <ul className="ph-rates">
+          <li>
+            <span className="ph-rate">{pct(activeRate.l1Year1Bps)}</span>
+            <span>
+              <strong>Businesses you refer.</strong> {pct(activeRate.l1Year1Bps)} of what they pay
+              in their first year, then {pct(activeRate.l1LaterBps)} on every renewal.
             </span>
-            <span className="small">
-              <strong>Recruit Override (L2):</strong> {(activeRate.l2Year1Bps / 100).toFixed(1)}%
-              Year 1 · {(activeRate.l2LaterBps / 100).toFixed(1)}% Renewals (
-              {activeRate.l2Base.replace('_', ' ')})
+          </li>
+          <li>
+            <span className="ph-rate">{pct(activeRate.l2Year1Bps)}</span>
+            <span>
+              <strong>Partners you recruit.</strong> When a partner you brought in refers a
+              business, you earn {pct(activeRate.l2Year1Bps)} of{' '}
+              {activeRate.l2Base === 'subscription_revenue'
+                ? 'what that business pays'
+                : 'that partner’s commission'}{' '}
+              in its first year, then {pct(activeRate.l2LaterBps)} on renewals. It never comes out
+              of their share.
             </span>
-            <Link className="link small" href="/support" style={{ marginLeft: 'auto' }}>
-              {stats.unreadAlerts > 0
-                ? `${stats.unreadAlerts} unread alerts →`
-                : 'Support & alerts →'}
-            </Link>
-          </div>
-        </Card>
-      </div>
+          </li>
+        </ul>
+        <p className="small muted" style={{ marginBlockEnd: 0 }}>
+          Commission is earned only on payments businesses actually make, never for sign-ups alone.
+        </p>
+      </Card>
     </>
   );
 }

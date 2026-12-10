@@ -7,17 +7,23 @@ import {
   Card,
   EmptyState,
   formatNaira,
+  Icon,
   Modal,
   MoneyField,
   PageHead,
   parseNairaToKobo,
   Skeleton,
+  Stat,
   StatusBadge,
   TextField,
+  type Tone,
   useToast,
 } from '@barakah/ui';
+import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { act, get } from '@/lib/api';
+import { showDate } from '@/lib/format';
+import { usePartnerSession } from '@/lib/session';
 
 interface LedgerData {
   balances: {
@@ -51,13 +57,27 @@ interface LedgerData {
   }>;
 }
 
+/** each movement of money, in a partner's words */
+const ENTRY: Record<string, [string, Tone]> = {
+  accrual: ['Earned', 'success'],
+  bonus: ['Bonus', 'success'],
+  reversal: ['Taken back (refund)', 'danger'],
+  settlement: ['Cleared to withdraw', 'info'],
+  reservation: ['Set aside for your payout', 'warning'],
+  release: ['Returned to available', 'info'],
+  payout: ['Paid to your bank', 'neutral'],
+};
+
 export default function PartnerCommissionsPage() {
   const toast = useToast();
+  const { state } = usePartnerSession();
+  const partner = state.status === 'ready' ? state.partner : null;
   const [data, setData] = useState<LedgerData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -74,23 +94,59 @@ export default function PartnerCommissionsPage() {
     void load();
   }, [load]);
 
+  if (error) return <Alert tone="danger">{error}</Alert>;
+  if (!data || !partner) return <Skeleton lines={6} />;
+
+  const { balances, entries, payouts } = data;
+  const available = BigInt(balances.availableKobo);
+  // the same rules the server applies, so the reason shows before anyone tries
+  const blocked =
+    partner.onboardingStage !== 'active' || partner.kycStatus !== 'approved'
+      ? {
+          text: 'You can withdraw once your partner account is set up and approved.',
+          href: '/onboarding',
+          cta: 'Finish setup',
+        }
+      : !partner.bankName || !partner.bankAccountNo || !partner.bankAccountName
+        ? {
+            text: 'Add the bank account to pay you into first.',
+            href: '/onboarding#identity',
+            cta: 'Add bank details',
+          }
+        : available <= 0n
+          ? {
+              text: 'Nothing is available yet. Earnings become available after the monthly review.',
+              href: null,
+              cta: null,
+            }
+          : null;
+  const kobo = parseNairaToKobo(amount);
+  const amountError = !tried
+    ? undefined
+    : !kobo || kobo <= 0n
+      ? 'Enter how much to withdraw.'
+      : kobo > available
+        ? `You can withdraw up to ${formatNaira(balances.availableKobo)}.`
+        : undefined;
+
   async function onWithdraw(e: FormEvent) {
     e.preventDefault();
-    const kobo = parseNairaToKobo(amount);
-    if (!kobo || kobo <= 0n) {
-      toast('Enter a valid withdrawal amount', 'danger');
-      return;
-    }
+    setTried(true);
+    if (!kobo || kobo <= 0n || kobo > available) return;
     setBusy(true);
     try {
       await act('POST', '/partner/payouts/withdraw', {
         amountKobo: kobo.toString(),
         notes: notes.trim() || undefined,
       });
-      toast('Withdrawal requested — funds reserved pending Finance approval', 'success');
+      toast(
+        `${formatNaira(kobo.toString())} requested. We will let you know when it is paid.`,
+        'success',
+      );
       setOpen(false);
       setAmount('');
       setNotes('');
+      setTried(false);
       await load();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -99,155 +155,198 @@ export default function PartnerCommissionsPage() {
     }
   }
 
-  if (error) return <Alert tone="danger">{error}</Alert>;
-  if (!data) return <Skeleton lines={6} />;
-
-  const { balances, entries, payouts } = data;
-  const canWithdraw = BigInt(balances.availableKobo) > 0n;
-
   return (
     <>
       <PageHead
-        title="Commissions, Settlement & Payouts"
-        sub="Pending commissions move to Available after monthly finance review. Withdrawals reserve funds immediately until bank confirmation."
+        title="Commissions and payouts"
+        sub="What you have earned, what you can withdraw, and what has been paid to your bank."
         actions={
-          <Button disabled={!canWithdraw} onClick={() => setOpen(true)}>
-            Request withdrawal
-          </Button>
+          !blocked && (
+            <Button onClick={() => setOpen(true)}>
+              <Icon name="banknote" size="sm" /> Withdraw
+            </Button>
+          )
         }
       />
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
-          gap: 12,
-          marginBottom: 20,
-        }}
-      >
-        <Card>
-          <div className="small muted">Pending (Unsettled)</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
-            {formatNaira(balances.pendingKobo)}
-          </div>
-        </Card>
-        <Card>
-          <div className="small muted">Available (Withdrawable)</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
-            {formatNaira(balances.availableKobo)}
-          </div>
-        </Card>
-        <Card>
-          <div className="small muted">Reserved for Payout</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
-            {formatNaira(balances.reservedKobo)}
-          </div>
-        </Card>
-        <Card>
-          <div className="small muted">Confirmed Paid</div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: 4 }}>
-            {formatNaira(balances.paidKobo)}
-          </div>
-        </Card>
+      {blocked && (
+        <Alert tone="info">
+          <span>
+            {blocked.text}{' '}
+            {blocked.href && (
+              <Link className="link" href={blocked.href}>
+                <strong>{blocked.cta}</strong>
+              </Link>
+            )}
+          </span>
+        </Alert>
+      )}
+
+      <div className="stats">
+        <Stat
+          label="Waiting to be settled"
+          icon="hourglass"
+          chip="gold"
+          value={formatNaira(balances.pendingKobo)}
+          hint="Reviewed once a month"
+        />
+        <Stat
+          label="Available to withdraw"
+          icon="wallet"
+          value={formatNaira(balances.availableKobo)}
+          hint="Yours to take out now"
+        />
+        <Stat
+          label="On its way to your bank"
+          icon="send"
+          chip="blue"
+          value={formatNaira(balances.reservedKobo)}
+          hint="Requested, not yet paid"
+        />
+        <Stat
+          label="Paid to you"
+          icon="circle-check"
+          value={formatNaira(balances.paidKobo)}
+          hint={`${formatNaira(balances.totalEarnedKobo)} earned in total`}
+        />
       </div>
 
-      <div style={{ display: 'grid', gap: 16 }}>
-        <Card title="Payout Requests">
-          {payouts.length === 0 ? (
-            <EmptyState icon="banknote" title="No payout requests yet" />
-          ) : (
-            <div className="table-wrap stack">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Requested</th>
-                    <th className="num-col">Amount</th>
-                    <th>Bank Reference</th>
-                    <th>Status</th>
-                    <th>Notes</th>
+      <Card title="Your withdrawals">
+        {payouts.length === 0 ? (
+          <EmptyState icon="banknote" title="No withdrawals yet">
+            When you withdraw, each request shows here until the money reaches your bank.
+          </EmptyState>
+        ) : (
+          <div className="table-wrap stack">
+            <table className="table">
+              <caption className="visually-hidden">Your withdrawals</caption>
+              <thead>
+                <tr>
+                  <th>Requested</th>
+                  <th className="num-col">Amount</th>
+                  <th>Status</th>
+                  <th>Bank reference</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payouts.map((p) => (
+                  <tr key={p.id}>
+                    <td data-label="Requested">
+                      {showDate(p.created_at)}
+                      {p.paid_at && <div className="small muted">Paid {showDate(p.paid_at)}</div>}
+                    </td>
+                    <td data-label="Amount" className="num num-col">
+                      {formatNaira(p.amount_kobo)}
+                    </td>
+                    <td data-label="Status">
+                      <StatusBadge status={p.status} />
+                      {(p.failure_reason || p.notes) && (
+                        <div className="small muted">{p.failure_reason ?? p.notes}</div>
+                      )}
+                    </td>
+                    <td data-label="Bank reference">{p.bank_reference ?? '—'}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {payouts.map((p) => (
-                    <tr key={p.id}>
-                      <td className="small">{new Date(p.created_at).toLocaleDateString()}</td>
-                      <td className="num num-col">{formatNaira(p.amount_kobo)}</td>
-                      <td>{p.bank_reference ?? '—'}</td>
-                      <td>
-                        <StatusBadge status={p.status} />
-                      </td>
-                      <td className="small muted">{p.failure_reason ?? p.notes ?? '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
-        <Card title="Append-Only Commission Ledger">
-          {entries.length === 0 ? (
-            <EmptyState icon="coins" title="No ledger entries yet">
-              Verified subscription payments from your attributed customers will appear here.
-            </EmptyState>
-          ) : (
-            <div className="table-wrap stack">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Reference</th>
-                    <th>Type / Bucket</th>
-                    <th>Context</th>
-                    <th className="num-col">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((e) => (
+      <Card>
+        <div className="card-head">
+          <div>
+            <h2>Every movement of your money</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              A permanent record: nothing here is ever edited or removed.
+            </p>
+          </div>
+        </div>
+        {entries.length === 0 ? (
+          <EmptyState icon="coins" title="Nothing yet">
+            Each time a business you referred pays, what you earned from it is recorded here.
+          </EmptyState>
+        ) : (
+          <div className="table-wrap stack">
+            <table className="table">
+              <caption className="visually-hidden">Every movement of your money</caption>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>What</th>
+                  <th>From</th>
+                  <th className="num-col">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((e) => {
+                  const [label, tone] = ENTRY[e.entry_type] ?? [e.entry_type, 'neutral' as Tone];
+                  return (
                     <tr key={e.id}>
-                      <td className="small">{new Date(e.created_at).toLocaleDateString()}</td>
-                      <td>
-                        <code>{e.reference}</code>
+                      <td data-label="Date">{showDate(e.created_at)}</td>
+                      <td data-label="What">
+                        <Badge tone={tone}>{label}</Badge>
+                        <div className="small muted">
+                          <code>{e.reference}</code>
+                        </div>
                       </td>
-                      <td>
-                        <Badge tone="neutral">{e.entry_type}</Badge>{' '}
-                        <span className="small muted">({e.bucket})</span>
-                      </td>
-                      <td className="small">
-                        {e.level ? `L${e.level} · ` : ''}
+                      <td data-label="From">
                         {e.company_name ?? e.source_partner_name ?? e.notes ?? '—'}
+                        {e.level && (
+                          <div className="small muted">
+                            {e.level === 1
+                              ? 'A business you referred'
+                              : 'Through a partner you recruited'}
+                          </div>
+                        )}
                       </td>
-                      <td className="num num-col">{formatNaira(e.amount_kobo)}</td>
+                      <td data-label="Amount" className="num num-col">
+                        {formatNaira(e.amount_kobo)}
+                      </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-      </div>
-
-      <Modal open={open} title="Request Commission Withdrawal" onClose={() => setOpen(false)}>
-        <form onSubmit={onWithdraw} className="stack-form">
-          <div className="small muted">
-            Available balance: <strong>{formatNaira(balances.availableKobo)}</strong>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+        )}
+      </Card>
+
+      <Modal open={open} title="Withdraw your commission" onClose={() => setOpen(false)}>
+        <form onSubmit={onWithdraw} className="stack-form" noValidate>
+          <p style={{ marginBlockStart: 0 }}>
+            Available now: <strong>{formatNaira(balances.availableKobo)}</strong>{' '}
+            <button
+              type="button"
+              className="link small"
+              onClick={() => setAmount((Number(available) / 100).toFixed(2))}
+            >
+              Withdraw all of it
+            </button>
+          </p>
           <MoneyField
-            label="Withdrawal amount (NGN)"
+            label="Amount"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
+            error={amountError}
           />
           <TextField
-            label="Notes (optional)"
+            label="Note"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
+            hint="Optional."
           />
+          <p className="small muted" style={{ margin: 0 }}>
+            Paid to {partner.bankName} account ending {partner.bankAccountNo?.slice(-4)} (
+            {partner.bankAccountName}). The amount is set aside straight away, and paid once our
+            finance team approves it.
+          </p>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={busy}>
-              Submit withdrawal request
+              Request withdrawal
             </Button>
           </div>
         </form>
