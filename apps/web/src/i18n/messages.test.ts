@@ -35,6 +35,16 @@ describe('app messages', () => {
       reason: 'Why.',
       rank: 2,
       done: 1,
+      org: 'Gidauniya',
+      list: 'Zakah',
+      donations: 2,
+      donors: 5,
+      approve: 1,
+      approveAmount: '₦1',
+      pay: 2,
+      payAmount: '₦2',
+      raised: '₦1',
+      target: '₦9',
       total: 4,
     };
     const tags = Object.fromEntries(['b', 'strong', 'link'].map((n) => [n, (c: unknown) => c]));
@@ -43,5 +53,12 @@ describe('app messages', () => {
       (t.rich as (k: string, v: object) => unknown)(k, { ...values, ...tags });
     }
     expect(errors).toEqual([]);
+  });
+});
+
+describe("the shared components' words", () => {
+  it("are the same in the app's English messages as in the components themselves", async () => {
+    const { UI_TEXT_EN } = await import('@barakah/ui');
+    expect(en.ui).toEqual(UI_TEXT_EN);
   });
 });

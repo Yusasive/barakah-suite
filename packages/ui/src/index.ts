@@ -7,6 +7,7 @@ export { Modal } from './components/modal';
 export { RowActions, type RowAction } from './components/row-actions';
 export { ThemePicker, ThemeToggle, useTheme } from './components/theme';
 export { LanguagePicker, LanguageToggle, type LanguageOption } from './components/language';
+export { UI_TEXT_EN, UiTextProvider, useUiText, type UiText } from './components/ui-text';
 export { ThemeScript } from './components/theme-script';
 export {
   applyTheme,

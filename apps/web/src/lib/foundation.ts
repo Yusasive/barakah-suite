@@ -6,6 +6,7 @@ import {
   type IslamicFundType,
 } from '@barakah/contracts';
 import { templateCsv } from '@/components/csv-template';
+import { formatDay } from './display-locale';
 import { lagosToday } from './invoice-form';
 
 /** Shapes returned by /islamic and /foundation for the Zakah & Waqf workspace. */
@@ -99,14 +100,7 @@ export const METHOD_LABEL: Record<string, string> = {
 };
 export const methodLabel = (m: string) => METHOD_LABEL[m] ?? m.replace(/_/g, ' ');
 
-export const showDate = (d: string | null | undefined) =>
-  d
-    ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      })
-    : '—';
+export const showDate = (d: string | null | undefined) => (d ? formatDay(d) : '—');
 
 export const today = () => lagosToday();
 

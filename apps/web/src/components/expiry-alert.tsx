@@ -1,5 +1,6 @@
 'use client';
 import { Alert, Badge, Button } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
 import { withFrom } from '@/components/back-link';
@@ -25,15 +26,15 @@ interface Lot {
   status: 'expired' | 'critical' | 'soon';
 }
 
-const when = (l: Lot) =>
-  l.daysLeft < 0
-    ? `expired ${-l.daysLeft} day${l.daysLeft === -1 ? '' : 's'} ago`
-    : l.daysLeft === 0
-      ? 'expires today'
-      : `expires in ${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'}`;
-
 export function ExpiryAlert({ from = '/inventory' }: { from?: string }) {
   const { can, hasModule } = useSession();
+  const t = useTranslations('expiry');
+  const when = (l: Lot) =>
+    l.daysLeft < 0
+      ? t('expiredAgo', { count: -l.daysLeft })
+      : l.daysLeft === 0
+        ? t('today')
+        : t('expiresIn', { count: l.daysLeft });
   const enabled = hasModule('inventory') && can('inventory:item:read');
   const q = useApi<{ asOf: string; days: number; lots: Lot[] }>(
     '/inventory/reports/expiring',
@@ -50,14 +51,11 @@ export function ExpiryAlert({ from = '/inventory' }: { from?: string }) {
       <div className="expiry-alert">
         <p>
           <strong>
-            {expired.length > 0 &&
-              `${expired.length} batch${expired.length === 1 ? ' has' : 'es have'} expired`}
-            {expired.length > 0 && soon > 0 && ', and '}
-            {soon > 0 &&
-              `${soon} batch${soon === 1 ? '' : 'es'} expire${soon === 1 ? 's' : ''} within 30 days`}
+            {expired.length > 0 && t('expired', { count: expired.length })}
+            {expired.length > 0 && soon > 0 && t('and')}
+            {soon > 0 && t('soon', { count: soon })}
           </strong>{' '}
-          while still in stock. Sell or use them first, or take expired stock out with a stock
-          issue.
+          {t('advice')}
         </p>
         <Button
           allowReadOnly
@@ -66,19 +64,19 @@ export function ExpiryAlert({ from = '/inventory' }: { from?: string }) {
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? 'Hide' : 'Show'} the batches
+          {open ? t('hide') : t('show')}
         </Button>
         {open && (
           <div className="table-wrap">
             <table className="table compact">
-              <caption className="visually-hidden">Batches expiring or expired</caption>
+              <caption className="visually-hidden">{t('caption')}</caption>
               <thead>
                 <tr>
-                  <th>Item</th>
-                  <th>Received</th>
-                  <th>Manufactured</th>
-                  <th>Expiry</th>
-                  <th className="num-col">In stock now</th>
+                  <th>{t('item')}</th>
+                  <th>{t('received')}</th>
+                  <th>{t('manufactured')}</th>
+                  <th>{t('expiry')}</th>
+                  <th className="num-col">{t('inStock')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -97,7 +95,7 @@ export function ExpiryAlert({ from = '/inventory' }: { from?: string }) {
                           {l.entryNumber}
                         </Link>
                       ) : (
-                        'Stock in'
+                        t('stockIn')
                       )}{' '}
                       <span className="muted small">{showDate(l.receivedDate)}</span>
                     </td>

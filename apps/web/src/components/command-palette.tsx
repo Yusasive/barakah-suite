@@ -1,8 +1,10 @@
 'use client';
 import { Icon, Modal } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { navKey } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 
 interface CommandItem {
@@ -599,6 +601,7 @@ const COMMANDS: CommandItem[] = [
 
 export function CommandPalette() {
   const { can, hasModule } = useSession();
+  const t = useTranslations('palette');
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -632,6 +635,11 @@ export function CommandPalette() {
     };
   }, [open, query]);
 
+  // labels and groups in the page's language (the English in COMMANDS when a translation is missing)
+  const say = (key: string, english: string) => {
+    const k = key as Parameters<typeof t>[0];
+    return t.has(k) ? t(k) : english;
+  };
   const permitted = useMemo(
     () =>
       COMMANDS.filter(
@@ -639,8 +647,14 @@ export function CommandPalette() {
           (!c.module || hasModule(c.module)) &&
           (!c.hideWith || !hasModule(c.hideWith)) &&
           (!c.permission || can(c.permission)),
-      ),
-    [can, hasModule],
+      ).map((c) => {
+        const label = say(`items.${c.id}`, c.label);
+        const group = say(`groups.${navKey(c.group)}`, c.group);
+        // search finds a page by its name in either language, and by the English search words
+        return { ...c, label, group, keywords: `${c.label} ${c.group} ${c.keywords ?? ''}` };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [can, hasModule, t],
   );
 
   const filtered = useMemo(() => {
@@ -683,16 +697,16 @@ export function CommandPalette() {
       <button
         type="button"
         className="cmd-trigger"
-        aria-label="Jump to page or action… ⌘K"
+        aria-label={`${t('trigger')} ⌘K`}
         aria-keyshortcuts="Meta+K Control+K"
         onClick={() => setOpen(true)}
       >
         <Icon name="search" size="sm" />
-        <span className="cmd-trigger-text">Jump to page or action…</span>
+        <span className="cmd-trigger-text">{t('trigger')}</span>
         <kbd className="cmd-kbd">⌘K</kbd>
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Quick jump">
+      <Modal open={open} onClose={() => setOpen(false)} title={t('title')}>
         <div className="cmd-palette">
           <div className="cmd-input-wrap">
             <Icon name="search" size="sm" />
@@ -702,8 +716,8 @@ export function CommandPalette() {
               className="cmd-input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Type a page or action (e.g. payroll, new invoice, reports)…"
-              aria-label="Search pages and actions"
+              placeholder={t('placeholder')}
+              aria-label={t('searchLabel')}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') {
                   e.preventDefault();
@@ -720,10 +734,10 @@ export function CommandPalette() {
           </div>
           {filtered.length === 0 && remoteResults.length === 0 ? (
             <p className="muted small" style={{ padding: '12px 4px' }}>
-              No matching pages, records, or actions.
+              {t('none')}
             </p>
           ) : (
-            <ul className="cmd-list" role="listbox" aria-label="Matching commands">
+            <ul className="cmd-list" role="listbox" aria-label={t('listLabel')}>
               {filtered.map((item, idx) => (
                 <li key={item.id} role="option" aria-selected={idx === activeIdx}>
                   <button

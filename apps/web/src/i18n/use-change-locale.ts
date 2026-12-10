@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useTransition } from 'react';
 import { api } from '@/lib/api';
+import { setDisplayLocale } from '@/lib/display-locale';
 import { useSession } from '@/lib/session';
 
 export const LANGUAGE_OPTIONS = LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }));
@@ -46,6 +47,8 @@ export function useChangeLocale() {
 
   const apply = useCallback(
     (next: Locale) => {
+      // the plain helpers (showDate) switch now, so the re-render that follows is in the new language throughout
+      setDisplayLocale(INTL_LOCALE[next]);
       rememberLocale(
         documentCookies,
         next,

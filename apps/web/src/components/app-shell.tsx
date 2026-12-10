@@ -2,11 +2,13 @@
 import { PrintBrand } from './print-brand';
 import { Alert, Icon, ReadOnlyProvider, ThemeToggle } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import enMessages from '@/i18n/messages/en.json';
 import { isCurrent, type NavItem, navKey, visibleNav } from '@/lib/nav';
+import { formatLagosDay, formatLagosTime } from '@/lib/display-locale';
 import { api, apiFile, getActiveBranchId, setActiveBranchId } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import type { Branch } from '@/lib/types';
@@ -24,8 +26,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { state, can, hasModule, logout, reload } = useSession();
   const t = useTranslations('shell');
   const tn = useTranslations('nav');
-  const format = useFormatter();
   // menu labels are written in English in lib/nav.ts; one without a translation shows as written
+  const tr = useTranslations('roles');
+  // a built-in role still under its built-in name is named in the page's language; a role a company named keeps its name
+  const roleName = (role: { key: string; name: string } | null) => {
+    if (!role) return null;
+    const key = role.key as Parameters<typeof tr>[0];
+    const builtIn = (enMessages.roles as Record<string, string>)[role.key];
+    return builtIn === role.name && tr.has(key) ? tr(key) : role.name;
+  };
   const navLabel = (label: string) => {
     const key = navKey(label) as Parameters<typeof tn>[0];
     return tn.has(key) ? tn(key) : label;
@@ -358,7 +367,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <UserMenu
               name={me.name}
               email={me.email}
-              role={access?.role?.name ?? me.tenant?.role ?? ''}
+              role={roleName(access?.role ?? null) ?? me.tenant?.role ?? ''}
               onLogout={() => void logout().then(() => router.replace('/login'))}
             />
           </div>
@@ -368,11 +377,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {me.deletionDueAt && !me.support && (
             <Alert tone="warning">
               {t('deletion', {
-                date: format.dateTime(new Date(me.deletionDueAt), {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                }),
+                date: formatLagosDay(me.deletionDueAt, 'long'),
               })}{' '}
               <button
                 type="button"
@@ -391,10 +396,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   strong: (c) => <strong>{c}</strong>,
                   staff: me.support.staffName,
                   company: me.tenant?.name ?? t('thisAccount'),
-                  time: format.dateTime(new Date(me.support.endsAt), {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }),
+                  time: formatLagosTime(me.support.endsAt),
                 })}
               </span>
               <button

@@ -1,4 +1,5 @@
 'use client';
+import { useUiText } from './ui-text';
 import {
   createContext,
   type ReactNode,
@@ -42,6 +43,7 @@ const MAX_SHOWN = 4;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const text = useUiText();
   const [layers, setLayers] = useState<HTMLElement[]>([]);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -82,7 +84,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="toast-close"
-            aria-label="Dismiss notification"
+            aria-label={text.dismiss}
             onClick={() => dismiss(t.id)}
           >
             <Icon name="x" size="sm" />

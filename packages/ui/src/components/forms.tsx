@@ -1,4 +1,5 @@
 'use client';
+import { useUiText } from './ui-text';
 import {
   type InputHTMLAttributes,
   type ReactNode,
@@ -60,6 +61,7 @@ export function TextField({
 }: Common & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   const [shown, setShown] = useState(false);
+  const text = useUiText();
   const secret = rest.type === 'password';
   return (
     <Wrap id={id} label={label} hint={hint} error={error} grow={grow}>
@@ -79,7 +81,7 @@ export function TextField({
             aria-controls={id}
             onClick={() => setShown((v) => !v)}
           >
-            {shown ? 'Hide' : 'Show'}
+            {shown ? text.hide : text.show}
           </button>
         </div>
       ) : (
