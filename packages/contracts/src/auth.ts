@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LOCALES } from './locale.js';
 
 const email = z.string().trim().toLowerCase().email().max(254);
 const phone = z
@@ -63,7 +64,11 @@ export const mfaDisableSchema = z.object({
   password: z.string().max(200).optional(),
 });
 export const switchTenantSchema = z.object({ tenantId: z.string().uuid() });
-export const profileSchema = z.object({ name: name.optional(), phone: phone.optional() });
+export const profileSchema = z.object({
+  name: name.optional(),
+  phone: phone.optional(),
+  locale: z.enum(LOCALES).optional(),
+});
 
 export interface SessionTenant {
   id: string;

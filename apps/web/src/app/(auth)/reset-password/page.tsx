@@ -1,5 +1,6 @@
 'use client';
 import { Button, TextField, useToast } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
@@ -12,6 +13,7 @@ import { useSubmit } from '@/lib/use-submit';
 
 function Reset() {
   const token = useSearchParams().get('token') ?? '';
+  const t = useTranslations('auth');
   const [password, setPassword] = useState('');
   const [done, setDone] = useState(false);
   const s = useSubmit();
@@ -25,7 +27,7 @@ function Reset() {
         body: { token, password },
         anonymous: true,
       });
-      toast('Your password is changed. Log in with the new one.');
+      toast(t('reset.changed'));
       setDone(true);
     });
   };
@@ -34,22 +36,22 @@ function Reset() {
   if (!token)
     return (
       <AuthLayout
-        title="This link is incomplete"
-        foot={<Link href="/forgot-password">Ask for a new link</Link>}
+        title={t('reset.incomplete')}
+        foot={<Link href="/forgot-password">{t('reset.newLink')}</Link>}
       >
-        <p className="muted">Open the link from your e-mail again.</p>
+        <p className="muted">{t('reset.openAgain')}</p>
       </AuthLayout>
     );
   return (
     <AuthLayout
-      title="Choose a new password"
-      sub="You will be signed out everywhere else."
-      foot={<Link href="/login">Back to log in</Link>}
+      title={t('reset.title')}
+      sub={t('reset.sub')}
+      foot={<Link href="/login">{t('backToLogIn')}</Link>}
     >
       {done ? (
         <>
           <Link className="btn btn-primary" href="/login">
-            Log in
+            {t('logIn')}
           </Link>
         </>
       ) : (
@@ -58,25 +60,25 @@ function Reset() {
           {expired && (
             <p>
               <Link className="link" href="/forgot-password">
-                Ask for a new link
+                {t('reset.newLink')}
               </Link>
             </p>
           )}
           <form method="post" onSubmit={submit} noValidate>
             <TextField
-              label="New password"
+              label={t('reset.newPassword')}
               name="password"
               type="password"
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              hint="At least 10 characters, with a letter and a number."
+              hint={t('passwordHint')}
               error={problems.length ? problems.join(' ') : undefined}
             />
             <PasswordRules value={password} />
             <Button type="submit" loading={s.pending} disabled={!hydrated}>
-              Change password
+              {t('reset.change')}
             </Button>
           </form>
         </>

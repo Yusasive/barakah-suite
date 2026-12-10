@@ -190,3 +190,23 @@
     transition: none;
   }
 }
+
+/* the language switch sits beside the theme toggle and shares its look, widened to fit the language's name */
+.lang-toggle {
+  display: inline-flex;
+  gap: var(--s-1);
+  inline-size: auto;
+  padding-inline: var(--s-3);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.lang-toggle:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.auth-toggles {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}

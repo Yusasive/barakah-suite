@@ -1,4 +1,5 @@
 'use client';
+import type { Locale } from '@barakah/contracts';
 import {
   createContext,
   type ReactNode,
@@ -27,6 +28,8 @@ export interface Me {
   email: string;
   name: string;
   phone: string | null;
+  /** the language chosen for the account, or null to follow the browser */
+  locale?: Locale | null;
   twoFactorEnabled: boolean;
   localLogin: boolean;
 

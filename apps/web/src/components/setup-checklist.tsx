@@ -1,5 +1,6 @@
 'use client';
 import { Card, Icon } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useApi } from '@/lib/queries';
@@ -8,6 +9,7 @@ import type { BankAccount, CompanyProfile, Contact, InvoiceRow } from '@/lib/typ
 
 export function SetupChecklist() {
   const { can, state } = useSession();
+  const t = useTranslations('setup');
   const tenant = state.status === 'ready' ? (state.access?.company.name ?? 'company') : '';
   const key = `setup-hidden:${tenant}`;
   const [hidden, setHidden] = useState(false);
@@ -46,47 +48,48 @@ export function SetupChecklist() {
   const items = [
     profileOk && {
       key: 'company',
-      title: 'Add your business details',
-      text: profile.data
-        ? `Your address and state appear on every invoice and receipt.${
-            !profile.data.address && !profile.data.state
-              ? ' Still missing: address and state.'
-              : !profile.data.address
-                ? ' Still missing: address.'
-                : !profile.data.state
-                  ? ' Still missing: state.'
-                  : ''
-          }`
-        : 'Your address and state appear on every invoice and receipt.',
+      title: t('company.title'),
+      text: [
+        t('company.text'),
+        profile.data && !profile.data.address && !profile.data.state
+          ? t('company.missingBoth')
+          : profile.data && !profile.data.address
+            ? t('company.missingAddress')
+            : profile.data && !profile.data.state
+              ? t('company.missingState')
+              : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
       href: '/settings/company',
-      action: 'Add details',
+      action: t('company.action'),
       ready: profile.isSuccess,
       done: Boolean(profile.data?.address && profile.data?.state),
     },
     bankOk && {
       key: 'bank',
-      title: 'Add the bank account customers pay into',
-      text: 'Its account number is printed on invoices under "How to pay".',
+      title: t('bank.title'),
+      text: t('bank.text'),
       href: '/banking/accounts',
-      action: 'Add account',
+      action: t('bank.action'),
       ready: banks.isSuccess,
       done: Boolean(banks.data?.bankAccounts.some((b) => b.accountNumber)),
     },
     contactOk && {
       key: 'customer',
-      title: 'Add your first customer',
-      text: 'Someone to invoice, with their phone and e-mail.',
+      title: t('customer.title'),
+      text: t('customer.text'),
       href: '/accounting/customers',
-      action: 'Add customer',
+      action: t('customer.action'),
       ready: customers.isSuccess,
       done: Boolean(customers.data?.contacts.some((c) => !('isWalkIn' in c))),
     },
     invoiceOk && {
       key: 'invoice',
-      title: 'Create your first invoice',
-      text: 'Check the totals, issue it, and send it from the invoice page.',
+      title: t('invoice.title'),
+      text: t('invoice.text'),
       href: '/accounting/invoices/new',
-      action: 'New invoice',
+      action: t('invoice.action'),
       ready: invoices.isSuccess,
       done: Boolean(invoices.data?.invoices.length),
     },
@@ -106,14 +109,11 @@ export function SetupChecklist() {
   if (done === items.length) return null;
 
   return (
-    <Card className="setup" aria-label="Get set up">
+    <Card className="setup" aria-label={t('title')}>
       <div className="card-head">
         <div>
-          <h2>Get set up</h2>
-          <p className="muted small">
-            {done} of {items.length} done. A few minutes now means invoices that look right from the
-            first one.
-          </p>
+          <h2>{t('title')}</h2>
+          <p className="muted small">{t('progress', { done, total: items.length })}</p>
         </div>
         <button
           type="button"
@@ -127,13 +127,13 @@ export function SetupChecklist() {
             }
           }}
         >
-          Hide
+          {t('hide')}
         </button>
       </div>
       <div
         className="progress"
         role="progressbar"
-        aria-label="Setup progress"
+        aria-label={t('progressLabel')}
         aria-valuemin={0}
         aria-valuemax={items.length}
         aria-valuenow={done}
@@ -151,7 +151,7 @@ export function SetupChecklist() {
               <span className="muted small">{i.text}</span>
             </span>
             {i.done ? (
-              <span className="visually-hidden">Done</span>
+              <span className="visually-hidden">{t('done')}</span>
             ) : (
               <Link className="btn btn-secondary btn-sm" href={i.href}>
                 {i.action}

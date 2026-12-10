@@ -1,5 +1,6 @@
 'use client';
 import { Alert, Button, buttonClass, TextField } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useState } from 'react';
@@ -12,6 +13,7 @@ import { useSubmit } from '@/lib/use-submit';
 
 function GoogleSignupForm() {
   const { completeGoogleSignup } = useSession();
+  const t = useTranslations('auth');
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -56,35 +58,25 @@ function GoogleSignupForm() {
 
   if (read && !ticket)
     return (
-      <AuthLayout title="Start again" sub="This sign-up link has expired or was already used.">
+      <AuthLayout title={t('googleSignup.startAgain')} sub={t('googleSignup.expiredLink')}>
         <Link className={buttonClass('primary')} href="/signup">
-          Back to sign up
+          {t('googleSignup.backToSignup')}
         </Link>
       </AuthLayout>
     );
 
   return (
     <AuthLayout
-      title="Name your business"
-      sub={
-        email
-          ? `You are signed in with Google as ${email}. One last step to set up your books.`
-          : 'One last step to set up your books.'
-      }
-      foot={
-        <>
-          Not you? <Link href="/signup">Start again</Link>
-        </>
-      }
+      title={t('googleSignup.title')}
+      sub={email ? t('googleSignup.subWithEmail', { email }) : t('googleSignup.sub')}
+      foot={t.rich('googleSignup.notYou', { link: (c) => <Link href="/signup">{c}</Link> })}
     >
       {s.message && !err?.errors.length && (
-        <Alert tone="danger">
-          {expired ? 'This sign-up has expired. Please start again.' : s.message}
-        </Alert>
+        <Alert tone="danger">{expired ? t('googleSignup.expired') : s.message}</Alert>
       )}
       <form method="post" onSubmit={submit} noValidate>
         <TextField
-          label="Business name"
+          label={t('businessName')}
           name="businessName"
           autoComplete="organization"
           value={f.businessName}
@@ -93,7 +85,7 @@ function GoogleSignupForm() {
           error={field('businessName')}
         />
         <TextField
-          label="Your name"
+          label={t('yourName')}
           name="ownerName"
           autoComplete="name"
           value={f.ownerName}
@@ -102,23 +94,21 @@ function GoogleSignupForm() {
           error={field('ownerName')}
         />
         <TextField
-          label="Phone"
+          label={t('phone')}
           name="phone"
           type="tel"
           autoComplete="tel"
           value={f.phone}
           onChange={set('phone')}
           required
-          hint="For example +234 803 000 0000"
+          hint={t('phoneHint')}
           error={field('phone')}
         />
         <Button type="submit" loading={s.pending} disabled={!hydrated || !ticket}>
-          Create my account
+          {t('createAccount')}
         </Button>
       </form>
-      <p className="muted small">
-        By continuing you agree to the terms of service and privacy notice.
-      </p>
+      <p className="muted small">{t('agree')}</p>
     </AuthLayout>
   );
 }

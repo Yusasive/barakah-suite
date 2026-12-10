@@ -1,4 +1,5 @@
 export * from './money.js';
+export * from './locale.js';
 export * from './auth.js';
 export * from './permissions.js';
 export * from './audit.js';

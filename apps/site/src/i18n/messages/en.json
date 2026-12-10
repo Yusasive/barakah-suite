@@ -1,0 +1,482 @@
+{
+  "meta": {
+    "title": "Barakah Suite: run your business, build financial credibility",
+    "description": "Accounting, stock, staff and zakah for Nigerian small businesses, with records good enough to take to a finance provider.",
+    "skip": "Skip to content"
+  },
+  "common": {
+    "startYourTrial": "Start your free trial",
+    "startTrial": "Start free trial",
+    "askDemo": "Ask for a demo",
+    "seePricing": "See pricing",
+    "logIn": "Log in",
+    "homeLabel": "Barakah Suite home",
+    "onThisPage": "On this page",
+    "language": "Language"
+  },
+  "header": {
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "main": "Main",
+    "features": "What it does",
+    "pricing": "Pricing",
+    "contact": "Contact"
+  },
+  "footer": {
+    "about": "The ethical finance engine and modern management ecosystem for Nigerian MSMEs. Bookkeeping, inventory, payroll, and halal financing in one trusted platform.",
+    "product": "Product",
+    "productLinks": {
+      "accounting": "Accounting & Invoices",
+      "banking": "Cash & Bank Match",
+      "operations": "Stock & Delivery",
+      "islamic": "Zakah & Halal Finance",
+      "pricing": "Plans & Pricing"
+    },
+    "company": "Company & Support",
+    "features": "What it does",
+    "contact": "Contact and demo",
+    "developers": "API for developers",
+    "fundingTerms": "Funding terms",
+    "getInTouch": "Get in touch",
+    "email": "E-mail",
+    "phone": "Phone",
+    "office": "Office",
+    "rights": "© {year} Barakah Suite. All rights reserved.",
+    "builtFor": "Built for Nigerian small and medium businesses.",
+    "noGuarantee": "Barakah Suite does not guarantee financing."
+  },
+  "notFound": {
+    "kicker": "Error 404",
+    "title": "That page was not found",
+    "lead": "It may have moved, or the link may be mistyped. These are good places to start again.",
+    "home": "Go to the home page",
+    "features": "See what it does",
+    "contact": "Contact us"
+  },
+  "home": {
+    "eyebrow": "Business Operating System · Shariah-Aligned",
+    "title": "You don't need more tools. You need <em>one system.</em>",
+    "lead": "Barakah Suite unifies accounting, sales, inventory, and workforce management in one ethical platform — built for real African businesses to build financial credibility.",
+    "perks": {
+      "trial": "14-day free trial",
+      "noCard": "No credit card required",
+      "setup": "Setup in 2 minutes"
+    },
+    "highlights": "Key highlights",
+    "metrics": {
+      "ethical": { "value": "100%", "label": "Ethical & Non-Interest" },
+      "realtime": { "value": "Real-Time", "label": "Bookkeeping & Ledgers" },
+      "isolation": { "value": "Bank-Grade", "label": "Tenant Data Isolation" },
+      "trial": { "value": "14 Days", "label": "Free Trial With No Card" }
+    },
+    "pillarsTitle": "One system for the day-to-day and the bigger picture",
+    "pillars": {
+      "run": {
+        "category": "Daily Operations",
+        "imageAlt": "Automated accounting and ledger system",
+        "title": "Run your business",
+        "text": "Invoices, bills, stock, payments and bank reconciliation in one place. A sale posts to your books as you make it, so nothing is typed twice."
+      },
+      "credibility": {
+        "category": "Credibility & Capital",
+        "imageAlt": "Financial credibility reports and analytics",
+        "title": "Build financial credibility",
+        "text": "Clean, current records are a by-product of doing your work. They show a lender, a partner or a buyer how your business really performs."
+      },
+      "finance": {
+        "category": "Halal Financial Layer",
+        "imageAlt": "Islamic ethical finance and halal ecosystem",
+        "title": "Access ethical finance",
+        "text": "Zakah, donations and halal financing sit beside your accounts, so doing the right thing with your money is part of the same routine."
+      }
+    },
+    "stepsKicker": "Simple 4-Step Process",
+    "stepsTitle": "How it works",
+    "steps": {
+      "start": {
+        "title": "Start free",
+        "text": "Create your business and try it for 14 days. No payment details needed to begin.",
+        "tag": "2-min quick setup"
+      },
+      "record": {
+        "title": "Record as you trade",
+        "text": "Raise invoices, take payments, record bills. Your books, receivables and reports follow automatically.",
+        "tag": "Auto-posting journals"
+      },
+      "control": {
+        "title": "Stay in control",
+        "text": "Choose who can do what, and have bigger payments approved by a second person.",
+        "tag": "Maker-checker approval"
+      },
+      "use": {
+        "title": "Use your records",
+        "text": "Share clean statements and reports when you need to show how your business is doing.",
+        "tag": "Finance & partner ready"
+      }
+    },
+    "audienceTitle": "Tailored for your business ecosystem",
+    "audiences": {
+      "msme": {
+        "badge": "For MSMEs",
+        "title": "Growing Businesses",
+        "text": "Modern operational tools tailored for Nigerian merchants, contractors, and service providers.",
+        "points": {
+          "a": "POS quick sales & branded invoices",
+          "b": "Bank statement reconciliation",
+          "c": "Inventory tracking & delivery waybills"
+        }
+      },
+      "lenders": {
+        "badge": "For Financial Institutions",
+        "title": "Lenders & Partners",
+        "text": "Verified financial visibility that drastically reduces credit assessment overhead.",
+        "points": {
+          "a": "Standardized P&L and Balance Sheets",
+          "b": "Immutable audit trails of transactions",
+          "c": "Pre-vetted MSME performance pipelines"
+        }
+      },
+      "agencies": {
+        "badge": "For Development Programs",
+        "title": "Agencies & Ecosystems",
+        "text": "Scalable digitisation infrastructure for economic inclusion and grant tracking.",
+        "points": {
+          "a": "Multi-tenant enterprise governance",
+          "b": "Automated Zakah & charitable funds",
+          "c": "Transparent disbursement verification"
+        }
+      }
+    },
+    "ctaTitle": "Ready to bring better financial opportunities to your business?",
+    "ctaText": "Get started with Barakah Suite in under two minutes. No credit card required."
+  },
+  "features": {
+    "metaTitle": "What it does",
+    "metaDescription": "Accounting, stock, staff, payroll, customers and zakah in one system for Nigerian businesses.",
+    "kicker": "Everything in one place",
+    "title": "What it does, <em>end to end</em>",
+    "lead": "Accounting, cash and bank, stock, staff, customers and zakah, in one system built for how Nigerian businesses work.",
+    "areas": {
+      "accounting": {
+        "label": "Accounting",
+        "title": "Books that keep themselves",
+        "text": "Raise an invoice or record a bill and the ledger updates as you go, so nothing is typed twice and every figure traces back to its transaction.",
+        "imageAlt": "A ledger book with charts, an invoice, a receipt and a calculator",
+        "points": {
+          "a": "Invoices, receipts, bills and supplier payments with approval",
+          "b": "Credit notes and customer statements",
+          "c": "Quick sale at the till",
+          "d": "Trial balance, profit and loss, balance sheet and VAT summary, with Excel and PDF export"
+        }
+      },
+      "banking": {
+        "label": "Cash and bank",
+        "title": "Know the bank matches the books",
+        "text": "Bring in your bank statement, match it to your records and reconcile, so the money in the bank is the money in your accounts.",
+        "points": {
+          "a": "Import your bank statement",
+          "b": "Match lines to invoices, bills and payments",
+          "c": "Record bank charges as you find them",
+          "d": "Reconcile each account to the closing balance"
+        }
+      },
+      "operations": {
+        "label": "Stock and delivery",
+        "title": "Send only what you sold",
+        "text": "Waybills for the goods you send, with partial delivery, and a guard against sending more than you sold. Stock records follow the same approach.",
+        "points": {
+          "a": "Waybills with partial delivery",
+          "b": "A guard against over-delivering",
+          "c": "Item list with cost and selling prices",
+          "d": "Stock that moves with each sale and purchase"
+        }
+      },
+      "people": {
+        "label": "Staff and payroll",
+        "title": "Look after the team",
+        "text": "Keep employees, leave, attendance and payroll in the same place as the rest of your business.",
+        "points": {
+          "a": "Employee records",
+          "b": "Leave and attendance",
+          "c": "Payroll for your team"
+        }
+      },
+      "customers": {
+        "label": "Customers and projects",
+        "title": "Know who owes you what",
+        "text": "See every customer balance at a glance, keep track of leads, and follow projects through to payment.",
+        "points": {
+          "a": "Customer and supplier records",
+          "b": "Who owes you, and how late",
+          "c": "Leads and projects"
+        }
+      },
+      "islamic": {
+        "label": "Zakah and ethical finance",
+        "title": "Do the right thing with your money",
+        "text": "Zakah, donations and halal financing sit beside your accounts, so giving and ethical finance are part of the same routine.",
+        "imageAlt": "A crescent over a handshake, a shield with a tick and stacks of gold coins",
+        "points": {
+          "a": "Zakah assessment from your own records",
+          "b": "Donations and funds",
+          "c": "Readiness to apply to participating finance providers"
+        }
+      },
+      "control": {
+        "label": "Control and trust",
+        "title": "Everyone sees what they should",
+        "text": "Give each person a role, have bigger payments approved by a second person, and keep a record of who did what.",
+        "points": {
+          "a": "Roles and permissions for each person",
+          "b": "Approval for payments",
+          "c": "An audit log of every change",
+          "d": "Every figure traceable to its transactions"
+        }
+      }
+    },
+    "ctaTitle": "Start with Barakah Suite today",
+    "ctaText": "Get full access to invoices, bank reconciliation, stock and halal finance tools. Create your business in under two minutes, with 14 days completely free."
+  },
+  "pricing": {
+    "metaTitle": "Pricing",
+    "metaDescription": "Simple monthly and yearly plans. Every plan starts with a 14-day free trial.",
+    "kicker": "Simple, honest pricing",
+    "title": "Pricing that grows <em>with your business</em>",
+    "lead": "Pick a plan, pay monthly or yearly, and start with 14 days free. Prices are in naira and come straight from the same plans the product bills from.",
+    "unavailableTitle": "Prices are not available right now",
+    "unavailableText": "We could not load the current plans. Please try again in a moment, or <link>ask us</link> and we will send them to you.",
+    "settingUp": "Plans are being set up. <link>Ask us</link> for current prices.",
+    "includedKicker": "On every plan",
+    "includedTitle": "What you get, whichever you choose",
+    "included": {
+      "trial": { "title": "14-day free trial", "text": "Try everything before you pay." },
+      "noCard": {
+        "title": "No card to start",
+        "text": "Add payment details only when you decide to stay."
+      },
+      "data": {
+        "title": "Your data stays yours",
+        "text": "Each business is kept apart from every other."
+      },
+      "help": { "title": "Real people to help", "text": "Email support from a team in Nigeria." }
+    },
+    "faqKicker": "Questions",
+    "faqTitle": "Before you start",
+    "faqs": {
+      "card": {
+        "q": "Do I need a card to start the trial?",
+        "a": "No. Create your business and use it for 14 days without giving any payment details."
+      },
+      "change": {
+        "q": "Can I change plan later?",
+        "a": "Yes. You can move up or down as your business changes, and your records stay exactly as they are."
+      },
+      "trialEnd": {
+        "q": "What happens when the trial ends?",
+        "a": "Choose a plan to carry on. If you do not, your records are kept so you can come back to them."
+      },
+      "yearly": {
+        "q": "Is there a discount for paying yearly?",
+        "a": "Yes. Switch the toggle above to Yearly to see what each plan saves you over twelve months."
+      },
+      "guarantee": {
+        "q": "Does Barakah Suite guarantee financing?",
+        "a": "No. It helps you keep records that a finance provider can trust, but approval is always the provider’s decision."
+      }
+    },
+    "customBadge": "Multi-branch or high volume?",
+    "customTitle": "Need a tailored plan or help getting started?",
+    "customText": "Tell us a little about your business and we will reply by email with custom pricing, migration help and team training options.",
+    "customCta": "Talk to our team",
+    "period": "Billing period",
+    "monthly": "Monthly",
+    "yearly": "Yearly",
+    "saveHint": "Pay yearly and save",
+    "free": "Free <small>forever</small>",
+    "perMonth": "a month",
+    "perYear": "a year",
+    "youSave": "You save {amount} a year",
+    "tiers": {
+      "free": {
+        "title": "Free",
+        "blurb": "Essential bookkeeping for a solo business getting started."
+      },
+      "starter": {
+        "title": "Starter",
+        "blurb": "For a small business getting its books in order."
+      },
+      "growth": {
+        "title": "Growth",
+        "blurb": "For a business with a team and more to keep track of."
+      },
+      "enterprise": {
+        "title": "Enterprise",
+        "blurb": "For a larger team with more users and needs."
+      },
+      "foundation": { "title": "Foundations", "blurb": "For zakah, waqf and charity bodies." }
+    },
+    "points": {
+      "unlimitedUsers": "Unlimited users",
+      "upToUsers": "Up to {count, plural, one {# user} other {# users}}",
+      "andMore": "{list} and {count} more",
+      "multiCurrency": "Multi-currency",
+      "api": "API access",
+      "prioritySupport": "Priority support",
+      "customPricing": "Custom organisation pricing available"
+    },
+    "modules": {
+      "accounting": "Accounting",
+      "hr": "HR",
+      "payroll": "Payroll",
+      "inventory": "Inventory",
+      "islamic": "Zakah and halal finance",
+      "crm": "CRM",
+      "assets": "Fixed assets",
+      "projects": "Projects",
+      "documents": "Documents",
+      "funding": "Readiness and funding",
+      "budgeting": "Budgeting",
+      "qhse": "QHSE",
+      "foundation": "Donor, beneficiary, Zakah and Waqf fund management"
+    }
+  },
+  "contact": {
+    "metaTitle": "Contact and demo",
+    "metaDescription": "Ask for a demo of Barakah Suite or send us a question.",
+    "kicker": "Direct support and demo",
+    "title": "Contact and demo: <em>talk to a real person</em>",
+    "lead": "Ask for a walkthrough or send a question. A product specialist replies by email within 4 business hours.",
+    "chips": {
+      "reply": "Reply within 4 business hours",
+      "hours": "Mon to Fri, 8am to 6pm WAT",
+      "private": "Your details stay private"
+    },
+    "promptTitle": "Tell us a little about your business",
+    "promptText": "Share your workflow or questions below. A product specialist will reply directly by email within 4 business hours.",
+    "nextBadge": "What happens next",
+    "nextTitle": "Our response process",
+    "nextIntro": "Someone from our team reads every message and replies to the email you give. Your details are used only to answer you.",
+    "steps": {
+      "review": {
+        "title": "Personal Review",
+        "text": "A dedicated specialist in Nigeria assesses your specific business operations."
+      },
+      "response": {
+        "title": "Tailored Response",
+        "text": "We reply with clear answers, guided walkthroughs, or schedule a 1-on-1 demo."
+      },
+      "explore": {
+        "title": "14 Days Free to Explore",
+        "text": "Test every feature risk-free with your own workflows. No bank card required."
+      }
+    },
+    "trustTitle": "Confidentiality Guarantee",
+    "trustText": "We respect your business confidentiality. Your details will never be shared or sold to third parties.",
+    "directEmail": "Direct email:",
+    "headquarters": "Headquarters:",
+    "headquartersValue": "Lagos, Nigeria",
+    "workingHours": "Working hours:",
+    "workingHoursValue": "Mon – Fri: 8:00 AM – 6:00 PM WAT"
+  },
+  "enquiry": {
+    "sent": "Thank you. We have your message and will reply to {email}.",
+    "failed": "We could not send that. Please check your connection and try again.",
+    "limited": "You have sent several messages already. Please wait a few minutes and try again.",
+    "formLabel": "Contact us",
+    "kind": "What would you like?",
+    "kindDemo": "A demo",
+    "kindContact": "To ask a question",
+    "name": "Your name",
+    "nameError": "Please tell us your name.",
+    "email": "Email",
+    "emailError": "Enter an email address we can reply to.",
+    "phone": "Phone",
+    "business": "Business",
+    "message": "Message",
+    "optional": "Optional.",
+    "honeypot": "Leave this empty",
+    "send": "Send"
+  },
+  "developers": {
+    "metaTitle": "API for developers",
+    "metaDescription": "Connect your own systems to Barakah Suite: read and create invoices and customers, read payments, and receive signed webhooks.",
+    "kicker": "API for developers",
+    "title": "Connect your own systems",
+    "lead": "Create invoices from your online shop, keep customers in step with your CRM, and hear the moment an invoice is paid. Included in the Growth Standard, Growth Premium, Enterprise Standard and Enterprise Premium plans.",
+    "openapi": "OpenAPI description",
+    "getKey": "Get an API key",
+    "nav": {
+      "start": "Quick start",
+      "endpoints": "Endpoints",
+      "webhooks": "Webhooks",
+      "errors": "Errors and limits"
+    },
+    "start": {
+      "step1": "In Barakah Suite, open <b>Settings, API and webhooks</b> and create a key. Give it only the scopes the system needs. The key is shown once, so store it safely.",
+      "step2": "Send it as a Bearer token. A key acts for the person who made it, within its scopes, and never beyond that person’s own permissions.",
+      "step3": "Amounts are strings in kobo (<code>\"150000\"</code> is ₦1,500.00), so nothing is lost to rounding. Dates are <code>YYYY-MM-DD</code>.",
+      "listCaption": "List your latest invoices",
+      "createCaption": "Create a draft invoice, then issue it with POST /invoices/'{id}'/issue"
+    },
+    "endpoints": {
+      "intro": "Base address <code>{base}</code>. Each call does exactly what the same action does in the app: the same checks, numbering, approval rules and audit trail.",
+      "method": "Method",
+      "path": "Path",
+      "what": "What it does",
+      "scope": "Scope",
+      "listInvoices": "List invoices, newest first",
+      "getInvoice": "One invoice with its lines",
+      "createInvoice": "Create a draft invoice",
+      "issueInvoice": "Issue a draft: numbers it and posts it to the books",
+      "listContacts": "List customers and suppliers",
+      "getContact": "One customer or supplier",
+      "createContact": "Create a customer or supplier",
+      "listPayments": "List payments received",
+      "getPayment": "One payment and the invoices it settled",
+      "note": "Field-by-field detail, with request and response shapes, is in the <link>OpenAPI description</link>. Import it into Postman, Insomnia or a code generator."
+    },
+    "webhooks": {
+      "intro": "Add your address in <b>Settings, API and webhooks</b> and choose the events. We send a POST with a JSON body: <code>'{ id, type, createdAt, companyId, data }'</code>.",
+      "tableLabel": "Webhook events",
+      "event": "Event",
+      "when": "When",
+      "invoiceIssued": "An invoice is issued",
+      "invoicePaid": "An invoice is paid in full",
+      "paymentReceived": "A payment is received from a customer",
+      "ping": "A test you send from the settings page",
+      "retry": "Answer with any 2xx within 10 seconds. Otherwise we try again after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours.",
+      "dedupe": "A retry carries the same <code>Barakah-Delivery</code> id: use it to ignore repeats.",
+      "pause": "After 5 events in a row fail every try, the endpoint is paused and the company is told. Switch it back on once the address works.",
+      "https": "Addresses must use https and be reachable on the public internet.",
+      "verifyTitle": "Check every webhook is really from us",
+      "verifyText": "Each request carries <code>Barakah-Signature: t=…,v1=…</code>: an HMAC-SHA256 of <code>t + \".\" + raw body</code> with your endpoint’s signing secret. Compare it in constant time, and refuse old timestamps."
+    },
+    "errors": {
+      "intro": "Errors are <code>application/problem+json</code> with a stable <code>code</code> to act on, and a <code>requestId</code> to quote to support.",
+      "tableLabel": "Error codes",
+      "status": "Status",
+      "code": "Code",
+      "means": "Means",
+      "INVALID_API_KEY": "The key is wrong, or was revoked",
+      "API_ACCESS_NOT_IN_PLAN": "The company’s plan does not include the API",
+      "API_KEY_SCOPE_MISSING": "The key was not given this scope",
+      "FORBIDDEN": "The person who made the key may not do this",
+      "VALIDATION_FAILED": "A field is missing or invalid; see errors[]",
+      "RATE_LIMITED": "Too many requests; wait for Retry-After seconds",
+      "questions": "Questions? Write to <mail>support@barakahsuite.com</mail> or <link>ask for a call</link>."
+    }
+  },
+  "fundingTerms": {
+    "metaTitle": "Funding Terms and Conditions",
+    "metaDescription": "How Barakah Suite handles a funding application, and what access to your financial records you grant when you submit one.",
+    "kicker": "Halal finance",
+    "title": "Funding Terms and Conditions",
+    "notFound": "We could not find version {version} of the funding terms.",
+    "unavailable": "The funding terms could not be loaded just now. Please try again in a moment.",
+    "readCurrentOr": "<link>Read the current terms</link>, or ",
+    "writeTo": "write to <mail>support@barakahsuite.com</mail>.",
+    "meta": "Version {version} · in force from {date}",
+    "earlier": "This is an earlier version, kept for the record. <link>Read the current terms</link>.",
+    "englishOnly": "These terms are published in English, and the English wording is the one that applies."
+  }
+}

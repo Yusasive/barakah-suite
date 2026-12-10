@@ -1,11 +1,13 @@
 'use client';
 import { Alert, Button, SelectField, TextAreaField, TextField } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { API_URL } from '@/lib/config';
 
 type State = 'idle' | 'sending' | 'sent' | 'failed' | 'limited';
 
 export function EnquiryForm() {
+  const t = useTranslations('enquiry');
   const [f, setF] = useState({
     kind: 'demo',
     name: '',
@@ -51,75 +53,67 @@ export function EnquiryForm() {
   if (state === 'sent')
     return (
       <Alert tone="success" live>
-        Thank you. We have your message and will reply to {f.email.trim()}.
+        {t('sent', { email: f.email.trim() })}
       </Alert>
     );
   return (
-    <form onSubmit={submit} noValidate aria-label="Contact us">
-      {state === 'failed' && (
-        <Alert tone="danger">
-          We could not send that. Please check your connection and try again.
-        </Alert>
-      )}
-      {state === 'limited' && (
-        <Alert tone="warning">
-          You have sent several messages already. Please wait a few minutes and try again.
-        </Alert>
-      )}
+    <form onSubmit={submit} noValidate aria-label={t('formLabel')}>
+      {state === 'failed' && <Alert tone="danger">{t('failed')}</Alert>}
+      {state === 'limited' && <Alert tone="warning">{t('limited')}</Alert>}
       <div className="form-grid">
-        <SelectField label="What would you like?" value={f.kind} onChange={set('kind')}>
-          <option value="demo">A demo</option>
-          <option value="contact">To ask a question</option>
+        <SelectField label={t('kind')} value={f.kind} onChange={set('kind')}>
+          <option value="demo">{t('kindDemo')}</option>
+          <option value="contact">{t('kindContact')}</option>
         </SelectField>
         <TextField
-          label="Your name"
+          label={t('name')}
           value={f.name}
           onChange={set('name')}
           required
           autoComplete="name"
-          error={tried && badName ? 'Please tell us your name.' : undefined}
+          error={tried && badName ? t('nameError') : undefined}
         />
         <TextField
-          label="Email"
+          label={t('email')}
           type="email"
           value={f.email}
           onChange={set('email')}
           required
           autoComplete="email"
-          error={tried && badEmail ? 'Enter an email address we can reply to.' : undefined}
+          error={tried && badEmail ? t('emailError') : undefined}
         />
         <TextField
-          label="Phone"
+          label={t('phone')}
           type="tel"
           value={f.phone}
           onChange={set('phone')}
           autoComplete="tel"
-          hint="Optional."
+          hint={t('optional')}
         />
         <TextField
-          label="Business"
+          label={t('business')}
           value={f.business}
           onChange={set('business')}
           autoComplete="organization"
-          hint="Optional."
+          hint={t('optional')}
         />
       </div>
       <TextAreaField
-        label="Message"
+        label={t('message')}
         value={f.message}
         onChange={set('message')}
         maxLength={1000}
-        hint="Optional."
+        hint={t('optional')}
       />
       {}
       <div className="hp" aria-hidden="true">
         <label>
-          Leave this empty
+          {t('honeypot')}
           <input tabIndex={-1} autoComplete="off" value={f.website} onChange={set('website')} />
         </label>
       </div>
       <Button type="submit" loading={state === 'sending'}>
-        Send
+        {t('send')}
       </Button>
     </form>
   );

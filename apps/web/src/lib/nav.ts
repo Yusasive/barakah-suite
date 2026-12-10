@@ -355,5 +355,13 @@ export function visibleNav(
   return shown.filter((e, i) => !('group' in e) || (shown[i + 1] && !('group' in shown[i + 1]!)));
 }
 
+/** the message key a menu label is translated under (messages nav.*): "Plan and billing" is planAndBilling */
+export const navKey = (label: string): string =>
+  label
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((w, i) => (i === 0 ? w.toLowerCase() : w[0]!.toUpperCase() + w.slice(1).toLowerCase()))
+    .join('');
+
 export const isCurrent = (item: NavItem, path: string) =>
   path === item.match || path.startsWith(`${item.match}/`);

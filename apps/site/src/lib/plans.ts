@@ -18,41 +18,39 @@ export interface PublicPlan {
   yearlySavings: string;
 }
 
-const MODULE_LABEL: Record<string, string> = {
-  accounting: 'Accounting',
-  hr: 'HR',
-  payroll: 'Payroll',
-  inventory: 'Inventory',
-  islamic: 'Zakah and halal finance',
-  crm: 'CRM',
-  assets: 'Fixed assets',
-  projects: 'Projects',
-  documents: 'Documents',
-  funding: 'Readiness and funding',
-  budgeting: 'Budgeting',
-  qhse: 'QHSE',
-  foundation: 'Donor, beneficiary, Zakah and Waqf fund management',
-};
-
 const CORE = new Set(['dashboard', 'reports', 'org', 'billing']);
 
-export function planPoints(p: Pick<PublicPlan, 'userLimit' | 'modules' | 'features'>): string[] {
-  const mods = p.modules.filter((m) => !CORE.has(m)).map((m) => MODULE_LABEL[m] ?? m);
+/**
+ * the 'pricing' translator (useTranslations('pricing')), loosened: module keys come from the API at run time,
+ * so they cannot be checked at compile time; t.has guards them instead
+ */
+export interface PricingT {
+  (key: string, values?: Record<string, string | number>): string;
+  has(key: string): boolean;
+}
+
+export function planPoints(
+  p: Pick<PublicPlan, 'userLimit' | 'modules' | 'features'>,
+  t: PricingT,
+): string[] {
+  const mods = p.modules
+    .filter((m) => !CORE.has(m))
+    .map((m) => (t.has(`modules.${m}`) ? t(`modules.${m}`) : m));
   const points = [
     p.userLimit === null
-      ? 'Unlimited users'
-      : `Up to ${p.userLimit} user${p.userLimit === 1 ? '' : 's'}`,
+      ? t('points.unlimitedUsers')
+      : t('points.upToUsers', { count: p.userLimit }),
   ];
   if (mods.length)
     points.push(
       mods.length > 5
-        ? `${mods.slice(0, 5).join(', ')} and ${mods.length - 5} more`
+        ? t('points.andMore', { list: mods.slice(0, 5).join(', '), count: mods.length - 5 })
         : mods.join(', '),
     );
-  if (p.features.multi_currency) points.push('Multi-currency');
-  if (p.features.api_access) points.push('API access');
-  if (p.features.priority_support) points.push('Priority support');
-  if (p.features.custom_pricing) points.push('Custom organisation pricing available');
+  if (p.features.multi_currency) points.push(t('points.multiCurrency'));
+  if (p.features.api_access) points.push(t('points.api'));
+  if (p.features.priority_support) points.push(t('points.prioritySupport'));
+  if (p.features.custom_pricing) points.push(t('points.customPricing'));
   return points;
 }
 

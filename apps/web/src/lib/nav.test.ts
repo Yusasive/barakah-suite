@@ -75,3 +75,14 @@ describe('navigation by plan', () => {
     expect(items(nav).every((i) => i.permission === '' || can(i.permission))).toBe(true);
   });
 });
+
+describe('menu translations', () => {
+  it('every menu label has a message in both languages', async () => {
+    const { NAV, FOUNDATION_NAV, navKey } = await import('./nav');
+    const en = (await import('@/i18n/messages/en.json')).default.nav as Record<string, string>;
+    const ha = (await import('@/i18n/messages/ha.json')).default.nav as Record<string, string>;
+    const labels = [...new Set([...NAV, ...FOUNDATION_NAV].map((e) => e.label))];
+    expect(labels.filter((l) => en[navKey(l)] !== l)).toEqual([]);
+    expect(labels.filter((l) => !ha[navKey(l)])).toEqual([]);
+  });
+});

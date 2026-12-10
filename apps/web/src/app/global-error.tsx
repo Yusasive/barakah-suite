@@ -2,7 +2,10 @@
 import '@barakah/ui/styles.css';
 import { ErrorScreen } from '@barakah/ui';
 
-/** The last resort, when even the page frame failed. It replaces the whole document (OPS-02). */
+/**
+ * The last resort, when even the page frame failed. It replaces the whole document (OPS-02), so it is outside the
+ * language provider and stays in English.
+ */
 export default function GlobalError({
   error,
   reset,

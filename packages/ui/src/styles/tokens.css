@@ -29,6 +29,47 @@
   font-display: swap;
 }
 
+/*
+ * Poppins has no Hausa hooked letters (Ɓ ɓ Ɗ ɗ Ƙ ƙ). These Noto Sans faces carry only those six, under the same family
+ * name: unicode-range sends just those letters to them, and a browser fetches one only for a page that has them.
+ * Subsets of Noto Sans (SIL Open Font License 1.1, see fonts/NotoSans-OFL.txt), one per Poppins weight.
+ */
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 300;
+  src: url('fonts/NotoSans-Hausa-Light.woff') format('woff');
+  unicode-range: U+0181, U+018A, U+0198-0199, U+0253, U+0257;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 400;
+  src: url('fonts/NotoSans-Hausa-Regular.woff') format('woff');
+  unicode-range: U+0181, U+018A, U+0198-0199, U+0253, U+0257;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 500;
+  src: url('fonts/NotoSans-Hausa-Medium.woff') format('woff');
+  unicode-range: U+0181, U+018A, U+0198-0199, U+0253, U+0257;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 600;
+  src: url('fonts/NotoSans-Hausa-SemiBold.woff') format('woff');
+  unicode-range: U+0181, U+018A, U+0198-0199, U+0253, U+0257;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 700;
+  src: url('fonts/NotoSans-Hausa-Bold.woff') format('woff');
+  unicode-range: U+0181, U+018A, U+0198-0199, U+0253, U+0257;
+  font-display: swap;
+}
+
 :root {
   --green-950: #091f14;
   --green-900: #0f2f1f;

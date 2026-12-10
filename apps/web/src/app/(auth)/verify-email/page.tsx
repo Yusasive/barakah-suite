@@ -1,5 +1,6 @@
 'use client';
 import { Button, useToastWhen } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -9,6 +10,7 @@ import { messageFor } from '@/lib/messages';
 
 function Verify() {
   const q = useSearchParams();
+  const t = useTranslations('auth');
   const token = q.get('token');
   const email = q.get('email');
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'failed'>(
@@ -17,13 +19,12 @@ function Verify() {
   const [msg, setMsg] = useState('');
   const [resent, setResent] = useState(false);
   const once = useRef(false);
-  useToastWhen(state === 'done' && 'Your e-mail is confirmed. You can log in now.');
+  useToastWhen(state === 'done' && t('verify.confirmedToast'));
   useToastWhen(
-    state === 'failed' &&
-      `${msg || 'This link is not valid or has expired.'} Log in to ask for a new one.`,
+    state === 'failed' && t('verify.askNew', { reason: msg || t('verify.invalid') }),
     'danger',
   );
-  useToastWhen(resent && 'If that address has an account, a new link is on its way.');
+  useToastWhen(resent && t('linkResent'));
 
   useEffect(() => {
     if (!token || once.current) return; // the link works once: never send it twice
@@ -41,18 +42,18 @@ function Verify() {
       <AuthLayout
         title={
           state === 'done'
-            ? 'E-mail confirmed'
+            ? t('verify.confirmed')
             : state === 'failed'
-              ? 'That link did not work'
-              : 'Confirming your e-mail'
+              ? t('verify.failed')
+              : t('verify.confirming')
         }
         icon={state === 'done' ? 'circle-check' : state === 'failed' ? 'circle-alert' : 'clock'}
-        foot={<Link href="/login">Go to log in</Link>}
+        foot={<Link href="/login">{t('goToLogIn')}</Link>}
       >
-        {state === 'working' && <p aria-busy="true">One moment…</p>}
+        {state === 'working' && <p aria-busy="true">{t('verify.oneMoment')}</p>}
         {state === 'done' && (
           <Link className="btn btn-primary" href="/login">
-            Log in
+            {t('logIn')}
           </Link>
         )}
       </AuthLayout>
@@ -60,14 +61,10 @@ function Verify() {
   }
   return (
     <AuthLayout
-      title="Check your inbox"
+      title={t('verify.checkInbox')}
       icon="inbox"
-      sub={
-        email
-          ? `We sent a link to ${email}. It works once and expires in 24 hours.`
-          : 'We sent you a link. It works once and expires in 24 hours.'
-      }
-      foot={<Link href="/login">Back to log in</Link>}
+      sub={email ? t('verify.sentTo', { email }) : t('verify.sent')}
+      foot={<Link href="/login">{t('backToLogIn')}</Link>}
     >
       {email && (
         <Button
@@ -80,7 +77,7 @@ function Verify() {
             }).then(() => setResent(true))
           }
         >
-          Send the link again
+          {t('sendLinkAgain')}
         </Button>
       )}
     </AuthLayout>

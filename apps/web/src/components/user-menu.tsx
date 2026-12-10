@@ -1,5 +1,7 @@
 'use client';
-import { Icon, ThemePicker } from '@barakah/ui';
+import { Icon, LanguagePicker, ThemePicker } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
+import { LANGUAGE_OPTIONS, useChangeLocale } from '@/i18n/use-change-locale';
 import { MyAvatar } from './avatar';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -16,6 +18,9 @@ export function UserMenu({
   role?: string;
   onLogout: () => void;
 }) {
+  const t = useTranslations('userMenu');
+  const tl = useTranslations('language');
+  const language = useChangeLocale();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const path = usePathname();
@@ -47,7 +52,7 @@ export function UserMenu({
         aria-controls="user-panel"
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="visually-hidden">Account menu: </span>
+        <span className="visually-hidden">{t('accountMenu')} </span>
         <MyAvatar />
         <span className="who-name">
           {name}
@@ -62,13 +67,20 @@ export function UserMenu({
             {email && <span className="muted small">{email}</span>}
           </div>
           <ThemePicker />
+          <LanguagePicker
+            label={tl('label')}
+            value={language.current}
+            options={LANGUAGE_OPTIONS}
+            onChange={language.change}
+            disabled={language.pending}
+          />
           <Link className="user-item" href="/profile">
             <Icon name="circle-user-round" />
-            Profile and security
+            {t('profile')}
           </Link>
           <button type="button" className="user-item" onClick={onLogout}>
             <Icon name="log-out" />
-            Log out
+            {t('logOut')}
           </button>
         </div>
       )}

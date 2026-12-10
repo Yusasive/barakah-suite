@@ -12,6 +12,7 @@ import {
   StatusBadge,
   formatNaira,
 } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { ExpiryAlert } from '@/components/expiry-alert';
 import { SetupChecklist } from '@/components/setup-checklist';
@@ -21,7 +22,7 @@ import { useSession } from '@/lib/session';
 import type { Ageing, InvoiceRow } from '@/lib/types';
 import { FoundationDashboard } from '@/components/foundation/dashboard';
 
-const greeting = (): string => {
+const greeting = (): 'morning' | 'afternoon' | 'evening' => {
   const h = Number(
     new Intl.DateTimeFormat('en-GB', {
       hour: 'numeric',
@@ -29,18 +30,19 @@ const greeting = (): string => {
       timeZone: 'Africa/Lagos',
     }).format(new Date()),
   );
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
 };
 
 const BUCKETS = [
-  { key: 'current', label: 'Not yet due', cls: 'b0' },
-  { key: 'd1_30', label: '1 to 30 days late', cls: 'b1' },
-  { key: 'd31_60', label: '31 to 60 days late', cls: 'b2' },
-  { key: 'd61_90', label: '61 to 90 days late', cls: 'b3' },
-  { key: 'over_90', label: 'Over 90 days late', cls: 'b4' },
+  { key: 'current', cls: 'b0' },
+  { key: 'd1_30', cls: 'b1' },
+  { key: 'd31_60', cls: 'b2' },
+  { key: 'd61_90', cls: 'b3' },
+  { key: 'over_90', cls: 'b4' },
 ] as const;
 
 function AgeingCard({ totals }: { totals: Ageing['totals'] }) {
+  const t = useTranslations('dashboard.ageing');
   const parts = BUCKETS.map((b) => ({ ...b, kobo: BigInt(totals[b.key]) }));
   const sum = parts.reduce((a, b) => a + (b.kobo > 0n ? b.kobo : 0n), 0n);
   if (sum === 0n) return null;
@@ -48,12 +50,12 @@ function AgeingCard({ totals }: { totals: Ageing['totals'] }) {
   return (
     <Card className="ageing">
       <div className="card-head">
-        <h2>Who owes you, and how late</h2>
+        <h2>{t('title')}</h2>
         <Link className="link small" href="/accounting/reports">
-          Full report
+          {t('fullReport')}
         </Link>
       </div>
-      <div className="ageing-bar" role="img" aria-label="Receivables by age">
+      <div className="ageing-bar" role="img" aria-label={t('byAge')}>
         {parts
           .filter((b) => b.kobo > 0n)
           .map((b) => (
@@ -68,16 +70,13 @@ function AgeingCard({ totals }: { totals: Ageing['totals'] }) {
         {parts.map((b) => (
           <li key={b.key}>
             <span className={`dot ${b.cls}`} aria-hidden="true" />
-            <span className="muted">{b.label}</span>
+            <span className="muted">{t(b.key)}</span>
             <strong className="money">{formatNaira(b.kobo.toString())}</strong>
           </li>
         ))}
       </ul>
       {late > 0n && (
-        <p className="small muted">
-          {formatNaira(late.toString())} is past its due date. A reminder to those customers is the
-          quickest way to bring it in.
-        </p>
+        <p className="small muted">{t('late', { amount: formatNaira(late.toString()) })}</p>
       )}
     </Card>
   );
@@ -86,22 +85,21 @@ function AgeingCard({ totals }: { totals: Ageing['totals'] }) {
 const TRIAL_DAYS = 14;
 
 function TrialBanner({ daysLeft, canChoose }: { daysLeft: number; canChoose: boolean }) {
+  const t = useTranslations('dashboard.trial');
   const used = Math.min(100, Math.max(0, ((TRIAL_DAYS - daysLeft) / TRIAL_DAYS) * 100));
   const ending = daysLeft <= 3;
   return (
-    <section className={`trial${ending ? ' ending' : ''}`} aria-label="Free trial">
+    <section className={`trial${ending ? ' ending' : ''}`} aria-label={t('label')}>
       <span className="trial-icon" aria-hidden="true">
         <Icon name={ending ? 'clock' : 'sparkles'} />
       </span>
       <div className="trial-body">
-        <p className="trial-title">
-          You are on a free trial with {daysLeft} day{daysLeft === 1 ? '' : 's'} left.
-        </p>
-        <p className="trial-sub">Everything is available; nothing is charged.</p>
+        <p className="trial-title">{t('title', { count: daysLeft })}</p>
+        <p className="trial-sub">{t('sub')}</p>
         <div
           className="trial-meter"
           role="progressbar"
-          aria-label="Trial used"
+          aria-label={t('used')}
           aria-valuemin={0}
           aria-valuemax={TRIAL_DAYS}
           aria-valuenow={TRIAL_DAYS - daysLeft}
@@ -111,7 +109,7 @@ function TrialBanner({ daysLeft, canChoose }: { daysLeft: number; canChoose: boo
       </div>
       {canChoose && (
         <Link className={buttonClass(ending ? 'primary' : 'secondary')} href="/billing">
-          Choose a plan
+          {t('choose')}
         </Link>
       )}
     </section>
@@ -154,12 +152,13 @@ export default function DashboardPage() {
 
 function CharityDashboard() {
   const { state, can } = useSession();
+  const t = useTranslations('dashboard');
   if (state.status !== 'ready') return null;
   const sub = state.access?.subscription;
   return (
     <FoundationDashboard
       name={state.me.name.split(' ')[0] ?? ''}
-      org={state.access?.company.name ?? 'your organisation'}
+      org={state.access?.company.name ?? t('yourOrganisation')}
       banner={
         sub?.status === 'trialing' &&
         sub.daysLeft !== null && (
@@ -172,6 +171,7 @@ function CharityDashboard() {
 
 function BusinessDashboard() {
   const { state, can, hasModule } = useSession();
+  const t = useTranslations('dashboard');
   const today = lagosToday();
   const reports = can('reports:report:read') && can('accounting:invoice:read');
   const banks = can('accounting:bank_reconciliation:read');
@@ -193,12 +193,16 @@ function BusinessDashboard() {
   return (
     <>
       <PageHead
-        title={`Welcome, ${name}`}
-        sub={`${greeting()}. Here is where ${state.access?.company.name ?? 'your business'} stands on ${showDate(today)}.`}
+        title={t('welcome', { name: name ?? '' })}
+        sub={t('standing', {
+          greeting: t(greeting()),
+          company: state.access?.company.name ?? t('yourBusiness'),
+          date: showDate(today),
+        })}
         actions={
           can('accounting:invoice:create') && (
             <Link className={buttonClass('primary')} href="/accounting/invoices/new">
-              New invoice
+              {t('newInvoice')}
             </Link>
           )
         }
@@ -213,32 +217,32 @@ function BusinessDashboard() {
         {reports && (
           <Link className="stat-link" href="/accounting/reports?r=receivables-ageing">
             <Stat
-              label="Receivables"
+              label={t('stats.receivables')}
               icon="file-text"
               chip="gold"
               value={d?.receivables ? <Money kobo={d.receivables.totals.net} /> : '…'}
-              hint="Owed to you by customers: open invoices, less credit held"
+              hint={t('stats.receivablesHint')}
             />
           </Link>
         )}
         {reports && (
           <Link className="stat-link" href="/accounting/reports?r=payables-ageing">
             <Stat
-              label="Payables"
+              label={t('stats.payables')}
               icon="file-text"
               chip="red"
               value={d?.payables ? <Money kobo={d.payables.totals.net} /> : '…'}
-              hint="What you owe suppliers: unpaid bills, less credit held"
+              hint={t('stats.payablesHint')}
             />
           </Link>
         )}
         {banks && (
           <Link className="stat-link" href="/banking/accounts">
             <Stat
-              label="Cash and bank"
+              label={t('stats.cash')}
               icon="wallet"
               value={d?.cash ? <Money kobo={d.cash.total} /> : '…'}
-              hint="All cash and bank accounts"
+              hint={t('stats.cashHint')}
             />
           </Link>
         )}
@@ -246,39 +250,37 @@ function BusinessDashboard() {
           <Link className="stat-link" href="/accounting/reports">
             <Stat
               label={
-                d?.profit && BigInt(d.profit.netProfit) < 0n
-                  ? 'Loss this month'
-                  : 'Profit this month'
+                d?.profit && BigInt(d.profit.netProfit) < 0n ? t('stats.loss') : t('stats.profit')
               }
               icon="trending-up"
               value={d?.profit ? <Money kobo={d.profit.netProfit} /> : '…'}
-              hint={`1 to ${showDate(today)}`}
+              hint={t('stats.monthSoFar', { date: showDate(today) })}
             />
           </Link>
         )}
         {invoices && (
           <Link className="stat-link" href="/accounting/invoices?status=overdue">
             <Stat
-              label="Overdue invoices"
+              label={t('stats.overdue')}
               icon="triangle-alert"
               chip="red"
               value={
                 d?.overdueCount !== undefined && d.overdueCount !== null ? d.overdueCount : '…'
               }
               tone={d?.overdueCount && d.overdueCount > 0 ? 'danger' : undefined}
-              hint={d?.overdueCount === 0 ? 'Nothing is late. Well done.' : 'Past their due date'}
+              hint={d?.overdueCount === 0 ? t('stats.overdueNone') : t('stats.overdueHint')}
             />
           </Link>
         )}
         {crm && d?.crmSummary && d.crmSummary.overdueActivities > 0 && (
           <Link className="stat-link" href="/crm/activities">
             <Stat
-              label="Overdue CRM tasks"
+              label={t('stats.crm')}
               icon="clock"
               chip="red"
               tone="danger"
               value={d.crmSummary.overdueActivities}
-              hint="Calls, meetings & follow-ups past due"
+              hint={t('stats.crmHint')}
             />
           </Link>
         )}
@@ -288,12 +290,12 @@ function BusinessDashboard() {
           d.lowStockCount > 0 && (
             <Link className="stat-link" href="/inventory">
               <Stat
-                label="Low-stock items"
+                label={t('stats.lowStock')}
                 icon="package"
                 chip="gold"
                 tone="danger"
                 value={d.lowStockCount}
-                hint="At or below reorder level"
+                hint={t('stats.lowStockHint')}
               />
             </Link>
           )}
@@ -303,11 +305,11 @@ function BusinessDashboard() {
           d.pendingLeaveCount > 0 && (
             <Link className="stat-link" href="/hr/leave">
               <Stat
-                label="Pending leave requests"
+                label={t('stats.leave')}
                 icon="calendar"
                 chip="gold"
                 value={d.pendingLeaveCount}
-                hint="Awaiting HR approval"
+                hint={t('stats.leaveHint')}
               />
             </Link>
           )}
@@ -317,12 +319,12 @@ function BusinessDashboard() {
           d.maintenanceDueCount > 0 && (
             <Link className="stat-link" href="/assets">
               <Stat
-                label="Asset maintenance due"
+                label={t('stats.maintenance')}
                 icon="wrench"
                 chip="gold"
                 tone="danger"
                 value={d.maintenanceDueCount}
-                hint="Due within 14 days or overdue"
+                hint={t('stats.maintenanceHint')}
               />
             </Link>
           )}
@@ -332,12 +334,12 @@ function BusinessDashboard() {
           d.overBudgetProjectsCount > 0 && (
             <Link className="stat-link" href="/projects">
               <Stat
-                label="Over-budget projects"
+                label={t('stats.overBudget')}
                 icon="folder-kanban"
                 chip="red"
                 tone="danger"
                 value={d.overBudgetProjectsCount}
-                hint="Active projects exceeding budget"
+                hint={t('stats.overBudgetHint')}
               />
             </Link>
           )}
@@ -347,9 +349,9 @@ function BusinessDashboard() {
       {invoices && (
         <Card>
           <div className="card-head">
-            <h2>Recent invoices</h2>
+            <h2>{t('recent.title')}</h2>
             <Link className="link small" href="/accounting/invoices">
-              View all
+              {t('recent.viewAll')}
             </Link>
           </div>
           {summary.isPending ? (
@@ -358,33 +360,33 @@ function BusinessDashboard() {
             <Alert tone="danger">{summary.error.message}</Alert>
           ) : (d?.recentInvoices ?? []).length === 0 ? (
             <EmptyState
-              title="No invoices yet"
+              title={t('recent.none')}
               action={
                 can('accounting:invoice:create') ? (
                   <Link className={buttonClass('primary')} href="/accounting/invoices/new">
-                    Create your first invoice
+                    {t('recent.first')}
                   </Link>
                 ) : undefined
               }
             >
-              Invoices you create appear here, with what is owed on each.
+              {t('recent.noneText')}
             </EmptyState>
           ) : (
             <div
               className="table-wrap stack"
               tabIndex={0}
               role="region"
-              aria-label="Recent invoices"
+              aria-label={t('recent.title')}
             >
               <table className="table">
-                <caption className="visually-hidden">Recent invoices</caption>
+                <caption className="visually-hidden">{t('recent.title')}</caption>
                 <thead>
                   <tr>
-                    <th>Number</th>
-                    <th>Customer</th>
-                    <th>Due</th>
-                    <th>Status</th>
-                    <th className="num-col">Amount</th>
+                    <th>{t('recent.number')}</th>
+                    <th>{t('recent.customer')}</th>
+                    <th>{t('recent.due')}</th>
+                    <th>{t('recent.status')}</th>
+                    <th className="num-col">{t('recent.amount')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -392,7 +394,7 @@ function BusinessDashboard() {
                     <tr key={i.id}>
                       <td>
                         <Link className="link" href={`/accounting/invoices/${i.id}`}>
-                          {i.number ?? 'Draft'}
+                          {i.number ?? t('recent.draft')}
                         </Link>
                       </td>
                       <td>
@@ -428,48 +430,49 @@ function QuickActions({
   can: (p: string) => boolean;
   hasModule: (m: string) => boolean;
 }) {
+  const t = useTranslations('dashboard.quick');
   const items = [
     hasModule('accounting') &&
       can('accounting:quick_sale:create') && {
         href: '/accounting/quick-sale',
-        label: 'Quick sale',
+        label: t('quickSale'),
         icon: 'shopping-cart',
       },
     hasModule('accounting') &&
       can('accounting:payment:create') && {
         href: '/accounting/receipts/new',
-        label: 'Record receipt',
+        label: t('receipt'),
         icon: 'hand-coins',
       },
     hasModule('accounting') &&
       can('accounting:expense:create') && {
         href: '/accounting/expenses/new',
-        label: 'Record expense',
+        label: t('expense'),
         icon: 'receipt',
       },
     hasModule('accounting') &&
       can('accounting:bill:create') && {
         href: '/accounting/bills/new',
-        label: 'New bill',
+        label: t('bill'),
         icon: 'file-text',
       },
     hasModule('inventory') &&
       can('inventory:stock_entry:create') && {
         href: '/inventory/entries/new',
-        label: 'Stock entry',
+        label: t('stock'),
         icon: 'package',
       },
     hasModule('payroll') &&
       can('payroll:run:read') && {
         href: '/payroll',
-        label: 'Payroll schedules',
+        label: t('payroll'),
         icon: 'wallet',
       },
   ].filter(Boolean) as Array<{ href: string; label: string; icon: string }>;
 
   if (items.length === 0) return null;
   return (
-    <nav className="quick-actions" aria-label="Quick actions">
+    <nav className="quick-actions" aria-label={t('label')}>
       {items.map((it) => (
         <Link key={it.href} href={it.href} className="quick-action">
           <Icon name={it.icon} size="sm" />
@@ -480,33 +483,31 @@ function QuickActions({
   );
 }
 
-function TopSellers({ t }: { t: NonNullable<DashboardSummary['topSellers']> }) {
-  const lead = t.people[0];
+function TopSellers({ t: top }: { t: NonNullable<DashboardSummary['topSellers']> }) {
+  const t = useTranslations('dashboard.sellers');
+  const tf = useTranslations('dashboard.ageing');
+  const lead = top.people[0];
   return (
     <Card>
       <div className="card-head">
-        <h2>Top sales people this month</h2>
+        <h2>{t('title')}</h2>
         <Link className="link small" href="/accounting/reports?r=sales-by-person">
-          Full report
+          {tf('fullReport')}
         </Link>
       </div>
-      {t.people.length === 0 ? (
-        <p className="muted">
-          No sales with a sales person yet this month. Name the sales person on each invoice or
-          quick sale to rank them here.
-        </p>
+      {top.people.length === 0 ? (
+        <p className="muted">{t('none')}</p>
       ) : (
         <ol className="leaderboard">
-          {t.people.map((p) => (
+          {top.people.map((p) => (
             <li key={p.salesPersonId} className={p.rank === 1 ? 'leader' : undefined}>
-              <span className="leader-rank" aria-label={`Rank ${p.rank}`}>
+              <span className="leader-rank" aria-label={t('rank', { rank: p.rank })}>
                 {p.rank === 1 ? <Icon name="trending-up" size="sm" /> : p.rank}
               </span>
               <span className="leader-name">
                 <strong>{p.name}</strong>
                 <span className="muted small">
-                  {p.invoices} invoice{p.invoices === 1 ? '' : 's'} · collected{' '}
-                  <Money kobo={p.collected} />
+                  {t('invoices', { count: p.invoices, amount: formatNaira(p.collected) })}
                 </span>
               </span>
               <span className="bar" aria-hidden="true">
@@ -524,9 +525,9 @@ function TopSellers({ t }: { t: NonNullable<DashboardSummary['topSellers']> }) {
           ))}
         </ol>
       )}
-      {BigInt(t.unassignedSales) > 0n && (
+      {BigInt(top.unassignedSales) > 0n && (
         <p className="muted small">
-          <Money kobo={t.unassignedSales} /> of this month’s sales have no sales person named.
+          {t('unassigned', { amount: formatNaira(top.unassignedSales) })}
         </p>
       )}
     </Card>

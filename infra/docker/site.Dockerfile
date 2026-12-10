@@ -11,9 +11,12 @@ RUN pnpm install --frozen-lockfile --filter @barakah/contracts... && pnpm instal
 ARG NEXT_PUBLIC_API_URL=http://localhost:3000
 ARG NEXT_PUBLIC_APP_URL=http://localhost:3001
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3002
+# optional: the parent domain the site and the app share (.example.com), so a language chosen on one carries to the other
+ARG NEXT_PUBLIC_LOCALE_COOKIE_DOMAIN=
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:3000} \
     NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3001} \
     NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:3002} \
+    NEXT_PUBLIC_LOCALE_COOKIE_DOMAIN=$NEXT_PUBLIC_LOCALE_COOKIE_DOMAIN \
     NEXT_TELEMETRY_DISABLED=1
 # Build contracts then site
 RUN pnpm --filter @barakah/contracts build && pnpm --filter @barakah/site build

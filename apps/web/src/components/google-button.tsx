@@ -1,4 +1,5 @@
 'use client';
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { api, API_URL } from '@/lib/api';
 
@@ -40,6 +41,7 @@ function GoogleG() {
 }
 
 export function GoogleSignIn({ label, next }: { label: string; next: string }) {
+  const t = useTranslations('auth');
   const enabled = useGoogleEnabled();
   const [busy, setBusy] = useState(false);
   // Coming back with the browser's Back button restores this page as it was; make the button usable again.
@@ -64,10 +66,10 @@ export function GoogleSignIn({ label, next }: { label: string; next: string }) {
         }}
       >
         {busy ? <span className="oauth-spinner" aria-hidden="true" /> : <GoogleG />}
-        <span role="status">{busy ? 'Opening Google…' : label}</span>
+        <span role="status">{busy ? t('openingGoogle') : label}</span>
       </a>
       <div className="auth-divider" role="separator">
-        <span>or</span>
+        <span>{t('or')}</span>
       </div>
     </>
   );

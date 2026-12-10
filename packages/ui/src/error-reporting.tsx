@@ -65,11 +65,14 @@ export function ErrorScreen({
   reset,
   homeHref,
   homeLabel,
+  text,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
   homeHref: string;
   homeLabel: string;
+  /** the wording in the page's language; English when left out */
+  text?: { title: string; body: string; reference: (digest: string) => string; retry: string };
 }) {
   useEffect(() => reportError(error, { digest: error.digest }), [error]);
   return (
@@ -77,15 +80,19 @@ export function ErrorScreen({
       <span className="list-icon" aria-hidden="true">
         <Icon name="triangle-alert" />
       </span>
-      <h1 id="error-screen-title">This screen ran into a problem</h1>
+      <h1 id="error-screen-title">{text?.title ?? 'This screen ran into a problem'}</h1>
       <p className="muted">
-        Nothing you saved has been lost. The problem has been reported to our team automatically.
-        Try again, or go back and carry on with something else.
+        {text?.body ??
+          'Nothing you saved has been lost. The problem has been reported to our team automatically. Try again, or go back and carry on with something else.'}
       </p>
-      {error.digest && <p className="muted small">Reference: {error.digest}</p>}
+      {error.digest && (
+        <p className="muted small">
+          {text ? text.reference(error.digest) : `Reference: ${error.digest}`}
+        </p>
+      )}
       <div className="actions">
         <button type="button" className="btn btn-primary" onClick={reset}>
-          Try again
+          {text?.retry ?? 'Try again'}
         </button>
         <a className="btn btn-secondary" href={homeHref}>
           {homeLabel}

@@ -1,15 +1,16 @@
 import { LegalText } from '@barakah/ui';
 import type { Metadata } from 'next';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 import { PageHero } from '@/components/page-hero';
 import { API_URL } from '@/lib/config';
 
-export const metadata: Metadata = {
-  title: 'Funding Terms and Conditions',
-  description:
-    'How Barakah Suite handles a funding application, and what access to your financial records you grant when you submit one.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('fundingTerms');
+  return { title: t('metaTitle'), description: t('metaDescription') };
+}
 
 interface Terms {
   version: string;
@@ -37,11 +38,6 @@ async function loadTerms(version?: string): Promise<Terms | null> {
   }
 }
 
-const showDate = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(
-    new Date(iso),
-  );
-
 export default async function FundingTermsPage({
   searchParams,
 }: {
@@ -49,28 +45,25 @@ export default async function FundingTermsPage({
 }) {
   const asked = (await searchParams).version?.trim() || undefined;
   const terms = await loadTerms(asked);
+  const t = await getTranslations('fundingTerms');
+  const format = await getFormatter();
+  const english = (await getLocale()).startsWith('en');
+  const current = (c: ReactNode) => <Link href="/funding-terms">{c}</Link>;
+  const mail = (c: ReactNode) => <a href="mailto:support@barakahsuite.com">{c}</a>;
 
   if (!terms) {
     return (
       <>
         <PageHero
-          kicker="Halal finance"
-          title="Funding Terms and Conditions"
-          lead={
-            asked
-              ? `We could not find version ${asked} of the funding terms.`
-              : 'The funding terms could not be loaded just now. Please try again in a moment.'
-          }
+          kicker={t('kicker')}
+          title={t('title')}
+          lead={asked ? t('notFound', { version: asked }) : t('unavailable')}
         />
         <section className="section">
           <div className="wrap legal-doc">
             <p>
-              {asked && (
-                <>
-                  <Link href="/funding-terms">Read the current terms</Link>, or{' '}
-                </>
-              )}
-              write to <a href="mailto:support@barakahsuite.com">support@barakahsuite.com</a>.
+              {asked && t.rich('readCurrentOr', { link: current })}
+              {t.rich('writeTo', { mail })}
             </p>
           </div>
         </section>
@@ -80,19 +73,25 @@ export default async function FundingTermsPage({
 
   return (
     <>
-      <PageHero kicker="Halal finance" title={terms.title} lead={terms.lead ?? ''} />
+      <PageHero kicker={t('kicker')} title={terms.title} lead={terms.lead ?? ''} />
       <section className="section">
         <div className="wrap legal-doc">
           <p className="legal-meta">
-            Version {terms.version} · in force from {showDate(terms.publishedAt)}
+            {t('meta', {
+              version: terms.version,
+              date: format.dateTime(new Date(terms.publishedAt), {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              }),
+            })}
           </p>
-          {!terms.current && (
-            <p className="legal-notice">
-              This is an earlier version, kept for the record.{' '}
-              <Link href="/funding-terms">Read the current terms</Link>.
-            </p>
-          )}
-          <LegalText body={terms.body} className="legal-body" />
+          {/* staff publish the terms in English only; say so, and mark the text as English for screen readers */}
+          {!english && <p className="legal-notice">{t('englishOnly')}</p>}
+          {!terms.current && <p className="legal-notice">{t.rich('earlier', { link: current })}</p>}
+          <div lang={english ? undefined : 'en'}>
+            <LegalText body={terms.body} className="legal-body" />
+          </div>
         </div>
       </section>
     </>

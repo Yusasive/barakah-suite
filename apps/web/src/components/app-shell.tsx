@@ -2,10 +2,11 @@
 import { PrintBrand } from './print-brand';
 import { Alert, Icon, ReadOnlyProvider, ThemeToggle } from '@barakah/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { useFormatter, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { isCurrent, type NavItem, visibleNav } from '@/lib/nav';
+import { isCurrent, type NavItem, navKey, visibleNav } from '@/lib/nav';
 import { api, apiFile, getActiveBranchId, setActiveBranchId } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import type { Branch } from '@/lib/types';
@@ -21,6 +22,14 @@ const VIEW_ONLY_EXEMPT = ['/billing', '/profile', '/notifications'];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, can, hasModule, logout, reload } = useSession();
+  const t = useTranslations('shell');
+  const tn = useTranslations('nav');
+  const format = useFormatter();
+  // menu labels are written in English in lib/nav.ts; one without a translation shows as written
+  const navLabel = (label: string) => {
+    const key = navKey(label) as Parameters<typeof tn>[0];
+    return tn.has(key) ? tn(key) : label;
+  };
   const qc = useQueryClient();
   const path = usePathname();
   const router = useRouter();
@@ -155,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="skeleton" style={{ inlineSize: 120, blockSize: 32 }} />
           </header>
           <div className="main">
-            <span className="visually-hidden">Loading</span>
+            <span className="visually-hidden">{t('loading')}</span>
             <span className="skeleton" style={{ inlineSize: 240, blockSize: 28 }} />
             <div className="stats">
               <div className="card">
@@ -184,7 +193,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navEntry = (e: (typeof items)[number]) =>
     'group' in e ? (
       <div key={e.label} className="nav-label">
-        {e.label}
+        {navLabel(e.label)}
       </div>
     ) : (
       <Link
@@ -194,9 +203,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-current={isCurrent(e as NavItem, path) ? 'page' : undefined}
       >
         <Icon name={e.icon} />
-        <span>{e.label}</span>
+        <span>{navLabel(e.label)}</span>
         {e.href === '/approvals' && pendingApprovals > 0 && (
-          <span className="nav-count" aria-label={`${pendingApprovals} waiting for approval`}>
+          <span
+            className="nav-count"
+            aria-label={t('waitingApproval', { count: pendingApprovals })}
+          >
             {pendingApprovals > 99 ? '99+' : pendingApprovals}
           </span>
         )}
@@ -215,11 +227,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <button
         type="button"
         className="drawer-backdrop"
-        aria-label="Close navigation menu"
+        aria-label={t('closeMenu')}
         tabIndex={open ? 0 : -1}
         onClick={() => setOpen(false)}
       />
-      <aside className="sidebar" aria-label="Main navigation">
+      <aside className="sidebar" aria-label={t('mainNav')}>
         <div className="brand">
           {}
           <img className="brand-logo" src="/brand/logo-white.png" alt="Barakah Suite" />
@@ -227,7 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="sidebar-nav">{mainNav.map(navEntry)}</div>
         {settingsNav.some((e) => !('group' in e)) && (
           // Settings stays pinned below the module list, so it is always one click away
-          <nav className="sidebar-settings" aria-label="Settings">
+          <nav className="sidebar-settings" aria-label={t('settingsNav')}>
             {settingsNav.map(navEntry)}
           </nav>
         )}
@@ -255,22 +267,25 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <b style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Icon name="store" size="sm" />
-                {vendorMe.data?.enrolled ? 'My Vendor Business' : 'Become a Vendor'}
+                {vendorMe.data?.enrolled ? t('vendorMine') : t('vendorJoin')}
               </b>
               <Icon name="arrow-right" size="sm" />
             </div>
             <span>
               {vendorMe.data?.enrolled && vendorMe.data.profile
-                ? `${vendorMe.data.profile.tier.toUpperCase()} · Verification ${vendorMe.data.profile.verification_status}`
-                : 'List your catalogue on Barakah Vendor Network & manage enquiries.'}
+                ? t('vendorStatus', {
+                    tier: vendorMe.data.profile.tier.toUpperCase(),
+                    status: vendorMe.data.profile.verification_status,
+                  })
+                : t('vendorPitch')}
             </span>
           </Link>
           {sub?.status === 'trialing' &&
             (can('billing:subscription:read') ? (
               <Link href="/billing" className="side-card" style={{ marginBlockStart: 0 }}>
-                <b>Free trial</b>
+                <b>{t('freeTrial')}</b>
                 <span>
-                  {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left · Choose a plan
+                  {t('daysLeft', { count: sub.daysLeft ?? 0 })} · {t('chooseAPlan')}
                 </span>
                 <div className="bar">
                   <i
@@ -282,10 +297,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             ) : (
               <div className="side-card" style={{ marginBlockStart: 0 }}>
-                <b>Free trial</b>
-                <span>
-                  {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left
-                </span>
+                <b>{t('freeTrial')}</b>
+                <span>{t('daysLeft', { count: sub.daysLeft ?? 0 })}</span>
                 <div className="bar">
                   <i
                     style={{
@@ -302,7 +315,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minInlineSize: 0 }}>
             <button
               className="btn btn-ghost btn-sm menu-btn"
-              aria-label="Open menu"
+              aria-label={t('openMenu')}
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
             >
@@ -320,7 +333,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {isOwnerEnterprise && activeBranches.length > 0 && (
               <select
                 className={`branch-switch${branchId ? ' active' : ''}`}
-                aria-label="Active branch"
+                aria-label={t('activeBranch')}
                 value={branchId}
                 onChange={(e) => {
                   const next = e.target.value;
@@ -329,7 +342,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   void qc.invalidateQueries();
                 }}
               >
-                <option value="">All branches</option>
+                <option value="">{t('allBranches')}</option>
                 {activeBranches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name} ({b.code})
@@ -354,19 +367,19 @@ export function AppShell({ children }: { children: ReactNode }) {
           <OfflineBanner />
           {me.deletionDueAt && !me.support && (
             <Alert tone="warning">
-              Your account will be deleted on{' '}
-              {new Date(me.deletionDueAt).toLocaleDateString('en-NG', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-              , as you asked.{' '}
+              {t('deletion', {
+                date: format.dateTime(new Date(me.deletionDueAt), {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                }),
+              })}{' '}
               <button
                 type="button"
                 className="link-btn"
                 onClick={() => void api('/me/deletion', { method: 'DELETE' }).then(() => reload())}
               >
-                Keep my account
+                {t('keepAccount')}
               </button>
             </Alert>
           )}
@@ -374,35 +387,31 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="alert alert-info support-banner" role="status">
               <Icon name="eye" />
               <span>
-                <strong>Read-only support view.</strong> {me.support.staffName} from Barakah support
-                is viewing {me.tenant?.name ?? 'this account'} with the owner&rsquo;s approval.
-                Nothing can be changed. Access ends{' '}
-                {new Date(me.support.endsAt).toLocaleTimeString('en-NG', {
-                  hour: '2-digit',
-                  minute: '2-digit',
+                {t.rich('supportView', {
+                  strong: (c) => <strong>{c}</strong>,
+                  staff: me.support.staffName,
+                  company: me.tenant?.name ?? t('thisAccount'),
+                  time: format.dateTime(new Date(me.support.endsAt), {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
                 })}
-                .
               </span>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => void logout().then(() => window.close())}
               >
-                Leave view
+                {t('leaveView')}
               </button>
             </div>
           )}
           {sub?.readOnly && !sub.paused && !me.support && (
             <Alert tone="warning">
-              Your{' '}
-              {sub.status === 'expired'
-                ? 'subscription has ended'
-                : 'subscription payment is overdue'}
-              , so Barakah Suite is view-only for now. You can still look at, print and export
-              everything; buttons that would change records are faded until you renew.{' '}
+              {sub.status === 'expired' ? t('readOnlyEnded') : t('readOnlyOverdue')}{' '}
               {can('billing:subscription:create') && (
                 <Link className="link" href="/billing">
-                  Choose a plan
+                  {t('chooseAPlan')}
                 </Link>
               )}
             </Alert>
@@ -415,19 +424,20 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
               <h1 id="method-gate-title">
                 {access.signInMethodRequired === 'google'
-                  ? 'Sign in with Google to continue'
-                  : 'Sign in with your password to continue'}
+                  ? t('methodGoogleTitle')
+                  : t('methodPasswordTitle')}
               </h1>
               <p className="muted">
-                {access.company.name} allows signing in only{' '}
-                {access.signInMethodRequired === 'google'
-                  ? 'with Google'
-                  : 'with an e-mail address and password'}
-                . Sign out, then sign in that way to carry on where you left off.
+                {t(
+                  access.signInMethodRequired === 'google'
+                    ? 'methodGoogleText'
+                    : 'methodPasswordText',
+                  { company: access.company.name },
+                )}
               </p>
               <div className="actions">
                 <button type="button" className="btn btn-primary" onClick={() => void logout()}>
-                  Sign out
+                  {t('signOut')}
                 </button>
               </div>
             </section>
@@ -436,26 +446,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="list-icon" aria-hidden="true">
                 <Icon name="lock" />
               </span>
-              <h1 id="paused-gate-title">Access is paused</h1>
+              <h1 id="paused-gate-title">{t('pausedTitle')}</h1>
               <p className="muted">
-                The {access?.company.name ?? 'company'} subscription has{' '}
-                {sub?.status === 'cancelled' ? 'ended' : 'run out'}, so Barakah Suite is paused.
-                Nothing has been deleted and your plan is kept. Renew it, or upgrade or downgrade to
-                another plan (Free Bookkeeping costs nothing), and everything opens again straight
-                away.
+                {t(sub?.status === 'cancelled' ? 'pausedEnded' : 'pausedRanOut', {
+                  company: access?.company.name ?? t('theCompany'),
+                })}
               </p>
               <div className="actions">
                 {can('billing:subscription:read') ? (
                   <Link className="btn btn-primary" href="/billing">
-                    Go to Plan and billing
+                    {t('goToBilling')}
                   </Link>
                 ) : (
-                  <span className="muted small">
-                    Ask the owner, or whoever manages billing, to renew the plan.
-                  </span>
+                  <span className="muted small">{t('askOwner')}</span>
                 )}
                 <Link className="btn btn-secondary" href="/support">
-                  Contact support
+                  {t('contactSupport')}
                 </Link>
               </div>
             </section>
@@ -464,15 +470,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="list-icon" aria-hidden="true">
                 <Icon name="shield-check" />
               </span>
-              <h1 id="tf-gate-title">Set up two-step check to continue</h1>
-              <p className="muted">
-                {access.company.name} requires everyone to confirm sign-in with an authenticator
-                app. It takes about a minute: scan a code with an app such as Google Authenticator,
-                then enter the six digits it shows.
-              </p>
+              <h1 id="tf-gate-title">{t('twoStepTitle')}</h1>
+              <p className="muted">{t('twoStepText', { company: access.company.name })}</p>
               <div className="actions">
                 <Link className="btn btn-primary" href="/profile#two-step">
-                  Set up two-step check
+                  {t('twoStepAction')}
                 </Link>
               </div>
             </section>

@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { type FormEvent, useEffect, useState } from 'react';
 import { AvatarCard } from '@/components/avatar-card';
+import { LanguageCard } from '@/components/language-card';
 import { MyAvatar } from '@/components/avatar';
 import { YourDataCard } from '@/components/your-data-card';
 import { api, setAccessToken } from '@/lib/api';
@@ -189,6 +190,8 @@ export default function ProfilePage() {
               </div>
             </form>
           </Card>
+
+          <LanguageCard />
 
           {me.tenants.length > 1 && (
             <Card title="Your businesses">

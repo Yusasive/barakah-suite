@@ -1,5 +1,6 @@
 'use client';
 import { Button, TextField } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useRef, useState } from 'react';
@@ -13,6 +14,7 @@ import { useSubmit } from '@/lib/use-submit';
 
 function SignupForm() {
   const router = useRouter();
+  const t = useTranslations('auth');
   const ref = useSearchParams().get('ref') ?? undefined;
   const [f, setF] = useState({
     businessName: '',
@@ -52,18 +54,14 @@ function SignupForm() {
 
   return (
     <AuthLayout
-      title="Start your free trial"
-      sub="14 days, no card needed. Your books are set up for you."
-      foot={
-        <>
-          Already have an account? <Link href="/login">Log in</Link>
-        </>
-      }
+      title={t('signup.title')}
+      sub={t('signup.sub')}
+      foot={t.rich('signup.haveAccount', { link: (c) => <Link href="/login">{c}</Link> })}
     >
-      <GoogleSignIn label="Sign up with Google" next="/dashboard" />
+      <GoogleSignIn label={t('signup.google')} next="/dashboard" />
       <form method="post" onSubmit={submit} noValidate>
         <TextField
-          label="Business name"
+          label={t('businessName')}
           name="businessName"
           autoComplete="organization"
           value={f.businessName}
@@ -72,7 +70,7 @@ function SignupForm() {
           error={field('businessName')}
         />
         <TextField
-          label="Your name"
+          label={t('yourName')}
           name="ownerName"
           autoComplete="name"
           value={f.ownerName}
@@ -81,7 +79,7 @@ function SignupForm() {
           error={field('ownerName')}
         />
         <TextField
-          label="Email"
+          label={t('email')}
           name="email"
           type="email"
           autoComplete="email"
@@ -91,35 +89,33 @@ function SignupForm() {
           error={field('email')}
         />
         <TextField
-          label="Phone"
+          label={t('phone')}
           name="phone"
           type="tel"
           autoComplete="tel"
           value={f.phone}
           onChange={set('phone')}
           required
-          hint="For example +234 803 000 0000"
+          hint={t('phoneHint')}
           error={field('phone')}
         />
         <TextField
-          label="Password"
+          label={t('password')}
           name="password"
           type="password"
           autoComplete="new-password"
           value={f.password}
           onChange={set('password')}
           required
-          hint="At least 10 characters, with a letter and a number."
+          hint={t('passwordHint')}
           error={problems.length ? problems.join(' ') : undefined}
         />
         <PasswordRules value={f.password} />
         <Button type="submit" loading={s.pending} disabled={!hydrated}>
-          Create my account
+          {t('createAccount')}
         </Button>
       </form>
-      <p className="muted small">
-        By continuing you agree to the terms of service and privacy notice.
-      </p>
+      <p className="muted small">{t('agree')}</p>
     </AuthLayout>
   );
 }

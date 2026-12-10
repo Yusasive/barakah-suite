@@ -1,24 +1,26 @@
 'use client';
 import { Icon } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 
-const RULES: Array<[string, (v: string) => boolean]> = [
-  ['At least 10 characters', (v) => v.length >= 10],
-  ['A letter', (v) => /[A-Za-z]/.test(v)],
-  ['A number', (v) => /\d/.test(v)],
-];
+const RULES = [
+  ['length', (v: string) => v.length >= 10],
+  ['letter', (v: string) => /[A-Za-z]/.test(v)],
+  ['number', (v: string) => /\d/.test(v)],
+] as const;
 
 export function PasswordRules({ value }: { value: string }) {
+  const t = useTranslations('auth.rules');
   return (
-    <ul className="pw-rules" aria-label="What a good one needs">
-      {RULES.map(([label, ok]) => {
+    <ul className="pw-rules" aria-label={t('label')}>
+      {RULES.map(([key, ok]) => {
         const met = ok(value);
         return (
-          <li key={label} className={met ? 'met' : undefined}>
+          <li key={key} className={met ? 'met' : undefined}>
             <span aria-hidden="true">
               <Icon name={met ? 'check' : 'circle'} size="sm" />
             </span>
-            {label}
-            <span className="visually-hidden">{met ? ' (done)' : ' (not yet)'}</span>
+            {t(key)}
+            <span className="visually-hidden">{met ? t('done') : t('notYet')}</span>
           </li>
         );
       })}
