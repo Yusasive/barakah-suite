@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import type { GoogleCompleteInput, RegisterInput, SessionTenant } from '@barakah/contracts';
+import {
+  isLocale,
+  type GoogleCompleteInput,
+  type Locale,
+  type RegisterInput,
+  type SessionTenant,
+} from '@barakah/contracts';
 import { Clock } from '../common/clock.js';
 import { DomainError } from '../common/domain-error.js';
 import { type Env, ENV } from '../config/env.js';
@@ -1152,9 +1158,10 @@ export class AuthService {
               has_password: boolean;
               avatar_version: string | null;
               deletion_due_at: Date | null;
+              locale: string | null;
             }
           >(
-            `SELECT id, email, name, phone, totp_enabled_at, email_verified_at, deletion_due_at, (password_hash IS NOT NULL) AS has_password,
+            `SELECT id, email, name, phone, locale, totp_enabled_at, email_verified_at, deletion_due_at, (password_hash IS NOT NULL) AS has_password,
                     (SELECT (extract(epoch from a.updated_at) * 1000)::bigint FROM user_avatars a WHERE a.user_id = users.id) AS avatar_version
                FROM users WHERE id=$1`,
             [userId],
@@ -1172,6 +1179,8 @@ export class AuthService {
       email: u.email,
       name: u.name,
       phone: u.phone,
+      /** the language this person chose, or null to follow their browser */
+      locale: isLocale(u.locale) ? u.locale : null,
       twoFactorEnabled: !!u.totp_enabled_at,
 
       localLogin: u.has_password,
@@ -1185,13 +1194,12 @@ export class AuthService {
     };
   }
 
-  async updateProfile(userId: string, patch: { name?: string; phone?: string }) {
+  async updateProfile(userId: string, patch: { name?: string; phone?: string; locale?: Locale }) {
     await this.db.forUser(userId, (tx) =>
-      tx.query(`UPDATE users SET name=COALESCE($2,name), phone=COALESCE($3,phone) WHERE id=$1`, [
-        userId,
-        patch.name ?? null,
-        patch.phone ?? null,
-      ]),
+      tx.query(
+        `UPDATE users SET name=COALESCE($2,name), phone=COALESCE($3,phone), locale=COALESCE($4,locale) WHERE id=$1`,
+        [userId, patch.name ?? null, patch.phone ?? null, patch.locale ?? null],
+      ),
     );
   }
 }

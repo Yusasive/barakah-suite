@@ -1,5 +1,15 @@
-import { Icon, ThemeToggle } from '@barakah/ui';
+'use client';
+import { Icon, LanguageToggle, ThemeToggle } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { LANGUAGE_OPTIONS, useChangeLocale } from '@/i18n/use-change-locale';
+
+const POINTS = [
+  ['books', 'receipt'],
+  ['zakah', 'moon'],
+  ['isolation', 'shield-check'],
+] as const;
+const PILLARS = ['trustworthy', 'empowering', 'intelligent', 'progressive'] as const;
 
 export function AuthLayout({
   title,
@@ -14,6 +24,9 @@ export function AuthLayout({
   foot?: ReactNode;
   icon?: string;
 }) {
+  const t = useTranslations('auth');
+  const tl = useTranslations('language');
+  const language = useChangeLocale();
   return (
     <div className="auth">
       <aside className="auth-side">
@@ -27,38 +40,35 @@ export function AuthLayout({
             height={36}
           />
         </div>
-        <ThemeToggle className="auth-theme" />
+        <div className="auth-theme auth-toggles">
+          <LanguageToggle
+            value={language.current}
+            options={LANGUAGE_OPTIONS}
+            onChange={language.change}
+            label={tl('label')}
+            disabled={language.pending}
+          />
+          <ThemeToggle />
+        </div>
         <div>
-          <span className="auth-eyebrow">Business Operating System</span>
-          <blockquote>
-            You don&apos;t need <b>more tools.</b> You need <b>one system.</b>
-          </blockquote>
-          <p className="auth-subcopy">
-            Accounting, sales, inventory, and workforce management unified in one Shariah-aligned
-            platform built for real African businesses.
-          </p>
+          <span className="auth-eyebrow">{t('eyebrow')}</span>
+          <blockquote>{t.rich('quote', { b: (c) => <b>{c}</b> })}</blockquote>
+          <p className="auth-subcopy">{t('subcopy')}</p>
           <ul className="auth-points">
-            <li>
-              <Icon name="receipt" />
-              Double-entry books that balance automatically
-            </li>
-            <li>
-              <Icon name="moon" />
-              Zakah and ethical finance built into your ledger
-            </li>
-            <li>
-              <Icon name="shield-check" />
-              Bank-grade tenant isolation and audit trails
-            </li>
+            {POINTS.map(([key, icon]) => (
+              <li key={key}>
+                <Icon name={icon} />
+                {t(`points.${key}`)}
+              </li>
+            ))}
           </ul>
           <div className="auth-pillars" aria-hidden="true">
-            <span>Trustworthy</span>
-            <span>Empowering</span>
-            <span>Intelligent</span>
-            <span>Progressive</span>
+            {PILLARS.map((p) => (
+              <span key={p}>{t(`pillars.${p}`)}</span>
+            ))}
           </div>
         </div>
-        <small>© 2026 Barakah Suite · Visual Identity v1.2</small>
+        <small>{t('identity')}</small>
       </aside>
       <main className="auth-main" id="main">
         <div className="auth-card">
@@ -73,7 +83,7 @@ export function AuthLayout({
           </div>
           {children}
           {foot && <p className="auth-foot">{foot}</p>}
-          <small className="auth-legal">© 2026 Barakah Suite</small>
+          <small className="auth-legal">{t('legal')}</small>
         </div>
       </main>
     </div>

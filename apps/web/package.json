@@ -17,6 +17,7 @@
     "@barakah/ui": "workspace:^",
     "@tanstack/react-query": "5",
     "next": "^15",
+    "next-intl": "^4",
     "qrcode": "1",
     "react": "^19",
     "react-dom": "^19"

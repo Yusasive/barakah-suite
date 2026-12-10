@@ -139,6 +139,8 @@ services:
         sync: false # https://app.example.com
       - key: NEXT_PUBLIC_SITE_URL
         sync: false # https://example.com (the public site; used for links back to it)
+      - key: NEXT_PUBLIC_LOCALE_COOKIE_DOMAIN
+        sync: false # .example.com: the domain the site and the app share, so the chosen language carries across. Same value on both; leave unset when they share no domain of your own (two *.onrender.com addresses)
 
   # ---- the public marketing site (home, features, pricing, contact)
   - type: web
@@ -160,6 +162,8 @@ services:
         sync: false # https://app.example.com
       - key: NEXT_PUBLIC_SITE_URL
         sync: false # https://example.com
+      - key: NEXT_PUBLIC_LOCALE_COOKIE_DOMAIN
+        sync: false # .example.com: the domain the site and the app share, so the chosen language carries across. Same value on both; leave unset when they share no domain of your own (two *.onrender.com addresses)
 
   # ---- the admin console (platform staff)
   - type: web

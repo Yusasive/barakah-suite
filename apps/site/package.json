@@ -15,6 +15,7 @@
     "@barakah/contracts": "workspace:^",
     "@barakah/ui": "workspace:^",
     "next": "^15",
+    "next-intl": "^4",
     "react": "^19",
     "react-dom": "^19"
   },

@@ -1,5 +1,6 @@
 'use client';
 import { Button, TextField, useToastWhen } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useEffect, useState } from 'react';
@@ -14,6 +15,7 @@ import { useSubmit } from '@/lib/use-submit';
 
 function LoginForm() {
   const { login, completeMfa, state } = useSession();
+  const t = useTranslations('auth');
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -43,13 +45,9 @@ function LoginForm() {
   }, []);
   // Back from Google with a session that did not arrive (cookies blocked, say): say so instead of showing a blank form.
   const googleLost = cameBackFromGoogle && state.status === 'anonymous' && !mfaToken;
-  useToastWhen(
-    params.get('reason') === 'idle' &&
-      'You were signed out because there was no activity for a while. Sign in again to continue.',
-    'info',
-  );
+  useToastWhen(params.get('reason') === 'idle' && t('login.idle'), 'info');
   useToastWhen(googleError ?? (googleLost && googleErrorMessage('GOOGLE_SESSION')), 'danger');
-  useToastWhen(resent && 'If that address has an account, a new link is on its way.');
+  useToastWhen(resent && t('linkResent'));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -67,17 +65,9 @@ function LoginForm() {
 
   return (
     <AuthLayout
-      title={mfaToken ? 'Two-step check' : 'Welcome back'}
-      sub={
-        mfaToken
-          ? 'Enter the 6-digit code from your authenticator app.'
-          : 'Log in to your business.'
-      }
-      foot={
-        <>
-          New here? <Link href="/signup">Start your free trial</Link>
-        </>
-      }
+      title={mfaToken ? t('login.twoStep') : t('login.welcome')}
+      sub={mfaToken ? t('login.twoStepSub') : t('login.welcomeSub')}
+      foot={t.rich('login.newHere', { link: (c) => <Link href="/signup">{c}</Link> })}
     >
       {unverified && (
         <Button
@@ -91,26 +81,26 @@ function LoginForm() {
             }).then(() => setResent(true))
           }
         >
-          Send the link again
+          {t('sendLinkAgain')}
         </Button>
       )}
-      {!mfaToken && <GoogleSignIn label="Continue with Google" next={next} />}
+      {!mfaToken && <GoogleSignIn label={t('login.google')} next={next} />}
       <form method="post" onSubmit={submit} noValidate>
         {mfaToken ? (
           <TextField
-            label="Code"
+            label={t('login.code')}
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             required
-            hint="Lost your phone? Enter one of your recovery codes instead."
+            hint={t('login.codeHint')}
           />
         ) : (
           <>
             <TextField
-              label="Email"
+              label={t('email')}
               name="email"
               type="email"
               autoComplete="username"
@@ -119,7 +109,7 @@ function LoginForm() {
               required
             />
             <TextField
-              label="Password"
+              label={t('password')}
               name="password"
               type="password"
               autoComplete="current-password"
@@ -129,13 +119,13 @@ function LoginForm() {
             />
             <div style={{ textAlign: 'end' }}>
               <Link className="link small" href="/forgot-password">
-                Forgot password?
+                {t('login.forgot')}
               </Link>
             </div>
           </>
         )}
         <Button type="submit" loading={s.pending} disabled={!hydrated}>
-          {mfaToken ? 'Verify' : 'Log in'}
+          {mfaToken ? t('login.verify') : t('logIn')}
         </Button>
       </form>
     </AuthLayout>

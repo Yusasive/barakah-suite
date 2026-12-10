@@ -1,9 +1,11 @@
 'use client';
 import { Alert, Button } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useOffline } from '@/lib/offline';
 
 export function OfflineBanner() {
+  const t = useTranslations('offline');
   const { online, waiting, sending, send } = useOffline();
   const ready = waiting.filter((s) => !s.refused).length;
   const refused = waiting.length - ready;
@@ -11,27 +13,23 @@ export function OfflineBanner() {
   return (
     <div className="offline-banner" role="status" aria-live="polite">
       {!online && (
-        <Alert tone="warning">
-          <strong>You are offline.</strong> What you see may be out of date. You can keep making
-          quick sales: they are saved on this device and sent when you are back online. Nothing else
-          can be changed until then.
-        </Alert>
+        <Alert tone="warning">{t.rich('offline', { strong: (c) => <strong>{c}</strong> })}</Alert>
       )}
       {ready > 0 && (
         <Alert tone="info">
-          {ready} sale{ready === 1 ? ' is' : 's are'} saved on this device, waiting to be sent.{' '}
+          {t('waiting', { count: ready })}{' '}
           {online && (
             <Button small variant="secondary" loading={sending} onClick={() => void send()}>
-              Send now
+              {t('sendNow')}
             </Button>
           )}
         </Alert>
       )}
       {refused > 0 && (
         <Alert tone="danger">
-          {refused} saved sale{refused === 1 ? ' was' : 's were'} not accepted.{' '}
+          {t('refused', { count: refused })}{' '}
           <Link className="link" href="/accounting/quick-sale">
-            See why
+            {t('seeWhy')}
           </Link>
         </Alert>
       )}

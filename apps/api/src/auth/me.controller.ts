@@ -61,9 +61,7 @@ export class MeController {
 
   @Patch()
   @HttpCode(204)
-  async update(
-    @Body(new ZodValidationPipe(profileSchema)) body: { name?: string; phone?: string },
-  ) {
+  async update(@Body(new ZodValidationPipe(profileSchema)) body: z.infer<typeof profileSchema>) {
     await this.auth.updateProfile(who().userId, body);
   }
 

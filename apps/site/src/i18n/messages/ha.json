@@ -1,0 +1,482 @@
+{
+  "meta": {
+    "title": "Barakah Suite: gudanar da kasuwancinka, gina amincewa a harkar kuɗi",
+    "description": "Lissafin kuɗi, kaya, ma'aikata da zakka ga ƙananan kasuwancin Najeriya, da bayanan da suka isa a kai wa mai ba da kuɗi.",
+    "skip": "Tsallaka zuwa abin da ke shafin"
+  },
+  "common": {
+    "startYourTrial": "Fara gwajinka kyauta",
+    "startTrial": "Fara gwaji kyauta",
+    "askDemo": "Nemi a nuna maka",
+    "seePricing": "Duba farashi",
+    "logIn": "Shiga",
+    "homeLabel": "Shafin farko na Barakah Suite",
+    "onThisPage": "A wannan shafin",
+    "language": "Harshe"
+  },
+  "header": {
+    "openMenu": "Buɗe menu",
+    "closeMenu": "Rufe menu",
+    "main": "Babban menu",
+    "features": "Abin da yake yi",
+    "pricing": "Farashi",
+    "contact": "Tuntuɓe mu"
+  },
+  "footer": {
+    "about": "Injin hada-hadar kuɗi ta gaskiya da tsarin gudanarwa na zamani ga ƙanana da matsakaitan kasuwancin Najeriya. Lissafin kuɗi, kaya, albashi da kuɗin halal a dandali ɗaya amintacce.",
+    "product": "Kayan aiki",
+    "productLinks": {
+      "accounting": "Lissafin kuɗi da takardun kuɗi",
+      "banking": "Daidaita kuɗi da banki",
+      "operations": "Kaya da isarwa",
+      "islamic": "Zakka da kuɗin halal",
+      "pricing": "Tsare-tsare da farashi"
+    },
+    "company": "Kamfani da taimako",
+    "features": "Abin da yake yi",
+    "contact": "Tuntuɓa da nunawa",
+    "developers": "API ga masu haɓaka manhaja",
+    "fundingTerms": "Sharuɗɗan samun kuɗi",
+    "getInTouch": "Tuntuɓe mu",
+    "email": "Imel",
+    "phone": "Waya",
+    "office": "Ofis",
+    "rights": "© {year} Barakah Suite. Duk haƙƙoƙi sun tabbata.",
+    "builtFor": "An gina shi don ƙanana da matsakaitan kasuwancin Najeriya.",
+    "noGuarantee": "Barakah Suite ba ya tabbatar da samun kuɗi."
+  },
+  "notFound": {
+    "kicker": "Kuskure 404",
+    "title": "Ba a sami wannan shafin ba",
+    "lead": "Wataƙila an motsa shi, ko an rubuta adireshin ba daidai ba. Ga wuraren da suka dace a sake farawa.",
+    "home": "Je shafin farko",
+    "features": "Duba abin da yake yi",
+    "contact": "Tuntuɓe mu"
+  },
+  "home": {
+    "eyebrow": "Tsarin gudanar da kasuwanci · Bisa tsarin Shari'a",
+    "title": "Ba ƙarin kayan aiki kake buƙata ba. <em>Tsari ɗaya</em> kake buƙata.",
+    "lead": "Barakah Suite yana haɗa lissafin kuɗi, tallace-tallace, kaya da kula da ma'aikata a dandali ɗaya na gaskiya, wanda aka gina wa kasuwancin Afirka na zahiri don gina amincewa a harkar kuɗi.",
+    "perks": {
+      "trial": "Gwaji kyauta na kwana 14",
+      "noCard": "Ba a buƙatar katin banki",
+      "setup": "Saiti cikin minti 2"
+    },
+    "highlights": "Muhimman abubuwa",
+    "metrics": {
+      "ethical": { "value": "100%", "label": "Na gaskiya, babu riba (ribā)" },
+      "realtime": { "value": "Nan take", "label": "Lissafi da littattafan kuɗi" },
+      "isolation": { "value": "Matakin banki", "label": "Raba bayanan kowane kasuwanci" },
+      "trial": { "value": "Kwana 14", "label": "Gwaji kyauta ba tare da kati ba" }
+    },
+    "pillarsTitle": "Tsari ɗaya don aikin yau da kullum da kuma babban hoto",
+    "pillars": {
+      "run": {
+        "category": "Ayyukan yau da kullum",
+        "imageAlt": "Tsarin lissafin kuɗi da littafin kuɗi mai aiki da kansa",
+        "title": "Gudanar da kasuwancinka",
+        "text": "Takardun kuɗi, bashin da kake biya, kaya, biyan kuɗi da daidaita banki a wuri ɗaya. Duk sayarwa tana shiga littafinka nan take, don haka ba a rubuta komai sau biyu."
+      },
+      "credibility": {
+        "category": "Amincewa da jari",
+        "imageAlt": "Rahotannin amincewa a harkar kuɗi da nazari",
+        "title": "Gina amincewa a harkar kuɗi",
+        "text": "Bayanai masu tsabta kuma na zamani suna fitowa ne daga aikinka na yau da kullum. Suna nuna wa mai ba da kuɗi, abokin hulɗa ko mai saye yadda kasuwancinka yake tafiya a zahiri."
+      },
+      "finance": {
+        "category": "Ɓangaren kuɗin halal",
+        "imageAlt": "Hada-hadar kuɗi ta Musulunci da tsarin halal",
+        "title": "Samun kuɗi ta hanyar halal",
+        "text": "Zakka, sadaka da kuɗin halal suna tare da lissafinka, don haka yin abin da ya dace da kuɗinka ya zama wani ɓangare na aikinka na yau da kullum."
+      }
+    },
+    "stepsKicker": "Matakai 4 masu sauƙi",
+    "stepsTitle": "Yadda yake aiki",
+    "steps": {
+      "start": {
+        "title": "Fara kyauta",
+        "text": "Ƙirƙiri kasuwancinka ka gwada shi kwana 14. Ba a buƙatar bayanan biyan kuɗi don farawa.",
+        "tag": "Saiti cikin minti 2"
+      },
+      "record": {
+        "title": "Rubuta yayin da kake ciniki",
+        "text": "Fitar da takardun kuɗi, karɓi biya, rubuta bashin da kake biya. Littattafanka, bashin da ake binka da rahotanni suna bi da kansu.",
+        "tag": "Shigar da lissafi kai tsaye"
+      },
+      "control": {
+        "title": "Ka riƙe iko",
+        "text": "Zaɓi wanda zai iya yin me, kuma a sa mutum na biyu ya amince da manyan biyan kuɗi.",
+        "tag": "Mai yi da mai dubawa"
+      },
+      "use": {
+        "title": "Yi amfani da bayananka",
+        "text": "Raba bayanai da rahotanni masu tsabta lokacin da kake buƙatar nuna yadda kasuwancinka yake tafiya.",
+        "tag": "Shirye ga masu ba da kuɗi da abokan hulɗa"
+      }
+    },
+    "audienceTitle": "An tsara shi don yanayin kasuwancinka",
+    "audiences": {
+      "msme": {
+        "badge": "Ga ƙananan kasuwanci",
+        "title": "Kasuwancin da ke bunƙasa",
+        "text": "Kayan aiki na zamani da aka tsara wa 'yan kasuwar Najeriya, 'yan kwangila da masu ba da sabis.",
+        "points": {
+          "a": "Sayarwa cikin sauri (POS) da takardun kuɗi masu tambarinka",
+          "b": "Daidaita bayanan banki",
+          "c": "Bin diddigin kaya da takardun isar da kaya"
+        }
+      },
+      "lenders": {
+        "badge": "Ga cibiyoyin kuɗi",
+        "title": "Masu ba da kuɗi da abokan hulɗa",
+        "text": "Bayanan kuɗi da aka tabbatar, waɗanda ke rage wahalar tantance cancantar samun kuɗi sosai.",
+        "points": {
+          "a": "Daidaitattun rahoton riba da asara da takardar daidaito",
+          "b": "Tarihin hada-hada da ba za a iya canzawa ba",
+          "c": "Jerin ƙananan kasuwanci da aka riga aka tantance"
+        }
+      },
+      "agencies": {
+        "badge": "Ga shirye-shiryen ci gaba",
+        "title": "Hukumomi da ƙungiyoyi",
+        "text": "Tsarin zamanantar da aiki mai faɗaɗawa don haɗa kowa a tattalin arziki da bin diddigin tallafi.",
+        "points": {
+          "a": "Gudanar da kamfanoni da yawa a tsari ɗaya",
+          "b": "Zakka da asusun sadaka masu aiki da kansu",
+          "c": "Tabbatar da raba kuɗi a bayyane"
+        }
+      }
+    },
+    "ctaTitle": "Kana shirye ka kawo wa kasuwancinka damar kuɗi mafi kyau?",
+    "ctaText": "Fara da Barakah Suite cikin ƙasa da minti biyu. Ba a buƙatar katin banki."
+  },
+  "features": {
+    "metaTitle": "Abin da yake yi",
+    "metaDescription": "Lissafin kuɗi, kaya, ma'aikata, albashi, abokan ciniki da zakka a tsari ɗaya ga kasuwancin Najeriya.",
+    "kicker": "Komai a wuri ɗaya",
+    "title": "Abin da yake yi, <em>daga farko har ƙarshe</em>",
+    "lead": "Lissafin kuɗi, kuɗi da banki, kaya, ma'aikata, abokan ciniki da zakka, a tsari ɗaya da aka gina bisa yadda kasuwancin Najeriya ke aiki.",
+    "areas": {
+      "accounting": {
+        "label": "Lissafin kuɗi",
+        "title": "Littattafan da ke kula da kansu",
+        "text": "Fitar da takardar kuɗi ko rubuta bashin da kake biya, littafin kuɗi zai sabunta nan take, don haka ba a rubuta komai sau biyu kuma kowane adadi yana komawa ga hada-hadarsa.",
+        "imageAlt": "Littafin kuɗi da zane-zane, takardar kuɗi, rasit da na'urar lissafi",
+        "points": {
+          "a": "Takardun kuɗi, rasit, bashin da kake biya da biyan masu kawo kaya tare da amincewa",
+          "b": "Takardun ragi da bayanan asusun abokan ciniki",
+          "c": "Sayarwa cikin sauri a kanti",
+          "d": "Ma'aunin gwaji, riba da asara, takardar daidaito da taƙaitaccen VAT, tare da fitarwa zuwa Excel da PDF"
+        }
+      },
+      "banking": {
+        "label": "Kuɗi da banki",
+        "title": "Ka tabbata banki ya yi daidai da littattafanka",
+        "text": "Shigo da bayanan bankinka, ka daidaita su da bayananka, don kuɗin da ke banki ya zama shi ne kuɗin da ke cikin lissafinka.",
+        "points": {
+          "a": "Shigo da bayanan bankinka",
+          "b": "Haɗa layuka da takardun kuɗi, bashi da biyan kuɗi",
+          "c": "Rubuta cajin banki yayin da ka gan su",
+          "d": "Daidaita kowane asusu da ragowar kuɗin ƙarshe"
+        }
+      },
+      "operations": {
+        "label": "Kaya da isarwa",
+        "title": "Aika abin da ka sayar kawai",
+        "text": "Takardun isar da kaya don kayan da kake aikawa, tare da isarwa kashi-kashi, da kariya daga aika fiye da abin da ka sayar. Bayanan kaya ma suna bin wannan hanya.",
+        "points": {
+          "a": "Takardun isarwa tare da isarwa kashi-kashi",
+          "b": "Kariya daga isar da fiye da kima",
+          "c": "Jerin kaya da farashin saye da na sayarwa",
+          "d": "Kayan da ke motsi da kowace sayarwa da saye"
+        }
+      },
+      "people": {
+        "label": "Ma'aikata da albashi",
+        "title": "Kula da ma'aikatanka",
+        "text": "Ajiye bayanan ma'aikata, hutu, zuwa aiki da albashi a wuri ɗaya da sauran kasuwancinka.",
+        "points": {
+          "a": "Bayanan ma'aikata",
+          "b": "Hutu da zuwa aiki",
+          "c": "Albashin ma'aikatanka"
+        }
+      },
+      "customers": {
+        "label": "Abokan ciniki da ayyuka",
+        "title": "San wanda ke binka bashi da nawa",
+        "text": "Ga bashin kowane abokin ciniki a kallo ɗaya, bi diddigin masu son saye, ka bi ayyuka har zuwa biya.",
+        "points": {
+          "a": "Bayanan abokan ciniki da masu kawo kaya",
+          "b": "Wanda ke binka bashi, da tsawon jinkirinsa",
+          "c": "Masu son saye da ayyuka"
+        }
+      },
+      "islamic": {
+        "label": "Zakka da kuɗin halal",
+        "title": "Yi abin da ya dace da kuɗinka",
+        "text": "Zakka, sadaka da kuɗin halal suna tare da lissafinka, don haka bayarwa da hada-hadar kuɗi ta gaskiya sun zama ɓangare na aikinka na yau da kullum.",
+        "imageAlt": "Jinjirin wata a kan musabaha, garkuwa mai alamar daidai da tarin tsabar zinare",
+        "points": {
+          "a": "Lissafin zakka daga bayananka",
+          "b": "Sadaka da asusun kuɗi",
+          "c": "Shiri don neman kuɗi daga masu ba da kuɗi da ke cikin shirin"
+        }
+      },
+      "control": {
+        "label": "Iko da amana",
+        "title": "Kowa yana ganin abin da ya kamata ya gani",
+        "text": "Ba kowane mutum matsayinsa, sa mutum na biyu ya amince da manyan biyan kuɗi, kuma ka ajiye tarihin wanda ya yi me.",
+        "points": {
+          "a": "Matsayi da izini ga kowane mutum",
+          "b": "Amincewa kafin biyan kuɗi",
+          "c": "Tarihin kowane canji",
+          "d": "Kowane adadi yana komawa ga hada-hadarsa"
+        }
+      }
+    },
+    "ctaTitle": "Fara da Barakah Suite yau",
+    "ctaText": "Sami cikakken damar amfani da takardun kuɗi, daidaita banki, kaya da kayan aikin kuɗin halal. Ƙirƙiri kasuwancinka cikin ƙasa da minti biyu, kwana 14 kyauta gaba ɗaya."
+  },
+  "pricing": {
+    "metaTitle": "Farashi",
+    "metaDescription": "Tsare-tsare masu sauƙi na wata-wata da na shekara. Kowane tsari yana farawa da gwaji kyauta na kwana 14.",
+    "kicker": "Farashi mai sauƙi, na gaskiya",
+    "title": "Farashin da ke girma <em>tare da kasuwancinka</em>",
+    "lead": "Zaɓi tsari, biya wata-wata ko shekara-shekara, ka fara da kwana 14 kyauta. Farashin a naira ne kuma daga tsare-tsaren da manhajar ke karɓar kuɗi da su kai tsaye.",
+    "unavailableTitle": "Farashin ba ya samuwa yanzu",
+    "unavailableText": "Ba mu iya loda tsare-tsaren yanzu ba. Da fatan za a sake gwadawa nan ba da jimawa ba, ko <link>ka tambaye mu</link> mu aiko maka da su.",
+    "settingUp": "Ana shirya tsare-tsaren. <link>Tambaye mu</link> farashin yanzu.",
+    "includedKicker": "A kowane tsari",
+    "includedTitle": "Abin da za ka samu, ko wane ka zaɓa",
+    "included": {
+      "trial": { "title": "Gwaji kyauta na kwana 14", "text": "Gwada komai kafin ka biya." },
+      "noCard": {
+        "title": "Ba kati don farawa",
+        "text": "Ƙara bayanan biyan kuɗi sai lokacin da ka yanke shawarar ci gaba."
+      },
+      "data": {
+        "title": "Bayananka naka ne",
+        "text": "Ana raba kowane kasuwanci da sauran."
+      },
+      "help": {
+        "title": "Mutane na gaske don taimako",
+        "text": "Taimako ta imel daga ƙungiya a Najeriya."
+      }
+    },
+    "faqKicker": "Tambayoyi",
+    "faqTitle": "Kafin ka fara",
+    "faqs": {
+      "card": {
+        "q": "Ina buƙatar kati don fara gwaji?",
+        "a": "A'a. Ƙirƙiri kasuwancinka ka yi amfani da shi kwana 14 ba tare da ba da bayanan biyan kuɗi ba."
+      },
+      "change": {
+        "q": "Zan iya canza tsari daga baya?",
+        "a": "Ƙwarai. Kana iya hawa ko sauka yayin da kasuwancinka ke canzawa, kuma bayananka suna nan yadda suke."
+      },
+      "trialEnd": {
+        "q": "Me zai faru idan gwajin ya ƙare?",
+        "a": "Zaɓi tsari don ci gaba. Idan ba ka zaɓa ba, ana ajiye bayananka don ka dawo gare su."
+      },
+      "yearly": {
+        "q": "Akwai ragi idan na biya na shekara?",
+        "a": "Ƙwarai. Juya maɓallin da ke sama zuwa Na shekara don ganin abin da kowane tsari zai rage maka a cikin wata goma sha biyu."
+      },
+      "guarantee": {
+        "q": "Barakah Suite yana tabbatar da samun kuɗi?",
+        "a": "A'a. Yana taimaka maka ka ajiye bayanan da mai ba da kuɗi zai iya amincewa da su, amma amincewa koyaushe shawarar mai ba da kuɗin ce."
+      }
+    },
+    "customBadge": "Rassa da yawa ko hada-hada mai yawa?",
+    "customTitle": "Kana buƙatar tsari na musamman ko taimako don farawa?",
+    "customText": "Faɗa mana kaɗan game da kasuwancinka, mu ba ka amsa ta imel da farashi na musamman, taimakon sauya bayanai da horar da ma'aikata.",
+    "customCta": "Yi magana da ƙungiyarmu",
+    "period": "Lokacin biya",
+    "monthly": "Na wata",
+    "yearly": "Na shekara",
+    "saveHint": "Biya na shekara ka rage kuɗi",
+    "free": "Kyauta <small>har abada</small>",
+    "perMonth": "a wata",
+    "perYear": "a shekara",
+    "youSave": "Za ka rage {amount} a shekara",
+    "tiers": {
+      "free": {
+        "title": "Kyauta",
+        "blurb": "Muhimmin lissafin kuɗi ga kasuwancin mutum ɗaya da ke farawa."
+      },
+      "starter": { "title": "Mafari", "blurb": "Ga ƙaramin kasuwanci da ke tsara littattafansa." },
+      "growth": {
+        "title": "Bunƙasa",
+        "blurb": "Ga kasuwanci mai ma'aikata da ƙarin abubuwan da zai bi diddigi."
+      },
+      "enterprise": {
+        "title": "Babban kamfani",
+        "blurb": "Ga babbar ƙungiya mai ƙarin masu amfani da buƙatu."
+      },
+      "foundation": { "title": "Gidauniyoyi", "blurb": "Ga hukumomin zakka, waƙafi da sadaka." }
+    },
+    "points": {
+      "unlimitedUsers": "Masu amfani marasa iyaka",
+      "upToUsers": "Har zuwa {count, plural, one {mai amfani #} other {masu amfani #}}",
+      "andMore": "{list} da ƙarin {count}",
+      "multiCurrency": "Kuɗaɗe iri-iri",
+      "api": "Damar amfani da API",
+      "prioritySupport": "Taimako na fifiko",
+      "customPricing": "Akwai farashi na musamman ga ƙungiyoyi"
+    },
+    "modules": {
+      "accounting": "Lissafin kuɗi",
+      "hr": "Kula da ma'aikata",
+      "payroll": "Albashi",
+      "inventory": "Kaya",
+      "islamic": "Zakka da kuɗin halal",
+      "crm": "Abokan ciniki (CRM)",
+      "assets": "Kadarori na dindindin",
+      "projects": "Ayyuka",
+      "documents": "Takardu",
+      "funding": "Shiri da samun kuɗi",
+      "budgeting": "Kasafin kuɗi",
+      "qhse": "Inganci, lafiya, tsaro da muhalli (QHSE)",
+      "foundation": "Gudanar da masu ba da gudummawa, waɗanda ake taimaka wa, zakka da asusun waƙafi"
+    }
+  },
+  "contact": {
+    "metaTitle": "Tuntuɓa da nunawa",
+    "metaDescription": "Nemi a nuna maka Barakah Suite ko aiko mana da tambaya.",
+    "kicker": "Taimako kai tsaye da nunawa",
+    "title": "Tuntuɓa da nunawa: <em>yi magana da mutum na gaske</em>",
+    "lead": "Nemi a zagaya da kai a manhajar ko aiko da tambaya. Ƙwararre a manhajar zai ba ka amsa ta imel cikin awanni 4 na aiki.",
+    "chips": {
+      "reply": "Amsa cikin awanni 4 na aiki",
+      "hours": "Litinin zuwa Juma'a, ƙarfe 8 na safe zuwa 6 na yamma (WAT)",
+      "private": "Bayananka sirri ne"
+    },
+    "promptTitle": "Faɗa mana kaɗan game da kasuwancinka",
+    "promptText": "Faɗi yadda kake aiki ko tambayoyinka a ƙasa. Ƙwararre a manhajar zai ba ka amsa kai tsaye ta imel cikin awanni 4 na aiki.",
+    "nextBadge": "Abin da zai biyo baya",
+    "nextTitle": "Yadda muke amsawa",
+    "nextIntro": "Wani daga ƙungiyarmu yana karanta kowane saƙo kuma yana amsawa zuwa imel ɗin da ka bayar. Ana amfani da bayananka ne kawai don amsa maka.",
+    "steps": {
+      "review": {
+        "title": "Dubawa ta mutum",
+        "text": "Ƙwararre na musamman a Najeriya yana nazarin ayyukan kasuwancinka."
+      },
+      "response": {
+        "title": "Amsa ta musamman",
+        "text": "Muna ba da amsoshi bayyanannu, zagayawa tare da kai, ko mu tsara nunawa ta fuska da fuska."
+      },
+      "explore": {
+        "title": "Kwana 14 kyauta don bincike",
+        "text": "Gwada kowane fasali ba tare da haɗari ba da yadda kake aiki. Ba a buƙatar katin banki."
+      }
+    },
+    "trustTitle": "Tabbacin sirri",
+    "trustText": "Muna mutunta sirrin kasuwancinka. Ba za a taɓa raba ko sayar da bayananka ga wasu ba.",
+    "directEmail": "Imel kai tsaye:",
+    "headquarters": "Babban ofis:",
+    "headquartersValue": "Legas, Najeriya",
+    "workingHours": "Lokutan aiki:",
+    "workingHoursValue": "Litinin – Juma'a: 8:00 na safe – 6:00 na yamma (WAT)"
+  },
+  "enquiry": {
+    "sent": "Mun gode. Mun karɓi saƙonka kuma za mu amsa zuwa {email}.",
+    "failed": "Ba mu iya aika wannan ba. Da fatan za a duba haɗin intanet ka sake gwadawa.",
+    "limited": "Ka riga ka aika saƙonni da yawa. Da fatan za a jira 'yan mintuna ka sake gwadawa.",
+    "formLabel": "Tuntuɓe mu",
+    "kind": "Me kake so?",
+    "kindDemo": "A nuna min",
+    "kindContact": "Yin tambaya",
+    "name": "Sunanka",
+    "nameError": "Da fatan za a faɗa mana sunanka.",
+    "email": "Imel",
+    "emailError": "Shigar da adireshin imel da za mu iya amsawa.",
+    "phone": "Waya",
+    "business": "Kasuwanci",
+    "message": "Saƙo",
+    "optional": "Ba dole ba ne.",
+    "honeypot": "Bar wannan babu komai",
+    "send": "Aika"
+  },
+  "developers": {
+    "metaTitle": "API ga masu haɓaka manhaja",
+    "metaDescription": "Haɗa tsarinka da Barakah Suite: karanta da ƙirƙirar takardun kuɗi da abokan ciniki, karanta biyan kuɗi, da karɓar webhooks masu sa hannu.",
+    "kicker": "API ga masu haɓaka manhaja",
+    "title": "Haɗa tsarinka",
+    "lead": "Ƙirƙiri takardun kuɗi daga shagonka na intanet, daidaita abokan ciniki da CRM ɗinka, kuma ka ji nan take idan an biya takardar kuɗi. Yana cikin tsare-tsaren Growth Standard, Growth Premium, Enterprise Standard da Enterprise Premium.",
+    "openapi": "Bayanin OpenAPI",
+    "getKey": "Sami maɓallin API",
+    "nav": {
+      "start": "Farawa cikin sauri",
+      "endpoints": "Endpoints",
+      "webhooks": "Webhooks",
+      "errors": "Kurakurai da iyakoki"
+    },
+    "start": {
+      "step1": "A cikin Barakah Suite, buɗe <b>Saituna, API da webhooks</b> ka ƙirƙiri maɓalli. Ba shi izinin (scopes) da tsarin ke buƙata kawai. Ana nuna maɓallin sau ɗaya, don haka ka ajiye shi a tsanake.",
+      "step2": "Aika shi a matsayin Bearer token. Maɓalli yana aiki ne a madadin wanda ya ƙirƙira shi, cikin izininsa, kuma ba ya wuce izinin mutumin.",
+      "step3": "Adadin kuɗi rubutu ne a kobo (<code>\"150000\"</code> shi ne ₦1,500.00), don kada a rasa komai wajen zagaye adadi. Kwanan wata a tsarin <code>YYYY-MM-DD</code> suke.",
+      "listCaption": "Jera sabbin takardun kuɗinka",
+      "createCaption": "Ƙirƙiri daftarin takardar kuɗi, sannan ka fitar da shi da POST /invoices/'{id}'/issue"
+    },
+    "endpoints": {
+      "intro": "Adireshin tushe <code>{base}</code>. Kowane kira yana yin daidai abin da wannan aiki ke yi a cikin manhajar: bincike iri ɗaya, lambobi, dokokin amincewa da tarihin canje-canje.",
+      "method": "Hanya",
+      "path": "Adireshi",
+      "what": "Abin da yake yi",
+      "scope": "Izini",
+      "listInvoices": "Jera takardun kuɗi, sabbi a farko",
+      "getInvoice": "Takardar kuɗi ɗaya tare da layukanta",
+      "createInvoice": "Ƙirƙiri daftarin takardar kuɗi",
+      "issueInvoice": "Fitar da daftari: yana ba shi lamba kuma yana shigar da shi a littattafai",
+      "listContacts": "Jera abokan ciniki da masu kawo kaya",
+      "getContact": "Abokin ciniki ko mai kawo kaya ɗaya",
+      "createContact": "Ƙirƙiri abokin ciniki ko mai kawo kaya",
+      "listPayments": "Jera biyan kuɗin da aka karɓa",
+      "getPayment": "Biya ɗaya da takardun kuɗin da ya biya",
+      "note": "Cikakken bayani filin-filin, tare da siffar buƙata da amsa, yana cikin <link>bayanin OpenAPI</link>. Shigo da shi cikin Postman, Insomnia ko na'urar samar da code."
+    },
+    "webhooks": {
+      "intro": "Ƙara adireshinka a <b>Saituna, API da webhooks</b> ka zaɓi abubuwan da kake so. Muna aika POST da JSON: <code>'{ id, type, createdAt, companyId, data }'</code>.",
+      "tableLabel": "Abubuwan webhook",
+      "event": "Abu",
+      "when": "Yaushe",
+      "invoiceIssued": "An fitar da takardar kuɗi",
+      "invoicePaid": "An biya takardar kuɗi gaba ɗaya",
+      "paymentReceived": "An karɓi biya daga abokin ciniki",
+      "ping": "Gwajin da ka aika daga shafin saituna",
+      "retry": "Amsa da kowane 2xx cikin daƙiƙa 10. In ba haka ba, za mu sake gwadawa bayan minti 1, minti 5, minti 30, awa 2 da awa 12.",
+      "dedupe": "Sake gwadawa yana ɗauke da lambar <code>Barakah-Delivery</code> iri ɗaya: yi amfani da ita don watsi da maimaici.",
+      "pause": "Bayan abubuwa 5 a jere sun kasa a kowane gwaji, ana dakatar da endpoint ɗin kuma a sanar da kamfanin. Sake kunna shi da zarar adireshin ya yi aiki.",
+      "https": "Dole ne adireshi ya yi amfani da https kuma a iya kai masa daga intanet.",
+      "verifyTitle": "Tabbatar cewa kowane webhook daga gare mu yake",
+      "verifyText": "Kowace buƙata tana ɗauke da <code>Barakah-Signature: t=…,v1=…</code>: HMAC-SHA256 na <code>t + \".\" + raw body</code> da sirrin sa hannu na endpoint ɗinka. Kwatanta shi a lokaci mara canzawa, kuma ka ƙi tsofaffin lokuta."
+    },
+    "errors": {
+      "intro": "Kurakurai <code>application/problem+json</code> ne tare da <code>code</code> tabbatacce da za ka dogara da shi, da <code>requestId</code> da za ka faɗa wa masu taimako.",
+      "tableLabel": "Lambobin kurakurai",
+      "status": "Matsayi",
+      "code": "Lamba",
+      "means": "Ma'ana",
+      "INVALID_API_KEY": "Maɓallin ba daidai ba ne, ko an soke shi",
+      "API_ACCESS_NOT_IN_PLAN": "Tsarin kamfanin bai haɗa da API ba",
+      "API_KEY_SCOPE_MISSING": "Ba a ba maɓallin wannan izinin ba",
+      "FORBIDDEN": "Wanda ya ƙirƙiri maɓallin ba shi da izinin yin wannan",
+      "VALIDATION_FAILED": "Wani fili ya ɓace ko ba daidai ba ne; duba errors[]",
+      "RATE_LIMITED": "Buƙatu sun yi yawa; jira daƙiƙun Retry-After",
+      "questions": "Kana da tambayoyi? Rubuta zuwa <mail>support@barakahsuite.com</mail> ko <link>nemi a kira ka</link>."
+    }
+  },
+  "fundingTerms": {
+    "metaTitle": "Sharuɗɗan samun kuɗi",
+    "metaDescription": "Yadda Barakah Suite ke sarrafa neman kuɗi, da damar duba bayanan kuɗinka da kake bayarwa idan ka nema.",
+    "kicker": "Kuɗin halal",
+    "title": "Sharuɗɗan samun kuɗi",
+    "notFound": "Ba mu sami sigar {version} ta sharuɗɗan samun kuɗi ba.",
+    "unavailable": "Ba a iya loda sharuɗɗan samun kuɗi yanzu ba. Da fatan za a sake gwadawa nan ba da jimawa ba.",
+    "readCurrentOr": "<link>Karanta sharuɗɗan yanzu</link>, ko ",
+    "writeTo": "rubuta zuwa <mail>support@barakahsuite.com</mail>.",
+    "meta": "Siga {version} · tana aiki daga {date}",
+    "earlier": "Wannan sigar da ta gabata ce, an ajiye ta don tarihi. <link>Karanta sharuɗɗan yanzu</link>.",
+    "englishOnly": "An wallafa waɗannan sharuɗɗa da Turanci, kuma kalmomin Turancin su ne ke aiki."
+  }
+}

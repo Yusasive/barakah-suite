@@ -1,80 +1,80 @@
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { APP_URL } from '@/lib/config';
+import { AppLink } from '@/components/app-link';
 
 const PRODUCT = [
-  { href: '/features#accounting', label: 'Accounting & Invoices' },
-  { href: '/features#banking', label: 'Cash & Bank Match' },
-  { href: '/features#operations', label: 'Stock & Delivery' },
-  { href: '/features#islamic', label: 'Zakah & Halal Finance' },
-  { href: '/pricing', label: 'Plans & Pricing' },
-];
+  { href: '/features#accounting', key: 'accounting' },
+  { href: '/features#banking', key: 'banking' },
+  { href: '/features#operations', key: 'operations' },
+  { href: '/features#islamic', key: 'islamic' },
+  { href: '/pricing', key: 'pricing' },
+] as const;
 
 export function SiteFooter() {
+  const t = useTranslations('footer');
+  const tc = useTranslations('common');
   return (
     <footer className="site-footer">
       <div className="wrap">
         <div className="footer-grid">
           <div className="footer-brand">
-            <Link className="footer-logo" href="/" aria-label="Barakah Suite home">
+            <Link className="footer-logo" href="/" aria-label={tc('homeLabel')}>
               <img src="/brand/logo-white.png" alt="" width={146} height={36} />
             </Link>
-            <p>
-              The ethical finance engine and modern management ecosystem for Nigerian MSMEs.
-              Bookkeeping, inventory, payroll, and halal financing in one trusted platform.
-            </p>
-            <a className="footer-cta" href={`${APP_URL}/signup`}>
-              Start your free trial
-            </a>
+            <p>{t('about')}</p>
+            <AppLink className="footer-cta" path="/signup">
+              {tc('startYourTrial')}
+            </AppLink>
           </div>
 
           <nav aria-labelledby="footer-product">
-            <h2 id="footer-product">Product</h2>
+            <h2 id="footer-product">{t('product')}</h2>
             <ul className="footer-links">
               {PRODUCT.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href}>{l.label}</Link>
+                  <Link href={l.href}>{t(`productLinks.${l.key}`)}</Link>
                 </li>
               ))}
             </ul>
           </nav>
 
           <nav aria-labelledby="footer-company">
-            <h2 id="footer-company">Company & Support</h2>
+            <h2 id="footer-company">{t('company')}</h2>
             <ul className="footer-links">
               <li>
-                <Link href="/features">What it does</Link>
+                <Link href="/features">{t('features')}</Link>
               </li>
               <li>
-                <Link href="/contact">Contact and demo</Link>
+                <Link href="/contact">{t('contact')}</Link>
               </li>
               <li>
-                <Link href="/developers">API for developers</Link>
+                <Link href="/developers">{t('developers')}</Link>
               </li>
               <li>
-                <Link href="/funding-terms">Funding terms</Link>
+                <Link href="/funding-terms">{t('fundingTerms')}</Link>
               </li>
               <li>
-                <a href={`${APP_URL}/login`}>Log in</a>
+                <AppLink path="/login">{tc('logIn')}</AppLink>
               </li>
               <li>
-                <a href={`${APP_URL}/signup`}>Start free trial</a>
+                <AppLink path="/signup">{tc('startTrial')}</AppLink>
               </li>
             </ul>
           </nav>
 
           <div>
-            <h2>Get in touch</h2>
+            <h2>{t('getInTouch')}</h2>
             <ul className="footer-links footer-contact">
               <li>
-                <span className="footer-label">E-mail</span>
+                <span className="footer-label">{t('email')}</span>
                 <a href="mailto:support@barakahsuite.com">support@barakahsuite.com</a>
               </li>
               <li>
-                <span className="footer-label">Phone</span>
+                <span className="footer-label">{t('phone')}</span>
                 <a href="tel:+2348063890629">+234 806 389 0629</a>
               </li>
               <li>
-                <span className="footer-label">Office</span>
+                <span className="footer-label">{t('office')}</span>
                 <address>19A Guda Abdullahi Road, Farm Center, Kano, Nigeria</address>
               </li>
             </ul>
@@ -82,9 +82,9 @@ export function SiteFooter() {
         </div>
 
         <div className="footer-bottom">
-          <small>© {new Date().getFullYear()} Barakah Suite. All rights reserved.</small>
-          <small>Built for Nigerian small and medium businesses.</small>
-          <small>Barakah Suite does not guarantee financing.</small>
+          <small>{t('rights', { year: new Date().getFullYear() })}</small>
+          <small>{t('builtFor')}</small>
+          <small>{t('noGuarantee')}</small>
         </div>
       </div>
     </footer>

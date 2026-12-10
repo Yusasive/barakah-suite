@@ -5,6 +5,7 @@ import { type ReactNode, useEffect } from 'react';
 import { OfflineProvider } from '@/lib/offline';
 import { QueryProvider } from '@/lib/queries';
 import { SessionProvider } from '@/lib/session';
+import { I18nBridge, LocaleSync } from '@/i18n/bridge';
 
 export function Providers({ children }: { children: ReactNode }) {
   // OPS-02: crashes in the browser are reported to the platform's monitoring
@@ -16,7 +17,9 @@ export function Providers({ children }: { children: ReactNode }) {
   }, []);
   return (
     <ToastProvider>
+      <I18nBridge />
       <SessionProvider>
+        <LocaleSync />
         <QueryProvider>
           <OfflineProvider>{children}</OfflineProvider>
         </QueryProvider>

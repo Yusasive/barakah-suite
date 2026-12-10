@@ -1,5 +1,6 @@
 import { documentTotals, lineAmounts, toMilli } from '@barakah/contracts';
 import { formatNaira, isQuantity, parseNairaToKobo } from '@barakah/ui';
+import { displayLocale } from './display-locale';
 
 export interface FormLine {
   key: string;
@@ -95,22 +96,16 @@ export function showDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
-  const MONTHS = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+  const locale = displayLocale();
+  const month = locale.startsWith('en')
+    ? MONTHS[Number(m[2]) - 1]
+    : new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(
+        Date.UTC(Number(m[1]), Number(m[2]) - 1, 1),
+      );
+  return `${Number(m[3])} ${month} ${m[1]}`;
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function addDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);

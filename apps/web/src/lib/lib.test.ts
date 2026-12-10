@@ -11,6 +11,7 @@ import {
 } from './invoice-form';
 import { messageFor, passwordProblems, referenceFor } from './messages';
 import { isCurrent, type NavItem, visibleNav } from './nav';
+import { setDisplayLocale } from './display-locale';
 import { safeNext } from './safe-next';
 
 describe('safeNext: where login may send you afterwards', () => {
@@ -201,6 +202,17 @@ describe('dates', () => {
       showDate(null),
       showDate('2026-11-07T10:00:00Z'),
     ]).toEqual(['7 Nov 2026', '5 Jan 2026', '—', '7 Nov 2026']);
+  });
+  it('names the month in Hausa when the page is in Hausa', () => {
+    setDisplayLocale('ha-NG');
+    try {
+      expect([showDate('2026-11-07'), showDate('2026-02-05')]).toEqual([
+        '7 Nuw 2026',
+        '5 Fab 2026',
+      ]);
+    } finally {
+      setDisplayLocale('en-NG');
+    }
   });
   it('uses the date in Lagos (UTC+1), so a late evening in UTC is already tomorrow there', () => {
     expect(lagosToday(new Date('2026-11-07T23:30:00Z'))).toBe('2026-11-08'); // 00:30 in Lagos

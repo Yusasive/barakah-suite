@@ -1,5 +1,6 @@
 'use client';
 import { Button, TextField, useToast } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { AuthLayout } from '@/components/auth-layout';
@@ -9,6 +10,7 @@ import { useSubmit } from '@/lib/use-submit';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
+  const t = useTranslations('auth');
   const [sent, setSent] = useState(false);
   const s = useSubmit();
   const toast = useToast();
@@ -22,22 +24,20 @@ export default function ForgotPasswordPage() {
         anonymous: true,
       });
       // the same words whether or not the address has an account, so this cannot be used to find out who is registered
-      toast(
-        'If that address has an account, a reset link is on its way. It works once and expires in one hour.',
-      );
+      toast(t('forgot.sent'));
       setSent(true);
     });
   };
   return (
     <AuthLayout
-      title="Reset your password"
+      title={t('forgot.title')}
       icon={sent ? 'inbox' : 'lock'}
-      sub="Enter your e-mail and we will send a link."
-      foot={<Link href="/login">Back to log in</Link>}
+      sub={t('forgot.sub')}
+      foot={<Link href="/login">{t('backToLogIn')}</Link>}
     >
       <form method="post" onSubmit={submit} noValidate>
         <TextField
-          label="Email"
+          label={t('email')}
           name="email"
           type="email"
           autoComplete="username"
@@ -46,7 +46,7 @@ export default function ForgotPasswordPage() {
           required
         />
         <Button type="submit" loading={s.pending} disabled={!hydrated}>
-          Send reset link
+          {t('forgot.send')}
         </Button>
       </form>
     </AuthLayout>

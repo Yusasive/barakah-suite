@@ -1,5 +1,6 @@
 'use client';
 import { Button, TextField } from '@barakah/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, Suspense, useState } from 'react';
@@ -13,6 +14,7 @@ import { useSubmit } from '@/lib/use-submit';
 
 function Accept() {
   const token = useSearchParams().get('token') ?? '';
+  const t = useTranslations('auth');
   const router = useRouter();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -52,33 +54,30 @@ function Accept() {
   const problems = passwordProblems(s.error);
   return (
     <AuthLayout
-      title="Join your team"
-      sub="You were invited to a business on Barakah Suite. New here? Choose a password. Already have an account? Enter your existing password."
-      foot={<Link href="/login">Log in instead</Link>}
+      title={t('invite.title')}
+      sub={t('invite.sub')}
+      foot={<Link href="/login">{t('invite.logInInstead')}</Link>}
     >
       {signedInAs ? (
         <>
-          <p>
-            You are signed in as <b>{signedInAs}</b>. Join the business you were invited to with
-            this account.
-          </p>
+          <p>{t.rich('invite.signedInAs', { b: (c) => <b>{c}</b>, email: signedInAs })}</p>
           <Button type="button" onClick={joinAsMe} loading={s.pending} disabled={!hydrated}>
-            Join as {signedInAs}
+            {t('invite.joinAs', { email: signedInAs })}
           </Button>
         </>
       ) : (
         <>
           <form method="post" onSubmit={submit} noValidate>
             <TextField
-              label="Your name"
+              label={t('yourName')}
               name="name"
               autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              hint="Needed if you are new to Barakah Suite."
+              hint={t('invite.nameHint')}
             />
             <TextField
-              label="Password"
+              label={t('password')}
               name="password"
               type="password"
               autoComplete="new-password"
@@ -89,14 +88,17 @@ function Accept() {
             />
             <PasswordRules value={password} />
             <Button type="submit" loading={s.pending} disabled={!hydrated}>
-              Accept invitation
+              {t('invite.accept')}
             </Button>
           </form>
           <p className="muted small">
-            Do you sign in with Google, or already have an account?{' '}
-            <Link className="link" href={signIn}>
-              Sign in to accept
-            </Link>
+            {t.rich('invite.googleOrExisting', {
+              link: (c) => (
+                <Link className="link" href={signIn}>
+                  {c}
+                </Link>
+              ),
+            })}
           </p>
         </>
       )}
