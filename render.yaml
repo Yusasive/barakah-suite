@@ -104,6 +104,8 @@ services:
         sync: false
       - key: SITE_BASE_URL
         sync: false
+      - key: PARTNER_BASE_URL
+        sync: false # the partner hub's address (https://partners.example.com): the API accepts requests from it and links partners to it
       - key: EMAIL_FROM
         sync: false
       - key: ZEPTOMAIL_API_KEY
@@ -179,5 +181,23 @@ services:
         value: production
       - key: PORT
         value: '3003'
+      - key: NEXT_PUBLIC_API_URL
+        sync: false # https://api.example.com
+
+  # ---- the partner hub (referral partners: applications, referrals, commissions)
+  - type: web
+    name: barakah-partners
+    runtime: docker
+    dockerfilePath: ./infra/docker/partners.Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3004'
+      # baked into the build: changing it needs a rebuild (Manual Deploy > Clear build cache & deploy)
       - key: NEXT_PUBLIC_API_URL
         sync: false # https://api.example.com
