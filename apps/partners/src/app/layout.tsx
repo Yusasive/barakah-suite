@@ -1,4 +1,5 @@
 import '@barakah/ui/styles.css';
+import './partners.css';
 import { ThemeScript } from '@barakah/ui';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';

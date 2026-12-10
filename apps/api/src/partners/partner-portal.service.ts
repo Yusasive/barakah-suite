@@ -74,11 +74,12 @@ export class PartnerPortalService {
           status: string;
           current_period_end: string | null;
         }>(
-          `SELECT t.id AS tenant_id, t.name AS company_name, pv.name AS plan_name,
+          `SELECT t.id AS tenant_id, t.name AS company_name, p.name AS plan_name,
                   s.status, s.current_period_end::text
              FROM tenants t
              JOIN subscriptions s ON s.tenant_id = t.id
              LEFT JOIN plan_versions pv ON pv.id = s.plan_version_id
+             LEFT JOIN plans p ON p.id = pv.plan_id -- the name is the plan's; a version only holds its prices
             WHERE UPPER(COALESCE(t.referral_code,'')) = UPPER($1)
               AND s.status = 'active'
               AND s.current_period_end IS NOT NULL
@@ -242,12 +243,13 @@ export class PartnerPortalService {
           `SELECT t.id AS tenant_id,
                   t.name AS company_name,
                   t.created_at::text AS registered_at,
-                  pv.name AS plan_name,
+                  p.name AS plan_name,
                   s.status AS subscription_status,
                   s.current_period_end::text
              FROM tenants t
              LEFT JOIN subscriptions s ON s.tenant_id = t.id
              LEFT JOIN plan_versions pv ON pv.id = s.plan_version_id
+             LEFT JOIN plans p ON p.id = pv.plan_id -- the name is the plan's; a version only holds its prices
             WHERE UPPER(COALESCE(t.referral_code, '')) = UPPER($1)
             ORDER BY t.created_at DESC
             LIMIT 100`,

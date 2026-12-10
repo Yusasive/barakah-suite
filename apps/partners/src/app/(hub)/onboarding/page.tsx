@@ -5,15 +5,46 @@ import {
   Badge,
   Button,
   Card,
+  Icon,
   PageHead,
   SelectField,
-  StatusBadge,
   TextField,
+  type Tone,
   useToast,
 } from '@barakah/ui';
+import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
-import { act } from '@/lib/api';
+import { act, type PartnerProfile } from '@/lib/api';
+import { showDate } from '@/lib/format';
 import { usePartnerSession } from '@/lib/session';
+
+type StepState = { tone: Tone; label: string; done: boolean };
+
+/** where identity verification stands, in a partner's words */
+function identityState(p: PartnerProfile): StepState {
+  switch (p.kycStatus) {
+    case 'approved':
+      return { tone: 'success', label: 'Approved', done: true };
+    case 'submitted':
+      return { tone: 'info', label: 'We are checking it', done: false };
+    case 'correction_requested':
+      return { tone: 'warning', label: 'Needs a change', done: false };
+    case 'rejected':
+      return { tone: 'danger', label: 'Not approved', done: false };
+    default:
+      return { tone: 'neutral', label: 'To do', done: false };
+  }
+}
+
+const ID_TYPES: Array<[string, string]> = [
+  ['NIN', 'National Identity Number (NIN)'],
+  ['BVN', 'Bank Verification Number (BVN)'],
+  ['Passport', 'International passport'],
+  ['DriversLicense', 'Driver’s licence'],
+];
+
+/** the last four digits only: enough to recognise the account, nothing more on screen */
+const masked = (n: string | null) => (n ? `•••• ${n.slice(-4)}` : '—');
 
 export default function PartnerOnboardingPage() {
   const { state, refreshProfile } = usePartnerSession();
@@ -31,13 +62,31 @@ export default function PartnerOnboardingPage() {
   const [bankAccountNo, setBankAccountNo] = useState(partner?.bankAccountNo ?? '');
   const [bankAccountName, setBankAccountName] = useState(partner?.bankAccountName ?? '');
   const [sigName, setSigName] = useState(partner?.name ?? '');
-  const [busy, setBusy] = useState(false);
+  const [editingIdentity, setEditingIdentity] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState<'kyc' | 'agreement' | 'training' | null>(null);
 
   if (!partner) return null;
 
+  const identity = identityState(partner);
+  const signed = Boolean(partner.agreementSignedAt);
+  const trained = Boolean(partner.trainingCompletedAt);
+  const active = partner.onboardingStage === 'active';
+  const doneCount = [identity.done, signed, trained].filter(Boolean).length;
+  // the form shows until details are sent, when staff ask for a change, or when the partner chooses to change them
+  const showForm =
+    editingIdentity ||
+    partner.kycStatus === 'pending' ||
+    partner.kycStatus === 'correction_requested';
+  const idOk = idNumber.trim().length >= 4;
+  const accountOk = /^\d{10}$/.test(bankAccountNo.trim());
+  const kycMissing = !idOk || !bankName.trim() || !accountOk || !bankAccountName.trim();
+
   async function onSubmitKyc(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    setTried(true);
+    if (kycMissing) return;
+    setBusy('kyc');
     try {
       await act('POST', '/partner/onboarding/kyc', {
         organizationName: orgName.trim() || undefined,
@@ -51,196 +100,376 @@ export default function PartnerOnboardingPage() {
         bankAccountNo: bankAccountNo.trim(),
         bankAccountName: bankAccountName.trim(),
       });
-      toast('KYC & payout bank details submitted for Admin review', 'success');
+      toast('Sent. Our team will check your details and let you know here.', 'success');
+      setEditingIdentity(false);
+      setTried(false);
+      setIdNumber('');
       await refreshProfile();
     } catch (err) {
       toast((err as Error).message, 'danger');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function onSignAgreement(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    setBusy('agreement');
     try {
       await act('POST', '/partner/onboarding/agreement', { signatureName: sigName.trim() });
-      toast('Partner Agreement signed', 'success');
+      toast('Agreement signed. Thank you.', 'success');
       await refreshProfile();
     } catch (err) {
       toast((err as Error).message, 'danger');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function onCompleteTraining() {
-    setBusy(true);
+    setBusy('training');
     try {
       await act('POST', '/partner/onboarding/training', {});
-      toast('Onboarding training marked complete', 'success');
+      toast('Training complete.', 'success');
       await refreshProfile();
     } catch (err) {
       toast((err as Error).message, 'danger');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
+
+  const steps: Array<{ href: string; title: string; state: StepState }> = [
+    { href: '#identity', title: 'Identity and bank', state: identity },
+    {
+      href: '#agreement',
+      title: 'Partner agreement',
+      state: signed
+        ? { tone: 'success', label: 'Signed', done: true }
+        : { tone: 'neutral', label: 'To do', done: false },
+    },
+    {
+      href: '#training',
+      title: 'Short training',
+      state: trained
+        ? { tone: 'success', label: 'Done', done: true }
+        : { tone: 'neutral', label: 'To do', done: false },
+    },
+  ];
 
   return (
     <>
       <PageHead
-        title="Partner Onboarding & KYC"
-        sub="Complete verification, sign the Partner Agreement, and finish introductory training. Your referral codes activate once all steps are approved."
+        title={active ? 'Your partner account' : 'Set up your partner account'}
+        sub={
+          active
+            ? 'Your details, agreement and training, all in one place.'
+            : 'Three steps, in any order. Your referral links switch on when all three are done.'
+        }
       />
 
-      {partner.kycNotes && partner.kycStatus === 'correction_requested' && (
-        <Alert tone="warning">
-          <strong>Admin Compliance Note:</strong> {partner.kycNotes}
-        </Alert>
-      )}
-
-      {partner.onboardingStage === 'active' && (
+      {active ? (
         <Alert tone="success">
-          Your Partner account is <strong>Active</strong>! Your customer referral code (
-          <code>{partner.referralCode}</code>) and partner recruitment code (
-          <code>{partner.partnerReferralCode}</code>) are live.
+          <span>
+            <strong>You are an active partner.</strong> Your links are live on the{' '}
+            <Link className="link" href="/referrals">
+              referral tools
+            </Link>{' '}
+            page.
+          </span>
         </Alert>
+      ) : (
+        <p className="small muted" style={{ marginBlockStart: 0 }}>
+          {doneCount} of 3 done.
+        </p>
       )}
 
-      <div style={{ display: 'grid', gap: 16 }}>
-        {/* Step 1: KYC & Bank */}
-        <Card title="1. Identity, Organisation & Payout Bank Verification">
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14 }}>
-            <span className="small muted">KYC status:</span>
-            <StatusBadge status={partner.kycStatus} />
-            {partner.bankVerified && <Badge tone="success">Bank Verified</Badge>}
+      <ol className="ph-progress" aria-label="Setup steps">
+        {steps.map((s, i) => (
+          <li key={s.href} className={s.state.done ? 'done' : undefined}>
+            <a href={s.href}>
+              <span className="ph-step-mark" aria-hidden="true">
+                {s.state.done ? <Icon name="check" size="sm" /> : i + 1}
+              </span>
+              <span className="ph-progress-text">
+                <strong>{s.title}</strong>
+                <Badge tone={s.state.tone}>{s.state.label}</Badge>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+
+      <Card id="identity" className="ph-anchor">
+        <div className="card-head">
+          <div>
+            <h2>1. Your identity and payout bank</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              So we know who you are, and where to pay your commission.
+            </p>
           </div>
-          <form onSubmit={onSubmitKyc} className="stack-form">
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: 12,
-              }}
-            >
-              <TextField
-                label="Organisation / Practice name"
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-              />
-              <TextField
-                label="Phone number"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-              <TextField
-                label="State"
-                value={stateName}
-                onChange={(e) => setStateName(e.target.value)}
-              />
-              <TextField label="City" value={city} onChange={(e) => setCity(e.target.value)} />
-              <SelectField
-                label="ID Document Type"
-                value={idType}
-                onChange={(e) => setIdType(e.target.value)}
-              >
-                <option value="NIN">National Identity Number (NIN)</option>
-                <option value="Passport">International Passport</option>
-                <option value="DriversLicense">Driver&apos;s Licence</option>
-                <option value="BVN">Bank Verification Number (BVN)</option>
-              </SelectField>
-              <TextField
-                label="ID Number"
-                value={idNumber}
-                onChange={(e) => setIdNumber(e.target.value)}
-                required
-              />
-              <TextField
-                label="CAC Registration No. (for organisations)"
-                value={cacNumber}
-                onChange={(e) => setCacNumber(e.target.value)}
-              />
-              <TextField
-                label="Payout Bank Name"
-                value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                required
-              />
-              <TextField
-                label="Bank Account Number"
-                value={bankAccountNo}
-                onChange={(e) => setBankAccountNo(e.target.value)}
-                required
-              />
-              <TextField
-                label="Account Holder Name (must match KYC)"
-                value={bankAccountName}
-                onChange={(e) => setBankAccountName(e.target.value)}
-                required
-              />
-            </div>
+          <Badge tone={identity.tone}>{identity.label}</Badge>
+        </div>
+
+        {partner.kycStatus === 'correction_requested' && partner.kycNotes && (
+          <Alert tone="warning">
+            <span>
+              <strong>What to change:</strong> {partner.kycNotes}
+            </span>
+          </Alert>
+        )}
+        {partner.kycStatus === 'rejected' && (
+          <Alert tone="danger">
+            <span>
+              We could not approve these details. {partner.kycNotes ? `${partner.kycNotes} ` : ''}
+              <Link className="link" href="/support">
+                Contact partner support
+              </Link>{' '}
+              to talk it through.
+            </span>
+          </Alert>
+        )}
+
+        {!showForm ? (
+          <>
+            <dl className="ph-facts">
+              <div>
+                <dt>Organisation</dt>
+                <dd>{partner.organizationName || '—'}</dd>
+              </div>
+              <div>
+                <dt>Phone</dt>
+                <dd>{partner.phone || '—'}</dd>
+              </div>
+              <div>
+                <dt>Location</dt>
+                <dd>
+                  {[partner.locationCity, partner.locationState].filter(Boolean).join(', ') || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>Payout bank</dt>
+                <dd>
+                  {partner.bankName && partner.bankAccountNo ? (
+                    <>
+                      {partner.bankName} {masked(partner.bankAccountNo)}
+                      {partner.bankVerified && (
+                        <>
+                          {' '}
+                          <Badge tone="success">Verified</Badge>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <span className="muted">Not added yet</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Account name</dt>
+                <dd>{partner.bankAccountName || '—'}</dd>
+              </div>
+            </dl>
+            {partner.kycStatus !== 'submitted' && (
+              <div className="actions">
+                <Button variant="secondary" onClick={() => setEditingIdentity(true)}>
+                  <Icon name="pencil" size="sm" /> Change details
+                </Button>
+              </div>
+            )}
+          </>
+        ) : (
+          <form onSubmit={onSubmitKyc} className="stack-form" noValidate>
+            {partner.kycStatus === 'approved' && (
+              <Alert tone="info">
+                Changed details go back to our team to check. Your account stays active while they
+                do.
+              </Alert>
+            )}
+            <fieldset className="ph-fieldset">
+              <legend>About you</legend>
+              <div className="form-grid">
+                <TextField
+                  label="Organisation or practice"
+                  value={orgName}
+                  onChange={(e) => setOrgName(e.target.value)}
+                  hint="Optional."
+                />
+                <TextField
+                  label="Phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  hint="For example +234 803 000 0000"
+                />
+                <TextField
+                  label="State"
+                  value={stateName}
+                  onChange={(e) => setStateName(e.target.value)}
+                />
+                <TextField
+                  label="City or town"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+              </div>
+            </fieldset>
+            <fieldset className="ph-fieldset">
+              <legend>Proof of identity</legend>
+              <div className="form-grid">
+                <SelectField
+                  label="ID type"
+                  value={idType}
+                  onChange={(e) => setIdType(e.target.value)}
+                >
+                  {ID_TYPES.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </SelectField>
+                <TextField
+                  label="ID number"
+                  value={idNumber}
+                  onChange={(e) => setIdNumber(e.target.value)}
+                  required
+                  autoComplete="off"
+                  error={tried && !idOk ? 'Enter the number on your ID.' : undefined}
+                />
+                <TextField
+                  label="CAC number"
+                  value={cacNumber}
+                  onChange={(e) => setCacNumber(e.target.value)}
+                  hint="Only if you partner as a registered business."
+                />
+              </div>
+            </fieldset>
+            <fieldset className="ph-fieldset">
+              <legend>Where to pay you</legend>
+              <div className="form-grid">
+                <TextField
+                  label="Bank"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  required
+                  error={tried && !bankName.trim() ? 'Enter your bank.' : undefined}
+                />
+                <TextField
+                  label="Account number"
+                  inputMode="numeric"
+                  value={bankAccountNo}
+                  onChange={(e) => setBankAccountNo(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  required
+                  hint="10 digits."
+                  error={tried && !accountOk ? 'Enter the 10-digit account number.' : undefined}
+                />
+                <TextField
+                  label="Account name"
+                  value={bankAccountName}
+                  onChange={(e) => setBankAccountName(e.target.value)}
+                  required
+                  hint="As your bank shows it. It must match your ID."
+                  error={tried && !bankAccountName.trim() ? 'Enter the account name.' : undefined}
+                />
+              </div>
+            </fieldset>
             <div className="actions">
-              <Button type="submit" loading={busy}>
-                {partner.kycStatus === 'approved'
-                  ? 'Update KYC details'
-                  : 'Submit KYC for Admin review'}
+              <Button type="submit" loading={busy === 'kyc'}>
+                Send for checking
+              </Button>
+              {editingIdentity && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setEditingIdentity(false);
+                    setTried(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
+      </Card>
+
+      <Card id="agreement" className="ph-anchor">
+        <div className="card-head">
+          <div>
+            <h2>2. The partner agreement</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              How we work together, in short.
+            </p>
+          </div>
+          <Badge tone={signed ? 'success' : 'neutral'}>{signed ? 'Signed' : 'To do'}</Badge>
+        </div>
+        {signed ? (
+          <p style={{ margin: 0 }}>
+            Signed on <strong>{showDate(partner.agreementSignedAt)}</strong>
+            {partner.agreementVersion ? ` (version ${partner.agreementVersion})` : ''}.
+          </p>
+        ) : (
+          <form onSubmit={onSignAgreement} className="stack-form">
+            <ul className="ph-terms">
+              <li>You represent Barakah Suite honestly, and never promise what it does not do.</li>
+              <li>
+                You never ask a business for its passwords or bank details. Businesses set up their
+                own accounts.
+              </li>
+              <li>
+                You earn only on subscription payments businesses actually make, never for sign-ups
+                alone.
+              </li>
+            </ul>
+            <TextField
+              label="Type your full name to sign"
+              value={sigName}
+              onChange={(e) => setSigName(e.target.value)}
+              required
+              autoComplete="name"
+            />
+            <div className="actions">
+              <Button type="submit" loading={busy === 'agreement'} disabled={!sigName.trim()}>
+                Sign the agreement
               </Button>
             </div>
           </form>
-        </Card>
+        )}
+      </Card>
 
-        {/* Step 2: Agreement */}
-        <Card title="2. Barakah Suite Partner Agreement (v2026.11-revamped)">
-          {partner.agreementSignedAt ? (
-            <Alert tone="success">
-              Signed version <strong>{partner.agreementVersion}</strong> on{' '}
-              {new Date(partner.agreementSignedAt).toLocaleDateString()}.
-            </Alert>
-          ) : (
-            <form onSubmit={onSignAgreement} className="stack-form">
-              <p className="small muted">
-                As an independent collaborator under the Barakah Suite Partner Programme, you agree
-                to ethical sales representation, customer-authorised onboarding (never sharing
-                customer passwords or banking credentials), and commission accrual strictly on
-                verified collected eligible subscription payments.
-              </p>
-              <TextField
-                label="Type your full legal name as electronic signature"
-                value={sigName}
-                onChange={(e) => setSigName(e.target.value)}
-                required
-              />
-              <div className="actions">
-                <Button type="submit" loading={busy}>
-                  Sign Partner Agreement
-                </Button>
-              </div>
-            </form>
-          )}
-        </Card>
-
-        {/* Step 3: Training */}
-        <Card title="3. Introductory Partner Training & Ethical Sales Guidance">
-          {partner.trainingCompletedAt ? (
-            <Alert tone="success">
-              Completed on {new Date(partner.trainingCompletedAt).toLocaleDateString()}.
-            </Alert>
-          ) : (
-            <div className="stack-form">
-              <p className="small muted">
-                Review the core Barakah Suite modules (Accounting, Sales, Inventory, HR/Payroll,
-                Zakah/Waqf, and Ethical Sales Guidelines) before activating your referral links.
-              </p>
-              <div className="actions">
-                <Button onClick={onCompleteTraining} loading={busy}>
-                  Mark Introductory Training Complete
-                </Button>
-              </div>
+      <Card id="training" className="ph-anchor">
+        <div className="card-head">
+          <div>
+            <h2>3. Short training</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              What Barakah Suite does, so you can explain it well.
+            </p>
+          </div>
+          <Badge tone={trained ? 'success' : 'neutral'}>{trained ? 'Done' : 'To do'}</Badge>
+        </div>
+        {trained ? (
+          <p style={{ margin: 0 }}>
+            Completed on <strong>{showDate(partner.trainingCompletedAt)}</strong>.
+          </p>
+        ) : (
+          <div className="stack-form">
+            <p style={{ marginBlockStart: 0 }}>Before you start, get to know:</p>
+            <ul className="ph-terms">
+              <li>Accounting, invoices and the bank match</li>
+              <li>Sales, stock and delivery</li>
+              <li>Staff and payroll</li>
+              <li>Zakah, waqf and halal finance</li>
+              <li>Selling ethically: the right business, the right plan, no pressure</li>
+            </ul>
+            <div className="actions">
+              <Button onClick={() => void onCompleteTraining()} loading={busy === 'training'}>
+                I have completed the training
+              </Button>
             </div>
-          )}
-        </Card>
-      </div>
+          </div>
+        )}
+      </Card>
     </>
   );
 }

@@ -1,34 +1,52 @@
 'use client';
 
-import { Alert, Button, Card, SelectField, TextField } from '@barakah/ui';
+import { Alert, Button, Icon, TextField } from '@barakah/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type FormEvent, Suspense, useEffect, useState } from 'react';
+import { type FormEvent, Suspense, useEffect, useRef, useState } from 'react';
+import { PartnerAside } from '@/components/partner-aside';
 import { API_URL, type PartnerSession, postPublic } from '@/lib/api';
 import { usePartnerSession } from '@/lib/session';
+
+interface Category {
+  key: string;
+  label: string;
+  description: string | null;
+}
+
+// staff manage the categories in the Admin Console; these three are shown until the list loads
+const DEFAULT_CATEGORIES: Category[] = [
+  { key: 'referral', label: 'Referral', description: 'For individuals who refer businesses.' },
+  { key: 'strategic', label: 'Strategic', description: 'For influencers and community voices.' },
+  { key: 'channel', label: 'Channel', description: 'For companies, such as accounting firms.' },
+];
+
+const passwordOk = (p: string) => p.length >= 10 && /[A-Za-z]/.test(p) && /\d/.test(p);
 
 function ApplyForm() {
   const router = useRouter();
   const search = useSearchParams();
-  const { accept } = usePartnerSession();
+  const { state, accept } = usePartnerSession();
+  const invitedBy = search.get('ref') ?? '';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [category, setCategory] = useState('referral');
-  // staff manage the categories in the Admin Console; these three are shown until the list loads
-  const [categories, setCategories] = useState<
-    Array<{ key: string; label: string; description: string | null }>
-  >([
-    { key: 'referral', label: 'Referral', description: 'For individuals who refer businesses.' },
-    { key: 'strategic', label: 'Strategic', description: 'For influencers and community voices.' },
-    { key: 'channel', label: 'Channel', description: 'For companies, such as accounting firms.' },
-  ]);
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [organizationName, setOrganizationName] = useState('');
+  const [locationState, setLocationState] = useState('');
+  const [locationCity, setLocationCity] = useState('');
+  const [recruitedByCode, setRecruitedByCode] = useState(invitedBy);
+  const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+
   useEffect(() => {
     fetch(`${API_URL}/partner/categories`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { categories?: typeof categories } | null) => {
+      .then((d: { categories?: Category[] } | null) => {
         if (!d?.categories?.length) return;
         setCategories(d.categories);
         setCategory((cur) =>
@@ -37,15 +55,26 @@ function ApplyForm() {
       })
       .catch(() => undefined);
   }, []);
-  const [organizationName, setOrganizationName] = useState('');
-  const [locationState, setLocationState] = useState('');
-  const [locationCity, setLocationCity] = useState('');
-  const [recruitedByCode, setRecruitedByCode] = useState(search.get('ref') ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+
+  // already a partner and signed in on arrival: nothing to apply for. Not after applying here, which signs the new
+  // partner in and sends them on to setup instead.
+  const applied = useRef(false);
+  useEffect(() => {
+    if (state.status === 'ready' && !applied.current) router.replace('/dashboard');
+  }, [state.status, router]);
+
+  const company = category === 'channel';
+  const problems = {
+    name: name.trim().length < 2 ? 'Enter your full name.' : null,
+    org: company && organizationName.trim().length < 2 ? 'Enter your company name.' : null,
+    email: !/^\S+@\S+\.\S+$/.test(email.trim()) ? 'Enter an e-mail address you use.' : null,
+    password: !passwordOk(password) ? 'At least 10 characters, with a letter and a number.' : null,
+  };
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    setTried(true);
+    if (Object.values(problems).some(Boolean)) return;
     setBusy(true);
     setError(null);
     try {
@@ -60,6 +89,7 @@ function ApplyForm() {
         locationCity: locationCity.trim() || undefined,
         recruitedByCode: recruitedByCode.trim() || undefined,
       });
+      applied.current = true;
       accept(session);
       router.replace('/onboarding');
     } catch (err) {
@@ -69,105 +99,127 @@ function ApplyForm() {
     }
   }
 
-  return (
-    <main
-      id="main"
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: 24,
-      }}
-    >
-      <div style={{ width: '100%', maxWidth: 540 }}>
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <h1 style={{ margin: 0, fontSize: '1.6rem' }}>Apply to Barakah Partner Programme</h1>
-          <p className="small muted" style={{ marginTop: 6 }}>
-            Apply → KYC Review → Agreement → Training → Activation → Referrals
-          </p>
-        </div>
+  const show = (k: keyof typeof problems) => (tried ? (problems[k] ?? undefined) : undefined);
 
-        <Card title="Partner Application">
+  return (
+    <div className="auth">
+      <PartnerAside />
+      <main className="auth-main" id="main">
+        <div className="auth-card ph-apply-card">
+          <div>
+            <span className="auth-icon" aria-hidden="true">
+              <Icon name="handshake" />
+            </span>
+            <h1>Become a Barakah partner</h1>
+            <p className="sub">
+              Apply in two minutes. Then verify your identity, sign the agreement and take a short
+              training, and your referral links switch on.
+            </p>
+          </div>
+          {invitedBy && (
+            <p className="who-chip">
+              <Icon name="users" size="sm" /> You were invited with code <code>{invitedBy}</code>
+            </p>
+          )}
           {error && <Alert tone="danger">{error}</Alert>}
-          <form onSubmit={onSubmit} className="stack-form">
-            <SelectField
-              label="Partner category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              {categories.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label} partner
-                  {c.description ? ` — ${c.description}` : ''}
-                </option>
-              ))}
-            </SelectField>
+          <form method="post" onSubmit={onSubmit} className="stack-form" noValidate>
+            <fieldset className="ph-fieldset">
+              <legend>How you will partner</legend>
+              <div className="ph-choices">
+                {categories.map((c) => (
+                  <label key={c.key} className="ph-choice">
+                    <input
+                      type="radio"
+                      name="category"
+                      value={c.key}
+                      checked={category === c.key}
+                      onChange={() => setCategory(c.key)}
+                    />
+                    <span>
+                      <strong>{c.label}</strong>
+                      {c.description && <span className="small muted">{c.description}</span>}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <TextField
               label="Full name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
+              autoComplete="name"
+              error={show('name')}
             />
             <TextField
-              label={
-                category === 'channel' ? 'Company name' : 'Organisation / Practice name (optional)'
-              }
-              required={category === 'channel'}
+              label={company ? 'Company name' : 'Organisation or practice'}
               value={organizationName}
               onChange={(e) => setOrganizationName(e.target.value)}
+              required={company}
+              autoComplete="organization"
+              hint={company ? undefined : 'Optional.'}
+              error={show('org')}
             />
-            <TextField
-              label="Email address"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <TextField
-              label="Phone number"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+234..."
-            />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="form-grid">
+              <TextField
+                label="Email address"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                error={show('email')}
+              />
+              <TextField
+                label="Phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                autoComplete="tel"
+                hint="For example +234 803 000 0000"
+              />
               <TextField
                 label="State"
                 value={locationState}
                 onChange={(e) => setLocationState(e.target.value)}
-                placeholder="Lagos / Kano / FCT"
+                placeholder="Kano"
               />
               <TextField
-                label="City"
+                label="City or town"
                 value={locationCity}
                 onChange={(e) => setLocationCity(e.target.value)}
               />
             </div>
             <TextField
-              label="Password (min 10 chars, letters + numbers)"
+              label="Password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              autoComplete="new-password"
+              hint="At least 10 characters, with a letter and a number."
+              error={show('password')}
             />
-            <TextField
-              label="Recruiting Partner Code (optional)"
-              value={recruitedByCode}
-              onChange={(e) => setRecruitedByCode(e.target.value)}
-              placeholder="PRT-..."
-            />
-            <Button type="submit" loading={busy} style={{ width: '100%' }}>
-              Submit application & continue to KYC
+            {!invitedBy && (
+              <TextField
+                label="Invited by a partner?"
+                value={recruitedByCode}
+                onChange={(e) => setRecruitedByCode(e.target.value)}
+                placeholder="PRT-…"
+                hint="Optional. Enter their partner code."
+              />
+            )}
+            <Button type="submit" loading={busy}>
+              Apply and continue
             </Button>
           </form>
-          <div className="small muted" style={{ marginTop: 16, textAlign: 'center' }}>
-            Already applied?{' '}
-            <Link className="link" href="/login">
-              <strong>Sign in</strong>
-            </Link>
-          </div>
-        </Card>
-      </div>
-    </main>
+          <p className="auth-foot">
+            Already a partner? <Link href="/login">Sign in</Link>
+          </p>
+          <small className="auth-legal">© 2026 Barakah Suite</small>
+        </div>
+      </main>
+    </div>
   );
 }
 

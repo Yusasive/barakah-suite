@@ -1,0 +1,433 @@
+/* The partner hub's own layout pieces. Colours come from the shared theme variables, so light and dark both follow. */
+
+/* two cards side by side, one above the other on a phone */
+.ph-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--s-4);
+  margin-block-end: var(--s-4);
+}
+.ph-cols > .card {
+  margin: 0;
+}
+
+/* finish-setup card on the dashboard */
+.ph-onboard-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.ph-onboard-head h2 {
+  margin: 0;
+}
+.ph-steps {
+  list-style: none;
+  margin: var(--s-4) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--s-2);
+}
+.ph-steps li {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.ph-steps li.now {
+  border-color: var(--primary);
+  color: var(--ink);
+  font-weight: 600;
+}
+.ph-steps li.done {
+  color: var(--ink);
+}
+.ph-step-mark {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.ph-steps li.done .ph-step-mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.ph-steps li.now .ph-step-mark {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* tier */
+.ph-tier-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--warning-text);
+}
+:root[data-theme='dark'] .ph-tier-name {
+  color: var(--yellow-400);
+}
+
+/* at a glance: label on the left, the figure on the right, the whole row a link */
+.ph-glance {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.ph-glance a {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-block-end: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+.ph-glance li:last-child a {
+  border-block-end: 0;
+}
+.ph-glance a span {
+  flex: 1;
+}
+.ph-glance a:hover span,
+.ph-glance a:focus-visible span {
+  text-decoration: underline;
+}
+.ph-glance .ico {
+  color: var(--muted);
+}
+.ph-unread {
+  color: var(--primary);
+}
+
+/* how you earn */
+.ph-rates {
+  list-style: none;
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.ph-rates li {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+}
+.ph-rate {
+  flex-shrink: 0;
+  min-inline-size: 64px;
+  padding: 4px 10px;
+  border-radius: var(--r-md);
+  background: var(--green-100);
+  color: var(--green-800);
+  font-weight: 700;
+  text-align: center;
+}
+:root[data-theme='dark'] .ph-rate {
+  background: rgba(61, 139, 99, 0.2);
+  color: #9bc0ac; /* the light green: in dark mode --green-300 is remapped to a dark shade */
+}
+
+/* the top bar on a phone: the page name and the controls, nothing squeezed */
+@media (max-width: 640px) {
+  .ph-topbar .crumb-root,
+  .ph-topbar .crumbs-bar > .ico,
+  .ph-topbar .ph-stage {
+    display: none;
+  }
+  .ph-topbar .crumbs-bar strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ph-topbar .topbar-left {
+    min-inline-size: 0;
+  }
+  .ph-topbar .ph-signout-text {
+    display: none;
+  }
+}
+@media (min-width: 641px) {
+  .ph-topbar .ph-signout-icon {
+    display: none;
+  }
+}
+
+/* pipeline: stage filter chips, scrolling sideways on a phone rather than wrapping into a wall */
+.ph-filter {
+  display: flex;
+  gap: var(--s-2);
+  margin-block-end: var(--s-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block-end: 2px;
+}
+.ph-filter::-webkit-scrollbar {
+  display: none;
+}
+.ph-filter button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.ph-filter button[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.ph-filter button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.ph-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+.ph-note {
+  margin-block-start: 4px;
+  max-inline-size: 48ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* referral tools: the QR code beside the code and the ways to share it */
+.ph-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  align-items: flex-start;
+}
+.ph-qr {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+}
+.ph-qr img {
+  display: block;
+  inline-size: 148px;
+  block-size: 148px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.ph-qr a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ph-share-body {
+  flex: 1;
+  min-inline-size: min(100%, 220px);
+  display: grid;
+  gap: 6px;
+}
+.ph-code {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.ph-link {
+  overflow-wrap: anywhere;
+  margin-block-end: var(--s-2);
+}
+
+/* setup: the three steps as links to their sections */
+.ph-progress {
+  list-style: none;
+  margin: 0 0 var(--s-4);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--s-2);
+}
+.ph-progress a {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--white);
+  color: inherit;
+  text-decoration: none;
+}
+.ph-progress a:hover {
+  border-color: var(--border-strong);
+}
+.ph-progress a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.ph-progress li.done .ph-step-mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.ph-progress-text {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.ph-anchor {
+  scroll-margin-block-start: 80px;
+}
+
+/* details already given, read-only */
+.ph-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--s-3) var(--s-4);
+  margin: 0 0 var(--s-4);
+}
+.ph-facts dt {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.ph-facts dd {
+  margin: 2px 0 0;
+  font-weight: 500;
+}
+
+.ph-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.ph-fieldset legend {
+  padding: 0;
+  margin-block-end: var(--s-2);
+  font-weight: 600;
+}
+.ph-terms {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  display: grid;
+  gap: 6px;
+}
+
+/* messages and questions */
+.ph-messages,
+.ph-tickets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.ph-messages li {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.ph-messages li.unread {
+  border-color: var(--primary);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.ph-msg-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: var(--green-100);
+  color: var(--green-800);
+}
+:root[data-theme='dark'] .ph-msg-icon {
+  background: rgba(61, 139, 99, 0.2);
+  color: #9bc0ac; /* the light green: in dark mode --green-300 is remapped to a dark shade */
+}
+.ph-msg-body {
+  flex: 1;
+  min-inline-size: 0;
+}
+.ph-msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--s-2);
+  align-items: baseline;
+  justify-content: space-between;
+}
+.ph-messages p,
+.ph-tickets p {
+  margin: 6px 0 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.ph-tickets li {
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.ph-reply {
+  margin-block-start: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border-inline-start: 3px solid var(--primary);
+  background: var(--surface);
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+}
+
+/* apply: the partner types as cards to pick from */
+.ph-choices {
+  display: grid;
+  gap: var(--s-2);
+}
+.ph-choice {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.ph-choice:has(input:checked) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.ph-choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.ph-choice input {
+  margin-block-start: 3px;
+  accent-color: var(--primary);
+}
+.ph-choice > span {
+  display: grid;
+  gap: 2px;
+}
+
+.ph-apply-card {
+  inline-size: min(520px, 100%);
+}
