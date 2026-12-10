@@ -36,7 +36,7 @@ describe('partner leaderboard', () => {
     const voice = await partner(`Big Voice ${P.stamp}`, 'strategic', 9_400_000_000);
 
     const lb = (await P.get(token, '/admin/partner-hub/leaderboard').expect(200)).body;
-    expect(Object.keys(lb).sort()).toEqual(['channel', 'referral', 'strategic']);
+    expect(Object.keys(lb)).toEqual(expect.arrayContaining(['channel', 'referral', 'strategic']));
     expect(lb.referral[0]).toMatchObject({ id: top, rank: 1, earned_kobo: '9000000000' });
     expect(lb.referral[1]).toMatchObject({ id: second, rank: 2 });
     expect(lb.channel[0]).toMatchObject({ id: firm, rank: 1 });

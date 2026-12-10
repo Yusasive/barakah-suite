@@ -49,6 +49,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/queries';
 import { useSession } from '@/lib/session';
+import { FUNDING_TERMS_URL, FundingConsentDialog } from '@/components/funding/consent-dialog';
 import {
   FundingCatalogueModal,
   MyFundingApplicationsCard,
@@ -363,13 +364,13 @@ export default function HalalFinanceFundingPage() {
   const [tenureMonths, setTenureMonths] = useState('6');
   const [purpose, setPurpose] = useState('');
   const [noticeAck, setNoticeAck] = useState(false);
-  const [consentAck, setConsentAck] = useState(false);
+  // which submission is waiting on the financial-records consent window
+  const [consentFor, setConsentFor] = useState<'new' | 'draft' | null>(null);
   const [submittingApp, setSubmittingApp] = useState(false);
 
   // Submit draft confirmation modal state
   const [submitDraftTarget, setSubmitDraftTarget] = useState<ApplicationItem | null>(null);
   const [draftNoticeAck, setDraftNoticeAck] = useState(false);
-  const [draftConsentAck, setDraftConsentAck] = useState(false);
 
   // Dispute modal state
   const [disputeOpen, setDisputeOpen] = useState(false);
@@ -434,10 +435,9 @@ export default function HalalFinanceFundingPage() {
     setTenureMonths('6');
     setPurpose('');
     setNoticeAck(false);
-    setConsentAck(false);
   };
 
-  const saveApplication = async (submitNow: boolean) => {
+  const saveApplication = async (submitNow: boolean, termsVersion?: string) => {
     const kobo = parseNairaToKobo(amountInput);
     if (!kobo || kobo <= 0n) {
       toast('Enter a valid positive financing amount.', 'danger');
@@ -448,8 +448,12 @@ export default function HalalFinanceFundingPage() {
       toast('Tenure must be between 1 and 120 months.', 'danger');
       return;
     }
-    if (submitNow && (!noticeAck || !consentAck)) {
-      toast('Please confirm both the mandatory notice and data-sharing consent.', 'danger');
+    if (submitNow && !noticeAck) {
+      toast('Please confirm the mandatory financing notice.', 'danger');
+      return;
+    }
+    if (submitNow && !termsVersion) {
+      setConsentFor('new');
       return;
     }
 
@@ -468,6 +472,7 @@ export default function HalalFinanceFundingPage() {
           submit: submitNow,
           noticeAcknowledged: submitNow ? true : undefined,
           consentGranted: submitNow ? true : undefined,
+          termsVersion: submitNow ? termsVersion : undefined,
         },
       });
       toast(
@@ -476,6 +481,7 @@ export default function HalalFinanceFundingPage() {
           : 'Financing application saved as draft',
         'success',
       );
+      setConsentFor(null);
       setApplyOpen(false);
       resetApplyForm();
       await refreshAll();
@@ -488,6 +494,11 @@ export default function HalalFinanceFundingPage() {
 
   const submitDraft = async (e: FormEvent) => {
     e.preventDefault();
+    if (!submitDraftTarget || !draftNoticeAck) return;
+    setConsentFor('draft');
+  };
+
+  const confirmDraftSubmit = async (termsVersion: string) => {
     if (!submitDraftTarget) return;
     setSubmittingApp(true);
     try {
@@ -495,10 +506,12 @@ export default function HalalFinanceFundingPage() {
         method: 'POST',
         body: {
           noticeAcknowledged: draftNoticeAck,
-          consentGranted: draftConsentAck,
+          consentGranted: true,
+          termsVersion,
         },
       });
       toast(`Submitted ${submitDraftTarget.applicationNo}`, 'success');
+      setConsentFor(null);
       setSubmitDraftTarget(null);
       await refreshAll();
     } catch (err) {
@@ -603,9 +616,29 @@ export default function HalalFinanceFundingPage() {
           >
             <span>
               <strong>Financial Records Access Control:</strong>{' '}
-              {consentQ.data.consentGranted
-                ? `Enabled via Funding Terms & Conditions${consentQ.data.grantedAt ? ` (${new Date(consentQ.data.grantedAt).toLocaleDateString()})` : ''}. Barakah Admin Console and funding reviewers can inspect your company's financial records.`
-                : 'Private. Your company financial records are hidden from the Barakah Admin Console until you accept the Funding Terms & Conditions while applying for funding.'}
+              {consentQ.data.consentGranted ? (
+                <>
+                  Enabled when you agreed to the{' '}
+                  {consentQ.data.version ? (
+                    <a
+                      href={`${FUNDING_TERMS_URL}?version=${encodeURIComponent(consentQ.data.version)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Funding Terms &amp; Conditions (version {consentQ.data.version})
+                    </a>
+                  ) : (
+                    'Funding Terms & Conditions'
+                  )}
+                  {consentQ.data.grantedAt
+                    ? ` on ${new Date(consentQ.data.grantedAt).toLocaleDateString()}`
+                    : ''}
+                  . Barakah Admin Console and funding reviewers can inspect your company&apos;s
+                  financial records.
+                </>
+              ) : (
+                'Private. Your company financial records are hidden from the Barakah Admin Console until you accept the Funding Terms & Conditions while applying for funding.'
+              )}
             </span>
             {canCreateApp && consentQ.data.consentGranted && (
               <Button
@@ -882,7 +915,6 @@ export default function HalalFinanceFundingPage() {
                                     onSelect: () => {
                                       setSubmitDraftTarget(a);
                                       setDraftNoticeAck(false);
-                                      setDraftConsentAck(false);
                                     },
                                   },
                                   {
@@ -1183,23 +1215,6 @@ export default function HalalFinanceFundingPage() {
             </span>
           </label>
 
-          <label
-            style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: '0.875rem' }}
-          >
-            <input
-              type="checkbox"
-              checked={consentAck}
-              onChange={(e) => setConsentAck(e.target.checked)}
-            />
-            <span>
-              I accept the <strong>Funding Terms &amp; Conditions</strong> and consent to share our
-              company data and full financial records (ledger, income &amp; expenses, cash &amp;
-              bank balances, invoices, bills, receipts, payroll &amp; assets), verified KYC, Barakah
-              Amanah Index, and AFCR compliance profile with the Barakah Admin Console and reviewing
-              financing partners. I can revoke this access at any time.
-            </span>
-          </label>
-
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setApplyOpen(false)}>
               Cancel
@@ -1214,7 +1229,7 @@ export default function HalalFinanceFundingPage() {
             </Button>
             <Button
               type="button"
-              disabled={!canApply || !noticeAck || !consentAck}
+              disabled={!canApply || !noticeAck}
               loading={submittingApp}
               onClick={() => saveApplication(true)}
             >
@@ -1243,36 +1258,25 @@ export default function HalalFinanceFundingPage() {
             />
             <span>I acknowledge the mandatory financing disclosure notice above.</span>
           </label>
-          <label
-            style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: '0.875rem' }}
-          >
-            <input
-              type="checkbox"
-              required
-              checked={draftConsentAck}
-              onChange={(e) => setDraftConsentAck(e.target.checked)}
-            />
-            <span>
-              I accept the <strong>Funding Terms &amp; Conditions</strong> and consent to share our
-              company data and full financial records, verified KYC, and Amanah Index readiness
-              profile with the Barakah Admin Console and reviewing partner. I can revoke this access
-              at any time.
-            </span>
-          </label>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setSubmitDraftTarget(null)}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              disabled={!canApply || !draftNoticeAck || !draftConsentAck}
-              loading={submittingApp}
-            >
-              Confirm &amp; submit
+            <Button type="submit" disabled={!canApply || !draftNoticeAck} loading={submittingApp}>
+              Submit application
             </Button>
           </div>
         </form>
       </Modal>
+
+      <FundingConsentDialog
+        open={consentFor !== null}
+        busy={submittingApp}
+        onClose={() => setConsentFor(null)}
+        onAgree={(v) =>
+          consentFor === 'draft' ? void confirmDraftSubmit(v) : void saveApplication(true, v)
+        }
+      />
 
       {}
       <Modal

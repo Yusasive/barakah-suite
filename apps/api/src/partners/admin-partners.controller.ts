@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Inject,
   Param,
@@ -24,8 +25,14 @@ const kycReviewSchema = z.object({
   verifyBank: z.boolean().optional(),
 });
 
+/** A partner category key; which keys exist is checked against the category list. */
+const categoryKeySchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z][a-z0-9_]{1,39}$/, 'Unknown partner category');
+
 const controlSchema = z.object({
-  category: z.enum(['referral', 'strategic', 'channel']).optional(),
+  category: categoryKeySchema.optional(),
   lifecycleStatus: z
     .enum(['active', 'underperforming', 'inactive_30d', 'dormant_60d', 'suspended', 'terminated'])
     .optional(),
@@ -34,7 +41,7 @@ const controlSchema = z.object({
 });
 
 const rateSchema = z.object({
-  category: z.enum(['all', 'referral', 'strategic', 'channel']).default('all'),
+  category: z.union([z.literal('all'), categoryKeySchema]).default('all'),
   l1Year1Bps: z.number().int().min(0).max(5000),
   l1LaterBps: z.number().int().min(0).max(5000),
   l2Year1Bps: z.number().int().min(0).max(2000),
@@ -42,6 +49,21 @@ const rateSchema = z.object({
   l2Base: z.enum(['l1_commission', 'subscription_revenue']).default('l1_commission'),
   effectiveFrom: z.string().optional(),
   notes: z.string().max(400).optional(),
+});
+
+const createCategorySchema = z.object({
+  label: z.string().trim().min(2).max(60),
+  description: z.string().trim().max(300).optional(),
+});
+
+const updateCategorySchema = z.object({
+  label: z.string().trim().min(2).max(60).optional(),
+  description: z.string().trim().max(300).nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+
+const removePartnerSchema = z.object({
+  reason: z.string().trim().min(4).max(400),
 });
 
 const draftSettlementSchema = z.object({
@@ -131,6 +153,31 @@ export class AdminPartnersController {
   updateControl(@Req() req: StaffRequest, @Param('id') id: string, @Body() body: unknown) {
     needAny(req.staff!, ['partners:manage', 'agents:manage']);
     return this.svc.updatePartnerControl(req.staff!, id, parse(controlSchema, body), req.ip);
+  }
+
+  @Delete('partners/:id')
+  removePartner(@Req() req: StaffRequest, @Param('id') id: string, @Body() body: unknown) {
+    need(req.staff!, 'partners:manage');
+    const { reason } = parse(removePartnerSchema, body);
+    return this.svc.removePartner(req.staff!, id, reason, req.ip);
+  }
+
+  @Get('categories')
+  listCategories(@Req() req: StaffRequest) {
+    needAny(req.staff!, ['partners:read', 'partners:manage', 'agents:manage']);
+    return this.svc.listCategories();
+  }
+
+  @Post('categories')
+  createCategory(@Req() req: StaffRequest, @Body() body: unknown) {
+    needAny(req.staff!, ['partners:manage', 'agents:manage']);
+    return this.svc.createCategory(req.staff!, parse(createCategorySchema, body), req.ip);
+  }
+
+  @Patch('categories/:key')
+  updateCategory(@Req() req: StaffRequest, @Param('key') key: string, @Body() body: unknown) {
+    needAny(req.staff!, ['partners:manage', 'agents:manage']);
+    return this.svc.updateCategory(req.staff!, key, parse(updateCategorySchema, body), req.ip);
   }
 
   @Get('rates')

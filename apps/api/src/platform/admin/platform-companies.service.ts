@@ -669,7 +669,6 @@ export class PlatformCompaniesService {
                     COALESCE(SUM(jl.credit), 0)::text AS credit_kobo
                FROM accounts a
                LEFT JOIN journal_lines jl ON jl.account_id = a.id AND jl.tenant_id = a.tenant_id
-               LEFT JOIN journal_entries je ON je.id = jl.entry_id AND je.status = 'posted'
               WHERE a.tenant_id = $1
               GROUP BY a.id, a.code, a.name, a.type
               HAVING COALESCE(SUM(jl.debit), 0) <> 0 OR COALESCE(SUM(jl.credit), 0) <> 0
@@ -689,7 +688,6 @@ export class PlatformCompaniesService {
                     COALESCE((
                       SELECT SUM(jl.debit - jl.credit)
                         FROM journal_lines jl
-                        JOIN journal_entries je ON je.id = jl.entry_id AND je.status = 'posted'
                        WHERE jl.tenant_id = b.tenant_id AND jl.account_id = b.ledger_account_id
                     ), 0)::text AS balance_kobo
                FROM bank_accounts b
@@ -708,12 +706,12 @@ export class PlatformCompaniesService {
             suppliers_count: number;
           }>(
             `SELECT
-               COALESCE((SELECT SUM(total) FROM sales_invoices WHERE tenant_id = $1 AND status NOT IN ('draft','void')), 0)::text AS invoiced_kobo,
-               (SELECT COUNT(*)::int FROM sales_invoices WHERE tenant_id = $1 AND status NOT IN ('draft','void')) AS invoice_count,
-               COALESCE((SELECT SUM(total) FROM bills WHERE tenant_id = $1 AND status NOT IN ('draft','void')), 0)::text AS billed_kobo,
-               (SELECT COUNT(*)::int FROM bills WHERE tenant_id = $1 AND status NOT IN ('draft','void')) AS bill_count,
+               COALESCE((SELECT SUM(total) FROM sales_invoices WHERE tenant_id = $1 AND status NOT IN ('draft','cancelled','void')), 0)::text AS invoiced_kobo,
+               (SELECT COUNT(*)::int FROM sales_invoices WHERE tenant_id = $1 AND status NOT IN ('draft','cancelled','void')) AS invoice_count,
+               COALESCE((SELECT SUM(total) FROM bills WHERE tenant_id = $1 AND status NOT IN ('draft','cancelled','void')), 0)::text AS billed_kobo,
+               (SELECT COUNT(*)::int FROM bills WHERE tenant_id = $1 AND status NOT IN ('draft','cancelled','void')) AS bill_count,
                COALESCE((SELECT SUM(amount) FROM receipts WHERE tenant_id = $1), 0)::text AS receipts_kobo,
-               COALESCE((SELECT SUM(amount) FROM expense_claims WHERE tenant_id = $1 AND status IN ('approved','paid')), 0)::text AS expenses_kobo,
+               COALESCE((SELECT SUM(amount) FROM expense_claims WHERE tenant_id = $1 AND status = 'posted'), 0)::text AS expenses_kobo,
                (SELECT COUNT(*)::int FROM contacts WHERE tenant_id = $1 AND is_customer) AS customers_count,
                (SELECT COUNT(*)::int FROM contacts WHERE tenant_id = $1 AND is_supplier) AS suppliers_count`,
             [id],
@@ -774,11 +772,12 @@ export class PlatformCompaniesService {
             source_type: string | null;
             total_debit: string;
           }>(
-            `SELECT je.id, je.entry_no, je.entry_date::text, je.description, je.source_type,
-                    COALESCE((SELECT SUM(debit) FROM journal_lines jl WHERE jl.entry_id = je.id), 0)::text AS total_debit
+            `SELECT je.id, je.entry_no::text, je.entry_date::text, je.memo AS description, je.source_type,
+                    COALESCE((SELECT SUM(debit) FROM journal_lines jl
+                               WHERE jl.tenant_id = je.tenant_id AND jl.entry_id = je.id), 0)::text AS total_debit
                FROM journal_entries je
-              WHERE je.tenant_id = $1 AND je.status = 'posted'
-              ORDER BY je.entry_date DESC, je.created_at DESC
+              WHERE je.tenant_id = $1
+              ORDER BY je.entry_date DESC, je.entry_no DESC
               LIMIT 25`,
             [id],
           ),

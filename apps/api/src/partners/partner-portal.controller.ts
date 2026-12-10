@@ -28,7 +28,7 @@ const applySchema = z.object({
   email: z.string().email().max(160),
   password: z.string().min(10).max(128),
   phone: z.string().max(40).optional(),
-  category: z.enum(['referral', 'strategic', 'channel']).default('referral'),
+  category: z.string().trim().max(40).default('referral'),
   organizationName: z.string().max(160).optional(),
   locationState: z.string().max(80).optional(),
   locationCity: z.string().max(80).optional(),
@@ -128,6 +128,12 @@ export class PartnerPortalController {
   }
 
   // ---- Auth endpoints ----
+
+  /** The categories an applicant can choose from: the ones staff have not retired. */
+  @Get('categories')
+  categories() {
+    return this.auth.openCategories();
+  }
 
   @Post('auth/apply')
   async apply(

@@ -39,6 +39,8 @@ import { PlatformBulkService } from './platform-bulk.service.js';
 import { PlatformCompaniesController } from './platform-companies.controller.js';
 import { PlatformCompaniesService } from './platform-companies.service.js';
 import { PlatformController } from './platform.controller.js';
+import { FundingTermsController } from './funding-terms.controller.js';
+import { FundingTermsService } from './funding-terms.service.js';
 import { PlatformGuard } from './platform.guard.js';
 import { PlatformStaffPerformanceController } from './platform-staff-performance.controller.js';
 import { PlatformStaffPerformanceService } from './platform-staff-performance.service.js';
@@ -67,6 +69,7 @@ import { PlatformStaffPerformanceService } from './platform-staff-performance.se
     PlatformOpsController,
     PlatformParityController,
     PlatformStaffPerformanceController,
+    FundingTermsController,
   ],
   providers: [
     PlatformDbService,
@@ -89,6 +92,7 @@ import { PlatformStaffPerformanceService } from './platform-staff-performance.se
     PlatformOpsService,
     PlatformParityService,
     PlatformStaffPerformanceService,
+    FundingTermsService,
   ],
   exports: [
     PlatformDbService,

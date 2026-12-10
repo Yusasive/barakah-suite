@@ -24,7 +24,7 @@ import {
 import { VENDOR_BADGE_LABELS, type VendorTier } from '@barakah/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { invalidateApi, useApi } from '@/lib/queries';
 
@@ -177,6 +177,10 @@ export default function VendorDashboardPage() {
   const [tab, setTab] = useState<
     'catalogue' | 'inventory' | 'enquiries' | 'subscription' | 'analytics'
   >('catalogue');
+  // a notification links straight to the enquiries: /vendor?tab=enquiries
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'enquiries') setTab('enquiries');
+  }, []);
 
   // Onboarding state
   const [tradingName, setTradingName] = useState('');

@@ -4,7 +4,7 @@ import { AuthService } from '../../auth/auth.service.js';
 import { DomainError } from '../../common/domain-error.js';
 import { PlatformAuditService } from './platform-audit.service.js';
 import type { StaffProfile } from './platform-auth.service.js';
-import { PlatformDbService } from './platform-db.service.js';
+import { PlatformDbService, type PTx } from './platform-db.service.js';
 import { PERMISSIONS } from './staff-permissions.js';
 import { csvCell } from '../../common/csv.js';
 import { pageSql, type Page } from './paging.js';
@@ -186,6 +186,18 @@ export class PlatformParityService {
     },
     ip?: string,
   ) {
+    // a business onboarded for a partner is credited to them, so their code must be one that earns
+    const partner = input.referralCode?.trim()
+      ? await this.db.tx((tx) => creditablePartner(tx, input.referralCode!))
+      : null;
+    if (input.referralCode?.trim() && !partner) {
+      throw new DomainError(
+        'INVALID_REFERRAL_CODE',
+        400,
+        'That partner code is not an active partner. Check the code, or leave it blank.',
+      );
+    }
+
     const out = await this.auth.register(
       {
         businessName: input.businessName,
@@ -194,7 +206,7 @@ export class PlatformParityService {
         phone: input.phone,
         password: input.password,
         planKey: input.planKey,
-        referralCode: input.referralCode,
+        referralCode: partner?.referral_code,
       },
       randomUUID(),
     );
@@ -204,12 +216,43 @@ export class PlatformParityService {
         action: 'company.created_by_admin',
         entityType: 'company',
         entityId: out.tenantId,
-        summary: `Onboarded business "${input.businessName}" (owner: ${input.email}).`,
+        summary: `Onboarded business "${input.businessName}" (owner: ${input.email})${
+          partner ? `, credited to partner ${partner.name} (${partner.referral_code})` : ''
+        }.`,
         ip,
       });
     });
 
     return out;
+  }
+
+  async partnerOptions() {
+    return this.db.tx(async (tx) => {
+      const { rows } = await tx.query<{
+        id: string;
+        name: string;
+        organization_name: string | null;
+        referral_code: string;
+        category: string;
+        onboarding_stage: string;
+      }>(
+        `SELECT id, name, organization_name, referral_code, category, onboarding_stage
+           FROM platform_agents
+          WHERE ${CREDITABLE}
+          ORDER BY name`,
+      );
+      return {
+        partners: rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          organizationName: r.organization_name,
+          referralCode: r.referral_code,
+          category: r.category,
+          // commission only accrues once onboarding is finished; the form says so
+          activated: r.onboarding_stage === 'active',
+        })),
+      };
+    });
   }
 
   async listLinkedAccounts(
@@ -940,4 +983,17 @@ export class PlatformParityService {
       return { ok: true };
     });
   }
+}
+
+/** Partners a business can still be credited to: not suspended, terminated or removed. */
+const CREDITABLE = `status = 'active' AND lifecycle_status <> 'terminated' AND archived_at IS NULL
+           AND onboarding_stage <> 'rejected'`;
+
+async function creditablePartner(tx: PTx, code: string) {
+  const r = await tx.query<{ name: string; referral_code: string }>(
+    `SELECT name, referral_code FROM platform_agents
+      WHERE UPPER(referral_code) = UPPER($1) AND ${CREDITABLE}`,
+    [code.trim()],
+  );
+  return r.rows[0] ?? null;
 }

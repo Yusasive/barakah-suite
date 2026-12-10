@@ -132,6 +132,17 @@ export const SECTIONS: Section[] = [
     will: [],
   },
   {
+    key: 'funding-terms',
+    permission: 'funding:review',
+    group: 'Review',
+    label: 'Funding terms',
+    short: 'Funding terms',
+    icon: 'scale',
+    built: true,
+    summary: 'Edit and publish the Funding Terms and Conditions businesses agree to.',
+    will: [],
+  },
+  {
     key: 'partners',
     permission: 'partners:read',
     group: 'Partners',

@@ -129,13 +129,23 @@ export class PartnerAuthService {
     return { accessToken: token, expiresIn, refreshToken: rawRefresh, partner };
   }
 
+  async openCategories() {
+    this.ensureDb();
+    return this.db.tx(async (tx) => {
+      const { rows } = await tx.query<{ key: string; label: string; description: string | null }>(
+        `SELECT key, label, description FROM partner_categories WHERE is_active ORDER BY created_at, label`,
+      );
+      return { categories: rows };
+    });
+  }
+
   async apply(
     input: {
       name: string;
       email: string;
       password: string;
       phone?: string;
-      category: 'referral' | 'strategic' | 'channel';
+      category: string;
       organizationName?: string;
       locationState?: string;
       locationCity?: string;
@@ -159,6 +169,16 @@ export class PartnerAuthService {
     const partnerCode = `PRT-${customerCode}`;
 
     return this.db.tx(async (tx) => {
+      const open = await tx.query(`SELECT 1 FROM partner_categories WHERE key = $1 AND is_active`, [
+        input.category,
+      ]);
+      if (!open.rowCount) {
+        throw new DomainError(
+          'VALIDATION_ERROR',
+          400,
+          'Choose one of the partner categories listed.',
+        );
+      }
       let recruitedByPartnerId: string | null = null;
       if (input.recruitedByCode?.trim()) {
         const recCode = input.recruitedByCode.trim().toUpperCase();

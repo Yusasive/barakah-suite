@@ -432,3 +432,23 @@ describe('the activity tab pages and filters', () => {
     expect((await P.http.get(`${base}?section=events`)).status).toBe(401);
   });
 });
+
+describe('financial records shared through funding consent', () => {
+  it('stays private without consent, and opens once the business consents', async () => {
+    const b = await P.business(`Fin${P.stamp}`);
+    const closed = await P.get(su.token, `/admin/companies/${b.id}/financial-records`).expect(200);
+    expect(closed.body).toMatchObject({ consentGranted: false });
+
+    await P.asBusiness(b.id, (db) =>
+      db.query(
+        `UPDATE tenants SET funding_financial_consent = true, funding_consent_version = 'v1',
+                funding_consent_granted_at = now() WHERE id = $1`,
+        [b.id],
+      ),
+    );
+    const open = await P.get(su.token, `/admin/companies/${b.id}/financial-records`).expect(200);
+    expect(open.body).toMatchObject({ consentGranted: true, version: 'v1' });
+    expect(Array.isArray(open.body.journals)).toBe(true);
+    expect(open.body.summary).toHaveProperty('netIncomeKobo');
+  });
+});

@@ -340,6 +340,8 @@ export const createFundingApplicationSchema = z
     submit: z.boolean().optional(),
     noticeAcknowledged: z.boolean().optional(),
     consentGranted: z.boolean().optional(),
+    /** the version of the Funding Terms the consent window showed */
+    termsVersion: z.string().trim().max(60).optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -384,6 +386,7 @@ export const submitFundingApplicationSchema = z
     consentGranted: z.literal(true, {
       error: 'Explicit consent to share your financial profile is required.',
     }),
+    termsVersion: z.string().trim().max(60).optional(),
   })
   .strict();
 
@@ -633,6 +636,48 @@ export const salamAnswersSchema = z.object({
   supportingNotes: z.string().trim().max(2000).optional().default(''),
 });
 
+/**
+ * A document the applicant uploaded for one question: the application's attachment it points at.
+ * The server checks on submission that the attachment belongs to the application.
+ */
+const documentRef = (missing: string) =>
+  z.object(
+    {
+      attachmentId: z.string().uuid(missing),
+      fileName: z.string().trim().min(1).max(255),
+    },
+    { error: missing },
+  );
+export type FundingDocumentRef = { attachmentId: string; fileName: string };
+
+/** The questions answered with an uploaded document, per product, in the order they are asked. */
+export const FUNDING_DOCUMENT_FIELDS: Partial<
+  Record<FundingProductKey, Array<{ key: string; label: string; accept: string }>>
+> = {
+  mudarabah: [
+    {
+      key: 'managementExperienceDocument',
+      label: 'Management experience (CV)',
+      accept: '.pdf,.docx',
+    },
+    { key: 'businessPlanDocument', label: 'Business plan', accept: '.pdf,.docx' },
+    {
+      key: 'financialProjectionsDocument',
+      label: 'Financial projections',
+      accept: '.pdf,.docx,.xlsx',
+    },
+    { key: 'executionTimelineDocument', label: 'Execution timeline', accept: '.pdf,.docx' },
+  ],
+  musharakah: [
+    { key: 'businessPlanDocument', label: 'Business plan', accept: '.pdf,.docx' },
+    {
+      key: 'financialProjectionsDocument',
+      label: 'Financial projections',
+      accept: '.pdf,.docx,.xlsx',
+    },
+  ],
+};
+
 export const musharakahAnswersSchema = z.object({
   businessProfileSummary: z.string().trim().min(5, 'Provide business profile summary').max(2000),
   businessActivity: z.string().trim().min(3, 'Describe primary business activity').max(1000),
@@ -659,6 +704,8 @@ export const musharakahAnswersSchema = z.object({
     .trim()
     .min(5, 'Provide existing business performance summary')
     .max(2000),
+  businessPlanDocument: documentRef('Upload your business plan'),
+  financialProjectionsDocument: documentRef('Upload your financial projections'),
   supportingNotes: z.string().trim().max(2000).optional().default(''),
 });
 
@@ -670,17 +717,11 @@ export const mudarabahAnswersSchema = z.object({
   }),
   financingPurpose: z.string().trim().min(3, 'Describe financing purpose').max(2000),
   capitalRequiredKobo: z.coerce.number().int().positive('Capital required must be greater than 0'),
-  useOfFundsBreakdown: z
-    .string()
-    .trim()
-    .min(5, 'Provide breakdown of how funds will be used')
-    .max(3000),
-  managementExperience: z.string().trim().min(5, 'Provide management team experience').max(2000),
+  managementExperienceDocument: documentRef('Upload the management experience CV'),
   existingPerformanceSummary: z.string().trim().max(2000).optional().default(''),
-  businessPlanSummary: z.string().trim().min(5, 'Provide business plan summary').max(3000),
-  financialProjections: z.string().trim().min(5, 'Provide financial projections').max(3000),
-  timeline: z.string().trim().min(3, 'Provide execution timeline').max(1500),
-  keyAssumptions: z.string().trim().min(5, 'State key business & financial assumptions').max(2000),
+  businessPlanDocument: documentRef('Upload your business plan'),
+  financialProjectionsDocument: documentRef('Upload your financial projections'),
+  executionTimelineDocument: documentRef('Upload your execution timeline'),
   supportingNotes: z.string().trim().max(2000).optional().default(''),
 });
 

@@ -162,6 +162,18 @@ export class PlatformParityController {
     return this.parity.deleteRole(req.staff!, key, req.ip);
   }
 
+  /** Partners a new business can be credited to, for the onboarding form. */
+  @Get('onboarding/partner-options')
+  partnerOptions(@Req() req: StaffRequest) {
+    if (
+      !staffCan(req.staff!.role, 'companies:status', req.staff!.permissions) &&
+      !staffCan(req.staff!.role, 'settings:manage', req.staff!.permissions)
+    ) {
+      throw new DomainError('FORBIDDEN', 403, 'Your role cannot create companies.');
+    }
+    return this.parity.partnerOptions();
+  }
+
   @Post('companies')
   createCompany(
     @Req() req: StaffRequest,

@@ -3,8 +3,8 @@
 import { Alert, Button, Card, SelectField, TextField } from '@barakah/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { type FormEvent, Suspense, useState } from 'react';
-import { type PartnerSession, postPublic } from '@/lib/api';
+import { type FormEvent, Suspense, useEffect, useState } from 'react';
+import { API_URL, type PartnerSession, postPublic } from '@/lib/api';
 import { usePartnerSession } from '@/lib/session';
 
 function ApplyForm() {
@@ -16,7 +16,27 @@ function ApplyForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
-  const [category, setCategory] = useState<'referral' | 'strategic' | 'channel'>('referral');
+  const [category, setCategory] = useState('referral');
+  // staff manage the categories in the Admin Console; these three are shown until the list loads
+  const [categories, setCategories] = useState<
+    Array<{ key: string; label: string; description: string | null }>
+  >([
+    { key: 'referral', label: 'Referral', description: 'For individuals who refer businesses.' },
+    { key: 'strategic', label: 'Strategic', description: 'For influencers and community voices.' },
+    { key: 'channel', label: 'Channel', description: 'For companies, such as accounting firms.' },
+  ]);
+  useEffect(() => {
+    fetch(`${API_URL}/partner/categories`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { categories?: typeof categories } | null) => {
+        if (!d?.categories?.length) return;
+        setCategories(d.categories);
+        setCategory((cur) =>
+          d.categories!.some((c) => c.key === cur) ? cur : d.categories![0]!.key,
+        );
+      })
+      .catch(() => undefined);
+  }, []);
   const [organizationName, setOrganizationName] = useState('');
   const [locationState, setLocationState] = useState('');
   const [locationCity, setLocationCity] = useState('');
@@ -73,17 +93,14 @@ function ApplyForm() {
             <SelectField
               label="Partner category"
               value={category}
-              onChange={(e) => setCategory(e.target.value as 'referral' | 'strategic' | 'channel')}
+              onChange={(e) => setCategory(e.target.value)}
             >
-              <option value="referral">
-                Referral partner — for individuals who refer businesses
-              </option>
-              <option value="strategic">
-                Strategic partner — for influencers and community voices
-              </option>
-              <option value="channel">
-                Channel partner — for companies, such as accounting firms
-              </option>
+              {categories.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label} partner
+                  {c.description ? ` — ${c.description}` : ''}
+                </option>
+              ))}
             </SelectField>
             <TextField
               label="Full name"

@@ -380,13 +380,30 @@ export default function AdminFundingDetailPage() {
             <div key={k} style={{ display: 'contents' }}>
               <dt>{k.replace(/([A-Z])/g, ' $1')}</dt>
               <dd style={{ whiteSpace: 'pre-wrap' }}>
-                {k.endsWith('Kobo')
-                  ? formatNaira(String(v ?? 0))
-                  : typeof v === 'boolean'
-                    ? v
-                      ? 'Yes'
-                      : 'No'
-                    : String(v ?? '—')}
+                {isDocumentRef(v) ? (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() =>
+                      void download(
+                        `/admin/funding/applications/${id}/attachments/${v.attachmentId}`,
+                        v.fileName,
+                      )
+                    }
+                  >
+                    {v.fileName}
+                  </button>
+                ) : k.endsWith('Kobo') ? (
+                  formatNaira(String(v ?? 0))
+                ) : typeof v === 'boolean' ? (
+                  v ? (
+                    'Yes'
+                  ) : (
+                    'No'
+                  )
+                ) : (
+                  String(v ?? '—')
+                )}
               </dd>
             </div>
           ))}
@@ -574,5 +591,15 @@ export default function AdminFundingDetailPage() {
         </form>
       </Modal>
     </>
+  );
+}
+
+/** An answer given as an uploaded document (business plan, CV, ...). */
+function isDocumentRef(v: unknown): v is { attachmentId: string; fileName: string } {
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    typeof (v as { attachmentId?: unknown }).attachmentId === 'string' &&
+    typeof (v as { fileName?: unknown }).fileName === 'string'
   );
 }

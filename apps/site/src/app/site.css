@@ -2417,3 +2417,37 @@ body {
 .dev-note {
   color: var(--text-muted);
 }
+
+/* Legal pages (funding terms) */
+.legal-doc,
+.legal-body {
+  max-inline-size: 760px;
+  display: grid;
+  gap: var(--s-3);
+}
+.legal-notice {
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.legal-doc h2 {
+  font-size: 1.25rem;
+  margin: var(--s-4) 0 0;
+  scroll-margin-top: 96px;
+}
+.legal-doc p,
+.legal-doc li {
+  margin: 0;
+  line-height: 1.7;
+}
+.legal-doc ul {
+  margin: 0;
+  padding-inline-start: 1.3em;
+  display: grid;
+  gap: var(--s-1);
+}
+.legal-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
