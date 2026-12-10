@@ -1445,3 +1445,18 @@ dialog.drawer::backdrop {
 .vendor-list li:last-child {
   border-block-end: 0;
 }
+
+/* a group of related fields with a heading, e.g. the two rates of a commission level */
+.rate-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.rate-fields legend {
+  padding: 0;
+  margin-block-end: var(--s-2);
+  font-weight: 600;
+}

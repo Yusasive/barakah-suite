@@ -5,6 +5,7 @@ import {
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -50,6 +51,9 @@ const rateSchema = z.object({
   effectiveFrom: z.string().optional(),
   notes: z.string().max(400).optional(),
 });
+
+// a version's category and number stay as they are; its rates, start and notes can be corrected while unused
+const rateEditSchema = rateSchema.omit({ category: true });
 
 const createCategorySchema = z.object({
   label: z.string().trim().min(2).max(60),
@@ -190,6 +194,16 @@ export class AdminPartnersController {
   createRate(@Req() req: StaffRequest, @Body() body: unknown) {
     needAny(req.staff!, ['partners:manage', 'agents:manage']);
     return this.svc.createRateVersion(req.staff!, parse(rateSchema, body), req.ip);
+  }
+
+  @Patch('rates/:id')
+  updateRate(
+    @Req() req: StaffRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    needAny(req.staff!, ['partners:manage', 'agents:manage']);
+    return this.svc.updateRateVersion(req.staff!, id, parse(rateEditSchema, body), req.ip);
   }
 
   @Get('settlements')
