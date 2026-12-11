@@ -352,15 +352,28 @@ function CheckCard({
     }
     setBusy(true);
     try {
-      await act('POST', `/admin/kyc/${tenantId}/${c.criterion}/review`, {
-        decision,
-        reason: decision === 'rejected' ? reason.trim() : undefined,
-        expiresAt: decision === 'approved' && expiresAt ? expiresAt : undefined,
-      });
+      const r = await act<{ listing?: string; message?: string }>(
+        'POST',
+        `/admin/kyc/${tenantId}/${c.criterion}/review`,
+        {
+          decision,
+          reason: decision === 'rejected' ? reason.trim() : undefined,
+          expiresAt: decision === 'approved' && expiresAt ? expiresAt : undefined,
+        },
+      );
       toast(
         `${c.label}: ${decision === 'approved' ? 'approved' : 'rejected'}`,
         decision === 'approved' ? 'success' : 'info',
       );
+      // a Zakah & Waqf organisation is listed for businesses once its KYC is complete
+      if (r?.listing === 'listed')
+        toast(
+          'KYC complete: the foundation is now listed for businesses to remit Zakah to.',
+          'success',
+        );
+      else if (r?.listing === 'delisted')
+        toast('The foundation was taken off the list businesses remit Zakah to.', 'info');
+      else if (r?.listing === 'needs_bank_account' && r.message) toast(r.message, 'info');
       setMode('idle');
       setReason('');
       setExpiresAt('');

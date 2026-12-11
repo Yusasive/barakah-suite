@@ -1,3 +1,4 @@
+import { FoundationListingService } from './foundation-listing.service.js';
 import {
   Body,
   Controller,
@@ -49,6 +50,7 @@ export class PlatformKycVendorController {
     @Inject(AmanahService) private readonly amanah: AmanahService,
     @Inject(AttachmentsService) private readonly attachments: AttachmentsService,
     @Inject(PlatformAuditService) private readonly audit: PlatformAuditService,
+    @Inject(FoundationListingService) private readonly listing: FoundationListingService,
   ) {}
 
   @Get('kyc')
@@ -280,7 +282,14 @@ export class PlatformKycVendorController {
       );
     }
     await this.amanah.reviewKyc(tenantId, req.staff!.id, criterion.data, parsed.data);
-    return { ok: true };
+    // a Zakah & Waqf organisation is listed for businesses once its KYC is complete, and taken off if a check fails
+    const listing = await this.listing.syncFromKyc(
+      tenantId,
+      req.staff!,
+      parsed.data.decision,
+      req.ip,
+    );
+    return { ok: true, ...listing };
   }
 
   @Get('vendors')

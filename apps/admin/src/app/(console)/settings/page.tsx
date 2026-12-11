@@ -18,6 +18,7 @@ import {
   TextField,
   useToast,
 } from '@barakah/ui';
+import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { SectionTabs } from '@/components/console';
 import { act, ApiError, get } from '@/lib/api';
@@ -36,10 +37,19 @@ interface StaffRow {
   id: string;
   email: string;
   name: string;
-  role: 'super_admin' | 'support' | 'kyc_reviewer' | 'finance';
+  /** a role key from the Permissions page (the four built in, or one staff made) */
+  role: string;
   status: 'active' | 'disabled' | 'invited';
   last_login_at: string | null;
   invite_expires_at: string | null;
+}
+
+/** a staff role as the Permissions page keeps it */
+interface RoleRow {
+  key: string;
+  name: string;
+  description: string | null;
+  is_active: boolean;
 }
 
 /** What the API says after inviting someone or sending them a new link. */
@@ -83,14 +93,17 @@ export default function AdminSettingsPage() {
   const [supportEmail, setSupportEmail] = useState('');
   const [trialDays, setTrialDays] = useState('14');
   const [graceDays, setGraceDays] = useState('7');
-  const [partnerBps, setPartnerBps] = useState('2000');
   const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   // Invite staff modal, and what happened to the invitation
   const [staffOpen, setStaffOpen] = useState(false);
   const [sName, setSName] = useState('');
   const [sEmail, setSEmail] = useState('');
-  const [sRole, setSRole] = useState<StaffRow['role']>('support');
+  const [sRole, setSRole] = useState('support');
+  const [roles, setRoles] = useState<RoleRow[]>([]);
+  // changing a staff member's role
+  const [roleTarget, setRoleTarget] = useState<StaffRow | null>(null);
+  const [newRole, setNewRole] = useState('');
   const [invite, setInvite] = useState<InviteResult | null>(null);
   // someone already set up, about to have their sign-in reset by a new link
   const [resetting, setResetting] = useState<StaffRow | null>(null);
@@ -105,17 +118,19 @@ export default function AdminSettingsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [cfg, st, ni] = await Promise.all([
+      const [cfg, st, ni, rl] = await Promise.all([
         get<PlatformSettings>('/admin/settings'),
         get<{ staff: StaffRow[] }>('/admin/staff'),
         get<{ rates: NisabRow[] }>('/admin/nisab'),
+        // every role on the Permissions page, the built-in four and any staff made
+        get<{ roles: RoleRow[] }>('/admin/roles'),
       ]);
+      setRoles(rl.roles);
       setSettings(cfg);
       setPlatformName(cfg.platform_name);
       setSupportEmail(cfg.support_email);
       setTrialDays(String(cfg.default_trial_days));
       setGraceDays(String(cfg.default_grace_days));
-      setPartnerBps(String(cfg.default_partner_share_bps));
       setMaintenanceMode(cfg.maintenance_mode);
       setStaffRows(st.staff);
       setNisabRows(ni.rates);
@@ -142,7 +157,6 @@ export default function AdminSettingsPage() {
         supportEmail: supportEmail.trim(),
         defaultTrialDays: Number(trialDays),
         defaultGraceDays: Number(graceDays),
-        defaultPartnerShareBps: Number(partnerBps),
         maintenanceMode,
       });
       toast('Platform settings saved', 'success');
@@ -193,6 +207,28 @@ export default function AdminSettingsPage() {
       );
       showInvite({ ...res, email: row.email });
       setResetting(null);
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'danger');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const roleName = (key: string) => roles.find((r) => r.key === key)?.name ?? key;
+  const activeRoles = roles.filter((r) => r.is_active);
+
+  async function changeRole(e: FormEvent) {
+    e.preventDefault();
+    if (!roleTarget || newRole === roleTarget.role) return setRoleTarget(null);
+    setBusy(true);
+    try {
+      await act('PATCH', `/admin/staff/${roleTarget.id}`, { role: newRole });
+      toast(
+        `${roleTarget.name} is now ${roleName(newRole)}. It applies from their next action.`,
+        'success',
+      );
+      setRoleTarget(null);
       await load();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -293,16 +329,15 @@ export default function AdminSettingsPage() {
                   value={graceDays}
                   onChange={(e) => setGraceDays(e.target.value)}
                 />
-                <TextField
-                  label="Partner share (bps)"
-                  type="number"
-                  min={0}
-                  max={10000}
-                  hint="2000 bps = 20% of each payment"
-                  value={partnerBps}
-                  onChange={(e) => setPartnerBps(e.target.value)}
-                />
               </div>
+              {/* partner pay is the Commission Rates versions; the old single "partner share" here set nothing */}
+              <p className="small muted" style={{ margin: 0 }}>
+                Partner commission is set by rate version in{' '}
+                <Link className="link" href="/partners?tab=rates">
+                  Partners, Commission Rates
+                </Link>
+                .
+              </p>
               <label className="check-row">
                 <input
                   type="checkbox"
@@ -358,7 +393,7 @@ export default function AdminSettingsPage() {
                         <div className="small muted">{s.email}</div>
                       </td>
                       <td>
-                        <Badge tone="info">{s.role}</Badge>
+                        <Badge tone="info">{roleName(s.role)}</Badge>
                       </td>
                       <td>
                         {s.status === 'invited' ? (
@@ -382,6 +417,16 @@ export default function AdminSettingsPage() {
                           title={s.name}
                           sub={s.email}
                           actions={[
+                            {
+                              label: 'Change role',
+                              icon: 'user-cog',
+                              // nobody changes their own role (the server refuses it too)
+                              hidden: s.id === myId,
+                              onSelect: () => {
+                                setRoleTarget(s);
+                                setNewRole(s.role);
+                              },
+                            },
                             {
                               label: 'Resend invitation',
                               icon: 'send',
@@ -514,13 +559,22 @@ export default function AdminSettingsPage() {
           <SelectField
             label="Role"
             value={sRole}
-            onChange={(e) => setSRole(e.target.value as StaffRow['role'])}
+            onChange={(e) => setSRole(e.target.value)}
+            hint={roles.find((r) => r.key === sRole)?.description ?? undefined}
           >
-            <option value="support">Support</option>
-            <option value="finance">Finance</option>
-            <option value="kyc_reviewer">KYC Reviewer</option>
-            <option value="super_admin">Super Admin</option>
+            {activeRoles.map((r) => (
+              <option key={r.key} value={r.key}>
+                {r.name}
+              </option>
+            ))}
           </SelectField>
+          <p className="small muted" style={{ margin: 0 }}>
+            Roles and what each may do are set on the{' '}
+            <Link className="link" href="/permissions">
+              Permissions
+            </Link>{' '}
+            page.
+          </p>
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button variant="secondary" type="button" onClick={() => setStaffOpen(false)}>
               Cancel
@@ -530,6 +584,41 @@ export default function AdminSettingsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(roleTarget)}
+        title={`Change ${roleTarget?.name ?? ''}'s role`}
+        onClose={() => setRoleTarget(null)}
+      >
+        {roleTarget && (
+          <form onSubmit={changeRole} className="stack-form">
+            <p className="small muted" style={{ margin: 0 }}>
+              Now: <strong>{roleName(roleTarget.role)}</strong>. What they may do follows the new
+              role from their next action. The change is recorded in the audit log.
+            </p>
+            <SelectField
+              label="New role"
+              value={newRole}
+              onChange={(e) => setNewRole(e.target.value)}
+              hint={roles.find((r) => r.key === newRole)?.description ?? undefined}
+            >
+              {activeRoles.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r.name}
+                </option>
+              ))}
+            </SelectField>
+            <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <Button variant="secondary" type="button" onClick={() => setRoleTarget(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={busy} disabled={newRole === roleTarget.role}>
+                Change role
+              </Button>
+            </div>
+          </form>
+        )}
       </Modal>
 
       <Modal

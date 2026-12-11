@@ -41,6 +41,26 @@ describe('partner leaderboard', () => {
     expect(lb.referral[1]).toMatchObject({ id: second, rank: 2 });
     expect(lb.channel[0]).toMatchObject({ id: firm, rank: 1 });
     expect(lb.strategic[0]).toMatchObject({ id: voice, rank: 1 });
+    // level 2: partners who joined with the top partner's recruitment code; a removed one is not counted
+    const recruit = async (n: string) =>
+      (
+        await P.pool.query<{ id: string }>(
+          `INSERT INTO platform_agents (name, email, referral_code, category, recruited_by_partner_id)
+           VALUES ($1, $2, $3, 'referral', $4) RETURNING id`,
+          [n, `${n.toLowerCase()}@partner.test`, n.toUpperCase().slice(0, 30), top],
+        )
+      ).rows[0]!.id;
+    await recruit(`L2A${P.stamp}`);
+    const gone = await recruit(`L2B${P.stamp}`);
+    await recruit(`L2C${P.stamp}`);
+    await P.pool.query(`UPDATE platform_agents SET archived_at = now() WHERE id = $1`, [gone]);
+    const again = (await P.get(token, '/admin/partner-hub/leaderboard').expect(200)).body;
+    expect(again.referral.find((r: { id: string }) => r.id === top)).toMatchObject({
+      recruited_partners: 2,
+    });
+    expect(again.referral.find((r: { id: string }) => r.id === second)).toMatchObject({
+      recruited_partners: 0,
+    });
     // a partner is only ranked in its own category
     expect(lb.referral.some((r: { id: string }) => r.id === firm)).toBe(false);
   });

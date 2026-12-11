@@ -9,7 +9,7 @@ import { CompanyOperations } from './company-operations.js';
 import type { StaffRole } from './create-staff.js';
 import type { StaffProfile } from './platform-auth.service.js';
 import { PlatformAuditService } from './platform-audit.service.js';
-import { PlatformDbService } from './platform-db.service.js';
+import { PlatformDbService, type PTx } from './platform-db.service.js';
 import { csvCell } from '../../common/csv.js';
 import { paged, pageSql, type Page } from './paging.js';
 
@@ -23,6 +23,22 @@ const BROADCAST_AUDIENCE = `FROM tenants t
             AND ($2::text IS NULL OR p.key = $2)`;
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
+
+/** a role staff can be given: one that exists on the Permissions page and is switched on */
+async function assertAssignableRole(tx: PTx, role: string) {
+  const r = await tx.query<{ is_active: boolean }>(
+    `SELECT is_active FROM platform_roles WHERE key = $1`,
+    [role],
+  );
+  if (!r.rows[0])
+    throw fail('UNKNOWN_ROLE', 400, 'That role does not exist. Pick one from the list.');
+  if (!r.rows[0].is_active)
+    throw fail(
+      'ROLE_INACTIVE',
+      400,
+      'That role is switched off. Switch it on in Permissions first.',
+    );
+}
 /** How long a staff invitation link works. */
 export const STAFF_INVITE_HOURS = 72;
 
@@ -1299,11 +1315,20 @@ export class PlatformOpsService {
       if (!row) throw fail('NOT_FOUND', 404, 'Support ticket not found.');
 
       await tx.query(
+        // Resolving records who did it, and an unassigned ticket becomes theirs, so Staff Performance credits the
+        // person who did the work. Reopening clears the resolution, so the next resolve counts again.
         `UPDATE support_tickets
             SET status = COALESCE($2, status),
                 priority = COALESCE($3, priority),
-                assigned_to = CASE WHEN $4::boolean THEN $5::uuid ELSE assigned_to END,
-                resolved_at = CASE WHEN $2 IN ('resolved', 'closed') AND resolved_at IS NULL THEN now() ELSE resolved_at END,
+                assigned_to = CASE WHEN $4::boolean THEN $5::uuid
+                                   WHEN $2 IN ('resolved', 'closed') AND assigned_to IS NULL THEN $6::uuid
+                                   ELSE assigned_to END,
+                resolved_at = CASE WHEN $2 IN ('resolved', 'closed') THEN COALESCE(resolved_at, now())
+                                   WHEN $2 IN ('open', 'in_progress', 'waiting_customer') THEN NULL
+                                   ELSE resolved_at END,
+                resolved_by = CASE WHEN $2 IN ('resolved', 'closed') AND resolved_by IS NULL THEN $6::uuid
+                                   WHEN $2 IN ('open', 'in_progress', 'waiting_customer') THEN NULL
+                                   ELSE resolved_by END,
                 updated_at = now()
           WHERE id = $1`,
         [
@@ -1312,6 +1337,7 @@ export class PlatformOpsService {
           input.priority ?? null,
           input.assignedTo !== undefined,
           input.assignedTo ?? null,
+          staff.id,
         ],
       );
 
@@ -1351,11 +1377,15 @@ export class PlatformOpsService {
       );
 
       await tx.query(
+        // a reply the customer sees is the first response (once), and an unassigned ticket becomes the replier's
         `UPDATE support_tickets
             SET status = CASE WHEN NOT $2::boolean AND status = 'open' THEN 'waiting_customer' ELSE status END,
+                first_responded_at = CASE WHEN NOT $2::boolean THEN COALESCE(first_responded_at, now())
+                                          ELSE first_responded_at END,
+                assigned_to = CASE WHEN NOT $2::boolean THEN COALESCE(assigned_to, $3::uuid) ELSE assigned_to END,
                 updated_at = now()
           WHERE id = $1`,
-        [ticketId, isInternal],
+        [ticketId, isInternal, staff.id],
       );
 
       await this.audit.record(tx, staff, {
@@ -1848,6 +1878,7 @@ export class PlatformOpsService {
       const taken = await tx.query(`SELECT 1 FROM platform_users WHERE lower(email) = $1`, [email]);
       if (taken.rowCount)
         throw fail('CONFLICT', 409, 'A staff account with that email already exists.');
+      await assertAssignableRole(tx, input.role);
       const id = randomUUID();
       const r = await tx.query<{ expires: Date }>(
         `INSERT INTO platform_users (id, email, name, role, status, invite_token_hash, invite_expires_at)
@@ -1996,6 +2027,7 @@ export class PlatformOpsService {
       );
       const row = existing.rows[0];
       if (!row) throw fail('NOT_FOUND', 404, 'Staff member not found.');
+      if (input.role && input.role !== row.role) await assertAssignableRole(tx, input.role);
       // an account only becomes active by its owner accepting the invitation
       if (input.status === 'active' && !row.set_up)
         throw fail(

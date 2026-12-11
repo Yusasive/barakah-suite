@@ -431,8 +431,12 @@ test('staff publish a commission rate version ahead of time, then correct it bef
 }) => {
   const s = createStaff(staffEmail(), 'Rami Rates');
   await signIn(page, s);
-  await page.goto(`${ADMIN}/partners`);
-  await page.getByRole('tab', { name: /Commission Rates/ }).click();
+  // partner pay is set here, and Settings points the way rather than offering a share that sets nothing
+  await page.goto(`${ADMIN}/settings`);
+  await expect(page.getByLabel(/Partner share/)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Partners, Commission Rates' }).click();
+  await expect(page).toHaveURL(/\/partners\?tab=rates/);
+  await expect(page.getByRole('button', { name: 'Publish new version' })).toBeVisible();
 
   // published for next month, in percentages
   const next = new Date(Date.now() + 40 * 86_400_000);
@@ -464,4 +468,50 @@ test('staff publish a commission rate version ahead of time, then correct it bef
   await expect(copy.getByLabel('First year (%)').first()).toHaveValue('12.5');
   await copy.getByRole('button', { name: 'Cancel' }).click();
   await expectAccessible(page);
+});
+
+test('every role is offered when inviting staff, a role can be changed later, and staff performance explains itself', async ({
+  page,
+}) => {
+  const s = createStaff(staffEmail(), 'Rhoda Roles');
+  await signIn(page, s);
+  // a role made on the Permissions page
+  const key = `cs_lead_${Date.now()}`.slice(0, 40);
+  const name = `Customer Service Lead ${key.slice(-6)}`;
+  await page.goto(`${ADMIN}/permissions`);
+  await page
+    .getByRole('button', { name: /Create|New role|Add role/ })
+    .first()
+    .click();
+  const create = page.getByRole('dialog', { name: 'Create admin role' });
+  await create.getByLabel(/Role key/).fill(key);
+  await create.getByLabel('Display name').fill(name);
+  await create
+    .getByRole('button', { name: /Create/ })
+    .last()
+    .click();
+  await expect(page.getByText(name).first()).toBeVisible();
+
+  await page.goto(`${ADMIN}/settings`);
+  await page.getByRole('tab', { name: /Staff & roles/ }).click();
+  await page.getByRole('button', { name: 'Add staff member' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite platform staff member' });
+  await expect(invite.getByLabel('Role').getByRole('option', { name })).toHaveCount(1);
+  const email = staffEmail();
+  await invite.getByLabel('Full name').fill('Ayo Agent');
+  await invite.getByLabel('Work email').fill(email);
+  await invite.getByLabel('Role').selectOption({ label: name });
+  await invite.getByRole('button', { name: 'Send invitation' }).click();
+  const row = page.getByRole('row', { name: new RegExp(email) });
+  await expect(row.getByText(name)).toBeVisible();
+
+  await rowAction(page, row, 'Change role');
+  const change = page.getByRole('dialog', { name: /Change Ayo Agent's role/ });
+  await change.getByLabel('New role').selectOption({ label: 'Finance' });
+  await change.getByRole('button', { name: 'Change role' }).click();
+  await expect(row.getByText('Finance')).toBeVisible();
+
+  await page.goto(`${ADMIN}/staff-performance`);
+  await page.getByText('How staff performance works').click();
+  await expect(page.getByText('Role and team are two different things.')).toBeVisible();
 });

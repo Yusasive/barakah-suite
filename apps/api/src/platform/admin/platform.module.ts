@@ -1,3 +1,4 @@
+import { FoundationListingService } from './foundation-listing.service.js';
 import { Inject, Module, OnModuleInit, forwardRef } from '@nestjs/common';
 import { AmanahModule } from '../../amanah/amanah.module.js';
 import { AttachmentsModule } from '../../attachments/attachments.module.js';
@@ -93,6 +94,7 @@ import { PlatformStaffPerformanceService } from './platform-staff-performance.se
     PlatformParityService,
     PlatformStaffPerformanceService,
     FundingTermsService,
+    FoundationListingService,
   ],
   exports: [
     PlatformDbService,
