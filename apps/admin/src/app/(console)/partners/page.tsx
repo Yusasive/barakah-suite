@@ -110,7 +110,38 @@ interface RateRow {
   effective_from: string;
   notes: string | null;
   approved_by_name: string | null;
+  /** commission has been worked out with it: it is part of the record and cannot be edited */
+  in_use: boolean;
+  /** starts on a later date */
+  scheduled: boolean;
+  /** what a new commission in its category uses now */
+  in_force: boolean;
 }
+
+/** basis points as the percentage staff type and read: 1000 → "10", 150 → "1.5" */
+const toPct = (bps: number) => String(Number((bps / 100).toFixed(2)));
+/** a typed percentage as basis points, or null when it is not a percentage from 0 to max */
+function toBps(pct: string, max: number): number | null {
+  const t = pct.trim().replace(/%$/, '');
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(t)) return null;
+  const bps = Math.round(Number(t) * 100);
+  return bps <= max ? bps : null;
+}
+const L2_BASE_LABEL = {
+  l1_commission: 'of the recruited partner’s commission',
+  subscription_revenue: 'of what the business pays',
+} as const;
+/** the calendar day an instant falls on in Lagos, as 10 Dec 2026 */
+const lagosDay = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Africa/Lagos',
+  }).format(new Date(iso));
+/** YYYY-MM-DD of an instant in Lagos, for a date field */
+const lagosIso = (iso: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(iso));
 
 interface DisputeRow {
   id: string;
@@ -222,14 +253,17 @@ export default function AdminPartnersPage() {
   const [payDecision, setPayDecision] = useState<'paid' | 'rejected'>('paid');
   const [payRef, setPayRef] = useState('');
 
-  // New rate modal
+  // Rate version modal: publish a new version, or correct one nothing has used yet
   const [rateOpen, setRateOpen] = useState(false);
+  const [rEditing, setREditing] = useState<RateRow | null>(null);
+  const [rTried, setRTried] = useState(false);
   const [rCat, setRCat] = useState('all');
-  const [rL1Y1, setRL1Y1] = useState('1000');
-  const [rL1Later, setRL1Later] = useState('500');
-  const [rL2Y1, setRL2Y1] = useState('300');
-  const [rL2Later, setRL2Later] = useState('150');
+  const [rL1Y1, setRL1Y1] = useState('10');
+  const [rL1Later, setRL1Later] = useState('5');
+  const [rL2Y1, setRL2Y1] = useState('3');
+  const [rL2Later, setRL2Later] = useState('1.5');
   const [rL2Base, setRL2Base] = useState<'l1_commission' | 'subscription_revenue'>('l1_commission');
+  const [rFrom, setRFrom] = useState('');
   const [rNotes, setRNotes] = useState('');
 
   // Dispute resolve modal
@@ -493,20 +527,51 @@ export default function AdminPartnersPage() {
     }
   }
 
+  /** open the rate form: empty for a new version, filled from `from` to edit it or to start a new one from it */
+  function openRate(from: RateRow | null, mode: 'new' | 'edit') {
+    setREditing(mode === 'edit' ? from : null);
+    setRTried(false);
+    setRCat(from?.category ?? 'all');
+    setRL1Y1(from ? toPct(from.l1_year1_bps) : '10');
+    setRL1Later(from ? toPct(from.l1_later_bps) : '5');
+    setRL2Y1(from ? toPct(from.l2_year1_bps) : '3');
+    setRL2Later(from ? toPct(from.l2_later_bps) : '1.5');
+    setRL2Base(from?.l2_base ?? 'l1_commission');
+    setRFrom(mode === 'edit' && from ? lagosIso(from.effective_from) : '');
+    setRNotes(mode === 'edit' ? (from?.notes ?? '') : '');
+    setRateOpen(true);
+  }
+
+  const rBps = {
+    l1Year1Bps: toBps(rL1Y1, 5000),
+    l1LaterBps: toBps(rL1Later, 5000),
+    l2Year1Bps: toBps(rL2Y1, 2000),
+    l2LaterBps: toBps(rL2Later, 2000),
+  };
+
   async function onCreateRate(e: FormEvent) {
     e.preventDefault();
+    setRTried(true);
+    if (Object.values(rBps).some((v) => v === null)) return;
     setBusy(true);
     try {
-      await act('POST', '/admin/partner-hub/rates', {
-        category: rCat,
-        l1Year1Bps: Number(rL1Y1),
-        l1LaterBps: Number(rL1Later),
-        l2Year1Bps: Number(rL2Y1),
-        l2LaterBps: Number(rL2Later),
+      const body = {
+        ...(rBps as Record<keyof typeof rBps, number>),
         l2Base: rL2Base,
+        // a chosen day starts at midnight in Lagos; none means straight away
+        effectiveFrom: rFrom ? `${rFrom}T00:00:00+01:00` : undefined,
         notes: rNotes.trim() || undefined,
-      });
-      toast('New commission rate version published', 'success');
+      };
+      if (rEditing) {
+        await act('PATCH', `/admin/partner-hub/rates/${rEditing.id}`, body);
+        toast(`Rate version v${rEditing.version} updated`, 'success');
+      } else {
+        const made = await act<{ version: number }>('POST', '/admin/partner-hub/rates', {
+          category: rCat,
+          ...body,
+        });
+        toast(`Rate version v${made?.version ?? ''} published`, 'success');
+      }
       setRateOpen(false);
       setRNotes('');
       await load();
@@ -973,9 +1038,14 @@ export default function AdminPartnersPage() {
       )}
 
       {tab === 'rates' && (
-        <Card title="Versioned Commission Rate Schedules">
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-            <Button small onClick={() => setRateOpen(true)}>
+        <Card title="Commission rate versions">
+          <div className="card-head" style={{ alignItems: 'flex-start' }}>
+            <p className="small muted" style={{ margin: 0, maxInlineSize: '70ch' }}>
+              New commission uses the version in force for the partner&rsquo;s category on the day
+              it is earned. A version commission has been worked out with is part of the record and
+              is locked; a version nothing has used yet, such as one scheduled ahead, can be edited.
+            </p>
+            <Button small onClick={() => openRate(null, 'new')}>
               Publish new version
             </Button>
           </div>
@@ -984,34 +1054,67 @@ export default function AdminPartnersPage() {
           ) : (
             <div className="table-wrap stack">
               <table className="table">
+                <caption className="visually-hidden">Commission rate versions</caption>
                 <thead>
                   <tr>
                     <th>Version</th>
                     <th>Category</th>
-                    <th className="num-col">L1 (Y1 / Later)</th>
-                    <th className="num-col">L2 (Y1 / Later)</th>
-                    <th>L2 Base</th>
-                    <th>Effective</th>
+                    <th className="num-col">Direct (year 1 / later)</th>
+                    <th className="num-col">Recruiter (year 1 / later)</th>
+                    <th>Recruiter earns</th>
+                    <th>From</th>
+                    <th>
+                      <span className="visually-hidden">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {rates.map((r) => (
                     <tr key={r.id}>
                       <td>
-                        <strong>v{r.version}</strong>
+                        <strong>v{r.version}</strong>{' '}
+                        {r.in_force ? (
+                          <Badge tone="success">In force</Badge>
+                        ) : r.scheduled ? (
+                          <Badge tone="info">Scheduled</Badge>
+                        ) : (
+                          <Badge tone="neutral">Earlier</Badge>
+                        )}{' '}
+                        {r.in_use && <Badge tone="neutral">Used · locked</Badge>}
                         {r.notes && <div className="small muted">{r.notes}</div>}
                       </td>
                       <td style={{ textTransform: 'capitalize' }}>{r.category}</td>
                       <td className="num num-col">
-                        {(r.l1_year1_bps / 100).toFixed(2)}% / {(r.l1_later_bps / 100).toFixed(2)}%
+                        {toPct(r.l1_year1_bps)}% / {toPct(r.l1_later_bps)}%
                       </td>
                       <td className="num num-col">
-                        {(r.l2_year1_bps / 100).toFixed(2)}% / {(r.l2_later_bps / 100).toFixed(2)}%
+                        {toPct(r.l2_year1_bps)}% / {toPct(r.l2_later_bps)}%
                       </td>
-                      <td>
-                        <code>{r.l2_base}</code>
+                      <td className="small">{L2_BASE_LABEL[r.l2_base]}</td>
+                      <td className="small">{lagosDay(r.effective_from)}</td>
+                      <td className="num-col">
+                        <RowActions
+                          title={`Rate version v${r.version}`}
+                          sub={
+                            r.in_use
+                              ? 'Commission has been worked out with this version, so it is locked.'
+                              : 'Nothing has used this version yet.'
+                          }
+                          actions={[
+                            {
+                              label: 'Edit',
+                              icon: 'pencil',
+                              hidden: r.in_use,
+                              onSelect: () => openRate(r, 'edit'),
+                            },
+                            {
+                              label: 'Start a new version from this',
+                              icon: 'copy',
+                              onSelect: () => openRate(r, 'new'),
+                            },
+                          ]}
+                        />
                       </td>
-                      <td className="small">{new Date(r.effective_from).toLocaleDateString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1498,66 +1601,110 @@ export default function AdminPartnersPage() {
         </form>
       </Modal>
 
-      {/* New Rate Version Modal */}
+      {/* Rate version modal: publish a new version, or edit one nothing has used yet */}
       <Modal
         open={rateOpen}
-        title="Publish Commission Rate Version"
+        title={rEditing ? `Edit rate version v${rEditing.version}` : 'Publish a rate version'}
         onClose={() => setRateOpen(false)}
       >
-        <form onSubmit={onCreateRate} className="stack-form">
-          <SelectField label="Category" value={rCat} onChange={(e) => setRCat(e.target.value)}>
-            <option value="all">All categories</option>
-            {categories
-              .filter((c) => c.isActive)
-              .map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-          </SelectField>
+        <form onSubmit={onCreateRate} className="stack-form" noValidate>
+          {rEditing ? (
+            <Alert tone="info">
+              No commission has been worked out with v{rEditing.version} yet, so it can be
+              corrected. The change is recorded in the audit log.
+            </Alert>
+          ) : (
+            <SelectField label="Category" value={rCat} onChange={(e) => setRCat(e.target.value)}>
+              <option value="all">All categories</option>
+              {categories
+                .filter((c) => c.isActive)
+                .map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+            </SelectField>
+          )}
+          <fieldset className="rate-fields">
+            <legend>Businesses a partner refers directly</legend>
+            <div className="form-grid">
+              <TextField
+                label="First year (%)"
+                inputMode="decimal"
+                value={rL1Y1}
+                onChange={(e) => setRL1Y1(e.target.value)}
+                required
+                error={
+                  rTried && rBps.l1Year1Bps === null ? 'A percentage from 0 to 50.' : undefined
+                }
+              />
+              <TextField
+                label="Later years (%)"
+                inputMode="decimal"
+                value={rL1Later}
+                onChange={(e) => setRL1Later(e.target.value)}
+                required
+                error={
+                  rTried && rBps.l1LaterBps === null ? 'A percentage from 0 to 50.' : undefined
+                }
+              />
+            </div>
+          </fieldset>
+          <fieldset className="rate-fields">
+            <legend>Businesses brought by a partner they recruited</legend>
+            <div className="form-grid">
+              <TextField
+                label="First year (%)"
+                inputMode="decimal"
+                value={rL2Y1}
+                onChange={(e) => setRL2Y1(e.target.value)}
+                required
+                error={
+                  rTried && rBps.l2Year1Bps === null ? 'A percentage from 0 to 20.' : undefined
+                }
+              />
+              <TextField
+                label="Later years (%)"
+                inputMode="decimal"
+                value={rL2Later}
+                onChange={(e) => setRL2Later(e.target.value)}
+                required
+                error={
+                  rTried && rBps.l2LaterBps === null ? 'A percentage from 0 to 20.' : undefined
+                }
+              />
+            </div>
+            <SelectField
+              label="The recruiter's percentage is"
+              value={rL2Base}
+              onChange={(e) =>
+                setRL2Base(e.target.value as 'l1_commission' | 'subscription_revenue')
+              }
+            >
+              <option value="l1_commission">{L2_BASE_LABEL.l1_commission}</option>
+              <option value="subscription_revenue">{L2_BASE_LABEL.subscription_revenue}</option>
+            </SelectField>
+          </fieldset>
           <TextField
-            label="L1 Year 1 (bps, 1000 = 10%)"
-            value={rL1Y1}
-            onChange={(e) => setRL1Y1(e.target.value)}
-            required
+            label="Starts on"
+            type="date"
+            value={rFrom}
+            onChange={(e) => setRFrom(e.target.value)}
+            hint={rEditing ? 'Midnight in Lagos.' : 'Optional. Leave empty to start straight away.'}
           />
-          <TextField
-            label="L1 Later Years (bps, 500 = 5%)"
-            value={rL1Later}
-            onChange={(e) => setRL1Later(e.target.value)}
-            required
-          />
-          <TextField
-            label="L2 Year 1 (bps, 300 = 3%)"
-            value={rL2Y1}
-            onChange={(e) => setRL2Y1(e.target.value)}
-            required
-          />
-          <TextField
-            label="L2 Later Years (bps, 150 = 1.5%)"
-            value={rL2Later}
-            onChange={(e) => setRL2Later(e.target.value)}
-            required
-          />
-          <SelectField
-            label="L2 Calculation Base"
-            value={rL2Base}
-            onChange={(e) => setRL2Base(e.target.value as 'l1_commission' | 'subscription_revenue')}
-          >
-            <option value="l1_commission">% of direct partner (L1) commission</option>
-            <option value="subscription_revenue">% of eligible subscription revenue</option>
-          </SelectField>
-          <TextField
-            label="Approval notes"
+          <TextAreaField
+            label="Notes"
             value={rNotes}
             onChange={(e) => setRNotes(e.target.value)}
+            maxLength={400}
+            hint="Why these rates, and who approved them."
           />
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setRateOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={busy}>
-              Publish version
+              {rEditing ? 'Save changes' : 'Publish version'}
             </Button>
           </div>
         </form>

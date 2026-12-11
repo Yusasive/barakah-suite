@@ -425,3 +425,43 @@ test('every Funding tab opens and its main action works after the split [ADM-07]
   await expectRowAction(page, partnerRow, 'Activate');
   await expectAccessible(page);
 });
+
+test('staff publish a commission rate version ahead of time, then correct it before anything uses it', async ({
+  page,
+}) => {
+  const s = createStaff(staffEmail(), 'Rami Rates');
+  await signIn(page, s);
+  await page.goto(`${ADMIN}/partners`);
+  await page.getByRole('tab', { name: /Commission Rates/ }).click();
+
+  // published for next month, in percentages
+  const next = new Date(Date.now() + 40 * 86_400_000);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(next);
+  const note = `Planned rates ${Date.now()}`;
+  await page.getByRole('button', { name: 'Publish new version' }).click();
+  const form = page.getByRole('dialog', { name: 'Publish a rate version' });
+  await form.getByLabel('Starts on').fill(day);
+  await form.getByLabel('Notes').fill(note);
+  await form.getByRole('button', { name: 'Publish version' }).click();
+  const row = page.getByRole('row', { name: new RegExp(note) });
+  await expect(row.getByText('Scheduled')).toBeVisible();
+  await expect(row).toContainText('10% / 5%');
+
+  // nothing has used it, so it can be corrected; a wrong figure is caught first
+  await rowAction(page, row, 'Edit');
+  const edit = page.getByRole('dialog', { name: /^Edit rate version v\d+$/ });
+  await edit.getByLabel('First year (%)').first().fill('120');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(edit.getByText('A percentage from 0 to 50.')).toBeVisible();
+  await edit.getByLabel('First year (%)').first().fill('12.5');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText(/Rate version v\d+ updated/)).toBeVisible();
+  await expect(row).toContainText('12.5% / 5%');
+
+  // a new version can start from any existing one, with its figures filled in
+  await rowAction(page, row, 'Start a new version from this');
+  const copy = page.getByRole('dialog', { name: 'Publish a rate version' });
+  await expect(copy.getByLabel('First year (%)').first()).toHaveValue('12.5');
+  await copy.getByRole('button', { name: 'Cancel' }).click();
+  await expectAccessible(page);
+});

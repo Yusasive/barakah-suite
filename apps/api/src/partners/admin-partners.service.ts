@@ -548,9 +548,17 @@ export class AdminPartnersService {
   async listRates() {
     return this.db.tx(async (tx) => {
       const { rows } = await tx.query(
+        // in_use: commission has already been worked out with it, so it is part of the record and stays as it is.
+        // in_force: the version a new commission in its category would use now; scheduled: one that starts later.
         `SELECT r.id, r.version, r.category, r.l1_year1_bps, r.l1_later_bps,
                 r.l2_year1_bps, r.l2_later_bps, r.l2_base, r.effective_from::text,
-                r.notes, r.created_at::text, u.name AS approved_by_name
+                r.notes, r.created_at::text, u.name AS approved_by_name,
+                (EXISTS (SELECT 1 FROM partner_commission_ledger l WHERE l.rate_version_id = r.id)
+                 OR EXISTS (SELECT 1 FROM agent_commissions c WHERE c.rate_version_id = r.id)) AS in_use,
+                r.effective_from > now() AS scheduled,
+                r.id = (SELECT x.id FROM partner_commission_rates x
+                         WHERE x.category = r.category AND x.effective_from <= now()
+                         ORDER BY x.effective_from DESC, x.version DESC LIMIT 1) AS in_force
            FROM partner_commission_rates r
            LEFT JOIN platform_users u ON u.id = r.approved_by
           ORDER BY r.effective_from DESC, r.version DESC`,
@@ -610,6 +618,92 @@ export class AdminPartnersService {
       });
 
       return { id, version: nextVer };
+    });
+  }
+
+  /**
+   * Correct a rate version that no commission has been worked out with yet (one scheduled ahead, or one published by
+   * mistake). A version already used stays exactly as it is: earned commission points at it, and changing it would
+   * rewrite what partners were paid on. The row is locked first, so a commission cannot start using it mid-edit.
+   */
+  async updateRateVersion(
+    staff: StaffProfile,
+    id: string,
+    input: {
+      l1Year1Bps: number;
+      l1LaterBps: number;
+      l2Year1Bps: number;
+      l2LaterBps: number;
+      l2Base: 'l1_commission' | 'subscription_revenue';
+      effectiveFrom?: string;
+      notes?: string;
+    },
+    ip?: string,
+  ) {
+    return this.db.tx(async (tx) => {
+      const cur = (
+        await tx.query<{
+          version: number;
+          category: string;
+          l1_year1_bps: number;
+          l1_later_bps: number;
+          l2_year1_bps: number;
+          l2_later_bps: number;
+          l2_base: string;
+          effective_from: string;
+        }>(
+          `SELECT version, category, l1_year1_bps, l1_later_bps, l2_year1_bps, l2_later_bps, l2_base,
+                  effective_from::text
+             FROM partner_commission_rates WHERE id = $1 FOR UPDATE`,
+          [id],
+        )
+      ).rows[0];
+      if (!cur) throw new DomainError('NOT_FOUND', 404, 'Rate version not found.');
+      const used = (
+        await tx.query<{ used: boolean }>(
+          `SELECT EXISTS (SELECT 1 FROM partner_commission_ledger WHERE rate_version_id = $1)
+               OR EXISTS (SELECT 1 FROM agent_commissions WHERE rate_version_id = $1) AS used`,
+          [id],
+        )
+      ).rows[0]?.used;
+      if (used)
+        throw new DomainError(
+          'RATE_IN_USE',
+          409,
+          `Commission has already been worked out with v${cur.version}, so it stays as it is. Publish a new version with the rates you want instead.`,
+        );
+
+      await tx.query(
+        `UPDATE partner_commission_rates
+            SET l1_year1_bps = $2, l1_later_bps = $3, l2_year1_bps = $4, l2_later_bps = $5, l2_base = $6,
+                effective_from = COALESCE($7::timestamptz, effective_from),
+                notes = $8, approved_by = $9
+          WHERE id = $1`,
+        [
+          id,
+          input.l1Year1Bps,
+          input.l1LaterBps,
+          input.l2Year1Bps,
+          input.l2LaterBps,
+          input.l2Base,
+          input.effectiveFrom || null,
+          input.notes?.trim() || null,
+          staff.id,
+        ],
+      );
+
+      const was = `L1 ${cur.l1_year1_bps}/${cur.l1_later_bps} bps, L2 ${cur.l2_year1_bps}/${cur.l2_later_bps} bps (${cur.l2_base})`;
+      const now = `L1 ${input.l1Year1Bps}/${input.l1LaterBps} bps, L2 ${input.l2Year1Bps}/${input.l2LaterBps} bps (${input.l2Base})`;
+      await this.audit.record(tx, staff, {
+        action: 'partner.rate_edited',
+        entityType: 'partner_commission_rate',
+        entityId: id,
+        summary: `Edited unused partner commission rate v${cur.version} (${cur.category}): ${was} → ${now}${
+          input.effectiveFrom ? `, effective ${input.effectiveFrom}` : ''
+        }`,
+        ip,
+      });
+      return { id, version: cur.version };
     });
   }
 
