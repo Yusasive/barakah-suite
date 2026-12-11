@@ -15,8 +15,17 @@ import {
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { act, type PartnerProfile } from '@/lib/api';
-import { showDate } from '@/lib/format';
+import { showDate, showDateTime } from '@/lib/format';
 import { usePartnerSession } from '@/lib/session';
+
+/** the handbook a partner accepts; its version is recorded with the acceptance (CURRENT_AGREEMENT_VERSION) */
+const HANDBOOK_URL = '/docs/barakah-suite-partner-handbook-v2.0.pdf';
+
+/** "handbook-2.0" as "Partner Handbook v2.0"; an older agreement keeps its own label */
+function versionLabel(v: string): string {
+  const m = /^handbook-(.+)$/.exec(v);
+  return m ? `Partner Handbook v${m[1]}` : `agreement ${v}`;
+}
 
 type StepState = { tone: Tone; label: string; done: boolean };
 
@@ -70,6 +79,7 @@ export default function PartnerOnboardingPage() {
 
   const identity = identityState(partner);
   const signed = Boolean(partner.agreementSignedAt);
+  const [readHandbook, setReadHandbook] = useState(false);
   const trained = Boolean(partner.trainingCompletedAt);
   const active = partner.onboardingStage === 'active';
   const doneCount = [identity.done, signed, trained].filter(Boolean).length;
@@ -117,7 +127,7 @@ export default function PartnerOnboardingPage() {
     setBusy('agreement');
     try {
       await act('POST', '/partner/onboarding/agreement', { signatureName: sigName.trim() });
-      toast('Agreement signed. Thank you.', 'success');
+      toast('Handbook accepted. Thank you.', 'success');
       await refreshProfile();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -143,7 +153,7 @@ export default function PartnerOnboardingPage() {
     { href: '#identity', title: 'Identity and bank', state: identity },
     {
       href: '#agreement',
-      title: 'Partner agreement',
+      title: 'Partner Handbook',
       state: signed
         ? { tone: 'success', label: 'Signed', done: true }
         : { tone: 'neutral', label: 'To do', done: false },
@@ -397,41 +407,63 @@ export default function PartnerOnboardingPage() {
       <Card id="agreement" className="ph-anchor">
         <div className="card-head">
           <div>
-            <h2>2. The partner agreement</h2>
+            <h2>2. The Partner Handbook</h2>
             <p className="small muted" style={{ margin: 0 }}>
-              How we work together, in short.
+              Read the handbook, then accept it by typing your full legal name.
             </p>
           </div>
-          <Badge tone={signed ? 'success' : 'neutral'}>{signed ? 'Signed' : 'To do'}</Badge>
+          <Badge tone={signed ? 'success' : 'neutral'}>{signed ? 'Accepted' : 'To do'}</Badge>
         </div>
+        <a className="ph-handbook" href={HANDBOOK_URL} target="_blank" rel="noopener" download>
+          <span className="ph-handbook-icon">
+            <Icon name="book-open-text" />
+          </span>
+          <span className="ph-handbook-text">
+            <strong>Barakah Suite Partner Handbook</strong>
+            <span className="small muted">Version 2.0, December 2026 · PDF, 13 pages</span>
+          </span>
+          <span className="ph-handbook-action">
+            <Icon name="download" size="sm" /> Download
+          </span>
+        </a>
         {signed ? (
           <p style={{ margin: 0 }}>
-            Signed on <strong>{showDate(partner.agreementSignedAt)}</strong>
-            {partner.agreementVersion ? ` (version ${partner.agreementVersion})` : ''}.
+            Accepted on <strong>{showDateTime(partner.agreementSignedAt)}</strong>
+            {partner.agreementVersion ? ` (${versionLabel(partner.agreementVersion)})` : ''}.
           </p>
         ) : (
           <form onSubmit={onSignAgreement} className="stack-form">
-            <ul className="ph-terms">
-              <li>You represent Barakah Suite honestly, and never promise what it does not do.</li>
-              <li>
-                You never ask a business for its passwords or bank details. Businesses set up their
-                own accounts.
-              </li>
-              <li>
-                You earn only on subscription payments businesses actually make, never for sign-ups
-                alone.
-              </li>
-            </ul>
+            <blockquote className="ph-ack">
+              I confirm that I have received, read and understood the Barakah Suite Partner Handbook
+              and the approved terms applicable to my assigned partner category. I agree to comply
+              with its rules, responsibilities, confidentiality requirements, referral and
+              commission policies, and code of conduct. I understand that I must not promise
+              financing approval, guaranteed funding, income or results, or act beyond my assigned
+              authority. By entering my full legal name and submitting this acknowledgement, I
+              confirm my acceptance.
+            </blockquote>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={readHandbook}
+                onChange={(e) => setReadHandbook(e.target.checked)}
+              />
+              <span>I have read the Partner Handbook and agree to the statement above.</span>
+            </label>
             <TextField
-              label="Type your full name to sign"
+              label="Type your full legal name"
               value={sigName}
               onChange={(e) => setSigName(e.target.value)}
               required
               autoComplete="name"
             />
             <div className="actions">
-              <Button type="submit" loading={busy === 'agreement'} disabled={!sigName.trim()}>
-                Sign the agreement
+              <Button
+                type="submit"
+                loading={busy === 'agreement'}
+                disabled={!readHandbook || !sigName.trim()}
+              >
+                Accept and continue
               </Button>
             </div>
           </form>

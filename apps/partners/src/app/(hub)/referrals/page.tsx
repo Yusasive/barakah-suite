@@ -204,8 +204,8 @@ export default function PartnerReferralsPage() {
               </Link>
             }
           >
-            Once your identity is verified, the agreement is signed and the short training is done,
-            your personal links and QR codes appear here.
+            Once your identity is verified, the Partner Handbook is accepted and the short training
+            is done, your personal links and QR codes appear here.
           </EmptyState>
         </Card>
       ) : (

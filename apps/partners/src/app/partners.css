@@ -431,3 +431,61 @@
 .ph-apply-card {
   inline-size: min(520px, 100%);
 }
+
+/* the Partner Handbook download and the acknowledgement a partner accepts */
+.ph-handbook {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  margin-block-end: var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 10px);
+  background: var(--surface-2, var(--surface));
+  color: inherit;
+  text-decoration: none;
+}
+.ph-handbook:hover,
+.ph-handbook:focus-visible {
+  border-color: var(--primary);
+}
+.ph-handbook-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  flex: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--accent-text);
+}
+.ph-handbook-text {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+  flex: 1;
+}
+.ph-handbook-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.ph-ack {
+  margin: 0;
+  padding: var(--s-3) var(--s-4);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  line-height: 1.6;
+}
+@media (max-width: 520px) {
+  .ph-handbook {
+    flex-wrap: wrap;
+  }
+  .ph-handbook-action {
+    inline-size: 100%;
+  }
+}

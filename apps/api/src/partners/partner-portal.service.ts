@@ -6,7 +6,8 @@ import { PlatformDbService } from '../platform/admin/platform-db.service.js';
 import { PartnerCommissionService } from './partner-commission.service.js';
 import type { PartnerPrincipal } from './partner.guard.js';
 
-export const CURRENT_AGREEMENT_VERSION = '2026.11-revamped';
+// the Partner Handbook a partner accepts during setup (apps/partners/public/docs/barakah-suite-partner-handbook-v2.0.pdf)
+export const CURRENT_AGREEMENT_VERSION = 'handbook-2.0';
 
 @Injectable()
 export class PartnerPortalService {

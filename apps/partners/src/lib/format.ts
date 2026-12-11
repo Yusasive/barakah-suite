@@ -13,6 +13,17 @@ export function showDate(value: string | null | undefined): string {
   return `${Number(d)} ${MONTHS[Number(m) - 1] ?? m} ${y}`;
 }
 
+/** an instant as the day and time it was in Lagos: "10 Dec 2026, 14:05" */
+export function showDateTime(value: string | null | undefined): string {
+  if (!value) return '—';
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Lagos',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+  return `${showDate(value)}, ${time}`;
+}
+
 /** a month key (2026-11, or a date in it) as "Nov 2026" */
 export function showMonth(value: string): string {
   const m = /^(\d{4})-(\d{2})/.exec(value);
