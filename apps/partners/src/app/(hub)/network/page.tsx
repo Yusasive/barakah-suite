@@ -44,7 +44,7 @@ export default function PartnerNetworkPage() {
   return (
     <>
       <PageHead
-        title="Partners you recruited"
+        title="Referred Partners"
         sub="People who joined the programme with your partner link. You earn when the businesses they bring pay, never for the sign-up alone."
         actions={
           <Link className="btn btn-secondary" href="/referrals">

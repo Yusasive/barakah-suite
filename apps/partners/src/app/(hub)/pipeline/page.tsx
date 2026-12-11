@@ -196,7 +196,7 @@ export default function PartnerPipelinePage() {
   return (
     <>
       <PageHead
-        title="My customers"
+        title="Prospects"
         sub="Every business you are talking to, from first contact to paying customer."
         actions={
           <Button onClick={startNew}>

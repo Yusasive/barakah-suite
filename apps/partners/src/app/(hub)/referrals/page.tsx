@@ -184,7 +184,7 @@ export default function PartnerReferralsPage() {
   return (
     <>
       <PageHead
-        title="Referral tools"
+        title="Referred Businesses"
         sub="Share your links. Businesses and partners who join through them are credited to you."
         actions={
           <Button variant="secondary" onClick={() => setDispOpen(true)}>

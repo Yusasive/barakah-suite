@@ -11,9 +11,9 @@ import { usePartnerSession } from '@/lib/session';
 const NAV = [
   { key: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
   { key: 'onboarding', label: 'Account setup', icon: 'shield-check' },
-  { key: 'pipeline', label: 'My customers', icon: 'users' },
-  { key: 'referrals', label: 'Referral tools', icon: 'handshake' },
-  { key: 'network', label: 'Partners I recruited', icon: 'trending-up' },
+  { key: 'pipeline', label: 'Prospects', icon: 'users' },
+  { key: 'referrals', label: 'Referred Businesses', icon: 'handshake' },
+  { key: 'network', label: 'Referred Partners', icon: 'trending-up' },
   { key: 'commissions', label: 'Commissions & payouts', icon: 'banknote' },
   { key: 'support', label: 'Messages & help', icon: 'life-buoy' },
 ] as const;
