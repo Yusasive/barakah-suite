@@ -567,6 +567,8 @@ describe('several companies', () => {
       'Second Co',
     ]);
 
+    // signing in counts as using the first company, so switch a moment later
+    clock.advance(60_000);
     const sw = await http
       .post('/me/switch-tenant')
       .set(authed(s.token))

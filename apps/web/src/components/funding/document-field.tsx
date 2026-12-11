@@ -7,7 +7,15 @@ import { useId, useRef, useState } from 'react';
 import { MAX_ATTACHMENT_BYTES, toBase64 } from '@/components/attachments';
 import { api, apiFile, saveFile } from '@/lib/api';
 
-const TYPE_NAMES: Record<string, string> = { '.pdf': 'PDF', '.docx': 'Word', '.xlsx': 'Excel' };
+const TYPE_NAMES: Record<string, string> = {
+  '.pdf': 'PDF',
+  '.docx': 'Word',
+  '.xlsx': 'Excel',
+  '.png': 'PNG',
+  '.jpg': 'JPG',
+  '.jpeg': 'JPEG',
+  '.webp': 'WebP',
+};
 
 /**
  * A funding question answered with a document. The file is stored with the application's other
@@ -20,6 +28,7 @@ export function DocumentField({
   value,
   onChange,
   readOnly,
+  required = true,
 }: {
   label: string;
   /** e.g. ".pdf,.docx" */
@@ -28,6 +37,8 @@ export function DocumentField({
   value: FundingDocumentRef | undefined;
   onChange: (ref: FundingDocumentRef | undefined) => void;
   readOnly?: boolean;
+  /** false when the question can be skipped, e.g. when another answer will do instead */
+  required?: boolean;
 }) {
   const id = useId();
   const toast = useToast();
@@ -39,6 +50,7 @@ export function DocumentField({
   const kinds = accept
     .split(',')
     .map((x) => TYPE_NAMES[x.trim()] ?? x.trim())
+    .filter((x, i, all) => all.indexOf(x) === i)
     .join(', ');
 
   const choose = async (f: File | undefined) => {
@@ -81,7 +93,7 @@ export function DocumentField({
     <div className="field">
       <label htmlFor={id}>
         {label}
-        {!readOnly && <span aria-hidden="true"> *</span>}
+        {!readOnly && required && <span aria-hidden="true"> *</span>}
       </label>
       <div
         style={{

@@ -201,6 +201,11 @@ describe('printable documents', () => {
     expect(
       await rows(c, `SELECT 1 FROM audit_log WHERE action='document_downloaded'`),
     ).toHaveLength(4);
+
+    // an issued credit note carries a QR code like the invoice and receipt; a draft waybill has none yet
+    const docs = app.get(DocumentsService);
+    expect((await docs.creditNoteLayout(c.tenantId, cn.id)).qr).toContain('Credit note CN-00001');
+    expect((await docs.waybillLayout(c.tenantId, wb.id)).qr).toBeUndefined();
   });
 
   it('a draft invoice prints (marked as a draft) and a cancelled one prints as cancelled', async () => {
@@ -517,6 +522,11 @@ describe('waybill QR scan confirmation', () => {
     const url = docs.waybillConfirmUrl(c.tenantId, wb.id);
     const token = url.split('/waybill/')[1]!;
 
+    // the printed copy carries the link as a QR code, and spaces for each person to sign
+    const onTheWay = await docs.waybillLayout(c.tenantId, wb.id);
+    expect(onTheWay).toMatchObject({ qr: url, qrCaption: 'Scan to confirm' });
+    expect(onTheWay.signatures).toEqual(['Inventory officer', 'Driver', 'Customer']);
+
     // Forged and tampered tokens are refused with 404
     await http.get('/public/waybills/not-a-valid-token').expect(404);
     await http.get(`/public/waybills/${token.slice(0, -1)}X`).expect(404);
@@ -557,5 +567,11 @@ describe('waybill QR scan confirmation', () => {
         lines: [{ lineNo: 1, delivered: '8' }],
       })
       .expect(409);
+
+    // once delivered, the copy keeps its QR code: scanning it shows what was delivered
+    expect(await docs.waybillLayout(c.tenantId, wb.id)).toMatchObject({
+      qr: url,
+      qrCaption: 'Scan to check',
+    });
   });
 });

@@ -312,10 +312,14 @@ export class DocumentsService {
     const c = await this.sales.getCreditNote(tenantId, id);
     return this.db.forTenant(tenantId, async (tx) => {
       const co = await this.company(tx);
-      const { base } = await this.look(tx);
+      const { settings, base } = await this.look(tx);
       const lines = c.lines as Array<Record<string, any>>;
       return {
         ...base,
+        qr:
+          settings.showQrCode && c.status !== 'draft'
+            ? qrText(co.name, 'Credit note', c.number, c.date, BigInt(c.totals.total), {})
+            : null,
         company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'CREDIT NOTE',
         number: c.number,
@@ -380,7 +384,8 @@ export class DocumentsService {
           ...(w.driverPhone ? ([['Driver phone', w.driverPhone]] as Array<[string, string]>) : []),
         ],
         party: { label: 'Deliver to', lines: party },
-        // On the way: the receiver scans this, enters what arrived, and the waybill is marked delivered.
+        // Every numbered copy carries the waybill's link. On the way, the receiver scans it, enters
+        // what arrived, and the waybill is marked delivered; before and after, it shows the waybill's status.
         ...(w.status === 'dispatched'
           ? {
               qr: this.waybillConfirmUrl(tenantId, w.id),
@@ -392,7 +397,9 @@ export class DocumentsService {
                 ],
               },
             }
-          : {}),
+          : w.number && w.status !== 'draft'
+            ? { qr: this.waybillConfirmUrl(tenantId, w.id), qrCaption: 'Scan to check' }
+            : {}),
         columns: [
           { label: '#', weight: 0.6 },
           { label: 'Description', weight: 6 },
@@ -436,7 +443,7 @@ export class DocumentsService {
       .slice(0, 32);
   }
 
-  /** The link in a dispatched waybill's QR code. It works only while the waybill is out for delivery. */
+  /** The link in a waybill's QR code: it confirms delivery while the waybill is out, and shows it otherwise. */
   waybillConfirmUrl(tenantId: string, waybillId: string) {
     return `${this.env.APP_BASE_URL}/waybill/${tenantId}.${waybillId}.${this.waybillSig(tenantId, waybillId)}`;
   }
