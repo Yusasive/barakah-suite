@@ -16,6 +16,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { TicketRating } from '@/components/ticket-rating';
 
 interface Ticket {
   id: string;
@@ -26,6 +27,8 @@ interface Ticket {
   status: string;
   created_at: string;
   updated_at: string;
+  satisfaction_rating?: number | null;
+  satisfaction_comment?: string | null;
 }
 
 interface AccessGrant {
@@ -234,7 +237,10 @@ export default function TenantSupportPage() {
                         </td>
                         <td>
                           <Button small variant="secondary" onClick={() => void openThread(t)}>
-                            View thread
+                            {(t.status === 'resolved' || t.status === 'closed') &&
+                            t.satisfaction_rating == null
+                              ? 'Rate how we did'
+                              : 'View thread'}
                           </Button>
                         </td>
                       </tr>
@@ -421,6 +427,19 @@ export default function TenantSupportPage() {
               </div>
             ))}
           </div>
+          {activeTicket &&
+            (activeTicket.status === 'resolved' || activeTicket.status === 'closed') && (
+              <TicketRating
+                key={activeTicket.id}
+                ticketId={activeTicket.id}
+                rating={activeTicket.satisfaction_rating ?? null}
+                comment={activeTicket.satisfaction_comment ?? null}
+                onRated={() => {
+                  void openThread(activeTicket);
+                  void load();
+                }}
+              />
+            )}
           {activeTicket?.status !== 'closed' && (
             <form onSubmit={sendReply} style={{ display: 'grid', gap: 10 }}>
               <TextAreaField

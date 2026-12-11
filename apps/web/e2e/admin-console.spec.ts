@@ -533,7 +533,8 @@ test('a support member who answers and resolves an unassigned ticket is credited
   // a business raises a ticket from its app
   const biz = await browser.newContext();
   const owner = await biz.newPage();
-  await signUpAndLogIn(owner, { business: `Kpi Ticket Co ${Date.now()}`, owner: 'Abdul Owner' });
+  const company = `Kpi Ticket Co ${Date.now()}`;
+  await signUpAndLogIn(owner, { business: company, owner: 'Abdul Owner' });
   const subject = `No logos on reports ${Date.now()}`;
   await owner.goto('/support');
   await owner.getByRole('button', { name: 'New support ticket' }).click();
@@ -545,7 +546,6 @@ test('a support member who answers and resolves an unassigned ticket is credited
     .last()
     .click();
   await expect(owner.getByText(subject)).toBeVisible();
-  await biz.close();
 
   // a Support member, with nothing assigned to them, answers it and marks it resolved
   const agentName = `Ayo Agent ${Date.now()}`;
@@ -567,6 +567,15 @@ test('a support member who answers and resolves an unassigned ticket is credited
   await expect(thread.getByLabel('Status')).toHaveValue('resolved');
   await agentCtx.close();
 
+  // the business rates how it was handled
+  await owner.reload();
+  await owner.getByRole('button', { name: 'Rate how we did' }).click();
+  await owner.getByRole('radio', { name: '4: Good' }).click();
+  await owner.getByLabel('Anything to add?').fill('Quick and clear.');
+  await owner.getByRole('button', { name: 'Send rating' }).click();
+  await expect(owner.getByText(/You rated this/)).toContainText('4 out of 5');
+  await biz.close();
+
   // a super admin sees the work on Staff Performance, Customer Service
   const boss = createStaff(staffEmail(), 'Bola Boss');
   await signIn(page, boss);
@@ -576,6 +585,18 @@ test('a support member who answers and resolves an unassigned ticket is credited
   await expect(mine).toContainText('1 resolved');
   await expect(mine).toContainText('0 open');
   await expect(mine).toContainText(/\d+ min|\d+(\.\d)?h/);
+  await expect(mine).toContainText('4/5');
+
+  // the company is given to the agent, and their Customers and Retention follow
+  await page.goto(`${ADMIN}/companies?search=${encodeURIComponent(company)}`);
+  await page.getByRole('link', { name: company, exact: true }).first().click();
+  await page.getByRole('button', { name: 'Notes and follow-ups' }).click();
+  await page.getByLabel('Staff owner').selectOption({ label: agentName });
+  await expect(page.getByText('Saved').first()).toBeVisible();
+  await page.goto(`${ADMIN}/staff-performance`);
+  await page.getByRole('tab', { name: /Customer Service Team/ }).click();
+  await expect(mine.getByRole('link', { name: '1' })).toBeVisible();
+  await expect(mine).toContainText('100%');
   await page.screenshot({ path: 'test-results/kpi-customer-service.png', fullPage: true });
 
   // and is put in the Customer Service team with a target, instead of Operations

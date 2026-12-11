@@ -366,7 +366,9 @@ export default function StaffPerformancePage() {
             assigned to them, or when they answer or resolve it (an unassigned ticket becomes
             theirs). Resolved tickets count in the period they were resolved; outstanding means the
             open tickets they hold now. Response time runs from when the ticket was opened to their
-            first reply the customer sees.
+            first reply the customer sees. Customers and Retention count the companies they look
+            after (set on the Companies page); CSAT is the average rating businesses give their
+            resolved tickets.
           </li>
           <li>The dates at the top choose the period. Targets are set month by month.</li>
         </ol>
@@ -640,6 +642,16 @@ export default function StaffPerformancePage() {
 
           {tab === 'support' && (
             <Card title="Customer Service Team Analytics">
+              <p className="small muted" style={{ marginBlockStart: 0 }}>
+                <strong>Customers</strong> and <strong>Retention</strong> count the companies each
+                person looks after. Give someone companies on the{' '}
+                <Link className="link" href="/companies">
+                  Companies
+                </Link>{' '}
+                page: open a company and choose them under <em>Who looks after this business</em>,
+                or tick several companies and use <em>Give to someone</em>. <strong>CSAT</strong> is
+                the average of the 1 to 5 ratings businesses give their resolved tickets.
+              </p>
               {data.customerServiceTeam.length === 0 ? (
                 <EmptyState icon="life-buoy" title="No customer service records in this period" />
               ) : (
@@ -663,7 +675,12 @@ export default function StaffPerformancePage() {
                             <strong>{r.name}</strong>
                             <div className="small muted">{r.email}</div>
                           </td>
-                          <td className="num num-col">{r.customersAssigned}</td>
+                          <td className="num num-col">
+                            {/* the companies they look after: open that list to see or change them */}
+                            <Link className="link" href={`/companies?assignee=${r.staffId}`}>
+                              {r.customersAssigned}
+                            </Link>
+                          </td>
                           <td className="num num-col">
                             <strong>{r.ticketsResolved} resolved</strong> · {r.ticketsOutstanding}{' '}
                             open

@@ -37,6 +37,9 @@ interface TicketRow {
   created_at: string;
   updated_at: string;
   message_count: number;
+  /** the business's rating of how it was handled, once resolved (1 to 5) */
+  satisfaction_rating?: number | null;
+  satisfaction_comment?: string | null;
 }
 
 interface TicketMessage {
@@ -368,6 +371,9 @@ export default function AdminSupportPage() {
                       </td>
                       <td>
                         <StatusBadge status={t.status} />
+                        {t.satisfaction_rating != null && (
+                          <div className="small muted">Rated {t.satisfaction_rating}/5</div>
+                        )}
                       </td>
                       <td className="num num-col">{t.message_count}</td>
                       <td className="num-col">
@@ -484,6 +490,14 @@ export default function AdminSupportPage() {
       >
         {activeTicket && (
           <div className="stack-form">
+            {activeTicket?.satisfaction_rating != null && (
+              <Alert tone={activeTicket.satisfaction_rating >= 4 ? 'success' : 'warning'}>
+                <span>
+                  <strong>Customer rating: {activeTicket.satisfaction_rating} out of 5.</strong>
+                  {activeTicket.satisfaction_comment && <> “{activeTicket.satisfaction_comment}”</>}
+                </span>
+              </Alert>
+            )}
             <div className="form-row">
               <SelectField
                 label="Status"

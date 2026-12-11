@@ -255,7 +255,7 @@ export class PlatformStaffPerformanceService {
                     (SELECT ROUND(AVG(st.satisfaction_rating)::numeric, 2)::text
                        FROM support_tickets st
                       WHERE COALESCE(st.resolved_by, st.assigned_to) = pu.id AND st.satisfaction_rating IS NOT NULL
-                        AND st.created_at::date BETWEEN $1::date AND $2::date) AS avg_csat
+                        AND st.resolved_at::date BETWEEN $1::date AND $2::date) AS avg_csat
                FROM platform_users pu
               WHERE pu.status = 'active'`,
             [fromDate, toDate],

@@ -29,6 +29,12 @@ describe('support tickets count for the staff member who did the work', () => {
       }).expect(201)
     ).body as { id: string };
 
+    // a rating before it is resolved is refused
+    expect(
+      (await P.post(tenant, `/support/tickets/${ticket.id}/rating`, { rating: 5 }).expect(409)).body
+        .code,
+    ).toBe('NOT_RESOLVED');
+
     // nobody assigned it; the agent answers and resolves it
     await P.post(agent.token, `/admin/support/tickets/${ticket.id}/reply`, {
       body: 'Thanks, we are fixing it now.',
@@ -67,6 +73,23 @@ describe('support tickets count for the staff member who did the work', () => {
     const me = kpi.customerServiceTeam.find((r) => r.staffId === agent.s.id);
     expect(me).toMatchObject({ ticketsResolved: 1, ticketsOutstanding: 0 });
     expect(me?.avgResponseHours).not.toBeNull();
+
+    // the business rates it: that is the CSAT staff performance shows, and staff see the comment on the ticket
+    await P.post(tenant, `/support/tickets/${ticket.id}/rating`, { rating: 6 }).expect(422);
+    await P.post(tenant, `/support/tickets/${ticket.id}/rating`, {
+      rating: 4,
+      comment: 'Quick and clear.',
+    }).expect(200);
+    const rated = (
+      await P.get(su.token, `/admin/staff-performance?from=${today()}&to=${today()}`).expect(200)
+    ).body.customerServiceTeam.find((r: { staffId: string }) => r.staffId === agent.s.id);
+    expect(rated.avgSatisfaction).toBe(4);
+    const seen = (await P.get(agent.token, `/admin/support/tickets/${ticket.id}`).expect(200)).body
+      .ticket;
+    expect(seen).toMatchObject({
+      satisfaction_rating: 4,
+      satisfaction_comment: 'Quick and clear.',
+    });
 
     // reopened, it is outstanding again and no longer counted as resolved
     await P.http

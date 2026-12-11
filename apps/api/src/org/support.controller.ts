@@ -37,6 +37,13 @@ const replyTicketBody = z
   })
   .strict();
 
+const rateTicketBody = z
+  .object({
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
 @Controller('support')
 @AllowWhenPaused()
 export class SupportController {
@@ -69,6 +76,17 @@ export class SupportController {
     @Body(new ZodValidationPipe(replyTicketBody)) body: z.infer<typeof replyTicketBody>,
   ) {
     return this.support.replyTicket(id, body.body);
+  }
+
+  /** the business rates how its resolved ticket was handled: what Staff Performance reports as CSAT */
+  @Post('tickets/:id/rating')
+  @HttpCode(200)
+  @TenantMember()
+  rateTicket(
+    @Param('id', uuid) id: string,
+    @Body(new ZodValidationPipe(rateTicketBody)) body: z.infer<typeof rateTicketBody>,
+  ) {
+    return this.support.rateTicket(id, body.rating, body.comment);
   }
 
   // Support access requests from Barakah staff (SEC-06). A lapsed subscription must not stop a business ending access.

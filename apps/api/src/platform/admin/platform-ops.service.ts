@@ -1229,6 +1229,7 @@ export class PlatformOpsService {
                 st.subject, st.category, st.priority, st.status,
                 st.assigned_to, pu.name AS assigned_name,
                 st.resolved_at::text, st.created_at::text, st.updated_at::text,
+                st.satisfaction_rating,
                 (SELECT COUNT(*)::int FROM support_ticket_messages m WHERE m.ticket_id = st.id) AS message_count
            FROM support_tickets st
            JOIN tenants t ON t.id = st.tenant_id
@@ -1267,7 +1268,8 @@ export class PlatformOpsService {
         `SELECT st.id, st.ticket_no, st.tenant_id, t.name AS company_name,
                 st.subject, st.category, st.priority, st.status,
                 st.assigned_to, pu.name AS assigned_name,
-                st.resolved_at::text, st.created_at::text, st.updated_at::text
+                st.resolved_at::text, st.created_at::text, st.updated_at::text,
+                st.satisfaction_rating, st.satisfaction_comment
            FROM support_tickets st
            JOIN tenants t ON t.id = st.tenant_id
            LEFT JOIN platform_users pu ON pu.id = st.assigned_to
