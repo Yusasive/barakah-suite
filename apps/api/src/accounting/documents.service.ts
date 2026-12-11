@@ -415,6 +415,8 @@ export class DocumentsService {
             .filter(Boolean)
             .join('\n') || null,
         signatures: ['Inventory officer', 'Driver', 'Customer'],
+        // each signs, names themselves and dates it: goods leave, travel and arrive on paper
+        signatureFields: ['Name', 'Signature', 'Date'],
       };
     });
   }

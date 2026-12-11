@@ -27,6 +27,11 @@ export interface DocLayout {
   terms?: string | null;
 
   signatures?: string[];
+  /**
+   * When set, each signature is a box headed by who signs, with a line for each of these (Name, Signature, Date),
+   * rather than a single line: for a waybill, where a driver or customer signs without a printed name.
+   */
+  signatureFields?: string[];
 
   template?: DocTemplate;
 
@@ -346,7 +351,43 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
   if (d.terms) block('TERMS AND CONDITIONS', d.terms);
 
   // -------------------------------------------------------------- signatures
-  if (d.signatures?.length) {
+  if (d.signatures?.length && d.signatureFields?.length) {
+    const n = d.signatures.length;
+    const fields = d.signatureFields;
+    const gap = 14;
+    const bw = (W - gap * (n - 1)) / n;
+    const bh = 24 + fields.length * 24;
+    // near the foot of the last page when there is room, so the boxes sit where people expect to sign
+    y = room(y + 24, bh);
+    const by = Math.max(y, limit() - bh - 6);
+    d.signatures.forEach((who, i) => {
+      const bx = L + (bw + gap) * i;
+      doc.roundedRect(bx, by, bw, bh, 4).lineWidth(0.6).strokeColor(RULE).stroke();
+      doc
+        .font('b')
+        .fontSize(8.5)
+        .fillColor(BRAND)
+        .text(who.toUpperCase(), bx + 10, by + 9, {
+          width: bw - 20,
+          lineBreak: false,
+          ellipsis: true,
+        });
+      fields.forEach((f, j) => {
+        const fy = by + 24 + j * 24 + 12;
+        doc
+          .font('r')
+          .fontSize(8)
+          .fillColor(MUTED)
+          .text(f, bx + 10, fy - 9, { width: 50, lineBreak: false });
+        doc
+          .moveTo(bx + 62, fy)
+          .lineTo(bx + bw - 10, fy)
+          .lineWidth(0.5)
+          .strokeColor(INK)
+          .stroke();
+      });
+    });
+  } else if (d.signatures?.length) {
     const n = d.signatures.length;
     // near the foot of the last page when there is room, so the lines sit where people expect to sign
     y = room(y + 30, 40);
