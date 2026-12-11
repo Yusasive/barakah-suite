@@ -4,10 +4,19 @@ import { expectAccessible, expectNoHorizontalScroll, signUpAndLogIn, totp } from
 
 const ADMIN = 'http://localhost:3103';
 
-function createStaff(email: string, name = 'Sade Platform') {
+function createStaff(email: string, name = 'Sade Platform', role?: string) {
   const out = execFileSync(
     'pnpm',
-    ['--filter', '@barakah/api', 'platform:create-staff', '--email', email, '--name', name],
+    [
+      '--filter',
+      '@barakah/api',
+      'platform:create-staff',
+      '--email',
+      email,
+      '--name',
+      name,
+      ...(role ? ['--role', role] : []),
+    ],
     {
       encoding: 'utf8',
       env: {
@@ -514,4 +523,71 @@ test('every role is offered when inviting staff, a role can be changed later, an
   await page.goto(`${ADMIN}/staff-performance`);
   await page.getByText('How staff performance works').click();
   await expect(page.getByText('Role and team are two different things.')).toBeVisible();
+});
+
+test('a support member who answers and resolves an unassigned ticket is credited on Staff Performance', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(150_000);
+  // a business raises a ticket from its app
+  const biz = await browser.newContext();
+  const owner = await biz.newPage();
+  await signUpAndLogIn(owner, { business: `Kpi Ticket Co ${Date.now()}`, owner: 'Abdul Owner' });
+  const subject = `No logos on reports ${Date.now()}`;
+  await owner.goto('/support');
+  await owner.getByRole('button', { name: 'New support ticket' }).click();
+  const form = owner.getByRole('dialog', { name: 'New support ticket' });
+  await form.getByLabel('Subject').fill(subject);
+  await form.getByLabel('Details').fill('Our logo is missing on the budgeting and reports pages.');
+  await form
+    .getByRole('button', { name: /Submit|Send|Create/ })
+    .last()
+    .click();
+  await expect(owner.getByText(subject)).toBeVisible();
+  await biz.close();
+
+  // a Support member, with nothing assigned to them, answers it and marks it resolved
+  const agentName = `Ayo Agent ${Date.now()}`;
+  const agent = createStaff(staffEmail(), agentName, 'support');
+  const agentCtx = await browser.newContext();
+  const ag = await agentCtx.newPage();
+  await signIn(ag, agent);
+  await ag.goto(`${ADMIN}/support`);
+  const row = ag.getByRole('row', { name: new RegExp(subject) });
+  await rowAction(ag, row, 'Open thread');
+  const thread = ag.getByRole('dialog', { name: new RegExp(subject) });
+  // exactly what happened to Ayuba: pick Resolved, write a reply, send it
+  await thread.getByLabel('Status').selectOption('resolved');
+  await thread.getByLabel('Reply or internal note').fill('Thanks, we are fixing this today.');
+  await thread.getByRole('button', { name: 'Send reply and mark resolved' }).click();
+  await expect(ag.getByText(/and the ticket is now resolved/)).toBeVisible();
+  await expect(thread.getByText('Thanks, we are fixing this today.')).toBeVisible();
+  // the picked status stays as saved, not reset to the old one
+  await expect(thread.getByLabel('Status')).toHaveValue('resolved');
+  await agentCtx.close();
+
+  // a super admin sees the work on Staff Performance, Customer Service
+  const boss = createStaff(staffEmail(), 'Bola Boss');
+  await signIn(page, boss);
+  await page.goto(`${ADMIN}/staff-performance`);
+  await page.getByRole('tab', { name: /Customer Service Team/ }).click();
+  const mine = page.getByRole('row', { name: new RegExp(agentName) });
+  await expect(mine).toContainText('1 resolved');
+  await expect(mine).toContainText('0 open');
+  await expect(mine).toContainText(/\d+ min|\d+(\.\d)?h/);
+  await page.screenshot({ path: 'test-results/kpi-customer-service.png', fullPage: true });
+
+  // and is put in the Customer Service team with a target, instead of Operations
+  await page.getByRole('tab', { name: /Staff Config/ }).click();
+  const cfg = page.getByRole('row', { name: new RegExp(agentName) });
+  await expect(cfg).toContainText('operations');
+  await rowAction(page, cfg, 'Set team and KPI target');
+  const target = page.getByRole('dialog', { name: new RegExp(agentName) });
+  await target.getByLabel('Team').selectOption('customer_service');
+  await expect(target.getByText(/Saving moves .* to customer service/)).toBeVisible();
+  await target.getByLabel('Tickets resolved target').fill('40');
+  await target.getByRole('button', { name: /Save/ }).click();
+  await expect(page.getByText(/is now in the customer service team/)).toBeVisible();
+  await expect(cfg).toContainText('customer service');
 });

@@ -33,6 +33,14 @@ type Dept =
   | 'operations'
   | 'executive';
 
+/** an average time in hours as people say it: under an hour in minutes ("12 min"), otherwise "3.5h" */
+function showHours(h: number | string | null | undefined): string {
+  if (h === null || h === undefined || h === '') return '—';
+  const n = Number(h);
+  if (!Number.isFinite(n)) return '—';
+  return n < 1 ? `${Math.max(1, Math.round(n * 60))} min` : `${Number(n.toFixed(1))}h`;
+}
+
 /** A department for display. Older staff records can come back without one, so never assume a string. */
 function deptLabel(d: Dept | null | undefined): string {
   return d ? d.replace(/_/g, ' ') : 'no department';
@@ -641,7 +649,7 @@ export default function StaffPerformancePage() {
                       <tr>
                         <th>Staff</th>
                         <th className="num-col">Customers</th>
-                        <th className="num-col">Tickets (Resolved / Open)</th>
+                        <th className="num-col">Tickets</th>
                         <th className="num-col">Avg Response</th>
                         <th className="num-col">Avg Resolution</th>
                         <th className="num-col">CSAT</th>
@@ -657,15 +665,12 @@ export default function StaffPerformancePage() {
                           </td>
                           <td className="num num-col">{r.customersAssigned}</td>
                           <td className="num num-col">
-                            <strong>{r.ticketsHandled}</strong> ({r.ticketsResolved} /{' '}
-                            {r.ticketsOutstanding})
+                            <strong>{r.ticketsResolved} resolved</strong> · {r.ticketsOutstanding}{' '}
+                            open
+                            <div className="small muted">{r.ticketsHandled} handled</div>
                           </td>
-                          <td className="num num-col">
-                            {r.avgResponseHours !== null ? `${r.avgResponseHours}h` : '—'}
-                          </td>
-                          <td className="num num-col">
-                            {r.avgResolutionHours !== null ? `${r.avgResolutionHours}h` : '—'}
-                          </td>
+                          <td className="num num-col">{showHours(r.avgResponseHours)}</td>
+                          <td className="num num-col">{showHours(r.avgResolutionHours)}</td>
                           <td className="num num-col">
                             {r.avgSatisfaction !== null ? `${r.avgSatisfaction}/5` : '—'}
                           </td>
