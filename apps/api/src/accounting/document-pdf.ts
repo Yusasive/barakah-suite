@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
+import { canEncode128, code128Bars } from '@barakah/contracts';
 import { collect, registerFonts, stampFooters } from '../reports/export.service.js';
 import { formatKobo } from '../reports/table-doc.js';
 
@@ -40,6 +41,8 @@ export interface DocLayout {
   qr?: string | null;
   /** The words under the QR code. */
   qrCaption?: string;
+  /** a Code 128 barcode of this value under the document number (a waybill's number, for scanners) */
+  barcode?: string | null;
 }
 
 const INK = '#0f1d15';
@@ -120,9 +123,12 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
     .text(d.company.name, textX, top, { width: nameW, lineBreak: false, ellipsis: true });
   doc.font('r').fontSize(8.5).fillColor(subColour);
   let y = top + 20;
+  // a long address wraps onto a second line: each line is measured, so the next never prints on top of it
   for (const l of d.company.lines) {
-    doc.text(l, textX, y, { width: nameW, lineBreak: false, ellipsis: true });
-    y += 11;
+    const two = doc.currentLineHeight(true) * 2 + 2; // at most two lines, then "…"
+    const h = Math.min(doc.heightOfString(l, { width: nameW }), two);
+    doc.text(l, textX, y, { width: nameW, height: two, ellipsis: true });
+    y += Math.max(11, h + 1);
   }
   doc
     .font('b')
@@ -149,8 +155,21 @@ export async function renderDocument(d: DocLayout, generatedAt: Date): Promise<B
         lineBreak: false,
       });
 
+  // a barcode of the number, right-aligned under the status, for scanners in the warehouse and on delivery
+  let headEnd = y;
+  if (d.barcode && canEncode128(d.barcode)) {
+    const { bars, width } = code128Bars(d.barcode);
+    const by = top + 58;
+    const bh = 26;
+    const m = Math.min(1.1, (W * 0.34) / width);
+    const bx = L + W - width * m;
+    if (modern) doc.rect(bx, by - 3, width * m, bh + 6).fill('#ffffff');
+    for (const b of bars) doc.rect(bx + b.x * m, by, b.w * m, bh).fill(INK);
+    headEnd = Math.max(headEnd, by + bh + 4);
+  }
+
   // ---------------------------------------------------------- party and meta
-  y = modern ? 124 : Math.max(y, 100) + 14;
+  y = modern ? Math.max(124, headEnd + 14) : Math.max(headEnd, 100) + 14;
   if (!modern)
     doc
       .moveTo(L, y)
