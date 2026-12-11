@@ -97,6 +97,26 @@ export class PartnerPortalService {
 
       const rate = await this.commissions.activeRateForCategory(tx, partner.category);
 
+      const recentAlerts = (
+        await tx.query<{
+          id: string;
+          kind: string;
+          title: string;
+          body: string;
+          is_broadcast: boolean;
+          read_at: string | null;
+          created_at: string;
+        }>(
+          `SELECT id, kind, title, body, (partner_id IS NULL) AS is_broadcast,
+                  read_at::text, created_at::text
+             FROM partner_alerts
+            WHERE partner_id = $1 OR partner_id IS NULL
+            ORDER BY created_at DESC
+            LIMIT 5`,
+          [partner.id],
+        )
+      ).rows;
+
       return {
         partner,
         balances,
@@ -110,6 +130,7 @@ export class PartnerPortalService {
         },
         monthlyEarnings: monthly,
         upcomingRenewals,
+        recentAlerts,
         activeRate: rate,
         agreementVersion: CURRENT_AGREEMENT_VERSION,
       };
