@@ -2,6 +2,7 @@
 
 import {
   Alert,
+  Badge,
   Card,
   EmptyState,
   formatNaira,
@@ -40,6 +41,15 @@ interface DashboardData {
     plan_name: string | null;
     status: string;
     current_period_end: string | null;
+  }>;
+  recentAlerts?: Array<{
+    id: string;
+    kind: string;
+    title: string;
+    body: string;
+    is_broadcast: boolean;
+    read_at: string | null;
+    created_at: string;
   }>;
   activeRate: {
     version: number;
@@ -156,6 +166,52 @@ export default function PartnerDashboardPage() {
               );
             })}
           </ol>
+        </Card>
+      )}
+
+      {data.recentAlerts && data.recentAlerts.length > 0 && (
+        <Card>
+          <div className="card-head">
+            <h2>
+              <Icon name="bell" size="sm" /> Announcements &amp; alerts
+            </h2>
+            <Link className="link small" href="/support">
+              View all messages
+            </Link>
+          </div>
+          <ul className="ph-alerts">
+            {data.recentAlerts.slice(0, 3).map((a) => (
+              <li
+                key={a.id}
+                className={!a.read_at ? 'unread' : undefined}
+                style={{
+                  display: 'grid',
+                  gap: 4,
+                  paddingBlock: 10,
+                  borderBottom: '1px solid var(--border)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Badge tone={a.is_broadcast ? 'info' : 'neutral'}>{a.kind}</Badge>
+                    <strong>{a.title}</strong>
+                  </div>
+                  <span className="small muted">{showDate(a.created_at)}</span>
+                </div>
+                <p className="small" style={{ margin: 0 }}>
+                  {a.body}
+                </p>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 
