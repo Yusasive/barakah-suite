@@ -26,3 +26,4 @@ export * from './funding.js';
 export * from './vendor.js';
 export * from './islamic.js';
 export * from './investments.js';
+export * from './partner-training.js';

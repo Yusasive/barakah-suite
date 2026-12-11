@@ -12,6 +12,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@barakah/contracts": "workspace:^",
     "@barakah/ui": "workspace:^",
     "next": "^15",
     "qrcode": "1",
