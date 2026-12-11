@@ -258,7 +258,7 @@ export default function PartnerOnboardingPage() {
           <span>
             <strong>You are an active partner.</strong> Your links are live on the{' '}
             <Link className="link" href="/referrals">
-              referral tools
+              Referred Businesses
             </Link>{' '}
             page.
           </span>
@@ -605,7 +605,7 @@ export default function PartnerOnboardingPage() {
               {active && (
                 <div className="actions">
                   <Link className="btn btn-primary" href="/referrals">
-                    Open referral tools
+                    Open Referred Businesses
                   </Link>
                 </div>
               )}
@@ -650,7 +650,7 @@ export default function PartnerOnboardingPage() {
             </Button>
           ) : active ? (
             <Link className="btn btn-primary" href="/referrals">
-              Go to referral tools <Icon name="arrow-right" size="sm" />
+              Go to Referred Businesses <Icon name="arrow-right" size="sm" />
             </Link>
           ) : null}
         </div>
