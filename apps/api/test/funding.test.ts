@@ -207,7 +207,7 @@ describe('Funding Application Flow (Sections 1-5)', () => {
     expect(cat.body.prefill.businessName).toBe('Eligible Foods Ltd');
   });
 
-  it('enforces verified vendor rules, qty x unitPrice calculation, quotation requirement, and Micro-Murabaha ceiling', async () => {
+  it('the short form: a verified vendor, an optional catalogue item with quantity, and the Micro-Murabaha ceiling', async () => {
     const admin = await ctx.staff('super_admin', 'Funding Admin');
     const b = await makeEligibleTenant('Murabaha Buyer Co');
     const verified = await createVerifiedVendor(admin.token, 'Verified Supply Co');
@@ -235,11 +235,9 @@ describe('Funding Application Flow (Sections 1-5)', () => {
       .set({ Authorization: `Bearer ${b.token}` })
       .send({
         answers: {
-          goodsOrAsset: 'Freezer',
-          purchasePurpose: 'Cold chain',
+          fundingPurpose: 'Freezer for cold chain',
+          amountRequestedKobo: 200_000,
           vendorId: unverifiedVendorId,
-          quantity: 2,
-          unitPriceKobo: 100000,
         },
       });
     expect(badVend.status).toBe(422);
@@ -258,46 +256,52 @@ describe('Funding Application Flow (Sections 1-5)', () => {
       .expect(201);
     expect(reqSup.body.requests[0].supplier_name).toBe('Kano Grain Mill');
 
-    // Custom quotation (no vendorProductId) requires uploaded quotation attachment before submit
-    const noAttSubmit = await ctx.http
+    // neither a vendor document nor a vendor: refused
+    const noVendor = await ctx.http
+      .post(`/funding/applications/${draft.application.id}/submit`)
+      .set({ Authorization: `Bearer ${b.token}` })
+      .send({ answers: { fundingPurpose: 'Packaging machine', amountRequestedKobo: 30_000_000 } });
+    expect(noVendor.status).toBe(422);
+    expect(noVendor.body.detail).toContain('select a vendor from the Barakah Suite database');
+
+    // a catalogue item needs a quantity
+    const noQty = await ctx.http
       .post(`/funding/applications/${draft.application.id}/submit`)
       .set({ Authorization: `Bearer ${b.token}` })
       .send({
         answers: {
-          goodsOrAsset: 'Packaging Machine',
-          purchasePurpose: 'Scale bagging line',
+          fundingPurpose: 'Solar freezers',
+          amountRequestedKobo: 75_000_000,
           vendorId: verified.vendorId,
-          quantity: 2,
-          unitPriceKobo: 15_000_000,
-          priceSource: 'supplier_quotation',
+          vendorProductId: verified.productId,
+          quantity: 0,
         },
       });
-    expect(noAttSubmit.status).toBe(422);
-    expect(noAttSubmit.body.code).toBe('QUOTATION_REQUIRED');
+    expect(noQty.status).toBe(422);
+    expect(noQty.body.detail).toContain('quantity');
 
-    // Switch to catalogue product price with qty 3 -> 3 * 250,000 = ₦750,000 (within Micro-Murabaha ₦5M limit)
+    // a verified vendor with a catalogue item: qty 3 at ₦250,000 gives a ₦750,000 catalogue estimate
     const submitted = await ctx.http
       .post(`/funding/applications/${draft.application.id}/submit`)
       .set({ Authorization: `Bearer ${b.token}` })
       .send({
         answers: {
-          goodsOrAsset: 'Industrial Solar Freezer',
-          purchasePurpose: 'Expand cold chain',
+          fundingPurpose: 'Industrial solar freezers to expand cold chain',
+          amountRequestedKobo: 70_000_000,
           vendorId: verified.vendorId,
           vendorProductId: verified.productId,
           quantity: 3,
-          unitPriceKobo: 1, // ignored when fixed catalogue item is selected
         },
       })
       .expect(200);
 
     expect(submitted.body.application.status).toBe('submitted');
     expect(submitted.body.application.reference).toMatch(/^FND-\d{6}$/);
+    expect(submitted.body.application.requestedAmountKobo).toBe(70_000_000);
     expect(submitted.body.application.priceSource).toBe('vendor_catalogue');
-    expect(submitted.body.application.estimatedCostKobo).toBe(75_000_000);
     expect(submitted.body.calculations.estimatedCostKobo).toBe(75_000_000);
 
-    // Check Micro-Murabaha limit rejection (25 * 250,000 = ₦6,250,000 > ₦5,000,000 default limit)
+    // Micro-Murabaha ceiling applies to the amount asked for (₦6,250,000 > ₦5,000,000 default)
     const overDraft = (
       await ctx.http
         .post('/funding/applications')
@@ -310,15 +314,13 @@ describe('Funding Application Flow (Sections 1-5)', () => {
       .set({ Authorization: `Bearer ${b.token}` })
       .send({
         answers: {
-          goodsOrAsset: 'Industrial Solar Freezer',
-          purchasePurpose: 'Bulk fleet',
+          fundingPurpose: 'Bulk freezer fleet',
+          amountRequestedKobo: 625_000_000,
           vendorId: verified.vendorId,
-          vendorProductId: verified.productId,
-          quantity: 25,
         },
       });
     expect(overRes.status).toBe(422);
-    expect(overRes.body.detail).toContain('exceeds the configured limit');
+    expect(overRes.body.detail).toContain('Micro-Murabaha is limited to');
 
     // Upload quotation & test admin supplier check + attachment download on submitted application
     await ctx.http
@@ -350,21 +352,11 @@ describe('Funding Application Flow (Sections 1-5)', () => {
     expect(supCheck.body.application.supplierVerification.stockAvailableConfirmed).toBe(true);
   });
 
-  it('supports distinct Musharakah, Mudarabah, Ijarah, Istisna, Qard Hasan, Salam and full review lifecycle', async () => {
+  it('every product takes the short form with a vendor document, through the full review lifecycle', async () => {
     const admin = await ctx.staff('finance', 'Financing Reviewer');
     const b = await makeEligibleTenant('Multi Product Ventures');
     const other = await makeEligibleTenant('Other Tenant Isolation Co');
 
-    // Mudarabah requires applicantManagesBusinessConfirmed = true
-    const mudDraft = (
-      await ctx.http
-        .post('/funding/applications')
-        .set({ Authorization: `Bearer ${b.token}` })
-        .send({ productKey: 'mudarabah' })
-        .expect(201)
-    ).body;
-
-    // the CV, business plan, projections and timeline are uploaded documents
     const upload = async (appId: string, name: string) =>
       (
         await ctx.http
@@ -377,61 +369,59 @@ describe('Funding Application Flow (Sections 1-5)', () => {
       attachmentId: a.id,
       fileName: a.fileName,
     });
-    const mudDocs = {
-      managementExperienceDocument: ref(await upload(mudDraft.application.id, 'cv.pdf')),
-      businessPlanDocument: ref(await upload(mudDraft.application.id, 'plan.pdf')),
-      financialProjectionsDocument: ref(await upload(mudDraft.application.id, 'projections.pdf')),
-      executionTimelineDocument: ref(await upload(mudDraft.application.id, 'timeline.pdf')),
-    };
 
-    // a missing document is refused, by name
-    const { businessPlanDocument: _plan, ...withoutPlan } = mudDocs;
-    const mudNoPlan = await ctx.http
-      .post(`/funding/applications/${mudDraft.application.id}/submit`)
+    const mudDraft = (
+      await ctx.http
+        .post('/funding/applications')
+        .set({ Authorization: `Bearer ${b.token}` })
+        .send({ productKey: 'mudarabah' })
+        .expect(201)
+    ).body;
+    const invoice = ref(await upload(mudDraft.application.id, 'invoice.pdf'));
+
+    // a document uploaded to a different application does not count
+    const ijarahDraft = (
+      await ctx.http
+        .post('/funding/applications')
+        .set({ Authorization: `Bearer ${b.token}` })
+        .send({ productKey: 'ijarah' })
+        .expect(201)
+    ).body;
+    const borrowed = await ctx.http
+      .post(`/funding/applications/${ijarahDraft.application.id}/submit`)
       .set({ Authorization: `Bearer ${b.token}` })
       .send({
         answers: {
-          businessProfileSummary: 'Agro-processing company in Kaduna',
-          businessActivity: 'Grain milling',
-          applicantManagesBusinessConfirmed: true,
-          financingPurpose: 'Working capital pool',
-          capitalRequiredKobo: 200_000_000,
-          ...withoutPlan,
+          fundingPurpose: 'Delivery van',
+          amountRequestedKobo: 900_000_000,
+          vendorDocument: invoice,
         },
       });
-    expect(mudNoPlan.status).toBe(422);
-    expect(JSON.stringify(mudNoPlan.body)).toContain('Upload your business plan');
+    expect(borrowed.status).toBe(422);
+    expect(borrowed.body.detail).toContain('Upload the document from your vendor again');
 
-    const mudMissingConfirm = await ctx.http
-      .post(`/funding/applications/${mudDraft.application.id}/submit`)
+    const withdrawn = await ctx.http
+      .post(`/funding/applications/${ijarahDraft.application.id}/withdraw`)
       .set({ Authorization: `Bearer ${b.token}` })
-      .send({
-        answers: {
-          businessProfileSummary: 'Agro-processing company in Kaduna',
-          businessActivity: 'Grain milling',
-          applicantManagesBusinessConfirmed: false,
-          financingPurpose: 'Working capital pool',
-          capitalRequiredKobo: 200_000_000,
-          ...mudDocs,
-        },
-      });
-    expect(mudMissingConfirm.status).toBe(422);
+      .send({ reason: 'Changed vehicle choice' })
+      .expect(200);
+    expect(withdrawn.body.application.status).toBe('withdrawn');
 
     const mudOk = await ctx.http
       .post(`/funding/applications/${mudDraft.application.id}/submit`)
       .set({ Authorization: `Bearer ${b.token}` })
       .send({
         answers: {
-          businessProfileSummary: 'Agro-processing company in Kaduna',
-          businessActivity: 'Grain milling',
-          applicantManagesBusinessConfirmed: true,
-          financingPurpose: 'Working capital pool',
-          capitalRequiredKobo: 200_000_000,
-          ...mudDocs,
+          fundingPurpose: 'Working capital for grain milling',
+          amountRequestedKobo: 200_000_000,
+          vendorDocument: invoice,
         },
       })
       .expect(200);
     const appId = mudOk.body.application.id as string;
+    expect(mudOk.body.application.requestedAmountKobo).toBe(200_000_000);
+    expect(mudOk.body.application.answers.vendorDocument).toEqual(invoice);
+    expect(mudOk.body.application.priceSource).toBe('supplier_quotation');
 
     // Cross-tenant isolation check
     await ctx.http
@@ -478,9 +468,9 @@ describe('Funding Application Flow (Sections 1-5)', () => {
 
     await ctx
       .post(admin.token, `/admin/funding/applications/${appId}/corrections`, {
-        summary: 'Adjusted capital required from ₦2,000,000 to ₦1,800,000',
+        summary: 'Adjusted amount from ₦2,000,000 to ₦1,800,000',
         material: true,
-        updatedAnswers: { capitalRequiredKobo: 180_000_000 },
+        updatedAnswers: { amountRequestedKobo: 180_000_000 },
       })
       .expect(200);
 
@@ -493,11 +483,12 @@ describe('Funding Application Flow (Sections 1-5)', () => {
     expect(blockedApprove.status).toBe(409);
     expect(blockedApprove.body.code).toBe('MATERIAL_CORRECTION_UNCONFIRMED');
 
-    await ctx.http
+    const confirmed = await ctx.http
       .post(`/funding/applications/${appId}/confirm-correction`)
       .set({ Authorization: `Bearer ${b.token}` })
       .send({})
       .expect(200);
+    expect(confirmed.body.application.requestedAmountKobo).toBe(180_000_000);
 
     const approved = await ctx
       .post(admin.token, `/admin/funding/applications/${appId}/approve`, {
@@ -506,88 +497,27 @@ describe('Funding Application Flow (Sections 1-5)', () => {
       .expect(200);
     expect(approved.body.application.status).toBe('approved');
 
-    // Also test Ijarah duration validation, Musharakah ratio, and Withdrawal
-    const ijarahDraft = (
+    // Decline path check
+    const qardDraft = (
       await ctx.http
         .post('/funding/applications')
         .set({ Authorization: `Bearer ${b.token}` })
-        .send({ productKey: 'ijarah' })
+        .send({ productKey: 'qard_hasan' })
         .expect(201)
     ).body;
-
-    const badDur = await ctx.http
-      .post(`/funding/applications/${ijarahDraft.application.id}/submit`)
+    const qardOk = await ctx.http
+      .post(`/funding/applications/${qardDraft.application.id}/submit`)
       .set({ Authorization: `Bearer ${b.token}` })
       .send({
         answers: {
-          assetOrEquipment: 'Delivery Van',
-          intendedBusinessUse: 'Cold delivery',
-          specifications: '3-ton insulated van',
-          quantity: 1,
-          estimatedCostKobo: 900_000_000,
-          leaseDurationMonths: 7,
-        },
-      });
-    expect(badDur.status).toBe(422);
-
-    const withdrawn = await ctx.http
-      .post(`/funding/applications/${ijarahDraft.application.id}/withdraw`)
-      .set({ Authorization: `Bearer ${b.token}` })
-      .send({ reason: 'Changed vehicle choice' })
-      .expect(200);
-    expect(withdrawn.body.application.status).toBe('withdrawn');
-
-    const mushDraft = (
-      await ctx.http
-        .post('/funding/applications')
-        .set({ Authorization: `Bearer ${b.token}` })
-        .send({ productKey: 'musharakah' })
-        .expect(201)
-    ).body;
-    // a document uploaded to a different application does not count
-    const borrowed = await ctx.http
-      .post(`/funding/applications/${mushDraft.application.id}/submit`)
-      .set({ Authorization: `Bearer ${b.token}` })
-      .send({
-        answers: {
-          businessProfileSummary: 'Logistics venture',
-          businessActivity: 'Haulage',
-          partnershipPurpose: 'Fleet expansion',
-          totalProjectCostKobo: 1_000_000_000,
-          applicantCapitalContributionKobo: 400_000_000,
-          fundingRequestedKobo: 600_000_000,
-          useOfFundsBreakdown: '2 trucks',
-          businessPerformanceSummary: 'Profitable over 24 months',
-          businessPlanDocument: mudDocs.businessPlanDocument,
-          financialProjectionsDocument: mudDocs.financialProjectionsDocument,
-        },
-      });
-    expect(borrowed.status).toBe(422);
-
-    const mushOk = await ctx.http
-      .post(`/funding/applications/${mushDraft.application.id}/submit`)
-      .set({ Authorization: `Bearer ${b.token}` })
-      .send({
-        answers: {
-          businessProfileSummary: 'Logistics venture',
-          businessActivity: 'Haulage',
-          partnershipPurpose: 'Fleet expansion',
-          totalProjectCostKobo: 1_000_000_000,
-          applicantCapitalContributionKobo: 400_000_000,
-          fundingRequestedKobo: 600_000_000,
-          useOfFundsBreakdown: '2 trucks',
-          businessPerformanceSummary: 'Profitable over 24 months',
-          businessPlanDocument: ref(await upload(mushDraft.application.id, 'plan.pdf')),
-          financialProjectionsDocument: ref(await upload(mushDraft.application.id, 'proj.pdf')),
+          fundingPurpose: 'Stock for Ramadan',
+          amountRequestedKobo: 50_000_000,
+          vendorDocument: ref(await upload(qardDraft.application.id, 'proforma.pdf')),
         },
       })
       .expect(200);
-    expect(mushOk.body.calculations.applicantSharePercent).toBe(40);
-    expect(mushOk.body.calculations.bankSharePercent).toBe(60);
-
-    // Decline path check
     const declined = await ctx
-      .post(admin.token, `/admin/funding/applications/${mushOk.body.application.id}/decline`, {
+      .post(admin.token, `/admin/funding/applications/${qardOk.body.application.id}/decline`, {
         reason: 'Insufficient collateral coverage at bank stage',
       })
       .expect(200);

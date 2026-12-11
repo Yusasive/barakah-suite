@@ -816,7 +816,23 @@ export class AuthService {
         ],
       ),
     );
+    // every sign-in and every renewal (at most each access-token lifetime) counts as activity in that company
+    if (tenantId) await this.touchMembership(userId, tenantId);
     return token;
+  }
+
+  /** Records that the user was active in the company now: the admin console's "Last active" and inactivity signal. */
+  private async touchMembership(userId: string, tenantId: string): Promise<void> {
+    await this.db.forTenant(
+      tenantId,
+      (tx) =>
+        tx.query(`UPDATE tenant_users SET last_used_at=$3 WHERE tenant_id=$1 AND user_id=$2`, [
+          tenantId,
+          userId,
+          this.clock.now().toISOString(),
+        ]),
+      { userId },
+    );
   }
 
   async refresh(
@@ -1012,16 +1028,7 @@ export class AuthService {
     const all = await this.memberships(userId);
     const target = all.find((t) => t.id === tenantId);
     if (!target) throw fail('FORBIDDEN', 403, 'You do not belong to that company');
-    await this.db.forTenant(
-      tenantId,
-      (tx) =>
-        tx.query(`UPDATE tenant_users SET last_used_at=$3 WHERE tenant_id=$1 AND user_id=$2`, [
-          tenantId,
-          userId,
-          this.clock.now().toISOString(),
-        ]),
-      { userId },
-    );
+    await this.touchMembership(userId, tenantId);
     await this.db.forUser(userId, (tx) =>
       tx.query(
         `UPDATE refresh_tokens SET active_tenant_id=$3 WHERE user_id=$1 AND family_id=$2 AND revoked_at IS NULL`,

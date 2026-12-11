@@ -551,91 +551,6 @@ export type DecideAfcrAdjustmentInput = z.infer<typeof decideAfcrAdjustmentSchem
 
 export const fundingStatusSchema = z.enum(FUNDING_STATUSES);
 
-const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format');
-
-const murabahaBaseSchema = z.object({
-  goodsOrAsset: z.string().trim().min(2, 'Enter the goods or asset required').max(300),
-  purchasePurpose: z.string().trim().min(3, 'Enter the purchase purpose').max(500),
-  specifications: z.string().trim().max(2000).optional().default(''),
-  quantity: z.coerce.number().positive('Quantity must be greater than 0'),
-  vendorId: z.string().uuid('Select an active, verified vendor from the Vendor Database'),
-  vendorProductId: z.string().uuid().optional().nullable(),
-  unitPriceKobo: z.coerce.number().int().nonnegative('Unit price must be 0 or greater'),
-  priceSource: z.enum(['vendor_catalogue', 'supplier_quotation']),
-  quotationReference: z.string().trim().max(200).optional().default(''),
-  supportingNotes: z.string().trim().max(2000).optional().default(''),
-});
-
-export const ijarahAnswersSchema = z.object({
-  assetOrEquipment: z.string().trim().min(2, 'Enter the asset or equipment required').max(300),
-  intendedBusinessUse: z.string().trim().min(3, 'Describe the intended business use').max(1000),
-  specifications: z.string().trim().min(2, 'Provide asset specifications').max(2000),
-  quantity: z.coerce.number().positive('Quantity must be greater than 0'),
-  preferredSupplier: z.string().trim().max(250).optional().default(''),
-  estimatedCostKobo: z.coerce.number().int().positive('Estimated cost must be greater than 0'),
-  leaseDurationMonths: z.coerce.number().int().positive('Select a preferred lease duration'),
-  supportingNotes: z.string().trim().max(2000).optional().default(''),
-});
-
-export const istisnaAnswersSchema = z.object({
-  itemOrProject: z
-    .string()
-    .trim()
-    .min(2, 'Enter the item to manufacture or project to construct')
-    .max(300),
-  scopeOfWork: z.string().trim().min(5, 'Provide scope of work / project details').max(3000),
-  specifications: z.string().trim().min(3, 'Provide technical specifications').max(2000),
-  hasDrawings: z.boolean().default(false),
-  quantity: z.coerce.number().positive('Quantity must be greater than 0'),
-  qualityStandards: z.string().trim().min(2, 'Specify quality standards').max(1000),
-  requiredDeliveryDate: dateStr,
-  estimatedCostKobo: z.coerce.number().int().positive('Estimated cost must be greater than 0'),
-  contractorDetails: z.string().trim().max(1000).optional().default(''),
-  milestones: z.string().trim().min(5, 'List key delivery/payment milestones').max(3000),
-  supportingNotes: z.string().trim().max(2000).optional().default(''),
-});
-
-export const qardHasanAnswersSchema = z.object({
-  amountRequestedKobo: z.coerce.number().int().positive('Amount requested must be greater than 0'),
-  purpose: z.string().trim().min(3, 'Enter the financing purpose').max(500),
-  intendedUseOfFunds: z.string().trim().min(5, 'Describe intended use of funds').max(2000),
-  businessNeed: z.string().trim().min(5, 'Explain the business need').max(2000),
-  repaymentCapacitySummary: z
-    .string()
-    .trim()
-    .min(5, 'Describe repayment capacity based on business records')
-    .max(2000),
-  proposedRepaymentMonths: z.coerce
-    .number()
-    .int()
-    .min(1, 'Repayment period must be at least 1 month')
-    .max(120),
-  supportingNotes: z.string().trim().max(2000).optional().default(''),
-});
-
-export const salamAnswersSchema = z.object({
-  commodityOrProduce: z.string().trim().min(2, 'Enter commodity or produce name').max(300),
-  quantity: z.coerce.number().positive('Quantity must be greater than 0'),
-  unit: z.string().trim().min(1, 'Specify quantity unit (e.g. bags, tonnes)').max(60),
-  grade: z.string().trim().min(1, 'Specify commodity grade').max(120),
-  qualityAndSpecifications: z.string().trim().min(3, 'Describe quality & specifications').max(2000),
-  packaging: z.string().trim().min(2, 'Specify packaging requirements').max(500),
-  deliveryDate: dateStr,
-  deliveryLocation: z.string().trim().min(3, 'Specify delivery location').max(500),
-  productionSourceOrSupplier: z
-    .string()
-    .trim()
-    .min(2, 'Specify production source or supplier')
-    .max(500),
-  supplyCapacityEvidence: z
-    .string()
-    .trim()
-    .min(3, 'Provide evidence of production or supply capacity')
-    .max(2000),
-  estimatedCostKobo: z.coerce.number().int().positive('Estimated cost must be greater than 0'),
-  supportingNotes: z.string().trim().max(2000).optional().default(''),
-});
-
 /**
  * A document the applicant uploaded for one question: the application's attachment it points at.
  * The server checks on submission that the attachment belongs to the application.
@@ -650,80 +565,51 @@ const documentRef = (missing: string) =>
   );
 export type FundingDocumentRef = { attachmentId: string; fileName: string };
 
-/** The questions answered with an uploaded document, per product, in the order they are asked. */
-export const FUNDING_DOCUMENT_FIELDS: Partial<
-  Record<FundingProductKey, Array<{ key: string; label: string; accept: string }>>
-> = {
-  mudarabah: [
-    {
-      key: 'managementExperienceDocument',
-      label: 'Management experience (CV)',
-      accept: '.pdf,.docx',
-    },
-    { key: 'businessPlanDocument', label: 'Business plan', accept: '.pdf,.docx' },
-    {
-      key: 'financialProjectionsDocument',
-      label: 'Financial projections',
-      accept: '.pdf,.docx,.xlsx',
-    },
-    { key: 'executionTimelineDocument', label: 'Execution timeline', accept: '.pdf,.docx' },
-  ],
-  musharakah: [
-    { key: 'businessPlanDocument', label: 'Business plan', accept: '.pdf,.docx' },
-    {
-      key: 'financialProjectionsDocument',
-      label: 'Financial projections',
-      accept: '.pdf,.docx,.xlsx',
-    },
-  ],
-};
+/** Marks answers given on the short form, so older applications can still be shown as they were. */
+export const SIMPLE_FUNDING_FORM = 'simple';
 
-export const musharakahAnswersSchema = z.object({
-  businessProfileSummary: z.string().trim().min(5, 'Provide business profile summary').max(2000),
-  businessActivity: z.string().trim().min(3, 'Describe primary business activity').max(1000),
-  partnershipPurpose: z.string().trim().min(3, 'Describe partnership purpose').max(2000),
-  totalProjectCostKobo: z.coerce
-    .number()
-    .int()
-    .positive('Total project cost must be greater than 0'),
-  applicantCapitalContributionKobo: z.coerce
-    .number()
-    .int()
-    .nonnegative('Applicant contribution cannot be negative'),
-  fundingRequestedKobo: z.coerce
-    .number()
-    .int()
-    .positive('Funding requested must be greater than 0'),
-  useOfFundsBreakdown: z
-    .string()
-    .trim()
-    .min(5, 'Provide breakdown of how funds will be used')
-    .max(3000),
-  businessPerformanceSummary: z
-    .string()
-    .trim()
-    .min(5, 'Provide existing business performance summary')
-    .max(2000),
-  businessPlanDocument: documentRef('Upload your business plan'),
-  financialProjectionsDocument: documentRef('Upload your financial projections'),
-  supportingNotes: z.string().trim().max(2000).optional().default(''),
-});
+export const VENDOR_EVIDENCE_REQUIRED =
+  'Upload a supporting document from your vendor, or select a vendor from the Barakah Suite database.';
 
-export const mudarabahAnswersSchema = z.object({
-  businessProfileSummary: z.string().trim().min(5, 'Provide business profile summary').max(2000),
-  businessActivity: z.string().trim().min(3, 'Describe primary business activity').max(1000),
-  applicantManagesBusinessConfirmed: z.literal(true, {
-    error: 'Confirm that the applicant will manage the business or investment (Mudarib role).',
-  }),
-  financingPurpose: z.string().trim().min(3, 'Describe financing purpose').max(2000),
-  capitalRequiredKobo: z.coerce.number().int().positive('Capital required must be greater than 0'),
-  managementExperienceDocument: documentRef('Upload the management experience CV'),
-  existingPerformanceSummary: z.string().trim().max(2000).optional().default(''),
-  businessPlanDocument: documentRef('Upload your business plan'),
-  financialProjectionsDocument: documentRef('Upload your financial projections'),
-  executionTimelineDocument: documentRef('Upload your execution timeline'),
-  supportingNotes: z.string().trim().max(2000).optional().default(''),
-});
+const optionalId = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+  z.string().uuid().nullable().optional(),
+);
+
+/**
+ * The one short form every product uses: what the money is for, how much, and evidence of the
+ * vendor, either a document from them (e.g. an invoice) or a vendor chosen from the database.
+ */
+export const simpleFundingAnswersSchema = z
+  .object({
+    form: z.literal(SIMPLE_FUNDING_FORM).default(SIMPLE_FUNDING_FORM),
+    fundingPurpose: z.string().trim().min(3, 'Say what you need the funding for').max(2000),
+    amountRequestedKobo: z.coerce.number().int().positive('Enter how much you need'),
+    vendorDocument: z.preprocess(
+      (v) => v ?? undefined,
+      documentRef('Upload the vendor document again').optional(),
+    ),
+    vendorId: optionalId,
+    vendorProductId: optionalId,
+    quantity: z.preprocess(
+      (v) => (v === '' || v === null || v === 0 ? undefined : v),
+      z.coerce.number().positive('Quantity must be greater than 0').optional(),
+    ),
+  })
+  .superRefine((d, ctx) => {
+    if (!d.vendorDocument && !d.vendorId)
+      ctx.addIssue({ code: 'custom', message: VENDOR_EVIDENCE_REQUIRED, path: ['vendorDocument'] });
+    if (d.vendorProductId && !d.vendorId)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Select the vendor for this item',
+        path: ['vendorId'],
+      });
+    if (d.vendorProductId && !d.quantity)
+      ctx.addIssue({ code: 'custom', message: 'Enter the quantity you need', path: ['quantity'] });
+  });
+
+export type SimpleFundingAnswers = z.infer<typeof simpleFundingAnswersSchema>;
 
 export function computeMurabahaEstimatedCost(quantity: number, unitPriceKobo: number): number {
   if (!Number.isFinite(quantity) || !Number.isFinite(unitPriceKobo)) return 0;
@@ -734,10 +620,13 @@ export function productMetaOf(key: FundingProductKey) {
   return FUNDING_PRODUCTS.find((p) => p.key === key)!;
 }
 
+/** The amount asked for: the short form's own field, or, for older answers, the product's figure. */
 export function requestedAmountForProduct(
   productKey: FundingProductKey,
   answers: Record<string, unknown>,
 ): number {
+  if (answers.form === SIMPLE_FUNDING_FORM)
+    return Math.max(0, Math.round(Number(answers.amountRequestedKobo ?? 0)));
   switch (productKey) {
     case 'murabaha':
     case 'micro_murabaha':
@@ -763,125 +652,19 @@ export function validateProductAnswers(
   rawAnswers: Record<string, unknown>,
   config: FundingConfig = DEFAULT_FUNDING_CONFIG,
 ):
-  | { ok: true; data: Record<string, unknown>; estimatedCostKobo: number }
+  | { ok: true; data: SimpleFundingAnswers; estimatedCostKobo: number }
   | { ok: false; errors: string[] } {
-  if (productKey === 'murabaha' || productKey === 'micro_murabaha') {
-    const parsed = murabahaBaseSchema.safeParse(rawAnswers);
-    if (!parsed.success) {
-      return { ok: false, errors: parsed.error.issues.map((i) => i.message) };
-    }
-    const d = parsed.data;
-    const isSimplified = productKey === 'micro_murabaha' && config.microMurabahaSimplified;
-    if (!isSimplified && d.specifications.trim().length < 2) {
-      return { ok: false, errors: ['Provide goods or asset specifications'] };
-    }
-    const estimated = computeMurabahaEstimatedCost(d.quantity, d.unitPriceKobo);
-    if (estimated <= 0) {
-      return {
-        ok: false,
-        errors: ['Estimated cost (quantity × unit price) must be greater than 0'],
-      };
-    }
-    if (productKey === 'micro_murabaha' && estimated > config.microMurabahaMaxKobo) {
-      const maxNaira = (config.microMurabahaMaxKobo / 100).toLocaleString('en-NG');
-      return {
-        ok: false,
-        errors: [
-          `Micro-Murabaha estimated cost exceeds the configured limit of ₦${maxNaira}. Choose standard Murabaha instead.`,
-        ],
-      };
-    }
+  const parsed = simpleFundingAnswersSchema.safeParse(rawAnswers);
+  if (!parsed.success) return { ok: false, errors: parsed.error.issues.map((i) => i.message) };
+  const d = parsed.data;
+  if (productKey === 'micro_murabaha' && d.amountRequestedKobo > config.microMurabahaMaxKobo) {
+    const maxNaira = (config.microMurabahaMaxKobo / 100).toLocaleString('en-NG');
     return {
-      ok: true,
-      data: { ...d, estimatedCostKobo: estimated },
-      estimatedCostKobo: estimated,
+      ok: false,
+      errors: [
+        `Micro-Murabaha is limited to ₦${maxNaira}. Ask for less, or choose standard Murabaha instead.`,
+      ],
     };
   }
-
-  if (productKey === 'ijarah') {
-    const parsed = ijarahAnswersSchema.safeParse(rawAnswers);
-    if (!parsed.success) {
-      return { ok: false, errors: parsed.error.issues.map((i) => i.message) };
-    }
-    if (
-      config.ijarahLeaseDurations.length > 0 &&
-      !config.ijarahLeaseDurations.includes(parsed.data.leaseDurationMonths)
-    ) {
-      return {
-        ok: false,
-        errors: [
-          `Lease duration must be one of the configured options: ${config.ijarahLeaseDurations.join(', ')} months`,
-        ],
-      };
-    }
-    return {
-      ok: true,
-      data: parsed.data,
-      estimatedCostKobo: parsed.data.estimatedCostKobo,
-    };
-  }
-
-  if (productKey === 'istisna') {
-    const parsed = istisnaAnswersSchema.safeParse(rawAnswers);
-    if (!parsed.success) {
-      return { ok: false, errors: parsed.error.issues.map((i) => i.message) };
-    }
-    return {
-      ok: true,
-      data: parsed.data,
-      estimatedCostKobo: parsed.data.estimatedCostKobo,
-    };
-  }
-
-  if (productKey === 'qard_hasan') {
-    const parsed = qardHasanAnswersSchema.safeParse(rawAnswers);
-    if (!parsed.success) {
-      return { ok: false, errors: parsed.error.issues.map((i) => i.message) };
-    }
-    return {
-      ok: true,
-      data: parsed.data,
-      estimatedCostKobo: parsed.data.amountRequestedKobo,
-    };
-  }
-
-  if (productKey === 'salam') {
-    const parsed = salamAnswersSchema.safeParse(rawAnswers);
-    if (!parsed.success) {
-      return { ok: false, errors: parsed.error.issues.map((i) => i.message) };
-    }
-    return {
-      ok: true,
-      data: parsed.data,
-      estimatedCostKobo: parsed.data.estimatedCostKobo,
-    };
-  }
-
-  if (productKey === 'musharakah') {
-    const parsed = musharakahAnswersSchema.safeParse(rawAnswers);
-    if (!parsed.success) {
-      return { ok: false, errors: parsed.error.issues.map((i) => i.message) };
-    }
-    if (parsed.data.fundingRequestedKobo > parsed.data.totalProjectCostKobo) {
-      return {
-        ok: false,
-        errors: ['Funding requested cannot exceed the total project cost'],
-      };
-    }
-    return {
-      ok: true,
-      data: parsed.data,
-      estimatedCostKobo: parsed.data.fundingRequestedKobo,
-    };
-  }
-
-  const parsed = mudarabahAnswersSchema.safeParse(rawAnswers);
-  if (!parsed.success) {
-    return { ok: false, errors: parsed.error.issues.map((i) => i.message) };
-  }
-  return {
-    ok: true,
-    data: parsed.data,
-    estimatedCostKobo: parsed.data.capitalRequiredKobo,
-  };
+  return { ok: true, data: d, estimatedCostKobo: d.amountRequestedKobo };
 }

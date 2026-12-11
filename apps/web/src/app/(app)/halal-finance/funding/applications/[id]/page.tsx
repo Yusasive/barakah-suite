@@ -14,6 +14,7 @@ import {
 } from '@barakah/ui';
 import {
   FUNDING_DISCRETION_NOTICE,
+  SIMPLE_FUNDING_FORM,
   type FundingApplicationStatus,
   type FundingConfig,
   type FundingProductKey,
@@ -24,7 +25,12 @@ import { useEffect, useState } from 'react';
 import { Attachments } from '@/components/attachments';
 import { BackLink } from '@/components/back-link';
 import { FundingConsentDialog } from '@/components/funding/consent-dialog';
-import { ProductForm, type VerifiedVendorOption } from '@/components/funding/product-form';
+import {
+  FundingRequestForm,
+  fundingRequestProblem,
+  SubmittedAnswers,
+  type VerifiedVendorOption,
+} from '@/components/funding/funding-request-form';
 import { api } from '@/lib/api';
 import { showDate } from '@/lib/invoice-form';
 import { useApi } from '@/lib/queries';
@@ -119,6 +125,17 @@ export default function FundingApplicationDetailPage() {
   const isDraft = app.status === 'draft';
   const canWithdraw = config.allowWithdrawalStatuses.includes(app.status);
   const profile = app.applicantProfile ?? {};
+  // drafts use the short form; applications sent on the older product forms show what was sent
+  const shortForm = isDraft || app.answers?.form === SIMPLE_FUNDING_FORM;
+
+  const startSubmit = () => {
+    const problem = fundingRequestProblem(answers);
+    if (problem) {
+      toast(problem, 'danger');
+      return;
+    }
+    setConsentOpen(true);
+  };
 
   const refresh = async () => {
     await qc.invalidateQueries();
@@ -310,25 +327,31 @@ export default function FundingApplicationDetailPage() {
 
       <Card>
         <div className="card-head">
-          <h2>{app.productName} Application Details</h2>
+          <h2>{app.productName} application</h2>
         </div>
-        <ProductForm
-          productKey={app.productKey}
-          answers={answers}
-          onChange={setAnswers}
-          config={config}
-          vendors={vendorsQ.data?.vendors ?? []}
-          applicationId={id}
-          readOnly={!isDraft}
-        />
+        {shortForm ? (
+          <FundingRequestForm
+            productKey={app.productKey}
+            answers={answers}
+            onChange={setAnswers}
+            config={config}
+            vendors={vendorsQ.data?.vendors ?? []}
+            applicationId={id}
+            readOnly={!isDraft}
+          />
+        ) : (
+          <SubmittedAnswers answers={app.answers ?? {}} />
+        )}
       </Card>
 
-      <Attachments
-        type="funding_application"
-        id={id}
-        canAdd={isDraft || app.status === 'additional_info_required'}
-        title="Supporting documents"
-      />
+      {!isDraft && (
+        <Attachments
+          type="funding_application"
+          id={id}
+          canAdd={app.status === 'additional_info_required'}
+          title="Supporting documents"
+        />
+      )}
 
       {isDraft && (
         <Card>
@@ -338,7 +361,7 @@ export default function FundingApplicationDetailPage() {
               <Button variant="secondary" loading={saving} onClick={saveDraft}>
                 Save Draft
               </Button>
-              <Button loading={submitting} onClick={() => setConsentOpen(true)}>
+              <Button loading={submitting} onClick={startSubmit}>
                 <Icon name="send" size="sm" /> Submit Application
               </Button>
             </div>

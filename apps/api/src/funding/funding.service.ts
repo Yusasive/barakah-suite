@@ -9,8 +9,7 @@ import {
   productMetaOf,
   requestedAmountForProduct,
   validateProductAnswers,
-  FUNDING_DOCUMENT_FIELDS,
-  type FundingDocumentRef,
+  SIMPLE_FUNDING_FORM,
   type FundingApplicationStatus,
   type FundingConfig,
   type FundingProductKey,
@@ -25,6 +24,10 @@ import { PlatformAuditService } from '../platform/admin/platform-audit.service.j
 import { PlatformDbService } from '../platform/admin/platform-db.service.js';
 
 const fail = (code: string, status: number, msg: string) => new DomainError(code, status, msg);
+
+/** The one-line "what is being funded": the catalogue item, else the start of the stated need. */
+const goodsSummaryOf = (itemName: string | null, purpose: unknown): string | null =>
+  itemName ?? (typeof purpose === 'string' && purpose.trim() ? purpose.trim().slice(0, 300) : null);
 
 interface AppRow {
   id: string;
@@ -395,8 +398,61 @@ export class FundingService {
     };
   }
 
+  /**
+   * The short form's vendor choice. A vendor picked from the database must be an active, verified
+   * one; a catalogue item with a fixed price records that price, for a catalogue estimate.
+   */
+  private async resolveVendorChoice(tx: Tx, answers: Record<string, unknown>) {
+    const id = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const vendorId = id(answers.vendorId);
+    const qty = Number(answers.quantity ?? 0);
+    const quantity = Number.isFinite(qty) && qty > 0 ? qty : null;
+    const fromDocument = Boolean(answers.vendorDocument);
+    if (!vendorId) {
+      return {
+        vendorId: null,
+        vendorProductId: null,
+        quantity: null,
+        unitPriceKobo: null,
+        priceSource: fromDocument ? ('supplier_quotation' as const) : null,
+        itemName: null,
+      };
+    }
+    const r = await this.verifyVendorAndPrice(
+      tx,
+      vendorId,
+      id(answers.vendorProductId),
+      quantity ?? 0,
+      0,
+    );
+    const catalogue = r.priceSource === 'vendor_catalogue';
+    return {
+      vendorId: r.vendor.id,
+      vendorProductId: r.vendorProductId,
+      quantity: r.vendorProductId ? quantity : null,
+      unitPriceKobo: catalogue ? r.unitPriceKobo : null,
+      priceSource: catalogue || !fromDocument ? r.priceSource : ('supplier_quotation' as const),
+      itemName: r.goodsSummary,
+    };
+  }
+
   private computeCalculations(app: AppRow) {
     const ans = app.answers ?? {};
+    if (ans.form === SIMPLE_FUNDING_FORM) {
+      // a catalogue item at a fixed price gives reviewers a catalogue estimate beside the amount asked
+      if (app.vendor_product_id && app.unit_price_kobo !== null && app.quantity !== null) {
+        const qty = Number(app.quantity);
+        const unitPriceKobo = Number(app.unit_price_kobo);
+        return {
+          kind: 'murabaha_cost',
+          quantity: qty,
+          unitPriceKobo,
+          estimatedCostKobo: computeMurabahaEstimatedCost(qty, unitPriceKobo),
+          priceSource: 'vendor_catalogue',
+        };
+      }
+      return { kind: 'standard', requestedAmountKobo: Number(app.requested_amount_kobo ?? 0) };
+    }
     const qty = Number(ans.quantity ?? app.quantity ?? 0);
     const unitPrice = Number(ans.unitPriceKobo ?? app.unit_price_kobo ?? 0);
     if (app.product_key === 'murabaha' || app.product_key === 'micro_murabaha') {
@@ -729,59 +785,16 @@ export class FundingService {
         throw fail('NOT_EDITABLE', 409, 'Only draft applications can be edited.');
       }
 
-      const merged = { ...(app.answers ?? {}), ...answers };
-      let vendorId: string | null = null;
-      let vendorProductId: string | null = null;
-      let quantity: number | null = null;
-      let unitPriceKobo: number | null = null;
-      let estimatedCostKobo: number | null = null;
-      let priceSource: 'vendor_catalogue' | 'supplier_quotation' | null = null;
-      let quotationReference: string | null = null;
-      let goodsSummary: string | null = null;
-
-      if (app.product_key === 'murabaha' || app.product_key === 'micro_murabaha') {
-        quantity = Number(merged.quantity ?? 0) || null;
-        quotationReference =
-          typeof merged.quotationReference === 'string' && merged.quotationReference.trim()
-            ? merged.quotationReference.trim()
-            : null;
-        goodsSummary =
-          typeof merged.goodsOrAsset === 'string' && merged.goodsOrAsset.trim()
-            ? merged.goodsOrAsset.trim()
-            : null;
-
-        const rawVendorId = typeof merged.vendorId === 'string' ? merged.vendorId.trim() : '';
-        if (rawVendorId) {
-          const rawProductId =
-            typeof merged.vendorProductId === 'string' && merged.vendorProductId.trim()
-              ? merged.vendorProductId.trim()
-              : null;
-          const resolved = await this.verifyVendorAndPrice(
-            tx,
-            rawVendorId,
-            rawProductId,
-            quantity ?? 0,
-            Math.max(0, Math.round(Number(merged.unitPriceKobo ?? 0))),
-          );
-          vendorId = resolved.vendor.id;
-          vendorProductId = resolved.vendorProductId;
-          unitPriceKobo = resolved.unitPriceKobo;
-          estimatedCostKobo = resolved.estimatedCostKobo;
-          priceSource = resolved.priceSource;
-          if (!goodsSummary && resolved.goodsSummary) {
-            goodsSummary = resolved.goodsSummary;
-            merged.goodsOrAsset = goodsSummary;
-          }
-          merged.unitPriceKobo = unitPriceKobo;
-          merged.priceSource = priceSource;
-          merged.estimatedCostKobo = estimatedCostKobo;
-        }
-      }
-
+      // every draft is now answered on the short form, whichever product was chosen
+      const merged: Record<string, unknown> = {
+        ...(app.answers ?? {}),
+        ...answers,
+        form: SIMPLE_FUNDING_FORM,
+      };
+      const v = await this.resolveVendorChoice(tx, merged);
+      merged.vendorId = v.vendorId;
+      merged.vendorProductId = v.vendorProductId;
       const requestedAmountKobo = requestedAmountForProduct(app.product_key, merged);
-      if (estimatedCostKobo === null && requestedAmountKobo > 0) {
-        estimatedCostKobo = requestedAmountKobo;
-      }
 
       await tx.query(
         `UPDATE funding_applications
@@ -794,21 +807,20 @@ export class FundingService {
                 unit_price_kobo = $8,
                 estimated_cost_kobo = $9,
                 price_source = $10,
-                quotation_reference = $11,
+                quotation_reference = NULL,
                 updated_at = now()
           WHERE id = $1`,
         [
           applicationId,
           JSON.stringify(merged),
           requestedAmountKobo,
-          vendorId,
-          vendorProductId,
-          goodsSummary,
-          quantity,
-          unitPriceKobo,
-          estimatedCostKobo,
-          priceSource,
-          quotationReference,
+          v.vendorId,
+          v.vendorProductId,
+          goodsSummaryOf(v.itemName, merged.fundingPurpose),
+          v.quantity,
+          v.unitPriceKobo,
+          requestedAmountKobo > 0 ? requestedAmountKobo : null,
+          v.priceSource,
         ],
       );
 
@@ -849,62 +861,11 @@ export class FundingService {
         throw fail('ALREADY_SUBMITTED', 409, 'This application has already been submitted.');
       }
 
-      const rawAnswers = { ...(app.answers ?? {}) };
-      let vendorId: string | null = app.vendor_id;
-      let vendorProductId: string | null = app.vendor_product_id;
-      let priceSource: 'vendor_catalogue' | 'supplier_quotation' | null = app.price_source;
-      let unitPriceKobo: number | null =
-        app.unit_price_kobo !== null ? Number(app.unit_price_kobo) : null;
-      let quantity: number | null = app.quantity !== null ? Number(app.quantity) : null;
-
-      if (app.product_key === 'murabaha' || app.product_key === 'micro_murabaha') {
-        const rawVendorId =
-          typeof rawAnswers.vendorId === 'string' ? rawAnswers.vendorId.trim() : '';
-        if (!rawVendorId) {
-          throw fail(
-            'VENDOR_REQUIRED',
-            422,
-            'Select an active, verified vendor from the Vendor Database or request supplier registration.',
-          );
-        }
-        const resolved = await this.verifyVendorAndPrice(
-          tx,
-          rawVendorId,
-          typeof rawAnswers.vendorProductId === 'string' ? rawAnswers.vendorProductId : null,
-          Number(rawAnswers.quantity ?? 0),
-          Math.max(0, Math.round(Number(rawAnswers.unitPriceKobo ?? 0))),
-        );
-        vendorId = resolved.vendor.id;
-        vendorProductId = resolved.vendorProductId;
-        unitPriceKobo = resolved.unitPriceKobo;
-        priceSource = resolved.priceSource;
-        quantity = Number(rawAnswers.quantity ?? 0);
-        rawAnswers.vendorId = vendorId;
-        rawAnswers.vendorProductId = vendorProductId;
-        rawAnswers.unitPriceKobo = unitPriceKobo;
-        rawAnswers.priceSource = priceSource;
-        rawAnswers.estimatedCostKobo = resolved.estimatedCostKobo;
-
-        if (priceSource === 'supplier_quotation') {
-          const attCount = (
-            await tx.query<{ cnt: number }>(
-              `SELECT COUNT(*)::int AS cnt
-                 FROM attachments
-                WHERE entity_type = 'funding_application' AND entity_id = $1`,
-              [applicationId],
-            )
-          ).rows[0]!.cnt;
-          if (attCount === 0) {
-            throw fail(
-              'QUOTATION_REQUIRED',
-              422,
-              'Upload an authenticated supplier quotation document when catalogue pricing is unavailable.',
-            );
-          }
-        }
-      }
-
-      const validated = validateProductAnswers(app.product_key, rawAnswers, config);
+      const validated = validateProductAnswers(
+        app.product_key,
+        { ...(app.answers ?? {}), form: SIMPLE_FUNDING_FORM },
+        config,
+      );
       if (!validated.ok) {
         throw fail(
           'VALIDATION_ERROR',
@@ -912,21 +873,23 @@ export class FundingService {
           validated.errors[0] ?? 'Please complete all required fields.',
         );
       }
+      const v = await this.resolveVendorChoice(tx, validated.data);
+      const data = {
+        ...validated.data,
+        vendorId: v.vendorId,
+        vendorProductId: v.vendorProductId,
+        quantity: v.quantity,
+      };
 
-      // a question answered with a document must point at a file uploaded to this application
-      for (const f of FUNDING_DOCUMENT_FIELDS[app.product_key] ?? []) {
-        const ref = validated.data[f.key] as FundingDocumentRef;
+      // the vendor's document must be a file uploaded to this application
+      if (data.vendorDocument) {
         const found = await tx.query(
           `SELECT 1 FROM attachments
             WHERE id = $1 AND entity_type = 'funding_application' AND entity_id = $2`,
-          [ref.attachmentId, applicationId],
+          [data.vendorDocument.attachmentId, applicationId],
         );
         if (!found.rowCount) {
-          throw fail(
-            'VALIDATION_ERROR',
-            422,
-            `Upload the ${f.label.toLowerCase()} document again.`,
-          );
+          throw fail('VALIDATION_ERROR', 422, 'Upload the document from your vendor again.');
         }
       }
 
@@ -947,11 +910,11 @@ export class FundingService {
                 requested_amount_kobo = $5,
                 vendor_id = $6,
                 vendor_product_id = $7,
-                goods_summary = COALESCE($8, goods_summary),
-                quantity = COALESCE($9, quantity),
-                unit_price_kobo = COALESCE($10, unit_price_kobo),
+                goods_summary = $8,
+                quantity = $9,
+                unit_price_kobo = $10,
                 estimated_cost_kobo = $11,
-                price_source = COALESCE($12, price_source),
+                price_source = $12,
                 eligibility_snapshot_id = $13,
                 eligibility_score = $14,
                 eligibility_band = $15,
@@ -965,23 +928,15 @@ export class FundingService {
           applicationId,
           reference,
           JSON.stringify(prefill),
-          JSON.stringify(validated.data),
+          JSON.stringify(data),
           validated.estimatedCostKobo,
-          vendorId,
-          vendorProductId,
-          typeof validated.data.goodsOrAsset === 'string'
-            ? validated.data.goodsOrAsset
-            : typeof validated.data.assetOrEquipment === 'string'
-              ? validated.data.assetOrEquipment
-              : typeof validated.data.itemOrProject === 'string'
-                ? validated.data.itemOrProject
-                : typeof validated.data.commodityOrProduce === 'string'
-                  ? validated.data.commodityOrProduce
-                  : null,
-          quantity,
-          unitPriceKobo,
+          v.vendorId,
+          v.vendorProductId,
+          goodsSummaryOf(v.itemName, data.fundingPurpose),
+          v.quantity,
+          v.unitPriceKobo,
           validated.estimatedCostKobo,
-          priceSource,
+          v.priceSource,
           eligibility.snapshotId,
           eligibility.score.effectiveScore,
           eligibility.score.readinessBand,
