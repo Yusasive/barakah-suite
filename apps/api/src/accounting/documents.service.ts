@@ -365,6 +365,8 @@ export class DocumentsService {
         company: { name: co.name, lines: co.lines, logo: co.logo },
         kind: 'WAYBILL',
         number: w.number,
+        // the waybill number as a barcode on every printed copy; a draft has no number yet
+        barcode: w.number,
         status: w.status,
         watermark:
           w.status === 'draft' ? 'DRAFT' : w.status === 'cancelled' ? 'CANCELLED' : undefined,
@@ -415,6 +417,8 @@ export class DocumentsService {
             .filter(Boolean)
             .join('\n') || null,
         signatures: ['Inventory officer', 'Driver', 'Customer'],
+        // each signs, names themselves and dates it: goods leave, travel and arrive on paper
+        signatureFields: ['Name', 'Signature', 'Date'],
       };
     });
   }

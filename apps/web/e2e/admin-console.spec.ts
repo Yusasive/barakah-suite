@@ -4,10 +4,19 @@ import { expectAccessible, expectNoHorizontalScroll, signUpAndLogIn, totp } from
 
 const ADMIN = 'http://localhost:3103';
 
-function createStaff(email: string, name = 'Sade Platform') {
+function createStaff(email: string, name = 'Sade Platform', role?: string) {
   const out = execFileSync(
     'pnpm',
-    ['--filter', '@barakah/api', 'platform:create-staff', '--email', email, '--name', name],
+    [
+      '--filter',
+      '@barakah/api',
+      'platform:create-staff',
+      '--email',
+      email,
+      '--name',
+      name,
+      ...(role ? ['--role', role] : []),
+    ],
     {
       encoding: 'utf8',
       env: {
@@ -431,8 +440,12 @@ test('staff publish a commission rate version ahead of time, then correct it bef
 }) => {
   const s = createStaff(staffEmail(), 'Rami Rates');
   await signIn(page, s);
-  await page.goto(`${ADMIN}/partners`);
-  await page.getByRole('tab', { name: /Commission Rates/ }).click();
+  // partner pay is set here, and Settings points the way rather than offering a share that sets nothing
+  await page.goto(`${ADMIN}/settings`);
+  await expect(page.getByLabel(/Partner share/)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Partners, Commission Rates' }).click();
+  await expect(page).toHaveURL(/\/partners\?tab=rates/);
+  await expect(page.getByRole('button', { name: 'Publish new version' })).toBeVisible();
 
   // published for next month, in percentages
   const next = new Date(Date.now() + 40 * 86_400_000);
@@ -464,4 +477,138 @@ test('staff publish a commission rate version ahead of time, then correct it bef
   await expect(copy.getByLabel('First year (%)').first()).toHaveValue('12.5');
   await copy.getByRole('button', { name: 'Cancel' }).click();
   await expectAccessible(page);
+});
+
+test('every role is offered when inviting staff, a role can be changed later, and staff performance explains itself', async ({
+  page,
+}) => {
+  const s = createStaff(staffEmail(), 'Rhoda Roles');
+  await signIn(page, s);
+  // a role made on the Permissions page
+  const key = `cs_lead_${Date.now()}`.slice(0, 40);
+  const name = `Customer Service Lead ${key.slice(-6)}`;
+  await page.goto(`${ADMIN}/permissions`);
+  await page
+    .getByRole('button', { name: /Create|New role|Add role/ })
+    .first()
+    .click();
+  const create = page.getByRole('dialog', { name: 'Create admin role' });
+  await create.getByLabel(/Role key/).fill(key);
+  await create.getByLabel('Display name').fill(name);
+  await create
+    .getByRole('button', { name: /Create/ })
+    .last()
+    .click();
+  await expect(page.getByText(name).first()).toBeVisible();
+
+  await page.goto(`${ADMIN}/settings`);
+  await page.getByRole('tab', { name: /Staff & roles/ }).click();
+  await page.getByRole('button', { name: 'Add staff member' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite platform staff member' });
+  await expect(invite.getByLabel('Role').getByRole('option', { name })).toHaveCount(1);
+  const email = staffEmail();
+  await invite.getByLabel('Full name').fill('Ayo Agent');
+  await invite.getByLabel('Work email').fill(email);
+  await invite.getByLabel('Role').selectOption({ label: name });
+  await invite.getByRole('button', { name: 'Send invitation' }).click();
+  const row = page.getByRole('row', { name: new RegExp(email) });
+  await expect(row.getByText(name)).toBeVisible();
+
+  await rowAction(page, row, 'Change role');
+  const change = page.getByRole('dialog', { name: /Change Ayo Agent's role/ });
+  await change.getByLabel('New role').selectOption({ label: 'Finance' });
+  await change.getByRole('button', { name: 'Change role' }).click();
+  await expect(row.getByText('Finance')).toBeVisible();
+
+  await page.goto(`${ADMIN}/staff-performance`);
+  await page.getByText('How staff performance works').click();
+  await expect(page.getByText('Role and team are two different things.')).toBeVisible();
+});
+
+test('a support member who answers and resolves an unassigned ticket is credited on Staff Performance', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(150_000);
+  // a business raises a ticket from its app
+  const biz = await browser.newContext();
+  const owner = await biz.newPage();
+  const company = `Kpi Ticket Co ${Date.now()}`;
+  await signUpAndLogIn(owner, { business: company, owner: 'Abdul Owner' });
+  const subject = `No logos on reports ${Date.now()}`;
+  await owner.goto('/support');
+  await owner.getByRole('button', { name: 'New support ticket' }).click();
+  const form = owner.getByRole('dialog', { name: 'New support ticket' });
+  await form.getByLabel('Subject').fill(subject);
+  await form.getByLabel('Details').fill('Our logo is missing on the budgeting and reports pages.');
+  await form
+    .getByRole('button', { name: /Submit|Send|Create/ })
+    .last()
+    .click();
+  await expect(owner.getByText(subject)).toBeVisible();
+
+  // a Support member, with nothing assigned to them, answers it and marks it resolved
+  const agentName = `Ayo Agent ${Date.now()}`;
+  const agent = createStaff(staffEmail(), agentName, 'support');
+  const agentCtx = await browser.newContext();
+  const ag = await agentCtx.newPage();
+  await signIn(ag, agent);
+  await ag.goto(`${ADMIN}/support`);
+  const row = ag.getByRole('row', { name: new RegExp(subject) });
+  await rowAction(ag, row, 'Open thread');
+  const thread = ag.getByRole('dialog', { name: new RegExp(subject) });
+  // exactly what happened to Ayuba: pick Resolved, write a reply, send it
+  await thread.getByLabel('Status').selectOption('resolved');
+  await thread.getByLabel('Reply or internal note').fill('Thanks, we are fixing this today.');
+  await thread.getByRole('button', { name: 'Send reply and mark resolved' }).click();
+  await expect(ag.getByText(/and the ticket is now resolved/)).toBeVisible();
+  await expect(thread.getByText('Thanks, we are fixing this today.')).toBeVisible();
+  // the picked status stays as saved, not reset to the old one
+  await expect(thread.getByLabel('Status')).toHaveValue('resolved');
+  await agentCtx.close();
+
+  // the business rates how it was handled
+  await owner.reload();
+  await owner.getByRole('button', { name: 'Rate how we did' }).click();
+  await owner.getByRole('radio', { name: '4: Good' }).click();
+  await owner.getByLabel('Anything to add?').fill('Quick and clear.');
+  await owner.getByRole('button', { name: 'Send rating' }).click();
+  await expect(owner.getByText(/You rated this/)).toContainText('4 out of 5');
+  await biz.close();
+
+  // a super admin sees the work on Staff Performance, Customer Service
+  const boss = createStaff(staffEmail(), 'Bola Boss');
+  await signIn(page, boss);
+  await page.goto(`${ADMIN}/staff-performance`);
+  await page.getByRole('tab', { name: /Customer Service Team/ }).click();
+  const mine = page.getByRole('row', { name: new RegExp(agentName) });
+  await expect(mine).toContainText('1 resolved');
+  await expect(mine).toContainText('0 open');
+  await expect(mine).toContainText(/\d+ min|\d+(\.\d)?h/);
+  await expect(mine).toContainText('4/5');
+
+  // the company is given to the agent, and their Customers and Retention follow
+  await page.goto(`${ADMIN}/companies?search=${encodeURIComponent(company)}`);
+  await page.getByRole('link', { name: company, exact: true }).first().click();
+  await page.getByRole('button', { name: 'Notes and follow-ups' }).click();
+  await page.getByLabel('Staff owner').selectOption({ label: agentName });
+  await expect(page.getByText('Saved').first()).toBeVisible();
+  await page.goto(`${ADMIN}/staff-performance`);
+  await page.getByRole('tab', { name: /Customer Service Team/ }).click();
+  await expect(mine.getByRole('link', { name: '1' })).toBeVisible();
+  await expect(mine).toContainText('100%');
+  await page.screenshot({ path: 'test-results/kpi-customer-service.png', fullPage: true });
+
+  // and is put in the Customer Service team with a target, instead of Operations
+  await page.getByRole('tab', { name: /Staff Config/ }).click();
+  const cfg = page.getByRole('row', { name: new RegExp(agentName) });
+  await expect(cfg).toContainText('operations');
+  await rowAction(page, cfg, 'Set team and KPI target');
+  const target = page.getByRole('dialog', { name: new RegExp(agentName) });
+  await target.getByLabel('Team').selectOption('customer_service');
+  await expect(target.getByText(/Saving moves .* to customer service/)).toBeVisible();
+  await target.getByLabel('Tickets resolved target').fill('40');
+  await target.getByRole('button', { name: /Save/ }).click();
+  await expect(page.getByText(/is now in the customer service team/)).toBeVisible();
+  await expect(cfg).toContainText('customer service');
 });

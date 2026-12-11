@@ -232,26 +232,30 @@ export class PlatformStaffPerformanceService {
                        FROM company_assignments ca
                        JOIN subscriptions s ON s.tenant_id = ca.company_id
                       WHERE ca.staff_id = pu.id AND s.status IN ('active', 'trialing')) AS retained_customers,
+                    -- a ticket is theirs if it is assigned to them or they resolved it; resolved work counts in the
+                    -- period it was resolved, and outstanding work is what they hold open now
                     (SELECT COUNT(*)::int FROM support_tickets st
-                      WHERE st.assigned_to = pu.id AND st.created_at::date BETWEEN $1::date AND $2::date) AS tickets_handled,
+                      WHERE (st.assigned_to = pu.id OR st.resolved_by = pu.id)
+                        AND (st.created_at::date BETWEEN $1::date AND $2::date
+                             OR st.resolved_at::date BETWEEN $1::date AND $2::date)) AS tickets_handled,
                     (SELECT COUNT(*)::int FROM support_tickets st
-                      WHERE st.assigned_to = pu.id AND st.status IN ('resolved', 'closed')
-                        AND st.created_at::date BETWEEN $1::date AND $2::date) AS tickets_resolved,
+                      WHERE COALESCE(st.resolved_by, st.assigned_to) = pu.id AND st.status IN ('resolved', 'closed')
+                        AND st.resolved_at::date BETWEEN $1::date AND $2::date) AS tickets_resolved,
                     (SELECT COUNT(*)::int FROM support_tickets st
-                      WHERE st.assigned_to = pu.id AND st.status IN ('open', 'in_progress', 'waiting_customer')
-                        AND st.created_at::date BETWEEN $1::date AND $2::date) AS tickets_outstanding,
+                      WHERE st.assigned_to = pu.id
+                        AND st.status IN ('open', 'in_progress', 'waiting_customer')) AS tickets_outstanding,
                     (SELECT ROUND(AVG(EXTRACT(EPOCH FROM (st.first_responded_at - st.created_at)) / 3600.0)::numeric, 1)::text
                        FROM support_tickets st
                       WHERE st.assigned_to = pu.id AND st.first_responded_at IS NOT NULL
                         AND st.created_at::date BETWEEN $1::date AND $2::date) AS avg_response_hours,
                     (SELECT ROUND(AVG(EXTRACT(EPOCH FROM (st.resolved_at - st.created_at)) / 3600.0)::numeric, 1)::text
                        FROM support_tickets st
-                      WHERE st.assigned_to = pu.id AND st.resolved_at IS NOT NULL
-                        AND st.created_at::date BETWEEN $1::date AND $2::date) AS avg_resolution_hours,
+                      WHERE COALESCE(st.resolved_by, st.assigned_to) = pu.id AND st.resolved_at IS NOT NULL
+                        AND st.resolved_at::date BETWEEN $1::date AND $2::date) AS avg_resolution_hours,
                     (SELECT ROUND(AVG(st.satisfaction_rating)::numeric, 2)::text
                        FROM support_tickets st
-                      WHERE st.assigned_to = pu.id AND st.satisfaction_rating IS NOT NULL
-                        AND st.created_at::date BETWEEN $1::date AND $2::date) AS avg_csat
+                      WHERE COALESCE(st.resolved_by, st.assigned_to) = pu.id AND st.satisfaction_rating IS NOT NULL
+                        AND st.resolved_at::date BETWEEN $1::date AND $2::date) AS avg_csat
                FROM platform_users pu
               WHERE pu.status = 'active'`,
             [fromDate, toDate],
@@ -487,7 +491,33 @@ export class PlatformStaffPerformanceService {
         summary: `Saved ${input.periodYear}-${String(input.periodMonth).padStart(2, '0')} KPI target for staff ${input.staffId}`,
         ip,
       });
-      return { ok: true };
+
+      // A target for this month or a later one also puts the person in that team: setting someone a Customer
+      // Service target and still listing them under Operations was the trap. A past month's target moves nobody.
+      const thisMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' })
+        .format(new Date())
+        .slice(0, 7);
+      const period = `${input.periodYear}-${String(input.periodMonth).padStart(2, '0')}`;
+      let movedFrom: string | null = null;
+      if (period >= thisMonth) {
+        const moved = await tx.query<{ was: string }>(
+          `UPDATE platform_users p SET performance_department = $2
+             FROM (SELECT id, performance_department AS was FROM platform_users WHERE id = $1 FOR UPDATE) o
+            WHERE p.id = o.id AND o.was IS DISTINCT FROM $2
+            RETURNING o.was`,
+          [input.staffId, input.department],
+        );
+        movedFrom = moved.rows[0]?.was ?? null;
+        if (movedFrom)
+          await this.audit.record(tx, staff, {
+            action: 'staff.config_updated',
+            entityType: 'platform_user',
+            entityId: input.staffId,
+            summary: `Moved staff ${input.staffId} from ${movedFrom} to ${input.department} with their ${period} KPI target`,
+            ip,
+          });
+      }
+      return { ok: true, movedFrom, department: input.department };
     });
   }
 

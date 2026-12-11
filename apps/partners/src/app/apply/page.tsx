@@ -112,8 +112,8 @@ function ApplyForm() {
             </span>
             <h1>Become a Barakah partner</h1>
             <p className="sub">
-              Apply in two minutes. Then verify your identity, sign the agreement and take a short
-              training, and your referral links switch on.
+              Apply in two minutes. Then verify your identity, accept the Partner Handbook and take
+              a short training, and your referral links switch on.
             </p>
           </div>
           {invitedBy && (

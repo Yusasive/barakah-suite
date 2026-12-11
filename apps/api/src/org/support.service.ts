@@ -27,7 +27,8 @@ export class SupportService {
         updated_at: string;
       }>(
         `SELECT id, ticket_no, subject, category, priority, status,
-                resolved_at::text, created_at::text, updated_at::text
+                resolved_at::text, created_at::text, updated_at::text,
+                satisfaction_rating, satisfaction_comment
            FROM support_tickets
           WHERE tenant_id = $1
           ORDER BY updated_at DESC
@@ -170,7 +171,8 @@ export class SupportService {
         updated_at: string;
       }>(
         `SELECT id, ticket_no, subject, category, priority, status,
-                resolved_at::text, created_at::text, updated_at::text
+                resolved_at::text, created_at::text, updated_at::text,
+                satisfaction_rating, satisfaction_comment
            FROM support_tickets
           WHERE id = $1 AND tenant_id = $2`,
         [ticketId, a.tenantId],
@@ -232,6 +234,33 @@ export class SupportService {
       );
 
       return { id: ins.rows[0]!.id, createdAt: ins.rows[0]!.created_at };
+    });
+  }
+
+  /** rate a resolved or closed ticket; the rating can be changed while it stays resolved */
+  async rateTicket(ticketId: string, rating: number, comment?: string) {
+    const a = actor();
+    return this.db.forTenant(a.tenantId, async (tx) => {
+      const t = (
+        await tx.query<{ status: string }>(
+          `SELECT status FROM support_tickets WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
+          [ticketId, a.tenantId],
+        )
+      ).rows[0];
+      if (!t) throw new DomainError('NOT_FOUND', 404, 'Support ticket not found.');
+      if (t.status !== 'resolved' && t.status !== 'closed')
+        throw new DomainError(
+          'NOT_RESOLVED',
+          409,
+          'You can rate a ticket once it has been resolved.',
+        );
+      await tx.query(
+        `UPDATE support_tickets
+            SET satisfaction_rating = $2, satisfaction_comment = $3, rated_at = now(), rated_by = $4
+          WHERE id = $1`,
+        [ticketId, rating, comment?.trim() || null, a.userId],
+      );
+      return { rating, comment: comment?.trim() || null };
     });
   }
 }

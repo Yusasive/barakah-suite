@@ -1,12 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import {
+  REQUIRED_TRAINING_VIDEO_IDS,
+  TRAINING_VIDEO_IDS,
+  TRAINING_WATCH_PCT,
+} from '@barakah/contracts';
 import { DomainError } from '../common/domain-error.js';
 import { type Env, ENV } from '../config/env.js';
 import { PlatformDbService } from '../platform/admin/platform-db.service.js';
 import { PartnerCommissionService } from './partner-commission.service.js';
 import type { PartnerPrincipal } from './partner.guard.js';
 
-export const CURRENT_AGREEMENT_VERSION = '2026.11-revamped';
+// the Partner Handbook a partner accepts during setup (apps/partners/public/docs/barakah-suite-partner-handbook-v2.0.pdf)
+export const CURRENT_AGREEMENT_VERSION = 'handbook-2.0';
 
 @Injectable()
 export class PartnerPortalService {
@@ -195,8 +201,60 @@ export class PartnerPortalService {
     });
   }
 
+  /** how much of each training video this partner has watched, and the share each required video needs */
+  async getTrainingProgress(partner: PartnerPrincipal) {
+    const res = await this.db.tx((tx) =>
+      tx.query<{ video_id: string; watched_pct: number }>(
+        `SELECT video_id, watched_pct FROM partner_training_progress WHERE partner_id = $1`,
+        [partner.id],
+      ),
+    );
+    const watched: Record<string, number> = {};
+    for (const r of res.rows) watched[r.video_id] = Number(r.watched_pct);
+    return { requiredPct: TRAINING_WATCH_PCT, watched };
+  }
+
+  /** records the share of a training video watched; it only ever goes up */
+  async recordTrainingProgress(
+    partner: PartnerPrincipal,
+    input: { videoId: string; watchedPct: number },
+  ) {
+    if (!TRAINING_VIDEO_IDS.includes(input.videoId)) {
+      throw new DomainError('NOT_FOUND', 404, 'That video is not part of the training.');
+    }
+    const pct = Math.max(0, Math.min(100, Math.floor(input.watchedPct)));
+    const res = await this.db.tx((tx) =>
+      tx.query<{ watched_pct: number }>(
+        `INSERT INTO partner_training_progress (partner_id, video_id, watched_pct)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (partner_id, video_id) DO UPDATE
+         SET watched_pct = GREATEST(partner_training_progress.watched_pct, EXCLUDED.watched_pct),
+             updated_at = CASE WHEN EXCLUDED.watched_pct > partner_training_progress.watched_pct
+                               THEN now() ELSE partner_training_progress.updated_at END
+       RETURNING watched_pct`,
+        [partner.id, input.videoId, pct],
+      ),
+    );
+    return { videoId: input.videoId, watchedPct: Number(res.rows[0]!.watched_pct) };
+  }
+
   async completeTraining(partner: PartnerPrincipal) {
     return this.db.tx(async (tx) => {
+      if (!partner.trainingCompletedAt) {
+        // every topic's required video watched far enough; a partner who finished before this rule keeps it
+        const seen = await tx.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM partner_training_progress
+            WHERE partner_id = $1 AND video_id = ANY($2::text[]) AND watched_pct >= $3`,
+          [partner.id, REQUIRED_TRAINING_VIDEO_IDS, TRAINING_WATCH_PCT],
+        );
+        if (Number(seen.rows[0]?.n ?? 0) < REQUIRED_TRAINING_VIDEO_IDS.length) {
+          throw new DomainError(
+            'TRAINING_INCOMPLETE',
+            409,
+            `Watch at least ${TRAINING_WATCH_PCT}% of the video for each of the ${REQUIRED_TRAINING_VIDEO_IDS.length} topics first.`,
+          );
+        }
+      }
       const canActivate = partner.kycStatus === 'approved' && Boolean(partner.agreementSignedAt);
       const nextStage =
         partner.onboardingStage === 'active' || canActivate ? 'active' : partner.onboardingStage;

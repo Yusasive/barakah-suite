@@ -33,6 +33,14 @@ type Dept =
   | 'operations'
   | 'executive';
 
+/** an average time in hours as people say it: under an hour in minutes ("12 min"), otherwise "3.5h" */
+function showHours(h: number | string | null | undefined): string {
+  if (h === null || h === undefined || h === '') return '—';
+  const n = Number(h);
+  if (!Number.isFinite(n)) return '—';
+  return n < 1 ? `${Math.max(1, Math.round(n * 60))} min` : `${Number(n.toFixed(1))}h`;
+}
+
 /** A department for display. Older staff records can come back without one, so never assume a string. */
 function deptLabel(d: Dept | null | undefined): string {
   return d ? d.replace(/_/g, ' ') : 'no department';
@@ -157,6 +165,8 @@ export default function StaffPerformancePage() {
   const [kOnboard, setKOnboard] = useState('10');
   const [kTickets, setKTickets] = useState('50');
   const [kSla, setKSla] = useState('24');
+  // the team the target is for; saving a target for this month moves the person into it
+  const [kDept, setKDept] = useState<Dept>('operations');
 
   // Implementation log modal
   const [implOpen, setImplOpen] = useState(false);
@@ -242,14 +252,20 @@ export default function StaffPerformancePage() {
         staffId: kpiTarget.id,
         periodYear: data.period.year,
         periodMonth: data.period.month,
-        department: kpiTarget.department,
+        department: kDept,
         salesTargetKobo: kobo.toString(),
         customersTarget: Number(kCustomers || 0),
         onboardingTarget: Number(kOnboard || 0),
         ticketsTarget: Number(kTickets || 0),
         slaHoursTarget: Number(kSla || 24),
       });
-      toast('Monthly KPI target saved', 'success');
+      const moved = kpiTarget.department !== kDept;
+      toast(
+        moved
+          ? `Target saved. ${kpiTarget.name} is now in the ${deptLabel(kDept)} team.`
+          : 'Monthly KPI target saved',
+        'success',
+      );
       setKpiTarget(null);
       await load();
     } catch (err) {
@@ -320,6 +336,43 @@ export default function StaffPerformancePage() {
       />
 
       {error && <Alert tone="danger">{error}</Alert>}
+
+      <details className="card kpi-guide">
+        <summary>
+          <strong>How staff performance works</strong>
+        </summary>
+        <ol>
+          <li>
+            <strong>Role and team are two different things.</strong> The role (Settings, Staff &amp;
+            roles) decides what someone may do in the console. The team (Sales, Implementation,
+            Customer Service and so on) decides which table below they are measured in. New staff
+            start in Operations.
+          </li>
+          <li>
+            <strong>Put someone in a team</strong> in the Staff Config &amp; KPI Targets tab: choose{' '}
+            <em>Set team and KPI target</em> on their row. Saving a target for this month moves them
+            into that team.
+          </li>
+          <li>
+            <strong>Sales</strong> counts businesses that signed up with the person&rsquo;s sales
+            code, and pays commission on their subscription payments at the person&rsquo;s rate.
+          </li>
+          <li>
+            <strong>Implementation</strong> counts the onboarding work logged with{' '}
+            <em>Log implementation</em>.
+          </li>
+          <li>
+            <strong>Customer Service</strong> counts support tickets. A ticket is theirs when it is
+            assigned to them, or when they answer or resolve it (an unassigned ticket becomes
+            theirs). Resolved tickets count in the period they were resolved; outstanding means the
+            open tickets they hold now. Response time runs from when the ticket was opened to their
+            first reply the customer sees. Customers and Retention count the companies they look
+            after (set on the Companies page); CSAT is the average rating businesses give their
+            resolved tickets.
+          </li>
+          <li>The dates at the top choose the period. Targets are set month by month.</li>
+        </ol>
+      </details>
 
       <Card>
         <div
@@ -589,6 +642,16 @@ export default function StaffPerformancePage() {
 
           {tab === 'support' && (
             <Card title="Customer Service Team Analytics">
+              <p className="small muted" style={{ marginBlockStart: 0 }}>
+                <strong>Customers</strong> and <strong>Retention</strong> count the companies each
+                person looks after. Give someone companies on the{' '}
+                <Link className="link" href="/companies">
+                  Companies
+                </Link>{' '}
+                page: open a company and choose them under <em>Who looks after this business</em>,
+                or tick several companies and use <em>Give to someone</em>. <strong>CSAT</strong> is
+                the average of the 1 to 5 ratings businesses give their resolved tickets.
+              </p>
               {data.customerServiceTeam.length === 0 ? (
                 <EmptyState icon="life-buoy" title="No customer service records in this period" />
               ) : (
@@ -598,7 +661,7 @@ export default function StaffPerformancePage() {
                       <tr>
                         <th>Staff</th>
                         <th className="num-col">Customers</th>
-                        <th className="num-col">Tickets (Resolved / Open)</th>
+                        <th className="num-col">Tickets</th>
                         <th className="num-col">Avg Response</th>
                         <th className="num-col">Avg Resolution</th>
                         <th className="num-col">CSAT</th>
@@ -612,17 +675,19 @@ export default function StaffPerformancePage() {
                             <strong>{r.name}</strong>
                             <div className="small muted">{r.email}</div>
                           </td>
-                          <td className="num num-col">{r.customersAssigned}</td>
                           <td className="num num-col">
-                            <strong>{r.ticketsHandled}</strong> ({r.ticketsResolved} /{' '}
-                            {r.ticketsOutstanding})
+                            {/* the companies they look after: open that list to see or change them */}
+                            <Link className="link" href={`/companies?assignee=${r.staffId}`}>
+                              {r.customersAssigned}
+                            </Link>
                           </td>
                           <td className="num num-col">
-                            {r.avgResponseHours !== null ? `${r.avgResponseHours}h` : '—'}
+                            <strong>{r.ticketsResolved} resolved</strong> · {r.ticketsOutstanding}{' '}
+                            open
+                            <div className="small muted">{r.ticketsHandled} handled</div>
                           </td>
-                          <td className="num num-col">
-                            {r.avgResolutionHours !== null ? `${r.avgResolutionHours}h` : '—'}
-                          </td>
+                          <td className="num num-col">{showHours(r.avgResponseHours)}</td>
+                          <td className="num num-col">{showHours(r.avgResolutionHours)}</td>
                           <td className="num num-col">
                             {r.avgSatisfaction !== null ? `${r.avgSatisfaction}/5` : '—'}
                           </td>
@@ -667,7 +732,7 @@ export default function StaffPerformancePage() {
                             sub={s.email}
                             actions={[
                               {
-                                label: 'Configure',
+                                label: 'Team, sales code and commission',
                                 onSelect: () => {
                                   setCfgTarget(s);
                                   setCfgDept(s.department ?? 'operations');
@@ -675,7 +740,13 @@ export default function StaffPerformancePage() {
                                   setCfgBps(String(s.commission_bps));
                                 },
                               },
-                              { label: 'Set KPI target', onSelect: () => setKpiTarget(s) },
+                              {
+                                label: 'Set team and KPI target',
+                                onSelect: () => {
+                                  setKpiTarget(s);
+                                  setKDept(s.department ?? 'operations');
+                                },
+                              },
                             ]}
                           />
                         </td>
@@ -735,35 +806,71 @@ export default function StaffPerformancePage() {
       {/* KPI Target Modal */}
       <Modal
         open={Boolean(kpiTarget)}
-        title={`Set Monthly KPI Target · ${kpiTarget?.name ?? ''}`}
+        title={`Team and target for ${data ? `${data.period.year}-${String(data.period.month).padStart(2, '0')}` : 'this month'} · ${kpiTarget?.name ?? ''}`}
         onClose={() => setKpiTarget(null)}
       >
         <form onSubmit={onSaveTarget} className="stack-form">
-          <MoneyField
-            label="Sales revenue target (₦)"
-            value={kSalesNaira}
-            onChange={(e) => setKSalesNaira(e.target.value)}
-          />
-          <TextField
-            label="Customers acquired target"
-            value={kCustomers}
-            onChange={(e) => setKCustomers(e.target.value)}
-          />
-          <TextField
-            label="Customers onboarded target (Implementation)"
-            value={kOnboard}
-            onChange={(e) => setKOnboard(e.target.value)}
-          />
-          <TextField
-            label="Support tickets target (Customer Service)"
-            value={kTickets}
-            onChange={(e) => setKTickets(e.target.value)}
-          />
-          <TextField
-            label="Target SLA resolution hours"
-            value={kSla}
-            onChange={(e) => setKSla(e.target.value)}
-          />
+          <SelectField
+            label="Team"
+            value={kDept}
+            onChange={(e) => setKDept(e.target.value as Dept)}
+            hint="The team they are measured in. Their role on the Settings page is separate: it decides what they may do."
+          >
+            <option value="sales">Sales</option>
+            <option value="implementation">Implementation</option>
+            <option value="customer_service">Customer Service</option>
+            <option value="finance">Finance</option>
+            <option value="compliance">Compliance</option>
+            <option value="operations">Operations</option>
+            <option value="executive">Executive</option>
+          </SelectField>
+          {kpiTarget && kpiTarget.department !== kDept && (
+            <Alert tone="info">
+              Saving moves {kpiTarget.name} from {deptLabel(kpiTarget.department)} to{' '}
+              {deptLabel(kDept)}.
+            </Alert>
+          )}
+          {kDept === 'sales' && (
+            <>
+              <MoneyField
+                label="Sales revenue target (₦)"
+                value={kSalesNaira}
+                onChange={(e) => setKSalesNaira(e.target.value)}
+              />
+              <TextField
+                label="New customers target"
+                value={kCustomers}
+                onChange={(e) => setKCustomers(e.target.value)}
+              />
+            </>
+          )}
+          {kDept === 'implementation' && (
+            <TextField
+              label="Customers onboarded target"
+              value={kOnboard}
+              onChange={(e) => setKOnboard(e.target.value)}
+            />
+          )}
+          {kDept === 'customer_service' && (
+            <>
+              <TextField
+                label="Tickets resolved target"
+                value={kTickets}
+                onChange={(e) => setKTickets(e.target.value)}
+              />
+              <TextField
+                label="Resolve within (hours)"
+                value={kSla}
+                onChange={(e) => setKSla(e.target.value)}
+              />
+            </>
+          )}
+          {!['sales', 'implementation', 'customer_service'].includes(kDept) && (
+            <p className="small muted" style={{ margin: 0 }}>
+              Only Sales, Implementation and Customer Service have KPI figures on this page. Saving
+              records the team only.
+            </p>
+          )}
           <div className="actions" style={{ justifyContent: 'flex-end' }}>
             <Button type="button" variant="secondary" onClick={() => setKpiTarget(null)}>
               Cancel

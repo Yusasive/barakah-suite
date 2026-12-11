@@ -64,7 +64,7 @@ const TIERS: Array<{ key: PartnerProfile['tier']; label: string; from: number }>
 /** the onboarding steps, in order, as the account moves through them */
 const STEPS: Array<{ stage: PartnerProfile['onboardingStage']; label: string }> = [
   { stage: 'kyc_review', label: 'Verify your identity and bank' },
-  { stage: 'agreement_pending', label: 'Sign the partner agreement' },
+  { stage: 'agreement_pending', label: 'Accept the Partner Handbook' },
   { stage: 'training_pending', label: 'Complete the short training' },
 ];
 

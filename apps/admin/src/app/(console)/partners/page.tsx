@@ -169,14 +169,17 @@ interface TicketRow {
   created_at: string;
 }
 
-type Tab =
-  | 'partners'
-  | 'leaderboard'
-  | 'settlements'
-  | 'payouts'
-  | 'rates'
-  | 'disputes'
-  | 'tickets';
+const TABS = [
+  'partners',
+  'leaderboard',
+  'settlements',
+  'payouts',
+  'rates',
+  'disputes',
+  'tickets',
+] as const;
+type Tab = (typeof TABS)[number];
+const isTab = (v: string | null): v is Tab => (TABS as readonly string[]).includes(v ?? '');
 
 interface LeaderRow {
   rank: number;
@@ -187,6 +190,8 @@ interface LeaderRow {
   referral_code: string;
   referred_companies: number;
   paying_customers: number;
+  /** level 2: partners who joined with this partner's recruitment code */
+  recruited_partners: number;
   earned_kobo: string;
 }
 
@@ -201,6 +206,11 @@ interface CategoryRow {
 export default function AdminPartnersPage() {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('partners');
+  // a link can open a tab: /partners?tab=rates (the settings page links straight to the rates)
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab');
+    if (isTab(asked)) setTab(asked);
+  }, []);
   const [leaders, setLeaders] = useState<Record<string, LeaderRow[]> | null>(null);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [catFilter, setCatFilter] = useState('all');
@@ -1282,6 +1292,7 @@ export default function AdminPartnersPage() {
                             <th>Tier</th>
                             <th className="num-col">Companies referred</th>
                             <th className="num-col">Paying customers</th>
+                            <th className="num-col">Partners recruited (L2)</th>
                             <th className="num-col">Commission earned</th>
                           </tr>
                         </thead>
@@ -1299,6 +1310,7 @@ export default function AdminPartnersPage() {
                               <td style={{ textTransform: 'capitalize' }}>{l.tier}</td>
                               <td className="num num-col">{l.referred_companies}</td>
                               <td className="num num-col">{l.paying_customers}</td>
+                              <td className="num num-col">{l.recruited_partners}</td>
                               <td className="num num-col">{formatNaira(l.earned_kobo)}</td>
                             </tr>
                           ))}

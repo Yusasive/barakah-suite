@@ -23,6 +23,11 @@ import { PartnerGuard, type PartnerRequest } from './partner.guard.js';
 import { PartnerPortalService } from './partner-portal.service.js';
 import { PARTNER_REFRESH_COOKIE, PARTNER_REFRESH_TTL_SECONDS } from './partner-token.service.js';
 
+const trainingProgressSchema = z.object({
+  videoId: z.string().min(1).max(32),
+  watchedPct: z.number().min(0).max(100),
+});
+
 const applySchema = z.object({
   name: z.string().min(2).max(120),
   email: z.string().email().max(160),
@@ -229,6 +234,19 @@ export class PartnerPortalController {
   @Post('onboarding/training')
   completeTraining(@Req() req: PartnerRequest) {
     return this.portal.completeTraining(req.partner!);
+  }
+
+  @UseGuards(PartnerGuard)
+  @Get('onboarding/training')
+  trainingProgress(@Req() req: PartnerRequest) {
+    return this.portal.getTrainingProgress(req.partner!);
+  }
+
+  @UseGuards(PartnerGuard)
+  @Post('onboarding/training/progress')
+  @HttpCode(200)
+  recordTrainingProgress(@Req() req: PartnerRequest, @Body() body: unknown) {
+    return this.portal.recordTrainingProgress(req.partner!, parse(trainingProgressSchema, body));
   }
 
   @UseGuards(PartnerGuard)

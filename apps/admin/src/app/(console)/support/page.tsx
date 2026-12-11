@@ -37,6 +37,9 @@ interface TicketRow {
   created_at: string;
   updated_at: string;
   message_count: number;
+  /** the business's rating of how it was handled, once resolved (1 to 5) */
+  satisfaction_rating?: number | null;
+  satisfaction_comment?: string | null;
 }
 
 interface TicketMessage {
@@ -159,6 +162,20 @@ export default function AdminSupportPage() {
     }
   }
 
+  /** reload the open ticket and its messages, keeping the status and priority the person has picked */
+  async function refreshThread(id: string) {
+    const detail = await get<{ ticket: TicketRow; messages: TicketMessage[] }>(
+      `/admin/support/tickets/${id}`,
+    );
+    setActiveTicket(detail.ticket);
+    setMessages(detail.messages);
+  }
+
+  // a status or priority picked but not saved yet
+  const metaChanged =
+    activeTicket !== null &&
+    (editStatus !== activeTicket.status || editPriority !== activeTicket.priority);
+
   async function sendReply(e: FormEvent) {
     e.preventDefault();
     if (!activeTicket || !replyBody.trim()) return;
@@ -168,10 +185,21 @@ export default function AdminSupportPage() {
         body: replyBody.trim(),
         isInternal,
       });
-      toast(isInternal ? 'Internal note added' : 'Reply sent to customer', 'success');
+      // a status picked before replying (say, Resolved) is saved with the reply, not quietly dropped
+      if (metaChanged)
+        await act('PATCH', `/admin/support/tickets/${activeTicket.id}`, {
+          status: editStatus,
+          priority: editPriority,
+        });
+      toast(
+        `${isInternal ? 'Internal note added' : 'Reply sent to customer'}${
+          metaChanged ? `, and the ticket is now ${editStatus.replace(/_/g, ' ')}` : ''
+        }`,
+        'success',
+      );
       setReplyBody('');
       setIsInternal(false);
-      await openThread(activeTicket);
+      await refreshThread(activeTicket.id);
       await load();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -188,7 +216,8 @@ export default function AdminSupportPage() {
         status: editStatus,
         priority: editPriority,
       });
-      toast('Ticket status updated', 'success');
+      toast(`Ticket is now ${editStatus.replace(/_/g, ' ')}`, 'success');
+      await refreshThread(activeTicket.id);
       await load();
     } catch (err) {
       toast((err as Error).message, 'danger');
@@ -342,6 +371,9 @@ export default function AdminSupportPage() {
                       </td>
                       <td>
                         <StatusBadge status={t.status} />
+                        {t.satisfaction_rating != null && (
+                          <div className="small muted">Rated {t.satisfaction_rating}/5</div>
+                        )}
                       </td>
                       <td className="num num-col">{t.message_count}</td>
                       <td className="num-col">
@@ -458,6 +490,14 @@ export default function AdminSupportPage() {
       >
         {activeTicket && (
           <div className="stack-form">
+            {activeTicket?.satisfaction_rating != null && (
+              <Alert tone={activeTicket.satisfaction_rating >= 4 ? 'success' : 'warning'}>
+                <span>
+                  <strong>Customer rating: {activeTicket.satisfaction_rating} out of 5.</strong>
+                  {activeTicket.satisfaction_comment && <> “{activeTicket.satisfaction_comment}”</>}
+                </span>
+              </Alert>
+            )}
             <div className="form-row">
               <SelectField
                 label="Status"
@@ -480,8 +520,14 @@ export default function AdminSupportPage() {
                 <option value="high">High</option>
                 <option value="urgent">Urgent</option>
               </SelectField>
-              <Button small variant="secondary" loading={busy} onClick={saveTicketMeta}>
-                Update
+              <Button
+                small
+                variant={metaChanged ? 'primary' : 'secondary'}
+                loading={busy}
+                disabled={!metaChanged}
+                onClick={saveTicketMeta}
+              >
+                Save status
               </Button>
             </div>
 
@@ -537,7 +583,11 @@ export default function AdminSupportPage() {
                   Close
                 </Button>
                 <Button type="submit" loading={busy}>
-                  {isInternal ? 'Save internal note' : 'Send reply'}
+                  {isInternal
+                    ? 'Save internal note'
+                    : metaChanged
+                      ? `Send reply and mark ${editStatus.replace(/_/g, ' ')}`
+                      : 'Send reply'}
                 </Button>
               </div>
             </form>

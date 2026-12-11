@@ -60,6 +60,7 @@ export class AdminPartnersService {
         referral_code: string;
         referred_companies: number;
         paying_customers: number;
+        recruited_partners: number;
         earned_kobo: string;
       }>(
         `WITH stats AS (
@@ -70,6 +71,9 @@ export class AdminPartnersService {
                      JOIN subscriptions s ON s.tenant_id = t.id
                     WHERE UPPER(COALESCE(t.referral_code,'')) = UPPER(a.referral_code)
                       AND s.status = 'active') AS paying_customers,
+                  -- level 2: partners who joined with this partner's recruitment code (removed ones left out)
+                  (SELECT COUNT(*)::int FROM platform_agents r
+                    WHERE r.recruited_by_partner_id = a.id AND r.archived_at IS NULL) AS recruited_partners,
                   COALESCE((SELECT SUM(l.amount_kobo) FROM partner_commission_ledger l
                              WHERE l.partner_id = a.id AND l.entry_type IN ('accrual', 'reversal')), 0) AS earned
              FROM platform_agents a
@@ -81,7 +85,7 @@ export class AdminPartnersService {
              FROM stats
          )
          SELECT category, rank, id, name, organization_name, tier, referral_code,
-                referred_companies, paying_customers, earned::text AS earned_kobo
+                referred_companies, paying_customers, recruited_partners, earned::text AS earned_kobo
            FROM ranked
           WHERE rank <= $1
           ORDER BY category, rank`,

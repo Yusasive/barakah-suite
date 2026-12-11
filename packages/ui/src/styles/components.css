@@ -990,3 +990,47 @@ a.side-card:hover {
   align-items: flex-start;
   gap: var(--s-2);
 }
+
+/* rating a resolved support ticket */
+.ticket-rating {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.ticket-rating.done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.rate-stars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.rate-star {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rate-star.on {
+  color: var(--yellow-500);
+}
+.rate-star.on svg {
+  fill: currentColor;
+}
+.rate-star:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
